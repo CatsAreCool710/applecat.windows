@@ -23,7 +23,11 @@ internal sealed class ConversationNode : TreeViewItem
         IsExpanded = true;
         Header = new StackPanel { Orientation = Orientation.Horizontal, Children = { _name, _count } };
         conversation.PropertyChanged += OnChanged;
-        conversation.Network.PropertyChanged += OnChanged;
+        if (conversation.Kind != ConversationKind.Window)
+        {
+            conversation.Network.PropertyChanged += OnChanged;
+        }
+
         Update();
     }
 
@@ -32,7 +36,10 @@ internal sealed class ConversationNode : TreeViewItem
     public void Release()
     {
         Conversation.PropertyChanged -= OnChanged;
-        Conversation.Network.PropertyChanged -= OnChanged;
+        if (Conversation.Kind != ConversationKind.Window)
+        {
+            Conversation.Network.PropertyChanged -= OnChanged;
+        }
     }
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
@@ -74,7 +81,13 @@ internal sealed class ConversationTree : TreeView
             Add(network);
         }
 
+        foreach (var window in app.Windows)
+        {
+            Items.Add(Make(window));
+        }
+
         app.Networks.CollectionChanged += OnNetworksChanged;
+        app.Windows.CollectionChanged += OnWindowsChanged;
         app.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ChatApp.Current))
@@ -191,6 +204,35 @@ internal sealed class ConversationTree : TreeView
         foreach (var network in e.NewItems?.OfType<ChatNetwork>() ?? [])
         {
             Add(network);
+        }
+    }
+
+    /// <summary>The user's own windows come after the networks.</summary>
+    private void OnWindowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        foreach (var window in e.OldItems?.OfType<Conversation>() ?? [])
+        {
+            var node = _nodes[window];
+            var hadFocus = node.IsKeyboardFocusWithin;
+            var index = Items.IndexOf(node);
+            Items.Remove(node);
+            Forget(window);
+            if (hadFocus)
+            {
+                if (Items.Count > 0)
+                {
+                    ((ConversationNode)Items[Math.Min(index, Items.Count - 1)]!).Focus();
+                }
+                else
+                {
+                    Focus();
+                }
+            }
+        }
+
+        foreach (var window in e.NewItems?.OfType<Conversation>() ?? [])
+        {
+            Items.Add(Make(window));
         }
     }
 

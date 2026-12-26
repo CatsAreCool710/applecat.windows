@@ -16,11 +16,11 @@ internal sealed partial class MainWindow
     private readonly List<AppAction> _actions = [];
     private readonly List<(string Title, string[] Ids)> _menus =
     [
-        ("_AppleCat", ["networks", "connect", "disconnect", "bouncer-networks", "", "settings", "", "raw", "", "exit"]),
-        ("_Conversation", ["join", "chat", "channels", "", "go-to", "next", "previous", "activity", "", "topic", "change-topic",
+        ("Apple_Cat", ["networks", "connect", "disconnect", "bouncer-networks", "", "settings", "", "raw", "", "exit"]),
+        ("Co_nversation", ["join", "chat", "channels", "new-window", "", "go-to", "next", "previous", "last-window", "last-query", "activity", "", "topic", "change-topic",
             "history", "search", "read-as-text", "clear", "notices", "", "close"]),
         ("_Message", ["reply", "react", "copy", "link", "delete", "", "message-up", "message-down", "message-first", "message-last"]),
-        ("_View", ["next-area", "previous-area", "messages", "", "people", "speech", "status", "", "larger", "smaller", "usual-size"]),
+        ("_View", ["next-area", "previous-area", "messages", "", "people", "speech", "speech-here", "repeat", "status", "", "larger", "smaller", "usual-size"]),
         ("_Help", ["commands", "keys", "about"]),
     ];
 
@@ -44,14 +44,32 @@ internal sealed partial class MainWindow
         Add("bouncer-networks", "_Bouncer networks…", "", AddFromBouncer, () => _shown?.Network.BouncerNetworks.Count > 0);
         Add("settings", "_Settings…", "Ctrl+,", ChangeSettings);
         Add("raw", "_Raw lines", "", ShowRaw);
-        Add("exit", "E_xit", "Ctrl+Q", () => _ = ExitAsync());
+        Add("exit", "E_xit", "", () => _ = ExitAsync());
 
         Add("join", "_Join channel…", "Ctrl+J", Join, HasShown);
         Add("chat", "_Private chat…", "Ctrl+P", OpenChat, HasShown);
         Add("channels", "Channel _list", "Ctrl+Shift+L", () => new ChannelListWindow(this, _app, _shown!.Network).Show(), HasShown);
-        Add("go-to", "_Go to conversation…", "Ctrl+G", GoTo, HasShown);
+        Add("go-to", "Go to conversat_ion…", "Ctrl+G", GoTo, HasShown);
         Add("next", "_Next conversation", "Ctrl+Tab", () => Go(_app.Neighbor(1)), HasShown);
         Add("previous", "Pre_vious conversation", "Ctrl+Shift+Tab", () => Go(_app.Neighbor(-1)), HasShown);
+        Add("new-window", "New _window…", "", MakeWindow, () => _app.Networks.Count > 0);
+        Add("last-window", "L_ast window", "", () => Go(_app.Previous), () => _app.Previous is not null);
+        Add("last-query", "Last private c_hat", "Ctrl+Q", () =>
+        {
+            if (_app.NextQuery() is { } query)
+            {
+                if (query == _shown)
+                {
+                    Announce(query.Spoken);
+                }
+
+                Go(query);
+            }
+            else
+            {
+                Announce("No private chats");
+            }
+        });
         Add("activity", "Next _unread", "Ctrl+Shift+A", () =>
         {
             if (_app.NextWithActivity() is { } next)
@@ -64,7 +82,7 @@ internal sealed partial class MainWindow
             }
         }, HasShown);
         Add("topic", "Say _topic", "Ctrl+T", () => Announce(_topic.Text.Length > 0 ? _topic.Text : "No topic"), IsChannel);
-        Add("change-topic", "C_hange topic…", "", ChangeTopic, IsChannel);
+        Add("change-topic", "Chan_ge topic…", "", ChangeTopic, IsChannel);
         Add("history", "_Older messages", "Ctrl+Shift+O", () => _ = LoadOlderAsync(isAsked: true), HasShown);
         Add("search", "_Search history…", "Ctrl+F", () => ShowSearch(_shown!, ""), HasShown);
         Add("read-as-text", "Read as te_xt", "Ctrl+Shift+T", ReadAsText, HasShown);
@@ -87,6 +105,12 @@ internal sealed partial class MainWindow
         Add("people", "People l_ist", "Ctrl+Shift+P", () => Toggle("People list", p => p.ShowsPeople = !p.ShowsPeople),
             isOn: () => _app.Preferences.ShowsPeople);
         Add("speech", "_Speech", "Ctrl+Shift+S", () => Toggle("Speech", p => p.Speaks = !p.Speaks), isOn: () => _app.Preferences.Speaks);
+        Add("speech-here", "Speech in t_his conversation", "Shift+F5", () =>
+        {
+            _shown!.Notices = _shown.Notices == NoticeLevel.Nothing ? NoticeLevel.Usual : NoticeLevel.Nothing;
+            Announce($"{_shown.Title} {(_shown.Notices == NoticeLevel.Nothing ? "off" : "on")}");
+        }, HasShown, () => _shown is { Notices: not NoticeLevel.Nothing });
+        Add("repeat", "Repeat what was sp_oken last", "F12", _app.Announcer.Repeat);
         Add("status", "Say s_tatus", "Ctrl+I", () => Announce(_shown is null ? "Not connected" : $"{_shown.Spoken}. {State(_shown.Network)}"));
         Add("larger", "_Larger text", "Ctrl++", () => Scale(_app.Preferences.TextScale + 0.1));
         Add("smaller", "Sm_aller text", "Ctrl+-", () => Scale(_app.Preferences.TextScale - 0.1));
@@ -230,16 +254,16 @@ internal sealed partial class MainWindow
             }
         }
 
-        foreach (var link in Links.Find(line.PlainText, shown.Network.Rules).Select(l => l.Target).Distinct().Take(20))
+        foreach (var link in Links.Find(line.PlainText, ChatApp.HomeOf(shown, line).Network.Rules).Select(l => l.Target).Distinct().Take(20))
         {
-            menu.Items.Add(Item("Open " + Plain(Wording.Shorten(link, 80)), () => OpenTarget(link)));
+            menu.Items.Add(Item("Open " + Plain(Wording.Shorten(link, 80)), () => OpenTarget(link, line)));
         }
 
         menu.Items.Add(Item("_Copy", () => Copy(line)));
         if (line.IsChat && !line.IsOwn && line.Sender.Length > 0)
         {
             var sender = new MenuItem { Header = Plain(line.Sender) };
-            FillPersonMenu(sender.Items, shown, line.Sender);
+            FillPersonMenu(sender.Items, ChatApp.HomeOf(shown, line), line.Sender);
             menu.Items.Add(sender);
         }
 
@@ -271,20 +295,25 @@ internal sealed partial class MainWindow
             network.SetFriend(nick, !isFriend);
             Announce(isFriend ? $"{nick} is no longer a friend" : $"{nick} is a friend");
         }, isFriend));
-        var isIgnored = network.Config.Ignored.Contains(nick, StringComparer.OrdinalIgnoreCase);
+        var isIgnored = network.HasIgnored(nick);
         items.Add(Item("_Ignore", () =>
         {
             network.SetIgnored(nick, !isIgnored);
             Announce(isIgnored ? $"No longer ignoring {nick}" : $"Ignoring {nick}");
         }, isIgnored));
 
+        void Run(string command) => _ = Commands.TypedAsync(_app, where, $"/{command}");
+        var ask = new MenuItem { Header = "_Ask their program" };
+        ask.Items.Add(Item("_Ping", () => Run($"ping {nick}")));
+        ask.Items.Add(Item("_Version", () => Run($"version {nick}")));
+        ask.Items.Add(Item("_Time", () => Run($"time {nick}")));
+        items.Add(ask);
         if (where.Kind != ConversationKind.Channel || !IsOperator(where))
         {
             return;
         }
 
         var status = where.FindPerson(nick)?.Status ?? "";
-        void Run(string command) => _ = Commands.TypedAsync(_app, where, $"/{command}");
         var power = new MenuItem { Header = "_Operator" };
         power.Items.Add(status.Contains('@', StringComparison.Ordinal)
             ? Item("Take _operator away", () => Run($"deop {nick}")) : Item("Make _operator", () => Run($"op {nick}")));
@@ -327,10 +356,38 @@ internal sealed partial class MainWindow
         var notices = new MenuItem { Header = "Noti_fy about" };
         FillNotices(notices, conversation);
         menu.Items.Add(notices);
+        menu.Items.Add(Item("Le_vels…", () => ChangeLevels(conversation)));
         if (conversation.Kind != ConversationKind.Server)
         {
             menu.Items.Add(Item(conversation is { Kind: ConversationKind.Channel, IsIn: true } ? "_Leave and close" : "_Close",
                 () => _ = network.CloseAsync(conversation)));
+        }
+    }
+
+    /// <summary>Asks for a window's name and levels, and opens it.</summary>
+    private void MakeWindow()
+    {
+        if (LevelsWindow.ForNew(this) is not { } made)
+        {
+            return;
+        }
+
+        if (_app.AddWindow(made.Name, made.Levels) is { } window)
+        {
+            Go(window, focusesBox: true);
+        }
+        else
+        {
+            Announce($"There is a window called {made.Name} already");
+        }
+    }
+
+    private void ChangeLevels(Conversation conversation)
+    {
+        if (LevelsWindow.For(this, $"Levels of {conversation.Title}", conversation.Levels) is { } levels)
+        {
+            conversation.Levels = levels;
+            Announce(LevelText.Write(levels));
         }
     }
 
@@ -355,10 +412,11 @@ internal sealed partial class MainWindow
     private static bool CanReact(ChatLine? line, ChatNetwork? network) =>
         line is { IsChat: true, IsDeleted: false, MessageId: not null } && network?.CanReact == true;
 
-    private bool CanReact(ChatLine? line) => CanReact(line, _shown?.Network);
+    private bool CanReact(ChatLine? line) => line is not null && _shown is not null && CanReact(line, ChatApp.HomeOf(_shown, line).Network);
 
     private bool CanDelete(ChatLine? line) =>
-        line is { IsChat: true, IsDeleted: false, MessageId: not null } && _shown is { } shown && shown.Network.CanDelete && (line.IsOwn || IsOperator(shown));
+        line is { IsChat: true, IsDeleted: false, MessageId: not null } && _shown is not null
+        && ChatApp.HomeOf(_shown, line) is var home && home.Network.CanDelete && (line.IsOwn || IsOperator(home));
 
     private void Read(int by)
     {
@@ -366,7 +424,7 @@ internal sealed partial class MainWindow
         var line = _messages.Step(by);
         if (!_messages.IsKeyboardFocusWithin)
         {
-            Announce(line?.Spoken ?? "No messages");
+            Announce(line?.Listed ?? "No messages");
         }
     }
 
@@ -377,8 +435,15 @@ internal sealed partial class MainWindow
             return;
         }
 
-        shown.ReplyingTo = line;
-        _box.Focus();
+        // A line in a window of the user's is answered in the channel or chat it is from.
+        if (ChatApp.ReplyPlace(shown, line) is not { } where)
+        {
+            Announce("This can't be answered");
+            return;
+        }
+
+        where.ReplyingTo = line;
+        Go(where, focusesBox: true);
     }
 
     private void CancelReply()
@@ -439,39 +504,41 @@ internal sealed partial class MainWindow
     private void ReadAsText()
     {
         var shown = _shown!;
-        ShowText(shown.Kind == ConversationKind.Server ? shown.Network.Title : shown.Name,
+        ShowText(shown.Title,
             string.Join(Environment.NewLine, shown.Lines.Select(l =>
-                l.Kind == LineKind.Day ? l.PlainText : $"{l.ShownTime} {l.Spoken}")), startsAtEnd: true);
+                _app.Wording.Line(l, TimePlace.Before))), startsAtEnd: true);
     }
 
     // ---- Links.
 
     private void OpenLinkOfMessage()
     {
-        var links = Links.Find(Message!.PlainText, _shown!.Network.Rules).Select(l => l.Target).Distinct().ToList();
+        var message = Message!;
+        var links = Links.Find(message.PlainText, ChatApp.HomeOf(_shown!, message).Network.Rules).Select(l => l.Target).Distinct().ToList();
         switch (links.Count)
         {
             case 0:
                 Announce("No link in this message");
                 break;
             case 1:
-                OpenTarget(links[0]);
+                OpenTarget(links[0], message);
                 break;
             default:
                 if (PickWindow.For(this, "Links", "_Links", links) is { } picked)
                 {
-                    OpenTarget(links[picked]);
+                    OpenTarget(links[picked], message);
                 }
 
                 break;
         }
     }
 
-    private void OpenTarget(string target)
+    /// <summary>Opens a link. A channel is one of the network that the line with the link is from.</summary>
+    private void OpenTarget(string target, ChatLine? line)
     {
-        if (_shown is { } shown && shown.Network.Rules.IsChannel(target))
+        if (_shown is { } shown && (line is null ? shown : ChatApp.HomeOf(shown, line)).Network is var network && network.Rules.IsChannel(target))
         {
-            _ = _app.JoinAsync(shown.Network, target);
+            _ = _app.JoinAsync(network, target);
         }
         else if (IrcLink.Parse(target) is not null)
         {
@@ -644,7 +711,7 @@ internal sealed partial class MainWindow
 
     private void ChangeSettings()
     {
-        if (new SettingsWindow(this, _app.Preferences, _actions).ShowDialog() == true)
+        if (new SettingsWindow(this, _app.Preferences, _actions, _outside.Play).ShowDialog() == true)
         {
             _app.ApplyPreferences();
         }
@@ -691,8 +758,10 @@ internal sealed partial class MainWindow
             "Shift+Enter: New line in a message",
             "Tab: Finish a nick, channel or command in a message",
             "Up and Down: Messages you sent, from the first and last line of the message box",
-            "Ctrl+1 to Ctrl+0: The first ten conversations",
-            "Ctrl+Shift+1 to Ctrl+Shift+0: Say one of the last ten messages, starting with the newest",
+            "Alt+1 to Alt+0: Windows 1 to 10",
+            "Alt+Q to Alt+P: Windows 11 to 20",
+            "Alt+A to Alt+;: Windows 21 to 30",
+            "Ctrl+1 to Ctrl+0: Say one of the last ten messages, starting with the newest",
             "Escape: Cancel a reply, or go to the message box",
             "Up on the first message: Older messages",
         ];

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.IO.Pipes;
-using System.Media;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -16,7 +15,6 @@ internal sealed partial class Outside : IDisposable
     private readonly ChatApp _app;
     private readonly Window _window;
     private readonly SoundPlayer _player = new();
-    private readonly Dictionary<(AlertKind, int), byte[]> _tones = [];
     private readonly System.Windows.Forms.NotifyIcon _icon;
     private Conversation? _notifiedAbout;
 
@@ -49,6 +47,7 @@ internal sealed partial class Outside : IDisposable
             }
         };
         app.Alerted += OnAlert;
+        app.Sounded += OnSound;
         app.PreferencesChanged += ShowIcon;
         ShowIcon();
     }
@@ -75,6 +74,7 @@ internal sealed partial class Outside : IDisposable
     public void Dispose()
     {
         _app.Alerted -= OnAlert;
+        _app.Sounded -= OnSound;
         _icon.Visible = false;
         _icon.Dispose();
         _player.Dispose();
@@ -85,19 +85,7 @@ internal sealed partial class Outside : IDisposable
     private void OnAlert(Alert alert)
     {
         var p = _app.Preferences;
-        var hasSound = p.PlaysSounds && alert.Kind switch
-        {
-            AlertKind.Mention => p.SoundsForMentions,
-            AlertKind.PrivateMessage => p.SoundsForPrivateMessages,
-            AlertKind.Message => p.SoundsForMessages,
-            _ => p.SoundsForConnection,
-        };
-        if (hasSound)
-        {
-            Play(alert.Kind, p.SoundVolume);
-        }
-
-        if (alert.IsSeen || _app.IsActive || alert.Kind is not (AlertKind.Mention or AlertKind.PrivateMessage) || alert.Line is not { } line)
+        if (alert.IsSeen || _app.IsActive)
         {
             return;
         }
@@ -110,7 +98,8 @@ internal sealed partial class Outside : IDisposable
         if (p.ShowsNotifications && _icon.Visible)
         {
             _notifiedAbout = alert.Conversation;
-            var where = alert.Conversation.Kind == ConversationKind.Channel ? $"{line.Sender} in {alert.Conversation.Name}" : line.Sender;
+            var line = alert.Line;
+            var where = alert.Kind == AlertKind.Mention && line.IsChat ? $"{line.Sender} in {alert.Conversation.Title}" : line.Sender;
             _icon.ShowBalloonTip(
                 5000,
                 where.Length > 0 ? Wording.Shorten(where) : alert.Conversation.Network.Title,
@@ -119,24 +108,10 @@ internal sealed partial class Outside : IDisposable
         }
     }
 
-    private void Play(AlertKind kind, int volume)
-    {
-        if (!_tones.TryGetValue((kind, volume), out var tone))
-        {
-            _tones[(kind, volume)] = tone = Tones.For(kind, volume);
-        }
+    /// <summary>Plays a sound as it would be with some choices, whatever the switches say.</summary>
+    public void Play(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files, int volume) => _player.Play(sound, files, volume);
 
-        try
-        {
-            _player.Stream = new MemoryStream(tone);
-            _player.Play();
-        }
-        catch (Exception e) when (e is InvalidOperationException or IOException)
-        {
-            // No sound card, or it is taken.
-            Log.Write(e);
-        }
-    }
+    private void OnSound(SoundEvent sound) => Play(sound, _app.Preferences.SoundFiles, _app.Preferences.SoundVolume);
 
     private void Flash()
     {

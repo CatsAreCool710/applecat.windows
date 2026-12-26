@@ -1,0 +1,188 @@
+using System.Collections.Concurrent;
+using AppleCat.Core;
+using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
+
+namespace AppleCat;
+
+/// <summary>
+/// Plays sounds on a thread of its own, so that neither the window nor speech waits for them. They
+/// can overlap. The sound card is let go when nothing has played for a while.
+/// </summary>
+internal sealed class SoundPlayer : IDisposable
+{
+    private static readonly WaveFormat Format = WaveFormat.CreateIeeeFloatWaveFormat(44100, 2);
+    private static readonly TimeSpan Idle = TimeSpan.FromSeconds(10);
+
+    /// <summary>The user's own file can be a whole song. This much of it is enough.</summary>
+    private const int MostSeconds = 15;
+
+    private readonly BlockingCollection<(string? Own, string Usual, float Volume)> _waiting = new(16);
+    private readonly Dictionary<string, (DateTime Written, float[] Samples)> _loaded = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Thread _thread;
+    private MixingSampleProvider? _mixer;
+    private WasapiPlayer? _output;
+
+    public SoundPlayer()
+    {
+        _thread = new Thread(Work) { IsBackground = true, Name = "Sounds" };
+        _thread.Start();
+    }
+
+    /// <summary>The file of AppleCat's own sound for something.</summary>
+    public static string FileOf(SoundEvent sound) => Path.Combine(AppContext.BaseDirectory, "Sounds", Sounds.Of(sound).File + ".wav");
+
+    /// <summary>Plays the user's file for something if there is one, and AppleCat's if not.</summary>
+    public void Play(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files, int volume)
+    {
+        // Ears hear steps of loudness, not of strength. Too many at once: the newest can go.
+        _waiting.TryAdd((files.GetValueOrDefault(sound), FileOf(sound), (float)Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 2)));
+    }
+
+    public void Dispose()
+    {
+        _waiting.CompleteAdding();
+        if (_thread.Join(TimeSpan.FromSeconds(2)))
+        {
+            _waiting.Dispose();
+        }
+    }
+
+    /// <summary>Reads a file into samples as the mixer wants them.</summary>
+    internal static float[] Read(string path)
+    {
+        using WaveStream reader = path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ? new WaveFileReader(path) : new MediaFoundationReader(path);
+        var samples = reader.ToSampleProvider();
+        if (samples.WaveFormat.SampleRate != Format.SampleRate)
+        {
+            samples = new WdlResamplingSampleProvider(samples, Format.SampleRate);
+        }
+
+        if (samples.WaveFormat.Channels == 1)
+        {
+            samples = new MonoToStereoSampleProvider(samples);
+        }
+        else if (samples.WaveFormat.Channels != 2)
+        {
+            throw new InvalidDataException("Only mono and stereo sounds can be played");
+        }
+
+        var most = Format.SampleRate * Format.Channels * MostSeconds;
+        var all = new List<float>();
+        var buffer = new float[Format.SampleRate];
+        while (all.Count < most && samples.Read(buffer.AsSpan()) is > 0 and var count)
+        {
+            all.AddRange(buffer.AsSpan(0, count));
+        }
+
+        return [.. all];
+    }
+
+    private void Work()
+    {
+        while (!_waiting.IsCompleted)
+        {
+            if (!_waiting.TryTake(out var next, _output is null ? Timeout.InfiniteTimeSpan : Idle))
+            {
+                if (_mixer?.MixerInputs.Any() != true)
+                {
+                    Release();
+                }
+
+                continue;
+            }
+
+            if ((Load(next.Own) ?? Load(next.Usual)) is not { } samples)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (_output is null || _output.PlaybackState != PlaybackState.Playing)
+                {
+                    Release();
+                    _mixer = new MixingSampleProvider(Format) { ReadFully = true };
+                    _output = new WasapiPlayerBuilder().WithSharedMode().WithLatency(60).Build();
+                    _output.Init(_mixer.ToWaveProvider());
+                    _output.Play();
+                }
+
+                _mixer!.AddMixerInput((ISampleProvider)new Samples(samples, next.Volume));
+            }
+#pragma warning disable CA1031 // No sound card, one that was pulled out, or one that is taken: never a reason to end.
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                Log.Write(e);
+                Release();
+            }
+        }
+
+        Release();
+    }
+
+    /// <summary>The sound in a file, or null when there is none. A file that is locked now can be fine later.</summary>
+    private float[]? Load(string? path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            var written = File.GetLastWriteTimeUtc(path);
+            if (!_loaded.TryGetValue(path, out var known) || known.Written != written)
+            {
+                _loaded[path] = known = (written, Read(path));
+            }
+
+            return known.Samples;
+        }
+#pragma warning disable CA1031 // The user's file can be anything at all.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            Log.Write(e);
+            return null;
+        }
+    }
+
+    private void Release()
+    {
+        try
+        {
+            _output?.Dispose();
+        }
+#pragma warning disable CA1031 // As above.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            Log.Write(e);
+        }
+
+        _output = null;
+        _mixer = null;
+    }
+
+    /// <summary>One sound on its way through the mixer.</summary>
+    private sealed class Samples(float[] samples, float volume) : ISampleProvider
+    {
+        private int _at;
+
+        public WaveFormat WaveFormat => Format;
+
+        public int Read(Span<float> buffer)
+        {
+            var count = Math.Min(buffer.Length, samples.Length - _at);
+            for (var i = 0; i < count; i++)
+            {
+                buffer[i] = samples[_at + i] * volume;
+            }
+
+            _at += count;
+            return count;
+        }
+    }
+}

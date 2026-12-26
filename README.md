@@ -2,7 +2,7 @@
 
 An IRC client for Windows that works as well with a screen reader as without one. It is written in C# with WPF, on top of its own IRC library, [AppleCat.Irc](../applecat.irc).
 
-Status: the first version is written. Its logic is tested automatically, partly against a real Ergo server. The window hasn't been tried yet, and neither have ZNC and soju.
+Status: the first version is written. Its logic is tested automatically, partly against a real Ergo server. The window is only tested by hand, and ZNC and soju haven't been tried yet.
 
 ## Running it
 
@@ -19,9 +19,14 @@ Settings, history and errors are kept in `%APPDATA%\AppleCat`. To keep them else
 - **Networks:** the common ones are in the list from the start. Several at once, with password or certificate login, SOCKS5 and HTTP proxies, ZNC and soju, and reconnecting by itself.
 - **Conversations:** channels and private chats, each with its own unsent text, unread count and notification choice.
 - **Messages:** replies, reactions, deleting, formatting, links, typing notices and tab completion, where the server has them.
+- **Windows and levels:** as usual on IRC. Every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a window of your own can collect the lines of any of them.
+- **Times:** before or after each line, in your own format, on screen and in speech.
+- **Sounds:** 50 events, each with a sound that can be turned off or replaced, and protection against floods.
 - **History:** kept on this computer and searchable. Servers and bouncers that keep messages fill in what was missed.
 - **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken. Busy channels are summed up.
 - **Look:** light, dark, or the Windows contrast theme, with text of any size.
+
+Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+; go to windows 1 to 30, Ctrl+1 to Ctrl+0 say the newest ten messages, and Ctrl+Q goes to the last private chat. `/window`, `/set`, `/ignore` and `/alias` work much as usual on IRC.
 
 F1 lists the commands and Shift+F1 the keys. Keys can be changed in the settings.
 
@@ -42,6 +47,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, and [CHANGELO
 - [Tolk](https://github.com/dkager/tolk) by Davy Kager, for reaching screen readers: LGPL 3.
 - The [NVDA controller client](https://github.com/nvaccess/nvda) by NV Access: LGPL 2.1.
 - [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) and [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/): MIT. SQLite itself is in the public domain.
+
+- [NAudio](https://github.com/naudio/NAudio) by Mark Heath, for playing sounds: MIT.
+- The sounds are from [an Android client](src/AppleCat/Sounds/README.md). Most of those are from sound-collection.
 
 ## License
 

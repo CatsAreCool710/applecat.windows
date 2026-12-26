@@ -8,7 +8,7 @@ internal readonly record struct KeyChord(Key Key, ModifierKeys Modifiers)
 {
     private static readonly (string Name, Key Key)[] Names =
     [
-        ("+", Key.OemPlus), ("-", Key.OemMinus), (",", Key.OemComma), (".", Key.OemPeriod),
+        ("+", Key.OemPlus), ("-", Key.OemMinus), (",", Key.OemComma), (".", Key.OemPeriod), (";", Key.OemSemicolon),
         ("Page up", Key.PageUp), ("Page down", Key.PageDown), ("Escape", Key.Escape), ("Enter", Key.Enter),
         ("Backspace", Key.Back), ("Numpad +", Key.Add), ("Numpad -", Key.Subtract),
     ];
@@ -29,17 +29,29 @@ internal readonly record struct KeyChord(Key Key, ModifierKeys Modifiers)
 
     /// <summary>
     /// True for one that can stand for something without getting in the way: not a letter by
-    /// itself, not one for editing text or
-    /// for the conversations and messages by number, and not with Ctrl and Alt together, which
-    /// screen readers and many keyboards use.
+    /// itself, not one for editing text or for windows and messages by number, and not with Ctrl
+    /// and Alt together, which screen readers and many keyboards use.
     /// </summary>
     public bool IsUsable =>
         !Modifiers.HasFlag(ModifierKeys.Windows)
         && !Modifiers.HasFlag(ModifierKeys.Control | ModifierKeys.Alt)
         && (Modifiers.HasFlag(ModifierKeys.Control) || Modifiers.HasFlag(ModifierKeys.Alt) || Key is >= Key.F1 and <= Key.F24)
         && !(Modifiers == ModifierKeys.Control && Key is Key.A or Key.C or Key.V or Key.X or Key.Y or Key.Z)
-        && !(Modifiers.HasFlag(ModifierKeys.Control) && Key is >= Key.D0 and <= Key.D9)
+        && MessageNumber == 0 && WindowNumber == 0
         && this is not ({ Key: Key.F4, Modifiers: ModifierKeys.Alt } or { Key: Key.Tab or Key.Space or Key.Escape, Modifiers: ModifierKeys.Alt });
+
+    /// <summary>1 to 10 for Ctrl+1 to Ctrl+0, which read the newest messages, and 0 for other keys.</summary>
+    public int MessageNumber => Modifiers == ModifierKeys.Control ? Array.IndexOf(WindowKeys, Key, 0, 10) + 1 : 0;
+
+    /// <summary>The window that a key goes to, as usual on IRC: Alt with the digits, then the two rows of letters under them.</summary>
+    public int WindowNumber => Modifiers == ModifierKeys.Alt ? Array.IndexOf(WindowKeys, Key) + 1 : 0;
+
+    private static readonly Key[] WindowKeys =
+    [
+        Key.D1, Key.D2, Key.D3, Key.D4, Key.D5, Key.D6, Key.D7, Key.D8, Key.D9, Key.D0,
+        Key.Q, Key.W, Key.E, Key.R, Key.T, Key.Y, Key.U, Key.I, Key.O, Key.P,
+        Key.A, Key.S, Key.D, Key.F, Key.G, Key.H, Key.J, Key.K, Key.L, Key.OemSemicolon,
+    ];
 
     public static KeyChord? Parse(string text)
     {
@@ -133,9 +145,13 @@ internal sealed class KeyMap(IReadOnlyList<AppAction> actions, Dictionary<string
 
     private static Dictionary<KeyChord, AppAction> Build(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed)
     {
+        // Keys that were chosen before AppleCat took them for something else go back to the usual ones.
+        bool IsChanged(AppAction action) =>
+            changed.TryGetValue(action.Id, out var text) && (KeyChord.Parse(text) is not { } chosen || chosen.IsUsable);
+
         // What the user chose goes before what is usual.
         var map = new Dictionary<KeyChord, AppAction>();
-        foreach (var action in actions.Where(a => changed.ContainsKey(a.Id)))
+        foreach (var action in actions.Where(IsChanged))
         {
             if (KeyChord.Parse(changed[action.Id]) is { } keys)
             {
@@ -143,7 +159,7 @@ internal sealed class KeyMap(IReadOnlyList<AppAction> actions, Dictionary<string
             }
         }
 
-        foreach (var action in actions.Where(a => !changed.ContainsKey(a.Id)))
+        foreach (var action in actions.Where(a => !IsChanged(a)))
         {
             if (KeyChord.Parse(action.UsualKeys) is { } keys)
             {

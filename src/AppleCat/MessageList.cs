@@ -37,8 +37,8 @@ internal sealed class MessageRow(MessageList list) : Row
             DrawEvent(body, line);
         }
 
-        var time = line.Kind == LineKind.Day || preferences.ShownTime == TimePlace.None ? null
-            : Part(line.ShownTime, Theme.Dim, new Thickness(preferences.ShownTime == TimePlace.After ? 8 : 0, 0, preferences.ShownTime == TimePlace.Before ? 8 : 0, 0));
+        var time = preferences.ShownTime == TimePlace.None || line.ShownTime is not { Length: > 0 } shownTime ? null
+            : Part(shownTime, Theme.Dim, new Thickness(preferences.ShownTime == TimePlace.After ? 8 : 0, 0, preferences.ShownTime == TimePlace.Before ? 8 : 0, 0));
         var whole = new DockPanel { LastChildFill = true };
         if (line.IsFirstUnread)
         {
@@ -63,6 +63,13 @@ internal sealed class MessageRow(MessageList list) : Row
         {
             DockPanel.SetDock(time, preferences.ShownTime == TimePlace.After ? Dock.Right : Dock.Left);
             whole.Children.Add(time);
+        }
+
+        if (line.From.Length > 0)
+        {
+            var from = Part(line.From, Theme.Dim, new Thickness(0, 0, 8, 0));
+            DockPanel.SetDock(from, Dock.Left);
+            whole.Children.Add(from);
         }
 
         whole.Children.Add(body);
@@ -187,7 +194,7 @@ internal sealed class MessageRow(MessageList list) : Row
                         open.TextDecorations = TextDecorations.Underline;
                         Tint(open, Theme.LinkText);
                         var target = links[link].Target;
-                        open.Click += (_, _) => list.Open(target);
+                        open.Click += (_, _) => list.Open(target, line);
                         inlines.Add(open);
                     }
 
@@ -310,6 +317,8 @@ internal sealed class MessageList : RowList
     public MessageList()
         : base("Messages")
     {
+        // Typing a nick goes to their lines, though the time comes first in what is read.
+        TextSearch.SetTextPath(this, nameof(ChatLine.Searched));
         IsKeyboardFocusWithinChanged += (_, _) =>
         {
             if (!IsKeyboardFocusWithin)
@@ -325,7 +334,7 @@ internal sealed class MessageList : RowList
     public Irc.Protocol.ServerRules Rules => _conversation?.Network.Rules ?? Irc.Protocol.ServerRules.Default;
 
     /// <summary>A link was clicked.</summary>
-    public event Action<string>? LinkOpened;
+    public event Action<string, ChatLine>? LinkOpened;
 
     /// <summary>The user went past the top. True when they used the keyboard.</summary>
     public event Action<bool>? OlderWanted;
@@ -337,7 +346,7 @@ internal sealed class MessageList : RowList
 
     protected override object? RowToFocus => SelectedItem ?? (Items.Count > 0 ? Items[^1] : null);
 
-    public void Open(string target) => LinkOpened?.Invoke(target);
+    public void Open(string target, ChatLine line) => LinkOpened?.Invoke(target, line);
 
     public void Show(Conversation? conversation)
     {
@@ -358,7 +367,7 @@ internal sealed class MessageList : RowList
             return;
         }
 
-        AutomationProperties.SetName(this, $"{(conversation.Kind == ConversationKind.Server ? conversation.Network.Title : conversation.Name)} messages");
+        ShowName();
         conversation.Lines.CollectionChanged += OnLinesChanged;
         if (_places.Remove(conversation, out var place) && conversation.Lines.Contains(place))
         {
@@ -371,6 +380,9 @@ internal sealed class MessageList : RowList
             GoToEnd();
         }
     }
+
+    /// <summary>Names the list after its conversation.</summary>
+    public void ShowName() => AutomationProperties.SetName(this, $"{_conversation?.Title} messages");
 
     /// <summary>A conversation was closed, so its place needn't be kept.</summary>
     public void Forget(Conversation conversation) => _places.Remove(conversation);

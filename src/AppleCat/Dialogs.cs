@@ -283,7 +283,7 @@ internal sealed class GoToWindow : Dialog
 
     private sealed record Place(Conversation Conversation)
     {
-        public override string ToString() => Conversation.Kind == ConversationKind.Server || Conversation.Network.App.Networks.Count(n => n.IsShown) == 1
+        public override string ToString() => !Conversation.IsTalk || Conversation.Network.App.Networks.Count(n => n.IsShown) == 1
             ? Conversation.Spoken : $"{Conversation.Spoken}, {Conversation.Network.Title}";
     }
 }
@@ -309,7 +309,7 @@ internal sealed class SearchWindow : Dialog
         var form = new Form();
         _text = form.AddText("_Words", text);
         _sender = form.AddText("_From (nick, or empty for everyone)", "");
-        var name = conversation.Kind == ConversationKind.Server ? null : conversation.Name;
+        var name = conversation.IsTalk ? conversation.Name : null;
         _where = form.AddChoice("_In", name is null ? [conversation.Network.Title, "Everywhere"] : [name, conversation.Network.Title, "Everywhere"], 0);
         _found.Chosen += Open;
         var body = new DockPanel();
@@ -335,7 +335,7 @@ internal sealed class SearchWindow : Dialog
 
     private async void Search()
     {
-        var hasName = _conversation.Kind != ConversationKind.Server;
+        var hasName = _conversation.IsTalk;
         var scope = _where.SelectedIndex + (hasName ? 0 : 1);
         var found = await _app.History.SearchAsync(
             _text.Text,

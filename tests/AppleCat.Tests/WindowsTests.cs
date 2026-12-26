@@ -43,7 +43,7 @@ public sealed class WindowsTests : IDisposable
     [InlineData("Ctrl+,", Key.OemComma, ModifierKeys.Control)]
     [InlineData("Alt+Page up", Key.PageUp, ModifierKeys.Alt)]
     [InlineData("Shift+F6", Key.F6, ModifierKeys.Shift)]
-    [InlineData("Alt+7", Key.D7, ModifierKeys.Alt)]
+    [InlineData("Ctrl+;", Key.OemSemicolon, ModifierKeys.Control)]
     [InlineData("F1", Key.F1, ModifierKeys.None)]
     public void Keys_are_written_as_people_say_them(string text, Key key, ModifierKeys modifiers)
     {
@@ -59,7 +59,9 @@ public sealed class WindowsTests : IDisposable
     [InlineData("Ctrl+Alt+A")]
     [InlineData("Ctrl+C")]
     [InlineData("Ctrl+1")]
-    [InlineData("Ctrl+Shift+0")]
+    [InlineData("Alt+7")]
+    [InlineData("Alt+Q")]
+    [InlineData("Alt+;")]
     [InlineData("Alt+F4")]
     [InlineData("Escape")]
     public void Keys_that_would_get_in_the_way_are_refused(string text) => Assert.False(KeyChord.Parse(text)!.Value.IsUsable);
@@ -71,16 +73,49 @@ public sealed class WindowsTests : IDisposable
     [InlineData("Ctrl+12")]
     public void Nonsense_is_no_key(string text) => Assert.Null(KeyChord.Parse(text));
 
+    [Theory]
+    [InlineData("Alt+1", 1, 0)]
+    [InlineData("Alt+0", 10, 0)]
+    [InlineData("Alt+Q", 11, 0)]
+    [InlineData("Alt+P", 20, 0)]
+    [InlineData("Alt+A", 21, 0)]
+    [InlineData("Alt+;", 30, 0)]
+    [InlineData("Alt+Z", 0, 0)]
+    [InlineData("Ctrl+1", 0, 1)]
+    [InlineData("Ctrl+0", 0, 10)]
+    [InlineData("Ctrl+Q", 0, 0)]
+    public void Windows_and_messages_have_the_keys_of_terminal(string text, int window, int message)
+    {
+        var keys = KeyChord.Parse(text)!.Value;
+        Assert.Equal((window, message), (keys.WindowNumber, keys.MessageNumber));
+    }
+
+    [Fact]
+    public void Every_sound_has_a_file_that_can_be_played()
+    {
+        foreach (var sound in Sounds.All)
+        {
+            var samples = SoundPlayer.Read(SoundPlayer.FileOf(sound.Event));
+            Assert.True(samples.Length > 1000, $"{sound.Event} is empty");
+            Assert.True(samples.Max(Math.Abs) is > 0.02f and <= 1.01f, $"{sound.Event} can't be heard, or is too loud");
+        }
+    }
+
     [Fact]
     public void Changed_keys_go_before_the_usual_ones()
     {
-        AppAction[] actions = [new("a", "_One…", "Ctrl+1", () => { }), new("b", "Two", "Ctrl+2", () => { }), new("c", "Three", "Ctrl+3", () => { })];
-        var map = new KeyMap(actions, new() { ["b"] = "Ctrl+1", ["c"] = "" });
-        Assert.Equal("b", map.Find(KeyChord.Parse("Ctrl+1")!.Value)?.Id);
-        Assert.Null(map.Find(KeyChord.Parse("Ctrl+2")!.Value));
+        AppAction[] actions = [new("a", "_One…", "Ctrl+J", () => { }), new("b", "Two", "Ctrl+K", () => { }), new("c", "Three", "Ctrl+L", () => { })];
+        var map = new KeyMap(actions, new() { ["b"] = "Ctrl+J", ["c"] = "" });
+        Assert.Equal("b", map.Find(KeyChord.Parse("Ctrl+J")!.Value)?.Id);
+        Assert.Null(map.Find(KeyChord.Parse("Ctrl+K")!.Value));
         Assert.Null(map.KeysOf(actions[0]));
         Assert.Null(map.KeysOf(actions[2]));
         Assert.Equal("One", actions[0].Name);
+
+        // Alt with a letter goes to a window now, so the usual keys come back.
+        map = new KeyMap(actions, new() { ["b"] = "Alt+Q" });
+        Assert.Equal("b", map.Find(KeyChord.Parse("Ctrl+K")!.Value)?.Id);
+        Assert.Null(map.Find(KeyChord.Parse("Alt+Q")!.Value));
     }
 
     public static TheoryData<bool> Themes => [false, true];

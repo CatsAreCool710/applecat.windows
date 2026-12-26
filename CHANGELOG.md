@@ -11,5 +11,11 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Speech and braille through the screen reader, with a choice of what is spoken.
 - Replies, reactions, typing notices, deleting, mentions, friends and ignoring.
 - History on this computer, with search, and older messages from servers that keep them.
-- Sounds, Windows notifications, light, dark and contrast themes, and text of any size.
-- Commands, and keys that can be changed.
+- Windows notifications, light, dark and contrast themes, and text of any size.
+- Commands, commands of your own with `/alias`, and keys that can be changed.
+- Levels, windows of your own and routing, as usual on IRC, with `/window`, `/set` and `/ignore MASK LEVELS -pattern TEXT`.
+- Looking after soju's networks with `/bouncer`, talking to it with `/bouncerserv`, and leaving channels open on a bouncer with `/detach`.
+- Lists of bans, quiets and exceptions with `/bans`, `/quiets` and `/exceptions`.
+- Times in the message list, with a choice of format.
+- A sound for each of 50 events, with your own files and protection against floods.
+- Keys for windows, for the newest messages, for the last private chat and for repeating what was spoken.

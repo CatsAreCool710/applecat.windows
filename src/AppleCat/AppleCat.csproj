@@ -21,8 +21,10 @@
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
     <None Include="native/*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <None Include="Sounds/*.wav" CopyToOutputDirectory="PreserveNewest" LinkBase="Sounds" />
     <Resource Include="AppleCat.ico" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="NAudio.Wasapi" />
     <ProjectReference Include="../AppleCat.Core/AppleCat.Core.csproj" />
     <InternalsVisibleTo Include="AppleCat.Tests" />
   </ItemGroup>

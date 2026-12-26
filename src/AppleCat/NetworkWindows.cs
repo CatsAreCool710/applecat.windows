@@ -490,6 +490,12 @@ internal sealed class NetworkEditor : Dialog
             c.ConnectAtStart = _connects.IsChecked == true;
             c.Bouncer = (BouncerKind)_bouncer.SelectedIndex;
             c.BouncerUser = _bouncerUser.Text.Trim();
+            if (c.BouncerNetwork != _bouncerNetwork.Text.Trim())
+            {
+                // Another one, whose identifier isn't known.
+                c.BouncerNetworkId = "";
+            }
+
             c.BouncerNetwork = _bouncerNetwork.Text.Trim();
             c.Device = _device.Text.Trim();
             c.Login = (LoginKind)_login.SelectedIndex;

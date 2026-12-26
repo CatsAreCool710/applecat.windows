@@ -39,6 +39,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     private readonly TextBlock _status = new();
 
     private Conversation? _shown;
+    private ChatNetwork? _shownNetwork;
     private string? _arriving;
     private bool _isLoadingOlder;
     private bool _isAsking;
@@ -290,7 +291,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         if (_shown is { } old)
         {
             old.PropertyChanged -= OnConversationChanged;
-            old.Network.PropertyChanged -= OnNetworkChanged;
+            _shownNetwork!.PropertyChanged -= OnNetworkChanged;
         }
 
         var next = _app.Current;
@@ -298,7 +299,8 @@ internal sealed partial class MainWindow : Window, IDisposable
         if (next is not null)
         {
             next.PropertyChanged += OnConversationChanged;
-            next.Network.PropertyChanged += OnNetworkChanged;
+            _shownNetwork = next.Network;
+            _shownNetwork.PropertyChanged += OnNetworkChanged;
         }
 
         _box.Show(next);
@@ -330,7 +332,15 @@ internal sealed partial class MainWindow : Window, IDisposable
             case nameof(Conversation.ReplyingTo):
                 ShowReply();
                 break;
+            case nameof(Conversation.Network):
+                // A window of the user's now works with another network.
+                _shownNetwork!.PropertyChanged -= OnNetworkChanged;
+                _shownNetwork = _shown!.Network;
+                _shownNetwork.PropertyChanged += OnNetworkChanged;
+                ShowState();
+                break;
             case nameof(Conversation.Name) or nameof(Conversation.IsIn):
+                _messages.ShowName();
                 ShowState();
                 break;
         }
@@ -390,7 +400,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     private void ShowState()
     {
         Title = _shown is null ? "AppleCat"
-            : _shown.Kind == ConversationKind.Server ? $"{_shown.Network.Title} - AppleCat" : $"{_shown.Name}, {_shown.Network.Title} - AppleCat";
+            : _shown.IsTalk ? $"{_shown.Name}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
         _status.Text = _shown is null ? "Not connected" : State(_shown.Network);
     }
 
@@ -455,28 +465,27 @@ internal sealed partial class MainWindow : Window, IDisposable
             return;
         }
 
-        var digit = keys.Key switch
-        {
-            >= Key.D1 and <= Key.D9 => keys.Key - Key.D0,
-            Key.D0 => 10,
-            _ => 0,
-        };
-        if (digit > 0 && keys.Modifiers == ModifierKeys.Control)
+        if (keys.WindowNumber is > 0 and var number)
         {
             e.Handled = true;
-            if (_app.Conversations.ElementAtOrDefault(digit - 1) is { } wanted)
+            if (_app.Numbered.ElementAtOrDefault(number - 1) is { } wanted)
             {
+                if (wanted == _shown)
+                {
+                    Announce(wanted.Spoken);
+                }
+
                 Go(wanted);
             }
             else
             {
-                Announce("There is no conversation " + digit);
+                Announce("There is no window " + number);
             }
         }
-        else if (digit > 0 && keys.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        else if (keys.MessageNumber is > 0 and var back)
         {
             e.Handled = true;
-            Announce(_shown is { } shown && shown.Lines.Count >= digit ? shown.Lines[^digit].Spoken : "No message");
+            Announce(_shown?.Lines.Where(l => l.Kind != LineKind.Day).Reverse().ElementAtOrDefault(back - 1)?.Listed ?? "No message");
         }
         else if (keys is { Key: Key.Escape, Modifiers: ModifierKeys.None })
         {
