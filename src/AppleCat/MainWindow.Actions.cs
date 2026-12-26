@@ -9,7 +9,7 @@ using AppleCat.Core;
 namespace AppleCat;
 
 /// <summary>Everything that can be done, with its keys, and the menus made from it.</summary>
-internal sealed partial class MainWindow
+internal sealed partial class MainWindow : IClientActions
 {
     private static readonly string[] UsualReactions = ["👍", "❤️", "😂", "🎉", "😮", "😢", "👎"];
 
@@ -28,6 +28,52 @@ internal sealed partial class MainWindow
 
     /// <summary>The selected message, or the newest one that someone wrote.</summary>
     private ChatLine? Message => _messages.Selected ?? _shown?.Lines.LastOrDefault(l => l is { IsChat: true, IsOwn: false });
+
+    /// <summary>Everything in the menus is a command too, by the names that changed keys are saved under.</summary>
+    IReadOnlyList<ClientAction> IClientActions.Actions => [.. _actions.Select(a => new ClientAction(a.Id, a.Name, _keys.KeysOf(a)?.ToString() ?? "", () =>
+    {
+        if (!a.CanRun())
+        {
+            return false;
+        }
+
+        a.Run();
+        return true;
+    }))];
+
+    string? IClientActions.Bind(string action, string? keys)
+    {
+        var changed = _app.Preferences.Keys;
+        if (keys is null)
+        {
+            changed.Remove(action);
+        }
+        else if (keys.Length == 0)
+        {
+            changed[action] = "";
+        }
+        else if (KeyChord.Parse(keys) is not { } chord)
+        {
+            return $"{keys} isn't a key. Type it as in Ctrl+Shift+A or F9";
+        }
+        else if (!chord.IsUsable)
+        {
+            return $"{chord} is needed for something else";
+        }
+        else
+        {
+            // Whatever had them has none now.
+            if (_keys.Find(chord) is { } other && other.Id != action)
+            {
+                changed[other.Id] = "";
+            }
+
+            changed[action] = chord.ToString();
+        }
+
+        _app.ApplyPreferences();
+        return null;
+    }
 
     private void MakeActions()
     {

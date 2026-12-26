@@ -74,6 +74,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         _app.PreferencesChanged += UsePreferences;
         _app.WhoisArrived += (_, whois) => ShowText(whois.User.Nick, string.Join(Environment.NewLine, Wording.Whois(whois)));
         _app.WindowAsked += OnWindowAsked;
+        _app.Client = this;
         _app.CertificateAsked += question =>
         {
             _questions.Enqueue(question);
@@ -209,6 +210,14 @@ internal sealed partial class MainWindow : Window, IDisposable
             grid.Children.Add(element);
         }
 
+        // Tab goes the way of the work: conversations, topic and messages, the message box, and then
+        // the people, though they are on the right on screen.
+        foreach (var (index, part) in new FrameworkElement[] { _tree, middle, _people }.Index())
+        {
+            KeyboardNavigation.SetTabIndex(part, index);
+        }
+
+        KeyboardNavigation.SetTabNavigation(middle, KeyboardNavigationMode.Local);
         Column(_tree, _treeColumn);
         Column(MakeSplitter(), new ColumnDefinition { Width = GridLength.Auto });
         Column(middle, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
