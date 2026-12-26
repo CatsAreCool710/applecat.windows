@@ -53,4 +53,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, and [CHANGELO
 
 ## License
 
-Not chosen yet.
+Copyright (C) 2026 Jeremiah Ticket.
+
+AppleCat is free software under the [GNU General Public License](LICENSE), version 3 or, at your option, any later version. It comes without any warranty. The libraries and sounds that come with it have licenses of their own, listed above.

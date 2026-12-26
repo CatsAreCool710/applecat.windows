@@ -53,3 +53,7 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 2. Merge it: `git switch main && git merge --no-ff dev`.
 3. Tag it: `git tag -a vX.Y.Z -m "X.Y.Z"`.
 4. Bring `dev` along: `git switch dev && git merge main`.
+
+## License
+
+Every source file starts with the notice of the GNU General Public License, version 3 or later. `scripts/headers.sh --add` writes it into new files, and the commit hook checks for it. What you contribute is under the same license.
