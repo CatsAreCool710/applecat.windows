@@ -164,6 +164,8 @@ internal sealed partial class MainWindow : Window, IDisposable
     private void BuildLayout()
     {
         Content = _whole;
+        // Alt and F10 go to the menu bar, as in other programs. Tab passes it by.
+        KeyboardNavigation.SetTabNavigation(_menu, KeyboardNavigationMode.None);
         DockPanel.SetDock(_menu, Dock.Top);
         _whole.Children.Add(_menu);
         var bar = new StatusBar { Items = { new StatusBarItem { Content = _status } } };
