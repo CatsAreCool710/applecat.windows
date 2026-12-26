@@ -85,11 +85,18 @@
         "type": "Project",
         "dependencies": {
           "AppleCat.Irc": "[0.1.0, )",
+          "BouncyCastle.Cryptography": "[2.7.0, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Jint": "[4.19.0, )",
           "Microsoft.Data.Sqlite": "[11.0.1, )",
           "MimeMapping": "[4.0.0, )"
         }
+      },
+      "BouncyCastle.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[2.7.0, )",
+        "resolved": "2.7.0",
+        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
       },
       "Jint": {
         "type": "CentralTransitive",

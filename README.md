@@ -21,7 +21,7 @@ Settings, history and errors are kept in `%APPDATA%\AppleCat`. To keep them else
 - **Messages:** replies, reactions, deleting, formatting, links, typing notices and tab completion, where the server has them.
 - **Windows and levels:** as usual on IRC. Every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a window of your own can collect the lines of any of them.
 - **Times:** before or after each line, in your own format, on screen and in speech.
-- **Sounds:** 50 events, each with a sound that can be turned off or replaced, and protection against floods.
+- **Sounds:** 52 events, each with a sound that can be turned off or replaced, and protection against floods.
 - **History:** kept on this computer and searchable. Servers and bouncers that keep messages fill in what was missed.
 - **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken. Busy channels are summed up.
 - **Look:** light, dark, or the Windows contrast theme, with text of any size.

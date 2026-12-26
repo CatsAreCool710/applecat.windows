@@ -133,6 +133,11 @@ internal sealed class MessageRow(MessageList list) : Row
                 inlines.Add(Colored(line.OnlyFor.Length > 0 ? $" (to {line.OnlyFor} only)" : " (to you only)", Theme.Dim));
             }
 
+            if (line.IsNotEncrypted)
+            {
+                inlines.Add(Colored(" (not encrypted)", Theme.Dim));
+            }
+
             inlines.Add(": ");
         }
 

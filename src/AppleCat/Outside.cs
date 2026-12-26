@@ -103,7 +103,7 @@ internal sealed partial class Outside : IDisposable
             _icon.ShowBalloonTip(
                 5000,
                 where.Length > 0 ? Wording.Shorten(where) : alert.Conversation.Network.Title,
-                Wording.Shorten(line.PlainText, 200) is { Length: > 0 } text ? text : " ",
+                (line.IsEncrypted && !p.NotifiesEncrypted ? "Encrypted message" : Wording.Shorten(line.PlainText, 200)) is { Length: > 0 } text ? text : " ",
                 System.Windows.Forms.ToolTipIcon.None);
         }
     }

@@ -174,6 +174,38 @@ internal sealed class AskWindow : Dialog
     }
 }
 
+/// <summary>Asks for the key that encrypts a conversation.</summary>
+internal sealed class KeyWindow : Dialog
+{
+    private readonly PasswordBox _key;
+
+    private KeyWindow(Window owner, Conversation conversation)
+        : base(owner, $"Encryption of {conversation.Name}")
+    {
+        var form = new Form();
+        _key = form.AddPassword(conversation.IsEncrypted ? "_New FiSH key, which everyone there needs" : "_FiSH key, which everyone there needs", null);
+        var buttons = new List<Button> { MakeButton("_Encrypt", () => DialogResult = _key.Password.Length > 0, isDefault: true) };
+        if (conversation.IsEncrypted)
+        {
+            buttons.Add(MakeButton("_Stop encrypting", () =>
+            {
+                _key.Clear();
+                DialogResult = true;
+            }));
+        }
+
+        Fill(form, [.. buttons, MakeButton("Cancel", () => { }, isCancel: true)]);
+        Loaded += (_, _) => _key.Focus();
+    }
+
+    /// <summary>The new key, empty to stop encrypting, or null when it was cancelled.</summary>
+    public static string? For(Window owner, Conversation conversation)
+    {
+        var window = new KeyWindow(owner, conversation);
+        return window.ShowDialog() == true ? window._key.Password : null;
+    }
+}
+
 /// <summary>Asks for one of a few things.</summary>
 internal sealed class PickWindow : Dialog
 {

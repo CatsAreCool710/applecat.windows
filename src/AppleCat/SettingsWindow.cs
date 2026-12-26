@@ -184,6 +184,7 @@ internal sealed class SettingsWindow : Dialog
         var words = f.AddText("_Words that count as a mention, one on each line", string.Join(Environment.NewLine, _p.MentionWords), hasLines: true);
         _apply.Add(() => _p.MentionWords = Lines(words.Text));
         Check(f, "Windows _notifications", _p.ShowsNotifications, v => _p.ShowsNotifications = v);
+        Check(f, "Notifications show what _encrypted messages say", _p.NotifiesEncrypted, v => _p.NotifiesEncrypted = v);
         Check(f, "_Flash the taskbar button", _p.FlashesTaskbar, v => _p.FlashesTaskbar = v);
         Check(f, "_Keep running in the notification area when the window is closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
         return f;
@@ -332,6 +333,7 @@ internal sealed class SettingsWindow : Dialog
         int[] days = [0, 7, 30, 90, 365];
         var at = Math.Max(0, Array.IndexOf(days, _p.HistoryDays));
         Choice(f, "_For how long", ["Always", "A week", "A month", "Three months", "A year"], at, v => _p.HistoryDays = days[Math.Max(0, v)]);
+        Check(f, "Keep messages of _encrypted conversations too", _p.KeepsEncrypted, v => _p.KeepsEncrypted = v);
         Check(f, "Keep _joins, parts and the like too", _p.KeepsEvents, v => _p.KeepsEvents = v);
         Check(f, "_Write conversations to text files", _p.WritesLogs, v => _p.WritesLogs = v);
         var folder = f.AddText("_Folder for them, or empty for AppleCat logs in Documents", _p.LogFolder);

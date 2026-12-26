@@ -18,7 +18,7 @@ internal sealed partial class MainWindow : IClientActions
     [
         ("Apple_Cat", ["networks", "connect", "disconnect", "bouncer-networks", "", "settings", "", "raw", "", "exit"]),
         ("Co_nversation", ["join", "chat", "channels", "new-window", "", "go-to", "next", "previous", "last-window", "last-query", "activity", "", "topic", "change-topic",
-            "history", "search", "read-as-text", "clear", "notices", "pinned", "", "close"]),
+            "history", "search", "read-as-text", "clear", "notices", "pinned", "encryption", "", "close"]),
         ("_Message", ["reply", "react", "copy", "link", "delete", "send-file", "", "message-up", "message-down", "message-first", "message-last"]),
         ("_View", ["next-area", "previous-area", "messages", "", "people", "speech", "speech-here", "repeat", "status", "", "larger", "smaller", "usual-size"]),
         ("_Scripts", ["scripts"]),
@@ -136,6 +136,14 @@ internal sealed partial class MainWindow : IClientActions
         }, HasShown);
         Add("topic", "Say _topic", "Ctrl+T", () => Announce(_topic.Text.Length > 0 ? _topic.Text : "No topic"), IsChannel);
         Add("change-topic", "Chan_ge topic…", "", ChangeTopic, IsChannel);
+        Add("encryption", "Encr_yption…", "", () =>
+        {
+            var shown = _shown!;
+            if (KeyWindow.For(this, shown) is { } key)
+            {
+                Commands.SetKey(shown.Network, shown.Name, key.Length > 0 ? key : null);
+            }
+        }, () => _shown is { IsTalk: true });
         Add("history", "_Older messages", "Ctrl+Shift+O", () => _ = LoadOlderAsync(isAsked: true), HasShown);
         Add("search", "_Search history…", "Ctrl+F", () => ShowSearch(_shown!, ""), HasShown);
         Add("read-as-text", "Read as te_xt", "Ctrl+Shift+T", ReadAsText, HasShown);

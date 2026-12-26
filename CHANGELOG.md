@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Encrypted channels and private chats with FiSH: `/setkey`, `/delkey`, `/keys`, or Encryption in the Conversation menu. What is said there stays out of files, notifications and scripts unless you choose otherwise.
 - Scripts in JavaScript and plugins in C#, which can change or stop everything that happens and add commands, settings, menu items and keys. See `docs/scripting.md`.
 - Passwords in commands that are sent on connecting, and in commands of your own, are kept with the other passwords instead of in the settings file.
 - Every setting is a command: `/set`, `/toggle`, `/chanset` and `/network set`. Everything in the menus is one too, and `/bind` changes keys.
@@ -29,5 +30,5 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Looking after soju's networks with `/bouncer`, talking to it with `/bouncerserv`, and leaving channels open on a bouncer with `/detach`.
 - Lists of bans, quiets and exceptions with `/bans`, `/quiets` and `/exceptions`.
 - Times in the message list, with a choice of format.
-- A sound for each of 50 events, with your own files and protection against floods.
+- A sound for each of 52 events, with your own files and protection against floods.
 - Keys for windows, for the newest messages, for the last private chat and for repeating what was spoken.
