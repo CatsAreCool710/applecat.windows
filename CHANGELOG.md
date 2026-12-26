@@ -6,6 +6,12 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Missed messages are complete: when the connection breaks while they come in, AppleCat goes on from there the next time, and a line says so when there were too many to get. The same words said twice show twice.
+- What you hadn't read still counts as unread after AppleCat was closed.
+- After sleep, or when the network changes, AppleCat checks its connections at once.
+- `/names` lists who is in a channel.
+- You are told when messages or passwords can't be saved or read.
+- Encrypted messages are never kept in a file for one conversation alone. Only "Keep messages of encrypted conversations too" allows it.
 - A license: the GNU General Public License, version 3 or later.
 - Messages from bridges to other chats show who said them and through which bridge. Servers with relaymsg say so by themselves. For other bridges, choose Bridge to another chat in the bot's menu, or type `/bridge NICK`.
 - Off-the-Record (OTR) in private chats: `/otr init` starts it or agrees to it, `/otr finish` ends it, and `/otr trust`, `/otr auth` and `/otr authq` make sure who is there. Encryption in the Conversation menu has all of it too. Nothing goes out as plain text while it starts, or after the other side ends it, and it goes along when somebody changes nick.

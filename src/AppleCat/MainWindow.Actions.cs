@@ -179,8 +179,8 @@ internal sealed partial class MainWindow : IClientActions
 
         Add("next-area", "_Next area", "F6", () => MoveArea(1));
         Add("previous-area", "_Previous area", "Shift+F6", () => MoveArea(-1));
-        Add("send-file", "Send _file…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanUpload == true);
-        Add("pinned", "_Pinned", "", () =>
+        Add("send-file", "Send f_ile…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanUpload == true);
+        Add("pinned", "Pinne_d", "", () =>
         {
             _shown!.IsPinned = !_shown.IsPinned;
             Announce(_shown.IsPinned ? "Pinned" : "Not pinned");

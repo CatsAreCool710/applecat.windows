@@ -40,7 +40,7 @@ internal sealed class WriteBox : TextBox
     private Completion? _completion;
     private bool _isSettingText;
     private int _back;
-    private string _unsent = "";
+    private readonly Dictionary<int, string> _changed = [];
     private TypingState _told = TypingState.Done;
 
     public WriteBox(ChatApp app)
@@ -71,7 +71,7 @@ internal sealed class WriteBox : TextBox
 
         _conversation = conversation;
         _back = 0;
-        _unsent = "";
+        _changed.Clear();
         SetText(conversation?.Draft ?? "");
 
         // Undo must not bring back what was written to someone else.
@@ -276,7 +276,7 @@ internal sealed class WriteBox : TextBox
         {
             SetText("");
             _back = 0;
-            _unsent = "";
+            _changed.Clear();
         }
         else
         {
@@ -370,13 +370,10 @@ internal sealed class WriteBox : TextBox
             return false;
         }
 
-        if (_back == 0)
-        {
-            _unsent = Text;
-        }
-
+        // What was changed on the way is still there on the way back.
+        _changed[_back] = Text;
         _back += step;
-        SetText(_back == 0 ? _unsent : sent[^_back]);
+        SetText(_changed.GetValueOrDefault(_back) ?? (_back == 0 ? "" : sent[^_back]));
         if (Text.Contains('\n', StringComparison.Ordinal))
         {
             // Screen readers read the line that the caret is on by themselves, but only that one.

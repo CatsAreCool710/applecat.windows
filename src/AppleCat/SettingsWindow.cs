@@ -350,7 +350,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "_Keep messages on this computer", _p.KeepsHistory, v => _p.KeepsHistory = v);
         int[] days = [0, 7, 30, 90, 365];
         var at = Math.Max(0, Array.IndexOf(days, _p.HistoryDays));
-        Choice(f, "_For how long", ["Always", "A week", "A month", "Three months", "A year"], at, v => _p.HistoryDays = days[Math.Max(0, v)]);
+        Choice(f, "For _how long", ["Always", "A week", "A month", "Three months", "A year"], at, v => _p.HistoryDays = days[Math.Max(0, v)]);
         Check(f, "Keep messages of _encrypted conversations too", _p.KeepsEncrypted, v => _p.KeepsEncrypted = v);
         Check(f, "Keep _joins, parts and the like too", _p.KeepsEvents, v => _p.KeepsEvents = v);
         Check(f, "_Write conversations to text files", _p.WritesLogs, v => _p.WritesLogs = v);

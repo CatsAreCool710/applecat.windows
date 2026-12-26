@@ -62,6 +62,7 @@ internal sealed class WindowsSecretStore : ISecretStore
 {
     private readonly string _path;
     private readonly Dictionary<string, string> _secrets;
+    private readonly bool _canWrite = true;
 
     public WindowsSecretStore(string folder)
     {
@@ -70,11 +71,29 @@ internal sealed class WindowsSecretStore : ISecretStore
         {
             _secrets = File.Exists(_path) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(_path)) ?? [] : [];
         }
-        catch (JsonException e)
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            // Nothing is written over what may still be good. The next start can go better.
+            Log.Write(e);
+            Problem = "Your saved passwords couldn't be read: " + e.Message;
+            _canWrite = e is JsonException && MoveAway();
+            _secrets = [];
+        }
+    }
+
+    public string? Problem { get; private set; }
+
+    private bool MoveAway()
+    {
+        try
+        {
+            File.Copy(_path, _path + ".broken", overwrite: true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Log.Write(e);
-            File.Copy(_path, _path + ".broken", overwrite: true);
-            _secrets = [];
+            return false;
         }
     }
 
@@ -94,34 +113,42 @@ internal sealed class WindowsSecretStore : ISecretStore
         {
             // From another computer or user. It has to be typed again.
             Log.Write($"A saved password couldn't be read: {e.Message}");
+            Problem = "A saved password can't be read on this computer, so it has to be typed again";
             return null;
         }
     }
 
     public void Keep(string name, string? value)
     {
-        if (string.IsNullOrEmpty(value))
-        {
-            if (!_secrets.Remove(name))
-            {
-                return;
-            }
-        }
-        else
-        {
-            _secrets[name] = Convert.ToBase64String(ProtectedData.Protect(
-                Encoding.UTF8.GetBytes(value), Encoding.UTF8.GetBytes(name), DataProtectionScope.CurrentUser));
-        }
-
         try
         {
+            if (string.IsNullOrEmpty(value))
+            {
+                if (!_secrets.Remove(name))
+                {
+                    return;
+                }
+            }
+            else
+            {
+                _secrets[name] = Convert.ToBase64String(ProtectedData.Protect(
+                    Encoding.UTF8.GetBytes(value), Encoding.UTF8.GetBytes(name), DataProtectionScope.CurrentUser));
+            }
+
+            if (!_canWrite)
+            {
+                Problem = "Passwords aren't saved, because the file with the old ones couldn't be read";
+                return;
+            }
+
             var newer = _path + ".new";
             File.WriteAllText(newer, JsonSerializer.Serialize(_secrets));
             File.Move(newer, _path, overwrite: true);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
         {
             Log.Write(e);
+            Problem = "A password couldn't be saved: " + e.Message;
         }
     }
 }

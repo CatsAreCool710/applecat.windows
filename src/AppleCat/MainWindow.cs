@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.ComponentModel;
+using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -25,6 +26,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using AppleCat.Irc.Net;
 using AppleCat.Core;
+using Microsoft.Win32;
 
 namespace AppleCat;
 
@@ -62,6 +64,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     private bool _isAsking;
     private bool _isExiting;
     private RawWindow? _raw;
+    private readonly DispatcherTimer _check = new() { Interval = TimeSpan.FromSeconds(3) };
 
     public MainWindow(ChatApp app, string folder)
     {
@@ -145,6 +148,16 @@ internal sealed partial class MainWindow : Window, IDisposable
         // are taken before, WPF thinks Alt was pressed alone, and goes to the menu bar.
         PreviewKeyDown += (_, e) => OnKeys(e, hasAlt: false);
         KeyDown += (_, e) => OnKeys(e, hasAlt: true);
+        _check.Tick += (_, _) =>
+        {
+            _check.Stop();
+            foreach (var network in _app.Networks)
+            {
+                network.CheckNow();
+            }
+        };
+        SystemEvents.PowerModeChanged += OnPowerChanged;
+        NetworkChange.NetworkAddressChanged += OnAddressChanged;
         UsePreferences();
         ShowCurrent();
     }
@@ -522,6 +535,11 @@ internal sealed partial class MainWindow : Window, IDisposable
 
                 Go(wanted);
             }
+            else if (number > 10 && _menus.Any(m => m.Title.Contains("_" + keys.Key, StringComparison.OrdinalIgnoreCase)))
+            {
+                // Without a window for it, the key opens the menu with that letter.
+                e.Handled = false;
+            }
             else
             {
                 Announce("There is no window " + number);
@@ -530,7 +548,8 @@ internal sealed partial class MainWindow : Window, IDisposable
         else if (keys.MessageNumber is > 0 and var back)
         {
             e.Handled = true;
-            Announce(_shown?.Lines.Where(l => l.Kind != LineKind.Day).Reverse().ElementAtOrDefault(back - 1)?.Listed ?? "No message");
+            var line = _shown?.Lines.Where(l => l.Kind != LineKind.Day).Reverse().ElementAtOrDefault(back - 1);
+            _app.Announcer.Answer(line?.Listed ?? "No message", line);
         }
         else if (keys is { Key: Key.Escape, Modifiers: ModifierKeys.None })
         {
@@ -639,7 +658,31 @@ internal sealed partial class MainWindow : Window, IDisposable
     // ---- Coming and going.
 
     /// <summary>Takes the icon out of the notification area.</summary>
-    public void Dispose() => _outside.Dispose();
+    public void Dispose()
+    {
+        SystemEvents.PowerModeChanged -= OnPowerChanged;
+        NetworkChange.NetworkAddressChanged -= OnAddressChanged;
+        _outside.Dispose();
+    }
+
+    // After sleep, or on another network, connections can be dead without anything saying so.
+
+    private void OnPowerChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+        {
+            CheckSoon();
+        }
+    }
+
+    private void OnAddressChanged(object? sender, EventArgs e) => CheckSoon();
+
+    /// <summary>Windows tells of several changes in a row, and the network needs a moment, so it is once for all of them.</summary>
+    private void CheckSoon() => Dispatcher.BeginInvoke(() =>
+    {
+        _check.Stop();
+        _check.Start();
+    });
 
     private void ComeBack()
     {
