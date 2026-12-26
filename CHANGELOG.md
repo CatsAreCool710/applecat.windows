@@ -8,6 +8,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 - A license: the GNU General Public License, version 3 or later.
 - Messages from bridges to other chats show who said them and through which bridge. Servers with relaymsg say so by themselves. For other bridges, choose Bridge to another chat in the bot's menu, or type `/bridge NICK`.
+- Off-the-Record (OTR) in private chats: `/otr init` starts it or agrees to it, `/otr finish` ends it, and `/otr trust`, `/otr auth` and `/otr authq` make sure who is there. Encryption in the Conversation menu has all of it too. Nothing goes out as plain text while it starts, or after the other side ends it, and it goes along when somebody changes nick.
 - Encrypted channels and private chats with FiSH: `/setkey`, `/delkey`, `/keys`, or Encryption in the Conversation menu. What is said there stays out of files, notifications and scripts unless you choose otherwise.
 - Scripts in JavaScript and plugins in C#, which can change or stop everything that happens and add commands, settings, menu items and keys. See `docs/scripting.md`.
 - Passwords in commands that are sent on connecting, and in commands of your own, are kept with the other passwords instead of in the settings file.

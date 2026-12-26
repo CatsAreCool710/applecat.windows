@@ -156,9 +156,9 @@ internal sealed partial class MainWindow : IClientActions
         Add("encryption", "Encr_yption…", "", () =>
         {
             var shown = _shown!;
-            if (KeyWindow.For(this, shown) is { } key)
+            if (EncryptionWindow.For(this, shown) is { } command)
             {
-                Commands.SetKey(shown.Network, shown.Name, key.Length > 0 ? key : null);
+                _ = Commands.DoAsync(_app, shown, command);
             }
         }, () => _shown is { IsTalk: true });
         Add("history", "_Older messages", "Ctrl+Shift+O", () => _ = LoadOlderAsync(isAsked: true), HasShown);

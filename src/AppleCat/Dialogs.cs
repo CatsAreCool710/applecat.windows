@@ -191,35 +191,117 @@ internal sealed class AskWindow : Dialog
     }
 }
 
-/// <summary>Asks for the key that encrypts a conversation.</summary>
-internal sealed class KeyWindow : Dialog
+/// <summary>How a conversation is encrypted: with a FiSH key, and in private chats Off-the-Record.</summary>
+internal sealed class EncryptionWindow : Dialog
 {
     private readonly PasswordBox _key;
+    private string? _command;
 
-    private KeyWindow(Window owner, Conversation conversation)
+    private EncryptionWindow(Window owner, Conversation conversation)
         : base(owner, $"Encryption of {conversation.Name}")
     {
         var form = new Form();
-        _key = form.AddPassword(conversation.IsEncrypted ? "_New FiSH key, which everyone there needs" : "_FiSH key, which everyone there needs", null);
-        var buttons = new List<Button> { MakeButton("_Encrypt", () => DialogResult = _key.Password.Length > 0, isDefault: true) };
-        if (conversation.IsEncrypted)
+        Control? first = null;
+        if (conversation.Kind == ConversationKind.Chat && Otr.IsAvailable)
         {
-            buttons.Add(MakeButton("_Stop encrypting", () =>
-            {
-                _key.Clear();
-                DialogResult = true;
-            }));
+            first = AddOtr(form, conversation);
         }
 
-        Fill(form, [.. buttons, MakeButton("Cancel", () => { }, isCancel: true)]);
-        Loaded += (_, _) => _key.Focus();
+        var hasKey = conversation.Network.Fish.Has(conversation.Name);
+        _key = form.AddPassword(hasKey ? "New _FiSH key, which everyone there needs" : "_FiSH key, which everyone there needs", null);
+        var buttons = new List<Button>
+        {
+            MakeButton(hasKey ? "Change _key" : "Encrypt with _key", () =>
+            {
+                if (_key.Password.Length == 0)
+                {
+                    Refuse("Type the key first.", _key);
+                    return;
+                }
+
+                Do($"/setkey {conversation.Name} {_key.Password}");
+            }),
+        };
+        if (hasKey)
+        {
+            buttons.Add(MakeButton("Forget ke_y", () => Do("/delkey " + conversation.Name)));
+        }
+
+        Fill(form, [.. buttons, MakeButton("Close", () => { }, isCancel: true)]);
+        Loaded += (_, _) => (first ?? _key).Focus();
     }
 
-    /// <summary>The new key, empty to stop encrypting, or null when it was cancelled.</summary>
+    /// <summary>The command that does what was chosen, or null when it was only looked at.</summary>
     public static string? For(Window owner, Conversation conversation)
     {
-        var window = new KeyWindow(owner, conversation);
-        return window.ShowDialog() == true ? window._key.Password : null;
+        var window = new EncryptionWindow(owner, conversation);
+        window.ShowDialog();
+        return window._command;
+    }
+
+    private TextBox AddOtr(Form form, Conversation conversation)
+    {
+        var otr = conversation.Network.Otr;
+        var nick = conversation.Name;
+        var state = otr.StateOf(nick);
+        var question = otr.QuestionOf(nick);
+        var info = Commands.OtrInfo(conversation.Network, nick).Replace(". ", ".\n", StringComparison.Ordinal)
+            + (question is null ? "" : question.Length > 0 ? $"\n{nick} asks: {question}" : $"\n{nick} asks for a secret that you both know");
+        var text = form.AddText("_Off-the-Record", info, hasLines: true);
+        text.IsReadOnly = true;
+        text.TextWrapping = TextWrapping.Wrap;
+        text.MaxWidth = 560;
+
+        var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 12), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
+        void Add(string title, Action click)
+        {
+            var button = MakeButton(title, click);
+            button.Margin = new Thickness(0, 0, 8, 8);
+            row.Children.Add(button);
+        }
+
+        if (state is OtrState.Off or OtrState.Ended)
+        {
+            Add("_Start Off-the-Record", () => Do("/otr init"));
+        }
+
+        if (state != OtrState.Off)
+        {
+            Add("_End Off-the-Record", () => Do("/otr finish"));
+        }
+
+        if (state == OtrState.On)
+        {
+            if (question is not null)
+            {
+                Add("_Answer…", () =>
+                {
+                    if (AskWindow.For(this, "Answer " + nick, question.Length > 0 ? "_Answer to: " + question.Replace("_", "__", StringComparison.Ordinal) : "_Secret that you both know") is { Length: > 0 } answer)
+                    {
+                        Do("/otr auth " + answer);
+                    }
+                });
+            }
+
+            Add("_Verify with a question…", () =>
+            {
+                if (AskWindow.For(this, "Verify " + nick, "_Question that only the two of you can answer", "", "_Answer") is { First: { Length: > 0 } asked, Second: { Length: > 0 } answer })
+                {
+                    Do($"/otr authq {asked.Replace("?", "", StringComparison.Ordinal).Trim()}? {answer}");
+                }
+            });
+            var isVerified = otr.KeyOf(nick) is { IsVerified: true };
+            Add(isVerified ? "Key _isn't verified" : "Key _is verified", () => Do(isVerified ? "/otr distrust" : "/otr trust"));
+        }
+
+        form.Children.Add(row);
+        return text;
+    }
+
+    private void Do(string command)
+    {
+        _command = command;
+        DialogResult = true;
     }
 }
 

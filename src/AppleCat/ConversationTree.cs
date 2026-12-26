@@ -73,7 +73,7 @@ internal sealed class ConversationNode : TreeViewItem
         AutomationProperties.SetName(this, c.Spoken);
         _name.Text = c.Kind == ConversationKind.Server
             ? c.Network.Title + (c.Network.IsConnected ? "" : $" ({Wording.State(c.Network.State).ToLowerInvariant()})")
-            : c.Name + (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not in it)" : c.IsOnline == false ? " (offline)" : "") + (c.IsEncrypted ? " (encrypted)" : "");
+            : c.Name + (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not in it)" : c.IsOnline == false ? " (offline)" : "") + (c.Encryption is { Length: > 0 } encryption ? $" ({encryption})" : "");
         _name.FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal;
         _count.Text = c.Unread == 0 ? "" : c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}";
     }

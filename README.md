@@ -24,13 +24,16 @@ Settings, history and errors are kept in `%APPDATA%\AppleCat`. To keep them else
 - **Sounds:** 52 events, each with a sound that can be turned off or replaced, and protection against floods.
 - **History:** kept on this computer and searchable. Servers and bouncers that keep messages fill in what was missed.
 - **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken. Busy channels are summed up.
+- **Encryption:** FiSH keys for channels and private chats, and Off-the-Record (OTR) for private chats, with proof of who is there. What is said there stays out of files, notifications and scripts unless you choose otherwise.
+- **Files:** sent to servers that take them, by pasting, dropping or from the menu.
+- **Scripts and plugins:** in [JavaScript and C#](docs/scripting.md), with commands, settings, menu items and keys of their own.
 - **Look:** light, dark, or the Windows contrast theme, with text of any size.
 
 Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+; go to windows 1 to 30, Ctrl+1 to Ctrl+0 say the newest ten messages, and Ctrl+Q goes to the last private chat. `/window`, `/set`, `/ignore` and `/alias` work much as usual on IRC.
 
 F1 lists the commands and Shift+F1 the keys. Keys can be changed in the settings.
 
-Not included yet: file transfers and uploads, FiSH and OTR encryption, scripts, link previews, opening `irc:` links from other programs without setting that up yourself, and an installer.
+Not included yet: file transfers between people (DCC), link previews, opening `irc:` links from other programs without setting that up yourself, and an installer.
 
 ## Tests
 
@@ -47,7 +50,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, and [CHANGELO
 - [Tolk](https://github.com/dkager/tolk) by Davy Kager, for reaching screen readers: LGPL 3.
 - The [NVDA controller client](https://github.com/nvaccess/nvda) by NV Access: LGPL 2.1.
 - [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) and [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/): MIT. SQLite itself is in the public domain.
-
+- [libotr](https://otr.cypherpunks.ca/), and [libgcrypt and libgpg-error](https://gnupg.org/) which it needs, for Off-the-Record: LGPL 2.1. [Where these files are from](src/AppleCat/native/README.md).
+- [Bouncy Castle](https://www.bouncycastle.org/) for FiSH, and [MimeMapping](https://github.com/zone117x/MimeMapping) for the kinds of files: MIT.
+- [Jint](https://github.com/sebastienros/jint) by Sebastien Ros, for scripts: BSD 2-Clause.
 - [NAudio](https://github.com/naudio/NAudio) by Mark Heath, for playing sounds: MIT.
 - The sounds are from [an Android client](src/AppleCat/Sounds/README.md). Most of those are from sound-collection.
 

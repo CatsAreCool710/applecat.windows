@@ -338,6 +338,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Check _spelling", _p.ChecksSpelling, v => _p.ChecksSpelling = v);
         Check(f, "Tell others when you are t_yping", _p.SendsTyping, v => _p.SendsTyping = v);
         Check(f, "Tell others which _program you use, when they ask", _p.AnswersVersion, v => _p.AnswersVersion = v);
+        Choice(f, "_Off-the-Record with others", ["Answer verified people, and tell me about others", "Answer everyone", "Answer no one"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
         var quit = f.AddText("_Message when you leave", _p.QuitMessage);
         _apply.Add(() => _p.QuitMessage = quit.Text.Trim());
         return f;
