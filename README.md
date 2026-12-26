@@ -16,7 +16,7 @@ Settings, history and errors are kept in `%APPDATA%\AppleCat`. To keep them else
 
 ## What it does
 
-- **Networks:** several at once, with password or certificate login, SOCKS5 and HTTP proxies, ZNC and soju, and reconnecting by itself.
+- **Networks:** the common ones are in the list from the start. Several at once, with password or certificate login, SOCKS5 and HTTP proxies, ZNC and soju, and reconnecting by itself.
 - **Conversations:** channels and private chats, each with its own unsent text, unread count and notification choice.
 - **Messages:** replies, reactions, deleting, formatting, links, typing notices and tab completion, where the server has them.
 - **History:** kept on this computer and searchable. Servers and bouncers that keep messages fill in what was missed.

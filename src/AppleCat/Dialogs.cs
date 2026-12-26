@@ -283,7 +283,7 @@ internal sealed class GoToWindow : Dialog
 
     private sealed record Place(Conversation Conversation)
     {
-        public override string ToString() => Conversation.Kind == ConversationKind.Server || Conversation.Network.App.Networks.Count == 1
+        public override string ToString() => Conversation.Kind == ConversationKind.Server || Conversation.Network.App.Networks.Count(n => n.IsShown) == 1
             ? Conversation.Spoken : $"{Conversation.Spoken}, {Conversation.Network.Title}";
     }
 }

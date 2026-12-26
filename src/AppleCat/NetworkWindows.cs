@@ -8,17 +8,23 @@ using Microsoft.Win32;
 
 namespace AppleCat;
 
-/// <summary>All networks: to add, change, remove, connect and disconnect.</summary>
+/// <summary>
+/// All networks: the common ones, which are there from the start, and those the user added. Enter
+/// connects to one and goes there.
+/// </summary>
 internal sealed class NetworksWindow : Dialog
 {
     private readonly ChatApp _app;
-    private readonly RowList _list = new("Networks") { MinHeight = 220, MinWidth = 460 };
+    private readonly RowList _list = new("Networks") { MinHeight = 260, MinWidth = 460 };
+    private readonly CheckBox _atStart = new() { Content = "Connect at _start", Margin = new Thickness(0, 4, 0, 0) };
 
     public NetworksWindow(Window owner, ChatApp app)
         : base(owner, "Networks")
     {
         _app = app;
-        _list.Chosen += _ => Edit();
+        _list.Chosen += _ => Connect();
+        _list.SelectionChanged += (_, _) => _atStart.IsChecked = Selected?.Config.ConnectAtStart == true;
+        _atStart.Click += (_, _) => With(SetAtStart);
         var side = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
         void Side(string title, Action click)
         {
@@ -27,15 +33,16 @@ internal sealed class NetworksWindow : Dialog
             side.Children.Add(button);
         }
 
+        Side("_Connect", Connect);
+        Side("_Disconnect", () => With(async n => await n.DisconnectAsync()));
         Side("_Add…", Add);
         Side("_Edit…", Edit);
         Side("_Remove…", Remove);
-        Side("_Connect", () => With(async n => await n.ConnectAsync()));
-        Side("_Disconnect", () => With(async n => await n.DisconnectAsync()));
+        side.Children.Add(_atStart);
         var body = new DockPanel();
         DockPanel.SetDock(side, Dock.Right);
+        body.Children.Add(side);
         body.Children.Add(_list);
-        body.Children.Insert(0, side);
         System.Windows.Input.KeyboardNavigation.SetTabIndex(_list, 0);
         System.Windows.Input.KeyboardNavigation.SetTabIndex(side, 1);
         System.Windows.Input.KeyboardNavigation.SetTabNavigation(side, System.Windows.Input.KeyboardNavigationMode.Local);
@@ -56,18 +63,53 @@ internal sealed class NetworksWindow : Dialog
         Loaded += (_, _) => _list.FocusRow();
     }
 
+    /// <summary>The network to go to, when one was chosen.</summary>
+    public ChatNetwork? Chosen { get; private set; }
+
     private ChatNetwork? Selected => (_list.SelectedItem as Entry)?.Network;
+
+    /// <summary>Makes sure there is a nick to connect with. False when the user gave none.</summary>
+    public static bool HasNick(Window owner, ChatApp app, ChatNetwork network)
+    {
+        if (network.Config.Nick.Length > 0)
+        {
+            return true;
+        }
+
+        if (app.UsualNick is { Length: > 0 } usual)
+        {
+            app.UseNick(usual);
+            return true;
+        }
+
+        var nick = "";
+        while (true)
+        {
+            if (AskWindow.For(owner, "Your nick", "_Nick, for every network that has none yet", nick) is not { } typed)
+            {
+                return false;
+            }
+
+            nick = typed.Trim();
+            if (nick.Length > 0 && !nick.Any(char.IsWhiteSpace))
+            {
+                app.UseNick(nick);
+                return true;
+            }
+
+            MessageBox.Show(owner, "Type a nick, without spaces.", "Your nick", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
     private void OnNetworkChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
         {
-            foreach (var entry in _list.Items.OfType<Entry>().Where(n => n.Network == sender))
-            {
-                entry.Refresh();
-            }
+            Refresh((ChatNetwork)sender!);
         }
     }
+
+    private void Refresh(ChatNetwork network) => _list.Items.OfType<Entry>().FirstOrDefault(e => e.Network == network)?.Refresh();
 
     private void Refill(ChatNetwork? selected)
     {
@@ -82,6 +124,32 @@ internal sealed class NetworksWindow : Dialog
         {
             action(network);
         }
+    }
+
+    private void Connect() => With(network =>
+    {
+        if (!network.IsConnected)
+        {
+            if (!HasNick(this, _app, network))
+            {
+                return;
+            }
+
+            _ = network.ConnectAsync();
+        }
+
+        Chosen = network;
+        DialogResult = true;
+    });
+
+    private void SetAtStart(ChatNetwork network)
+    {
+        // Asked for now, because there may be nobody to ask when it connects.
+        var isWanted = _atStart.IsChecked == true && HasNick(this, _app, network);
+        _atStart.IsChecked = isWanted;
+        network.Config.ConnectAtStart = isWanted;
+        _app.SaveSoon();
+        Refresh(network);
     }
 
     private void Add()
@@ -113,8 +181,9 @@ internal sealed class NetworksWindow : Dialog
         }
 
         network.PropertyChanged -= OnNetworkChanged;
+        var next = _app.Networks.ElementAtOrDefault(_list.SelectedIndex + 1) ?? _app.Networks.ElementAtOrDefault(_list.SelectedIndex - 1);
         var removing = _app.RemoveNetworkAsync(network, forgetsHistory: answer == MessageBoxResult.Yes);
-        Refill(null);
+        Refill(next);
         _list.FocusRow();
         await removing;
     });
@@ -126,22 +195,14 @@ internal sealed class NetworksWindow : Dialog
 
         public void Refresh() => OnPropertyChanged("");
 
-        public override string ToString() => $"{Network.Title}, {Wording.State(Network.State).ToLowerInvariant()}";
+        public override string ToString() =>
+            $"{Network.Title}, {Wording.State(Network.State).ToLowerInvariant()}{(Network.Config.ConnectAtStart ? ", connects at start" : "")}";
     }
 }
 
 /// <summary>One network's settings.</summary>
 internal sealed class NetworkEditor : Dialog
 {
-    private static readonly (string Name, string Host)[] Known =
-    [
-        ("Libera.Chat", "irc.libera.chat"),
-        ("OFTC", "irc.oftc.net"),
-        ("hackint", "irc.hackint.org"),
-        ("Rizon", "irc.rizon.net"),
-        ("tilde.chat", "irc.tilde.chat"),
-    ];
-
     private readonly ChatApp _app;
     private readonly NetworkConfig _config;
     private readonly Dictionary<string, string> _newKeys = [];
@@ -190,24 +251,11 @@ internal sealed class NetworkEditor : Dialog
         string? Secret(string name) => app.Secrets.Find(name);
 
         var connection = new Form();
-        if (isNew)
-        {
-            var known = connection.AddChoice("_Well-known networks", Known.Select(k => k.Name).Prepend("Other"), 0);
-            known.SelectionChanged += (_, _) =>
-            {
-                if (known.SelectedIndex > 0)
-                {
-                    (_name!.Text, _host!.Text) = Known[known.SelectedIndex - 1];
-                    (_port!.Text, _usesTls!.IsChecked) = ("6697", true);
-                }
-            };
-        }
-
         _name = connection.AddText("Na_me", config.Name);
         _host = connection.AddText("_Server address", config.Host);
         _port = connection.AddText("_Port", config.Port.ToString(CultureInfo.InvariantCulture));
         _usesTls = connection.AddCheck("_Encrypt the connection", config.UseTls);
-        _nick = connection.AddText("_Nick", config.Nick);
+        _nick = connection.AddText("_Nick", config.Nick.Length > 0 ? config.Nick : app.UsualNick);
         _otherNicks = connection.AddText("_Other nicks to try, with spaces between", string.Join(' ', config.OtherNicks));
         _connects = connection.AddCheck("_Connect when AppleCat starts", config.ConnectAtStart);
         _tabs.Items.Add(connection.AsTab("Connection"));
@@ -268,10 +316,10 @@ internal sealed class NetworkEditor : Dialog
         Loaded += (_, _) => _name.Focus();
     }
 
-    /// <summary>Asks for a new network, and gives it when there is one.</summary>
+    /// <summary>Asks for a new network, and gives it when there is one. It isn't connected to yet.</summary>
     public static ChatNetwork? Add(Window owner, ChatApp app, NetworkConfig? start = null, string? channelKey = null)
     {
-        var config = start ?? new NetworkConfig { Nick = app.Networks.FirstOrDefault()?.Config.Nick ?? "" };
+        var config = start ?? new NetworkConfig();
         var window = new NetworkEditor(owner, app, config, isNew: true);
         if (channelKey is not null)
         {
@@ -285,12 +333,7 @@ internal sealed class NetworkEditor : Dialog
 
         var network = app.AddNetwork(config);
         window.KeepSecrets();
-        if (app.Current is null || app.Networks.Count == 1)
-        {
-            app.Current = network.Server;
-        }
-
-        _ = network.ConnectAsync();
+        app.UseNick(config.Nick);
         return network;
     }
 
@@ -311,7 +354,7 @@ internal sealed class NetworkEditor : Dialog
         }
 
         app.Settings.Networks[app.Networks.IndexOf(network)] = config;
-        app.SaveSoon();
+        app.UseNick(config.Nick);
         if (network.State != ConnectionState.Disconnected && MessageBox.Show(
             owner, "Connect again now, to use the changes?", network.Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {

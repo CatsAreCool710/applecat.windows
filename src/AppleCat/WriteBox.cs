@@ -134,7 +134,7 @@ internal sealed class WriteBox : TextBox
     {
         if (_conversation is not { } conversation)
         {
-            _app.Announcer.Answer("There is no network yet. Add one first");
+            _app.Announcer.Answer("Connect to a network first");
             return true;
         }
 

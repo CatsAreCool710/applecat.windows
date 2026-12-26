@@ -37,7 +37,7 @@ internal sealed partial class MainWindow
         bool IsChannel() => _shown?.Kind == ConversationKind.Channel;
         bool HasMessage() => Message is not null;
 
-        Add("networks", "_Networks…", "Ctrl+N", () => new NetworksWindow(this, _app).ShowDialog());
+        Add("networks", "_Networks…", "Ctrl+N", ShowNetworks);
         Add("connect", "_Connect", "", () => _ = _shown!.Network.ConnectAsync(), () => _shown?.Network.State == ConnectionState.Disconnected);
         Add("disconnect", "_Disconnect", "", () => _ = _shown!.Network.DisconnectAsync(),
             () => _shown is not null && _shown.Network.State != ConnectionState.Disconnected);
@@ -87,7 +87,7 @@ internal sealed partial class MainWindow
         Add("people", "People l_ist", "Ctrl+Shift+P", () => Toggle("People list", p => p.ShowsPeople = !p.ShowsPeople),
             isOn: () => _app.Preferences.ShowsPeople);
         Add("speech", "_Speech", "Ctrl+Shift+S", () => Toggle("Speech", p => p.Speaks = !p.Speaks), isOn: () => _app.Preferences.Speaks);
-        Add("status", "Say s_tatus", "Ctrl+I", () => Announce(_shown is null ? "No networks" : $"{_shown.Spoken}. {State(_shown.Network)}"));
+        Add("status", "Say s_tatus", "Ctrl+I", () => Announce(_shown is null ? "Not connected" : $"{_shown.Spoken}. {State(_shown.Network)}"));
         Add("larger", "_Larger text", "Ctrl++", () => Scale(_app.Preferences.TextScale + 0.1));
         Add("smaller", "Sm_aller text", "Ctrl+-", () => Scale(_app.Preferences.TextScale - 0.1));
         Add("usual-size", "_Usual text size", "", () => Scale(1));
@@ -498,33 +498,53 @@ internal sealed partial class MainWindow
                 Host = link.Host,
                 Port = link.Port,
                 UseTls = link.UseTls,
-                Nick = _app.Networks.FirstOrDefault()?.Config.Nick ?? "",
             };
             if (link.Channel is not null)
             {
                 config.Channels.Add(new ChannelConfig { Name = link.Channel, HasKey = link.Key is not null });
             }
 
-            NetworkEditor.Add(this, _app, config, link.Channel is null ? null : link.Key);
+            if (NetworkEditor.Add(this, _app, config, link.Channel is null ? null : link.Key) is { } added)
+            {
+                _ = added.ConnectAsync();
+                Go(added.Server, focusesBox: true);
+            }
+
             return;
         }
 
-        if (link.Channel is not { } channel)
-        {
-            Go(network.Server);
-        }
-        else if (network.Find(channel) is { IsIn: true } known)
+        if (link.Channel is { } wanted && network.Find(wanted) is { IsIn: true } known)
         {
             Go(known);
+            return;
         }
-        else if (!network.IsConnected)
+
+        if (network.IsConnected && link.Channel is null)
         {
-            Announce($"{network.Title} isn't connected");
+            Go(network.Server);
+            return;
         }
-        else if (MessageBox.Show(this, $"Join {channel} on {network.Title}?", "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+
+        var question = (network.IsConnected, link.Channel) switch
         {
-            _ = _app.JoinAsync(network, channel, link.Key);
+            (true, _) => $"Join {link.Channel} on {network.Title}?",
+            (false, null) => $"Connect to {network.Title}?",
+            _ => $"Connect to {network.Title} and join {link.Channel}?",
+        };
+        if (MessageBox.Show(this, question, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes
+            || !NetworksWindow.HasNick(this, _app, network))
+        {
+            return;
         }
+
+        if (network.IsConnected)
+        {
+            _ = _app.JoinAsync(network, link.Channel!, link.Key);
+            return;
+        }
+
+        _ = link.Channel is { } channel ? _app.ConnectToJoinAsync(network, channel, link.Key) : network.ConnectAsync();
+        Go(network.Server, focusesBox: true);
     }
 
     // ---- Conversations and the rest.
@@ -587,6 +607,15 @@ internal sealed partial class MainWindow
         if (AskWindow.For(this, $"{what} {nick}", "_Reason, if you want to give one") is { } reason)
         {
             run(reason.Trim());
+        }
+    }
+
+    private void ShowNetworks()
+    {
+        var window = new NetworksWindow(this, _app);
+        if (window.ShowDialog() == true)
+        {
+            Go(window.Chosen?.Server, focusesBox: true);
         }
     }
 

@@ -6,7 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
-- Networks, channels and private chats in one window, with login, certificates, proxies, ZNC and soju.
+- A list of networks to start from, with the common ones in it.
+- Channels and private chats in one window, with login, certificates, proxies, ZNC and soju.
 - Speech and braille through the screen reader, with a choice of what is spoken.
 - Replies, reactions, typing notices, deleting, mentions, friends and ignoring.
 - History on this computer, with search, and older messages from servers that keep them.

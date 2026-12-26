@@ -136,9 +136,9 @@ internal sealed partial class MainWindow : Window, IDisposable
         {
             OpenLink(link);
         }
-        else if (_app.Networks.Count == 0)
+        else if (_app.Current is null)
         {
-            NetworkEditor.Add(this, _app);
+            ShowNetworks();
         }
     }
 
@@ -391,7 +391,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     {
         Title = _shown is null ? "AppleCat"
             : _shown.Kind == ConversationKind.Server ? $"{_shown.Network.Title} - AppleCat" : $"{_shown.Name}, {_shown.Network.Title} - AppleCat";
-        _status.Text = _shown is null ? "No networks" : State(_shown.Network);
+        _status.Text = _shown is null ? "Not connected" : State(_shown.Network);
     }
 
     private static string State(ChatNetwork network)

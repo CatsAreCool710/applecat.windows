@@ -174,8 +174,14 @@ internal sealed class ConversationTree : TreeView
     {
         foreach (var network in e.OldItems?.OfType<ChatNetwork>() ?? [])
         {
+            network.PropertyChanged -= OnNetworkChanged;
             network.Conversations.CollectionChanged -= OnConversationsChanged;
-            Items.Remove(_nodes[network.Server]);
+            if (!_nodes.TryGetValue(network.Server, out var top))
+            {
+                continue;
+            }
+
+            Items.Remove(top);
             foreach (var conversation in network.Conversations)
             {
                 Forget(conversation);
@@ -190,13 +196,32 @@ internal sealed class ConversationTree : TreeView
 
     private void Add(ChatNetwork network)
     {
+        network.PropertyChanged += OnNetworkChanged;
+        if (network.IsShown)
+        {
+            Show(network);
+        }
+    }
+
+    private void OnNetworkChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        var network = (ChatNetwork)sender!;
+        if (e.PropertyName == nameof(ChatNetwork.IsShown) && network.IsShown && !_nodes.ContainsKey(network.Server))
+        {
+            Show(network);
+        }
+    }
+
+    private void Show(ChatNetwork network)
+    {
         var top = Make(network.Server);
         foreach (var conversation in network.Conversations.Skip(1))
         {
             top.Items.Add(Make(conversation));
         }
 
-        Items.Add(top);
+        // In the order of the list of networks, whenever it comes up.
+        Items.Insert(_app.Networks.TakeWhile(n => n != network).Count(n => _nodes.ContainsKey(n.Server)), top);
         network.Conversations.CollectionChanged += OnConversationsChanged;
     }
 
