@@ -75,6 +75,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         _app.WhoisArrived += (_, whois) => ShowText(whois.User.Nick, string.Join(Environment.NewLine, Wording.Whois(whois)));
         _app.WindowAsked += OnWindowAsked;
         _app.Client = this;
+        _app.Extensions.Changed += UseExtensions;
         _app.Uploads.Finished += (where, link) =>
         {
             if (where == _shown)

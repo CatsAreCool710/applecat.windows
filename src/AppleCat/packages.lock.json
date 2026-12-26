@@ -17,6 +17,11 @@
           "NAudio.Core": "3.4.0"
         }
       },
+      "Acornima": {
+        "type": "Transitive",
+        "resolved": "1.9.3",
+        "contentHash": "va8rMXBgZq6ideu/zyUzpEalxiCpZdNdDhlnvpvr80hNJjUbcI5QZPsuw2z+Je6kWHCZ27pJgnfwoIazHQNgWw=="
+      },
       "Microsoft.Data.Sqlite.Core": {
         "type": "Transitive",
         "resolved": "11.0.1",
@@ -81,8 +86,18 @@
         "dependencies": {
           "AppleCat.Irc": "[0.1.0, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
+          "Jint": "[4.19.0, )",
           "Microsoft.Data.Sqlite": "[11.0.1, )",
           "MimeMapping": "[4.0.0, )"
+        }
+      },
+      "Jint": {
+        "type": "CentralTransitive",
+        "requested": "[4.19.0, )",
+        "resolved": "4.19.0",
+        "contentHash": "jwtysM8MtjuvJdLadwSe8kvviRaY+BHBw1HrIvf3L2yE/YwHs+pVgC4aJDM60ggCsstEQnSIuvaoTlMSe1VaQQ==",
+        "dependencies": {
+          "Acornima": "1.9.3"
         }
       },
       "Microsoft.Data.Sqlite": {

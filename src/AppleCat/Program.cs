@@ -78,6 +78,7 @@ internal static class Program
         var history = new HistoryStore(Path.Combine(folder, "history.db"));
         var chat = new ChatApp(settings, store, new WindowsSecretStore(folder), new PromiseStore(folder), history, speech)
         {
+            DataFolder = folder,
             UsualLogFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AppleCat logs"),
             Pause = static async () => await Dispatcher.Yield(DispatcherPriority.Background),
         };

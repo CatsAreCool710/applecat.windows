@@ -127,6 +127,9 @@ internal sealed record AppAction(string Id, string Title, string UsualKeys, Acti
 {
     public Func<bool> CanRun { get; init; } = () => true;
 
+    /// <summary>It comes from a script or plugin.</summary>
+    public bool IsAdded { get; init; }
+
     /// <summary>For something that is on or off.</summary>
     public Func<bool>? IsOn { get; init; }
 

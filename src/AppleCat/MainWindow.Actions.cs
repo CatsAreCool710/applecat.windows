@@ -21,6 +21,7 @@ internal sealed partial class MainWindow : IClientActions
             "history", "search", "read-as-text", "clear", "notices", "pinned", "", "close"]),
         ("_Message", ["reply", "react", "copy", "link", "delete", "send-file", "", "message-up", "message-down", "message-first", "message-last"]),
         ("_View", ["next-area", "previous-area", "messages", "", "people", "speech", "speech-here", "repeat", "status", "", "larger", "smaller", "usual-size"]),
+        ("_Scripts", ["scripts"]),
         ("_Help", ["commands", "keys", "about"]),
     ];
 
@@ -40,6 +41,12 @@ internal sealed partial class MainWindow : IClientActions
         a.Run();
         return true;
     }))];
+
+    string IClientActions.Input
+    {
+        get => _box.Text;
+        set => _box.Put(value);
+    }
 
     string? IClientActions.Bind(string action, string? keys)
     {
@@ -168,10 +175,25 @@ internal sealed partial class MainWindow : IClientActions
         Add("smaller", "Sm_aller text", "Ctrl+-", () => Scale(_app.Preferences.TextScale - 0.1));
         Add("usual-size", "_Usual text size", "", () => Scale(1));
 
+        Add("scripts", "_Scripts and plugins…", "", () => new ScriptsWindow(this, _app).ShowDialog());
+
         Add("commands", "_Commands", "F1", ShowCommands);
         Add("keys", "_Keys", "Shift+F1", ShowKeys);
         Add("about", "_About AppleCat", "", () => MessageBox.Show(
             this, $"AppleCat {ChatApp.Version}\n\nSettings and history are in {_folder}.", "About AppleCat", MessageBoxButton.OK, MessageBoxImage.Information));
+    }
+
+    /// <summary>Puts what scripts and plugins can do in the menus, with its keys.</summary>
+    private void UseExtensions()
+    {
+        _actions.RemoveAll(a => a.IsAdded);
+        foreach (var action in _app.Extensions.Actions.Where(a => !_actions.Exists(o => o.Id.Equals(a.Name, StringComparison.OrdinalIgnoreCase))).ToList())
+        {
+            _actions.Add(new AppAction(action.Name, action.About.Replace("_", "__", StringComparison.Ordinal), action.Keys, () => action.Run()) { IsAdded = true });
+        }
+
+        _keys = new KeyMap(_actions, _app.Preferences.Keys);
+        BuildMenus();
     }
 
     // ---- Menus.
@@ -179,8 +201,10 @@ internal sealed partial class MainWindow : IClientActions
     private void BuildMenus()
     {
         _menu.Items.Clear();
-        foreach (var (title, ids) in _menus)
+        foreach (var (title, own) in _menus)
         {
+            var added = title == "_Scripts" ? _actions.Where(a => a.IsAdded).Select(a => a.Id).ToList() : [];
+            string[] ids = added.Count > 0 ? [.. own, "", .. added] : own;
             var menu = new MenuItem { Header = title };
             var refresh = new List<Action>();
             foreach (var id in ids)

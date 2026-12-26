@@ -269,7 +269,11 @@ internal sealed class WriteBox : TextBox
         _pause.Stop();
         _told = TypingState.Done; // The message itself says so.
         conversation.Sent.Remove(text);
-        conversation.Sent.Add(text);
+        if (!Commands.HasSecret(_app, conversation, text))
+        {
+            conversation.Sent.Add(text);
+        }
+
         if (conversation.Sent.Count > 100)
         {
             conversation.Sent.RemoveAt(0);
@@ -305,6 +309,9 @@ internal sealed class WriteBox : TextBox
     }
 
     private static bool IsCommand(string text) => text[0] == '/' && !text.StartsWith("//", StringComparison.Ordinal);
+
+    /// <summary>Puts other text here, for a script.</summary>
+    public void Put(string text) => SetText(text);
 
     private bool Complete(int step)
     {

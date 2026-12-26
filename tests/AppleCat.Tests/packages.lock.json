@@ -19,6 +19,11 @@
           "xunit.v3.core.mtp-v2": "[4.0.4]"
         }
       },
+      "Acornima": {
+        "type": "Transitive",
+        "resolved": "1.9.3",
+        "contentHash": "va8rMXBgZq6ideu/zyUzpEalxiCpZdNdDhlnvpvr80hNJjUbcI5QZPsuw2z+Je6kWHCZ27pJgnfwoIazHQNgWw=="
+      },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
         "resolved": "2.23.0",
@@ -199,8 +204,15 @@
         "dependencies": {
           "AppleCat.Irc": "[0.1.0, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
+          "Jint": "[4.19.0, )",
           "Microsoft.Data.Sqlite": "[11.0.1, )",
           "MimeMapping": "[4.0.0, )"
+        }
+      },
+      "applecat.testplugin": {
+        "type": "Project",
+        "dependencies": {
+          "AppleCat.Core": "[0.1.0, )"
         }
       },
       "CommunityToolkit.Mvvm": {
@@ -208,6 +220,15 @@
         "requested": "[8.4.2, )",
         "resolved": "8.4.2",
         "contentHash": "WadCzGEc2U+3e20avRLng4qNtt4zoOGWrdUISqJWrHe3/FSnrYjuM5Sb4yQb09LhkBXrrI4Zt3dLKgRMbItsrg=="
+      },
+      "Jint": {
+        "type": "CentralTransitive",
+        "requested": "[4.19.0, )",
+        "resolved": "4.19.0",
+        "contentHash": "jwtysM8MtjuvJdLadwSe8kvviRaY+BHBw1HrIvf3L2yE/YwHs+pVgC4aJDM60ggCsstEQnSIuvaoTlMSe1VaQQ==",
+        "dependencies": {
+          "Acornima": "1.9.3"
+        }
       },
       "Microsoft.Data.Sqlite": {
         "type": "CentralTransitive",

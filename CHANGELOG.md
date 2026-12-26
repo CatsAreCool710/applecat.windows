@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Scripts in JavaScript and plugins in C#, which can change or stop everything that happens and add commands, settings, menu items and keys. See `docs/scripting.md`.
+- Passwords in commands that are sent on connecting, and in commands of your own, are kept with the other passwords instead of in the settings file.
 - Every setting is a command: `/set`, `/toggle`, `/chanset` and `/network set`. Everything in the menus is one too, and `/bind` changes keys.
 - Tab completes commands, settings and their values, levels, networks, windows and file names.
 - Joins, parts, modes and the like are kept in the history. `/scrollback`, `/find`, `/lastlog`, `/gsearch`, `/export` and `/urls` go through it.
