@@ -6,6 +6,16 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Every setting is a command: `/set`, `/toggle`, `/chanset` and `/network set`. Everything in the menus is one too, and `/bind` changes keys.
+- Tab completes commands, settings and their values, levels, networks, windows and file names.
+- Joins, parts, modes and the like are kept in the history. `/scrollback`, `/find`, `/lastlog`, `/gsearch`, `/export` and `/urls` go through it.
+- Text logs: `/set log on`, or `/log on` for one conversation.
+- Files can be sent to servers that take them, from the menu, by pasting or dropping, or with `/upload`.
+- Pinned conversations come first. Pins and mutes are shared with other clients through soju.
+- ZNC playback can be what was missed, everything or nothing.
+- Commands for timers, words that count as mentions, catching up, server operators and more. `/help NAME` says how each is used.
+- Tab goes to the people after the message box.
+- A link opened while AppleCat closes is no longer lost.
 - A list of networks to start from, with the common ones in it.
 - Channels and private chats in one window, with login, certificates, proxies, ZNC and soju.
 - Speech and braille through the screen reader, with a choice of what is spoken.

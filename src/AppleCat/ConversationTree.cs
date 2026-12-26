@@ -288,7 +288,12 @@ internal sealed class ConversationTree : TreeView
         foreach (var conversation in e.NewItems?.OfType<Conversation>() ?? [])
         {
             // The network itself is the first, but isn't among its own children.
-            top.Items.Insert(all.IndexOf(conversation) - 1, Make(conversation));
+            var made = Make(conversation);
+            top.Items.Insert(all.IndexOf(conversation) - 1, made);
+            if (e.Action == NotifyCollectionChangedAction.Move && top.IsKeyboardFocusWithin && _app.Current == conversation)
+            {
+                made.Focus();
+            }
         }
     }
 

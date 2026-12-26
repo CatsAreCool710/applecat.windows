@@ -332,6 +332,11 @@ internal sealed class SettingsWindow : Dialog
         int[] days = [0, 7, 30, 90, 365];
         var at = Math.Max(0, Array.IndexOf(days, _p.HistoryDays));
         Choice(f, "_For how long", ["Always", "A week", "A month", "Three months", "A year"], at, v => _p.HistoryDays = days[Math.Max(0, v)]);
+        Check(f, "Keep _joins, parts and the like too", _p.KeepsEvents, v => _p.KeepsEvents = v);
+        Check(f, "_Write conversations to text files", _p.WritesLogs, v => _p.WritesLogs = v);
+        var folder = f.AddText("_Folder for them, or empty for AppleCat logs in Documents", _p.LogFolder);
+        _apply.Add(() => _p.LogFolder = Path.IsPathFullyQualified(folder.Text.Trim()) ? folder.Text.Trim() : "");
+        Choice(f, "_Text files", ["One for each conversation", "One for each month", "One for each day"], (int)_p.LogFiles, v => _p.LogFiles = (LogFiles)Math.Max(0, v));
         return f;
     }
 

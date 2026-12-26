@@ -199,7 +199,8 @@
         "dependencies": {
           "AppleCat.Irc": "[0.1.0, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "Microsoft.Data.Sqlite": "[11.0.1, )"
+          "Microsoft.Data.Sqlite": "[11.0.1, )",
+          "MimeMapping": "[4.0.0, )"
         }
       },
       "CommunityToolkit.Mvvm": {
@@ -218,6 +219,12 @@
           "SQLitePCLRaw.bundle_e_sqlite3": "3.0.5",
           "SQLitePCLRaw.core": "3.0.5"
         }
+      },
+      "MimeMapping": {
+        "type": "CentralTransitive",
+        "requested": "[4.0.0, )",
+        "resolved": "4.0.0",
+        "contentHash": "5WK3+mjdCeCKg3znVr+sm/sikVnya7UOHWxt4vJeW+Tbp2GgdLiBLRFBJ91oDyL/NcDVd1sEelQ7ixIN68s33g=="
       },
       "NAudio.Wasapi": {
         "type": "CentralTransitive",

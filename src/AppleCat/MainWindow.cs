@@ -75,6 +75,24 @@ internal sealed partial class MainWindow : Window, IDisposable
         _app.WhoisArrived += (_, whois) => ShowText(whois.User.Nick, string.Join(Environment.NewLine, Wording.Whois(whois)));
         _app.WindowAsked += OnWindowAsked;
         _app.Client = this;
+        _app.Uploads.Finished += (where, link) =>
+        {
+            if (where == _shown)
+            {
+                _box.AddText(link);
+            }
+            else
+            {
+                where.Draft = where.Draft.Length == 0 ? link + " " : $"{where.Draft.TrimEnd()} {link} ";
+            }
+
+            Announce($"The link is in the message box{(where == _shown ? "" : " of " + where.Title)}");
+        };
+        _app.LineAsked += (_, line) =>
+        {
+            _messages.GoTo(line);
+            _messages.FocusRow(line);
+        };
         _app.CertificateAsked += question =>
         {
             _questions.Enqueue(question);

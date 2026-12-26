@@ -18,8 +18,8 @@ internal sealed partial class MainWindow : IClientActions
     [
         ("Apple_Cat", ["networks", "connect", "disconnect", "bouncer-networks", "", "settings", "", "raw", "", "exit"]),
         ("Co_nversation", ["join", "chat", "channels", "new-window", "", "go-to", "next", "previous", "last-window", "last-query", "activity", "", "topic", "change-topic",
-            "history", "search", "read-as-text", "clear", "notices", "", "close"]),
-        ("_Message", ["reply", "react", "copy", "link", "delete", "", "message-up", "message-down", "message-first", "message-last"]),
+            "history", "search", "read-as-text", "clear", "notices", "pinned", "", "close"]),
+        ("_Message", ["reply", "react", "copy", "link", "delete", "send-file", "", "message-up", "message-down", "message-first", "message-last"]),
         ("_View", ["next-area", "previous-area", "messages", "", "people", "speech", "speech-here", "repeat", "status", "", "larger", "smaller", "usual-size"]),
         ("_Help", ["commands", "keys", "about"]),
     ];
@@ -142,11 +142,17 @@ internal sealed partial class MainWindow : IClientActions
         Add("delete", "_Delete…", "", () => Delete(Message!), () => CanDelete(Message));
         Add("message-up", "_Previous message", "Alt+Up", () => Read(-1), HasShown);
         Add("message-down", "_Next message", "Alt+Down", () => Read(1), HasShown);
-        Add("message-first", "_First message", "Alt+Home", () => Read(-Conversation.MostLines * 2), HasShown);
-        Add("message-last", "L_ast message", "Alt+End", () => Read(Conversation.MostLines * 2), HasShown);
+        Add("message-first", "_First message", "Alt+Home", () => Read(-1_000_000), HasShown);
+        Add("message-last", "L_ast message", "Alt+End", () => Read(1_000_000), HasShown);
 
         Add("next-area", "_Next area", "F6", () => MoveArea(1));
         Add("previous-area", "_Previous area", "Shift+F6", () => MoveArea(-1));
+        Add("send-file", "Send _file…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanUpload == true);
+        Add("pinned", "_Pinned", "", () =>
+        {
+            _shown!.IsPinned = !_shown.IsPinned;
+            Announce(_shown.IsPinned ? "Pinned" : "Not pinned");
+        }, () => _shown?.IsTalk == true, () => _shown?.IsPinned == true);
         Add("messages", "_Messages", "Ctrl+M", _messages.FocusRow);
         Add("people", "People l_ist", "Ctrl+Shift+P", () => Toggle("People list", p => p.ShowsPeople = !p.ShowsPeople),
             isOn: () => _app.Preferences.ShowsPeople);
@@ -447,6 +453,19 @@ internal sealed partial class MainWindow : IClientActions
         })
         {
             menu.Items.Add(Item(title, () => conversation.Notices = level, conversation.Notices == level));
+        }
+    }
+
+    private void SendFile()
+    {
+        var where = _shown!;
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = $"Send a file to {where.Title}", Multiselect = true };
+        if (dialog.ShowDialog(this) == true)
+        {
+            foreach (var file in dialog.FileNames)
+            {
+                _ = _app.Uploads.SendFileAsync(where, file);
+            }
         }
     }
 

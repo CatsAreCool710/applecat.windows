@@ -192,7 +192,7 @@ internal sealed partial class SingleInstance : IDisposable
 
     /// <summary>
     /// Asks the one that is running to come to the front, and to open a link if there is one.
-    /// False when it doesn't answer.
+    /// False when it doesn't confirm that: one that is closing can still be reached for a moment.
     /// </summary>
     public bool Call(string text)
     {
@@ -200,12 +200,14 @@ internal sealed partial class SingleInstance : IDisposable
         {
             // Windows only lets a program that was just started give away the front.
             AllowSetForegroundWindow(-1);
-            using var pipe = new NamedPipeClientStream(".", _name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            using var pipe = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
             pipe.Connect(2000);
-            pipe.Write(Encoding.UTF8.GetBytes(text));
-            return true;
+            var bytes = Encoding.UTF8.GetBytes(text);
+            pipe.Write([.. BitConverter.GetBytes(bytes.Length), .. bytes]);
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            return pipe.ReadAsync(new byte[1], limit.Token).AsTask().GetAwaiter().GetResult() == 1;
         }
-        catch (TimeoutException)
+        catch (Exception e) when (e is TimeoutException or OperationCanceledException)
         {
             return false;
         }
@@ -223,13 +225,21 @@ internal sealed partial class SingleInstance : IDisposable
             try
             {
                 using var pipe = new NamedPipeServerStream(
-                    _name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
+                    _name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
                 await pipe.WaitForConnectionAsync(_end.Token);
-                var buffer = new byte[4096];
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
                 limit.CancelAfter(TimeSpan.FromSeconds(3));
-                var length = await pipe.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, limit.Token);
-                called(Encoding.UTF8.GetString(buffer, 0, length));
+                var head = new byte[4];
+                await pipe.ReadExactlyAsync(head, limit.Token);
+                var text = new byte[Math.Clamp(BitConverter.ToInt32(head), 0, 65536)];
+                await pipe.ReadExactlyAsync(text, limit.Token);
+                if (_end.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                called(Encoding.UTF8.GetString(text));
+                await pipe.WriteAsync(new byte[] { 1 }, limit.Token);
             }
             catch (OperationCanceledException)
             {

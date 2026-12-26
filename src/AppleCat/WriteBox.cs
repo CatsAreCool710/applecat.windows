@@ -36,6 +36,8 @@ internal sealed class WriteBox : TextBox
         TextWrapping = TextWrapping.Wrap;
         MaxLines = 6;
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        DataObject.AddPastingHandler(this, OnPaste);
+        AllowDrop = true;
         _pause.Tick += (_, _) => Tell(TypingState.Paused);
     }
 
@@ -82,6 +84,97 @@ internal sealed class WriteBox : TextBox
 
         Text = before + text + after;
         CaretIndex = start + text.Length;
+    }
+
+    /// <summary>Puts text at the caret as it is, but apart from the words around it.</summary>
+    public void AddText(string text)
+    {
+        var at = CaretIndex;
+        text = (at > 0 && !char.IsWhiteSpace(Text[at - 1]) ? " " : "") + text + " ";
+        Text = Text.Insert(at, text);
+        CaretIndex = at + text.Length;
+    }
+
+    // Files and pictures can be pasted and dropped here. As that is easily done by mistake, and
+    // anyone with the link can see them, it asks first.
+
+    private void OnPaste(object sender, DataObjectPastingEventArgs e)
+    {
+        var data = e.SourceDataObject;
+        if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files)
+        {
+            e.CancelCommand();
+            Dispatcher.BeginInvoke(() => Offer(files));
+        }
+        else if (!data.GetDataPresent(DataFormats.UnicodeText) && data.GetDataPresent(DataFormats.Bitmap)
+            && data.GetData(DataFormats.Bitmap) is System.Windows.Media.Imaging.BitmapSource picture)
+        {
+            e.CancelCommand();
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(picture) } };
+            var content = new System.IO.MemoryStream();
+            encoder.Save(content);
+            content.Position = 0;
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (MaySend($"the picture, {Uploads.Size(content.Length)},"))
+                {
+                    _ = _app.Uploads.SendAsync(_conversation!, content, "picture.png");
+                }
+            });
+        }
+    }
+
+    // A text box otherwise only lets text in. Pasting asks this first too.
+    protected override void OnPreviewDragOver(DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            e.Effects = DragDropEffects.Copy;
+            e.Handled = true;
+        }
+
+        base.OnPreviewDragOver(e);
+    }
+
+    protected override void OnPreviewDrop(DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(DataFormats.FileDrop) && e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        {
+            e.Handled = true;
+            Dispatcher.BeginInvoke(() => Offer(files));
+        }
+
+        base.OnPreviewDrop(e);
+    }
+
+    private void Offer(string[] files)
+    {
+        files = [.. files.Where(System.IO.File.Exists)];
+        if (files.Length > 0 && MaySend(files.Length == 1 ? System.IO.Path.GetFileName(files[0]) : $"{files.Length} files"))
+        {
+            foreach (var file in files)
+            {
+                _ = _app.Uploads.SendFileAsync(_conversation!, file);
+            }
+        }
+    }
+
+    private bool MaySend(string what)
+    {
+        if (_conversation is not { } conversation)
+        {
+            return false;
+        }
+
+        if (!conversation.Network.CanUpload)
+        {
+            _app.Announcer.Answer(conversation.Network.IsConnected ? "This server doesn't take files" : "Not connected");
+            return false;
+        }
+
+        return MessageBox.Show(
+            Window.GetWindow(this)!, $"Send {what} to {conversation.Network.Title}? Anyone who has the link can see it.", "AppleCat",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes && _conversation == conversation;
     }
 
     protected override void OnTextChanged(TextChangedEventArgs e)

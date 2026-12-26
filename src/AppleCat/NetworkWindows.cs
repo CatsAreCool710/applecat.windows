@@ -226,6 +226,8 @@ internal sealed class NetworkEditor : Dialog
     private readonly TextBox _bouncerUser;
     private readonly PasswordBox _bouncerPassword;
     private readonly TextBox _bouncerNetwork;
+    private readonly ComboBox _playback;
+    private readonly CheckBox _clearsPlayback;
     private readonly TextBox _device;
 
     private readonly RowList _channels = new("Channels") { Height = 160 };
@@ -265,6 +267,8 @@ internal sealed class NetworkEditor : Dialog
         _bouncerUser = login.AddText("Bouncer _user name", config.BouncerUser);
         _bouncerPassword = login.AddPassword("Bouncer _password", Secret(Secrets.Bouncer(config.Id)));
         _bouncerNetwork = login.AddText("_Network on the bouncer", config.BouncerNetwork);
+        _playback = login.AddChoice("_Messages that ZNC kept", ["What you missed", "Everything", "None"], (int)config.Playback);
+        _clearsPlayback = login.AddCheck("_Clear ZNC's copy once they are here, for your other devices too", config.ClearsPlayback);
         _login = login.AddChoice("_Log in to an account", ["No", "With a password", "With a certificate"], (int)config.Login);
         _account = login.AddText("_Account, if it isn't your nick", config.Account);
         _password = login.AddPassword("Pass_word", Secret(Secrets.Account(config.Id)));
@@ -375,6 +379,9 @@ internal sealed class NetworkEditor : Dialog
         Form.Show(_bouncerUser, hasBouncer);
         Form.Show(_bouncerPassword, hasBouncer);
         Form.Show(_bouncerNetwork, hasBouncer);
+        var isZnc = _bouncer.SelectedIndex == (int)BouncerKind.Znc;
+        Form.Show(_playback, isZnc);
+        Form.Show(_clearsPlayback, isZnc);
         Form.Show(_login, !hasBouncer);
         Form.Show(_account, login > 0);
         Form.Show(_password, login == 1);
@@ -497,6 +504,8 @@ internal sealed class NetworkEditor : Dialog
             }
 
             c.BouncerNetwork = _bouncerNetwork.Text.Trim();
+            c.Playback = (PlaybackRange)_playback.SelectedIndex;
+            c.ClearsPlayback = _clearsPlayback.IsChecked == true;
             c.Device = _device.Text.Trim();
             c.Login = (LoginKind)_login.SelectedIndex;
             c.Account = _account.Text.Trim();
