@@ -198,6 +198,7 @@ internal sealed class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "Mark me _away while it is on", _p.QuietIsAway, v => _p.QuietIsAway = v);
+        Check(f, "_Stop Windows notifications during Do not disturb", _p.QuietStopsNotifications, v => _p.QuietStopsNotifications = v);
         Check(f, "Let _private messages through", _p.QuietAllowsPrivate, v => _p.QuietAllowsPrivate = v);
         var nicks = f.AddText("_Nicks that get through, one on each line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
         _apply.Add(() => _p.QuietAllowed = Lines(nicks.Text));

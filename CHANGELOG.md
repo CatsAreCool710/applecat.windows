@@ -11,7 +11,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Servers without SASL can log you in through NickServ, with the password kept with the others.
 - After connecting, one line says how many messages you missed.
 - ZNC's networks are listed, like soju's, and `/bouncer add` and `/bouncer remove` work with ZNC.
-- Do not disturb, with Ctrl+Shift+D or `/dnd 2h`. It holds back speech, sounds and notifications, and marks you away.
+- Do not disturb, with Ctrl+Shift+D or `/dnd 2h`. It holds back speech and sounds, and Windows notifications unless you let them through, and can mark you away.
 - Filters for words that you don't want to see, everywhere or in one conversation, with `/filter`.
 - Speech, sounds and notifications can be turned off or on for each conversation, for a while or for good. Alt+Enter opens all of a conversation's settings, and Shift+F5 changes its speech.
 - The Up key goes back to what you sent in that conversation.
