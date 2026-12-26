@@ -1,0 +1,666 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using AppleCat.Irc.Net;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>
+/// The window: conversations on the left, messages with the box to write in below them, and people
+/// on the right. Focus moves only when the user moves it.
+/// </summary>
+internal sealed partial class MainWindow : Window, IDisposable
+{
+    private readonly ChatApp _app;
+    private readonly string _folder;
+    private readonly Outside _outside;
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly Queue<CertificateQuestion> _questions = [];
+
+    private readonly DockPanel _whole = new();
+    private readonly Menu _menu = new();
+    private readonly ConversationTree _tree;
+    private readonly TextBox _topic = new();
+    private readonly MessageList _messages = new();
+    private readonly TextBlock _typing = new() { Margin = new Thickness(8, 2, 8, 0) };
+    private readonly DockPanel _replyBar = new() { Margin = new Thickness(8, 2, 8, 0) };
+    private readonly TextBlock _replyText = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly WriteBox _box;
+    private readonly RowList _people = new("People");
+    private readonly GridSplitter _peopleSplitter;
+    private readonly ColumnDefinition _treeColumn = new() { MinWidth = 80 };
+    private readonly ColumnDefinition _peopleColumn = new();
+    private readonly TextBlock _status = new();
+
+    private Conversation? _shown;
+    private string? _arriving;
+    private bool _isLoadingOlder;
+    private bool _isAsking;
+    private bool _isExiting;
+    private RawWindow? _raw;
+
+    public MainWindow(ChatApp app, string folder)
+    {
+        _app = app;
+        _folder = folder;
+        _tree = new ConversationTree(app);
+        _box = new WriteBox(app) { Margin = new Thickness(4) };
+        _peopleSplitter = MakeSplitter();
+        Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat.ico"));
+        SetResourceReference(BackgroundProperty, Theme.Back);
+        SetResourceReference(ForegroundProperty, Theme.Text);
+        BuildLayout();
+        MakeActions();
+        BuildMenus();
+        Place();
+
+        _outside = new Outside(app, this, ComeBack, () => _ = ExitAsync());
+        _app.MayOpen = () => _box.Text.Trim().Length == 0;
+        _app.IsBeingReadAbove = c => c == _shown && _messages.IsReadingAbove;
+        _app.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatApp.Current))
+            {
+                ShowCurrent();
+            }
+        };
+        _app.PreferencesChanged += UsePreferences;
+        _app.WhoisArrived += (_, whois) => ShowText(whois.User.Nick, string.Join(Environment.NewLine, Wording.Whois(whois)));
+        _app.WindowAsked += OnWindowAsked;
+        _app.CertificateAsked += question =>
+        {
+            _questions.Enqueue(question);
+            _ = Dispatcher.BeginInvoke(AskAboutCertificates);
+        };
+        Theme.Changed += OnThemeChanged;
+        _clock.Tick += (_, _) => _app.Tick();
+
+        _tree.Chosen += conversation => Go(conversation, focusesBox: true);
+        _messages.LinkOpened += OpenTarget;
+        _messages.OlderWanted += isByKeyboard => _ = LoadOlderAsync(isByKeyboard);
+        _messages.Chosen += _ => OpenMenuOn(_messages);
+        _box.Sent += _messages.GoToEnd;
+        _people.Chosen += person => Go(_shown!.Network.OpenChat(((Person)person).Nick), focusesBox: true);
+
+        Activated += (_, _) =>
+        {
+            _app.IsActive = true;
+            AskAboutCertificates();
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                // What had focus can be gone by now, and then nothing would answer the keyboard.
+                if (IsActive && Keyboard.FocusedElement is null or Window)
+                {
+                    _box.Focus();
+                }
+            });
+        };
+        Deactivated += (_, _) => _app.IsActive = false;
+
+        // Before the control with focus sees them. Those with Alt come after it instead: when they
+        // are taken before, WPF thinks Alt was pressed alone, and goes to the menu bar.
+        PreviewKeyDown += (_, e) => OnKeys(e, hasAlt: false);
+        KeyDown += (_, e) => OnKeys(e, hasAlt: true);
+        UsePreferences();
+        ShowCurrent();
+    }
+
+    /// <summary>AppleCat is about to end, and mustn't be handed anything more.</summary>
+    public event Action? Exiting;
+
+    /// <summary>Called once the window is up.</summary>
+    public async void Begin(string? problem, string? link)
+    {
+        _box.Focus();
+        _clock.Start();
+        if (problem is not null)
+        {
+            MessageBox.Show(
+                this, $"Your settings couldn't be read, so AppleCat starts with the usual ones. A copy of the old file is in {_folder}.\n\n{problem}",
+                "AppleCat", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        await _app.StartAsync();
+        if (_app.History.Problem is { } trouble)
+        {
+            Announce("The history can't be used: " + trouble);
+        }
+
+        if (link is not null)
+        {
+            OpenLink(link);
+        }
+        else if (_app.Networks.Count == 0)
+        {
+            NetworkEditor.Add(this, _app);
+        }
+    }
+
+    /// <summary>AppleCat was started again while it was running.</summary>
+    public void Called(string text)
+    {
+        if (_isExiting)
+        {
+            return;
+        }
+
+        ComeBack();
+        if (IrcLink.Parse(text) is not null)
+        {
+            _ = Dispatcher.BeginInvoke(() => OpenLink(text));
+        }
+    }
+
+    public void Announce(string text) => _app.Announcer.Answer(text);
+
+    // ---- Layout.
+
+    private void BuildLayout()
+    {
+        Content = _whole;
+        DockPanel.SetDock(_menu, Dock.Top);
+        _whole.Children.Add(_menu);
+        var bar = new StatusBar { Items = { new StatusBarItem { Content = _status } } };
+        DockPanel.SetDock(bar, Dock.Bottom);
+
+        _topic.IsReadOnly = true;
+        _topic.IsReadOnlyCaretVisible = true;
+        _topic.TextWrapping = TextWrapping.Wrap;
+        _topic.MaxLines = 3;
+        _topic.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        _topic.Margin = new Thickness(4);
+        AutomationProperties.SetName(_topic, "Topic");
+
+        var cancel = new Button { Content = "Cancel reply", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(8, 0, 0, 0) };
+        cancel.Click += (_, _) => CancelReply();
+        DockPanel.SetDock(cancel, Dock.Right);
+        _replyBar.Children.Add(cancel);
+        _replyBar.Children.Add(_replyText);
+        _typing.SetResourceReference(TextBlock.ForegroundProperty, Theme.Dim);
+
+        var middle = new Grid();
+        void Row(UIElement element, bool fills = false)
+        {
+            Grid.SetRow(element, middle.RowDefinitions.Count);
+            middle.RowDefinitions.Add(new RowDefinition { Height = fills ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            middle.Children.Add(element);
+        }
+
+        Row(_topic);
+        Row(_messages, fills: true);
+        Row(_typing);
+        Row(_replyBar);
+        Row(_box);
+
+        var grid = new Grid();
+        void Column(UIElement element, ColumnDefinition column)
+        {
+            Grid.SetColumn(element, grid.ColumnDefinitions.Count);
+            grid.ColumnDefinitions.Add(column);
+            grid.Children.Add(element);
+        }
+
+        Column(_tree, _treeColumn);
+        Column(MakeSplitter(), new ColumnDefinition { Width = GridLength.Auto });
+        Column(middle, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
+        Column(_peopleSplitter, new ColumnDefinition { Width = GridLength.Auto });
+        Column(_people, _peopleColumn);
+
+        // The status bar is docked before what fills the rest, but nothing in it takes focus.
+        _whole.Children.Add(bar);
+        _whole.Children.Add(grid);
+    }
+
+    private static GridSplitter MakeSplitter() => new()
+    {
+        Width = 5,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+        Focusable = false,
+    };
+
+    private void Place()
+    {
+        var place = _app.Settings.Window;
+        var screens = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+        Width = Math.Clamp(place.Width, 400, Math.Max(400, screens.Width));
+        Height = Math.Clamp(place.Height, 300, Math.Max(300, screens.Height));
+
+        // Not where a screen used to be: enough of the title bar has to be there to be dragged.
+        if (screens.Contains(new Point(place.Left + 100, place.Top + 10)))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            (Left, Top) = (place.Left, place.Top);
+        }
+        else
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        WindowState = place.IsMaximized ? WindowState.Maximized : WindowState.Normal;
+        _treeColumn.Width = new GridLength(Math.Clamp(place.ConversationsWidth, 80, 1000));
+    }
+
+    /// <summary>Notes where the window is, for the next time.</summary>
+    public void KeepPlace()
+    {
+        var place = _app.Settings.Window;
+        if (RestoreBounds is { IsEmpty: false } bounds)
+        {
+            (place.Left, place.Top, place.Width, place.Height) = (bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+        }
+
+        place.IsMaximized = WindowState == WindowState.Maximized || (WindowState == WindowState.Minimized && place.IsMaximized);
+        place.ConversationsWidth = _treeColumn.ActualWidth > 0 ? _treeColumn.ActualWidth : place.ConversationsWidth;
+        if (_people.IsVisible && _peopleColumn.ActualWidth > 0)
+        {
+            place.PeopleWidth = _peopleColumn.ActualWidth;
+        }
+    }
+
+    private void UsePreferences()
+    {
+        var p = _app.Preferences;
+        _messages.Preferences = p;
+        _box.SpellCheck.IsEnabled = p.ChecksSpelling;
+        _keys = new KeyMap(_actions, p.Keys);
+        BuildMenus();
+        Theme.Use(p);
+        ShowPeople();
+    }
+
+    private void OnThemeChanged()
+    {
+        Theme.Size(_whole);
+        _messages.Redraw();
+    }
+
+    // ---- What is shown.
+
+    private void ShowCurrent()
+    {
+        if (_shown is { } old)
+        {
+            old.PropertyChanged -= OnConversationChanged;
+            old.Network.PropertyChanged -= OnNetworkChanged;
+        }
+
+        var next = _app.Current;
+        _shown = next;
+        if (next is not null)
+        {
+            next.PropertyChanged += OnConversationChanged;
+            next.Network.PropertyChanged += OnNetworkChanged;
+        }
+
+        _box.Show(next);
+        _messages.Show(next);
+        _people.ItemsSource = next?.People;
+        ShowPeople();
+        ShowTopic();
+        ShowTyping();
+        ShowReply();
+        ShowState();
+        if (next is not null && IsLoaded && IsActive)
+        {
+            Announce(_arriving ?? next.Spoken);
+        }
+
+        _arriving = null;
+    }
+
+    private void OnConversationChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(Conversation.Topic):
+                ShowTopic();
+                break;
+            case nameof(Conversation.TypingText):
+                ShowTyping();
+                break;
+            case nameof(Conversation.ReplyingTo):
+                ShowReply();
+                break;
+            case nameof(Conversation.Name) or nameof(Conversation.IsIn):
+                ShowState();
+                break;
+        }
+    }
+
+    private void OnNetworkChanged(object? sender, PropertyChangedEventArgs e) => ShowState();
+
+    private void ShowPeople()
+    {
+        var isShown = _app.Preferences.ShowsPeople && _shown?.Kind == ConversationKind.Channel;
+        var wasShown = _people.Visibility == Visibility.Visible;
+        if (wasShown && !isShown && _peopleColumn.ActualWidth > 0)
+        {
+            _app.Settings.Window.PeopleWidth = _peopleColumn.ActualWidth;
+        }
+
+        if (isShown != wasShown || _peopleColumn.Width.IsStar)
+        {
+            Show(_people, isShown);
+            _peopleSplitter.Visibility = _people.Visibility;
+            _peopleColumn.MinWidth = isShown ? 60 : 0;
+            _peopleColumn.Width = isShown ? new GridLength(Math.Clamp(_app.Settings.Window.PeopleWidth, 60, 1000)) : new GridLength(0);
+        }
+    }
+
+    /// <summary>Shows or hides a part. Focus in one that goes away moves to the message box, or it would be nowhere.</summary>
+    private void Show(FrameworkElement part, bool isShown)
+    {
+        var hadFocus = !isShown && part.IsKeyboardFocusWithin;
+        part.Visibility = isShown ? Visibility.Visible : Visibility.Collapsed;
+        if (hadFocus)
+        {
+            _box.Focus();
+        }
+    }
+
+    private void ShowTopic()
+    {
+        _topic.Text = Irc.Text.FormattedText.Strip(_shown?.Topic ?? "");
+        Show(_topic, _topic.Text.Length > 0);
+    }
+
+    private void ShowTyping()
+    {
+        // Its line stays when it is empty, so that the messages don't jump.
+        _typing.Text = _shown?.TypingText is { Length: > 0 } text ? text : " ";
+    }
+
+    private void ShowReply()
+    {
+        var line = _shown?.ReplyingTo;
+        Show(_replyBar, line is not null);
+        _replyText.Text = line is null ? "" : $"Replying to {line.Sender}: {Wording.Shorten(line.PlainText)}";
+        AutomationProperties.SetName(_box, line is null ? "Message" : $"Reply to {line.Sender}");
+    }
+
+    private void ShowState()
+    {
+        Title = _shown is null ? "AppleCat"
+            : _shown.Kind == ConversationKind.Server ? $"{_shown.Network.Title} - AppleCat" : $"{_shown.Name}, {_shown.Network.Title} - AppleCat";
+        _status.Text = _shown is null ? "No networks" : State(_shown.Network);
+    }
+
+    private static string State(ChatNetwork network)
+    {
+        var text = $"{network.Title}: {Wording.State(network.State).ToLowerInvariant()}";
+        if (network.State != ConnectionState.Connected)
+        {
+            return text;
+        }
+
+        text += $" as {network.Nick}";
+        if (network.Account is { Length: > 0 } account)
+        {
+            text += $", logged in to {account}";
+        }
+
+        return network.IsAway ? text + ", away" : text;
+    }
+
+    // ---- Moving around.
+
+    private void Go(Conversation? conversation, bool focusesBox = false)
+    {
+        if (conversation is null)
+        {
+            return;
+        }
+
+        if (focusesBox)
+        {
+            _box.Focus();
+        }
+
+        if (conversation != _app.Current)
+        {
+            // Taken before it is opened, which marks it as read.
+            _arriving = conversation.Spoken;
+            _app.Current = conversation;
+        }
+    }
+
+    private void MoveArea(int step)
+    {
+        var areas = new List<(FrameworkElement Area, Action Focus)>
+        {
+            (_tree, _tree.FocusSelected), (_messages, _messages.FocusRow), (_box, () => _box.Focus()),
+        };
+        if (_people.IsVisible)
+        {
+            areas.Add((_people, _people.FocusRow));
+        }
+
+        var at = areas.FindIndex(a => a.Area.IsKeyboardFocusWithin);
+        areas[at < 0 ? 2 : (at + step + areas.Count) % areas.Count].Focus();
+    }
+
+    private void OnKeys(KeyEventArgs e, bool hasAlt)
+    {
+        if (e.Handled || KeyChord.From(e) is not { } keys || keys.Modifiers.HasFlag(ModifierKeys.Alt) != hasAlt || _menu.IsKeyboardFocusWithin)
+        {
+            return;
+        }
+
+        var digit = keys.Key switch
+        {
+            >= Key.D1 and <= Key.D9 => keys.Key - Key.D0,
+            Key.D0 => 10,
+            _ => 0,
+        };
+        if (digit > 0 && keys.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            if (_app.Conversations.ElementAtOrDefault(digit - 1) is { } wanted)
+            {
+                Go(wanted);
+            }
+            else
+            {
+                Announce("There is no conversation " + digit);
+            }
+        }
+        else if (digit > 0 && keys.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            Announce(_shown is { } shown && shown.Lines.Count >= digit ? shown.Lines[^digit].Spoken : "No message");
+        }
+        else if (keys is { Key: Key.Escape, Modifiers: ModifierKeys.None })
+        {
+            e.Handled = true;
+            if (_box.IsKeyboardFocusWithin && _shown?.ReplyingTo is not null)
+            {
+                CancelReply();
+            }
+            else
+            {
+                _box.Focus();
+            }
+        }
+        else if (_keys.Find(keys) is { } action)
+        {
+            e.Handled = true;
+            if (action.CanRun())
+            {
+                action.Run();
+            }
+            else
+            {
+                Announce($"{action.Name}: not available");
+            }
+        }
+    }
+
+    // ---- Other windows.
+
+    private void ShowText(string title, string text, bool startsAtEnd = false) =>
+        new TextWindow(this, title, text, startsAtEnd) { ShowActivated = IsActive }.Show();
+
+    private void OnWindowAsked(WindowRequest request, Conversation conversation, string text)
+    {
+        switch (request)
+        {
+            case WindowRequest.Help:
+                ShowCommands();
+                break;
+            case WindowRequest.Search:
+                ShowSearch(conversation, text);
+                break;
+            case WindowRequest.ChannelList:
+                new ChannelListWindow(this, _app, conversation.Network).Show();
+                break;
+        }
+    }
+
+    private void ShowSearch(Conversation conversation, string text)
+    {
+        var window = new SearchWindow(this, _app, conversation, text);
+        window.Opened += async found =>
+        {
+            if (await _app.OpenAsync(found) is { } line)
+            {
+                window.Close();
+                Activate();
+                _messages.GoTo(line);
+                _messages.FocusRow(line);
+            }
+            else
+            {
+                Announce("That message isn't there any more");
+            }
+        };
+        window.Show();
+    }
+
+    private async void AskAboutCertificates()
+    {
+        // Only while the user is here: a question that takes focus must not come out of nowhere.
+        if (_isAsking || !IsActive)
+        {
+            return;
+        }
+
+        _isAsking = true;
+        try
+        {
+            while (_questions.TryDequeue(out var question))
+            {
+                var (network, certificate) = question;
+                if (!_app.Networks.Contains(network) || network.IsConnected)
+                {
+                    continue;
+                }
+
+                var answer = MessageBox.Show(
+                    this,
+                    $"The certificate of {network.Title} can't be trusted: {certificate.Problems}\n\n"
+                    + $"Someone could be listening in, or the server made its own certificate. It says it is for {certificate.Subject}.\n\n"
+                    + $"SHA-256 fingerprint: {certificate.Fingerprint}\n\nTrust this certificate from now on?",
+                    $"Certificate of {network.Title}", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                if (answer == MessageBoxResult.Yes)
+                {
+                    await network.AcceptCertificateAsync(certificate.Fingerprint);
+                }
+            }
+        }
+        finally
+        {
+            _isAsking = false;
+        }
+    }
+
+    // ---- Coming and going.
+
+    /// <summary>Takes the icon out of the notification area.</summary>
+    public void Dispose() => _outside.Dispose();
+
+    private void ComeBack()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = _app.Settings.Window.IsMaximized ? WindowState.Maximized : WindowState.Normal;
+        }
+
+        Activate();
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        if (WindowState != WindowState.Minimized)
+        {
+            _app.Settings.Window.IsMaximized = WindowState == WindowState.Maximized;
+        }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_isExiting)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        KeepPlace();
+        _app.SaveSoon();
+        if (_app.Preferences.KeepsRunning)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                foreach (var window in OwnedWindows.OfType<Window>().ToList())
+                {
+                    window.Close();
+                }
+
+                Hide();
+            });
+        }
+        else
+        {
+            // Once this is over: a window can't be hidden while it is closing.
+            Dispatcher.BeginInvoke(() => _ = ExitAsync());
+        }
+    }
+
+    private async Task ExitAsync()
+    {
+        if (_isExiting)
+        {
+            return;
+        }
+
+        _isExiting = true;
+        try
+        {
+            Exiting?.Invoke();
+            KeepPlace();
+            _clock.Stop();
+            Hide();
+            Dispose();
+
+            // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
+            await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        }
+#pragma warning disable CA1031 // Whatever goes wrong, a program without a window must not stay behind.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            Log.Write(e);
+        }
+
+        Application.Current.Shutdown();
+    }
+}

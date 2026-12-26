@@ -1,0 +1,162 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using AppleCat.Core;
+using Microsoft.Win32;
+
+namespace AppleCat;
+
+/// <summary>Colours and sizes: light, dark, or whatever a contrast theme says.</summary>
+internal static class Theme
+{
+    // Names of what is put into the program's resources.
+    public const string Back = "AppleCat.Back";
+    public const string Text = "AppleCat.Text";
+    public const string Dim = "AppleCat.Dim";
+    public const string Selected = "AppleCat.Selected";
+    public const string SelectedText = "AppleCat.SelectedText";
+    public const string Line = "AppleCat.Line";
+    public const string Accent = "AppleCat.Accent";
+    public const string AccentText = "AppleCat.AccentText";
+    public const string LinkText = "AppleCat.LinkText";
+    public const string Mention = "AppleCat.Mention";
+    public const string Error = "AppleCat.Error";
+    private const string Focus = "AppleCat.Focus";
+
+    private static Preferences _preferences = new();
+
+    /// <summary>Colours or sizes changed.</summary>
+    public static event Action? Changed;
+
+    /// <summary>A contrast theme is on, so only its colours are used.</summary>
+    public static bool IsContrast { get; private set; }
+
+    /// <summary>
+    /// The background that text is hardest to read on: that of a selected line. A colour that can
+    /// be read there can be read on the others too.
+    /// </summary>
+    public static Color TextBackground { get; private set; } = Palette.Light.Selected;
+
+    /// <summary>How much larger than usual everything is.</summary>
+    public static double Scale { get; private set; } = 1;
+
+    public static void Start(Preferences preferences)
+    {
+        // An outline that can be seen, on whatever has the keyboard. The usual ones are faint.
+        EventManager.RegisterClassHandler(
+            typeof(FrameworkElement), Keyboard.PreviewGotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(ShowFocus), true);
+        SystemEvents.UserPreferenceChanged += (_, _) => Application.Current?.Dispatcher.BeginInvoke(Apply);
+        Use(preferences);
+    }
+
+    public static void Use(Preferences preferences)
+    {
+        _preferences = preferences;
+        Apply();
+    }
+
+    /// <summary>Makes a window's content as large as the user wants it.</summary>
+    public static void Size(FrameworkElement content) => content.LayoutTransform = Scale == 1 ? Transform.Identity : new ScaleTransform(Scale, Scale);
+
+    private static void Apply()
+    {
+        var app = Application.Current;
+        IsContrast = SystemParameters.HighContrast;
+        var isDark = !IsContrast && (_preferences.Theme == ThemeChoice.Dark || (_preferences.Theme == ThemeChoice.System && IsWindowsDark()));
+        var mode = IsContrast ? ThemeMode.None : isDark ? ThemeMode.Dark : ThemeMode.Light;
+        if (app.ThemeMode != mode)
+        {
+            app.ThemeMode = mode;
+        }
+
+        Scale = Math.Clamp(_preferences.TextScale * WindowsTextScale(), 0.5, 6);
+
+        var resources = app.Resources;
+        void Set(string name, Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            resources[name] = brush;
+        }
+
+        if (IsContrast)
+        {
+            TextBackground = SystemColors.WindowColor;
+            Set(Back, SystemColors.WindowColor);
+            Set(Text, SystemColors.WindowTextColor);
+            Set(Dim, SystemColors.WindowTextColor);
+            Set(Selected, SystemColors.HighlightColor);
+            Set(SelectedText, SystemColors.HighlightTextColor);
+            Set(Line, SystemColors.WindowTextColor);
+            Set(Accent, SystemColors.HighlightColor);
+            Set(AccentText, SystemColors.HighlightTextColor);
+            Set(LinkText, SystemColors.HotTrackColor);
+            Set(Mention, SystemColors.WindowColor);
+            Set(Error, SystemColors.WindowTextColor);
+        }
+        else
+        {
+            var c = isDark ? Palette.Dark : Palette.Light;
+            TextBackground = c.Selected;
+            Set(Back, c.Back);
+            Set(Text, c.Text);
+            Set(Dim, c.Dim);
+            Set(Selected, c.Selected);
+            Set(SelectedText, c.Text);
+            Set(Line, c.Line);
+            Set(Accent, c.Accent);
+            Set(AccentText, c.AccentText);
+            Set(LinkText, c.Link);
+            Set(Mention, c.Mention);
+            Set(Error, c.Error);
+        }
+
+        resources[Focus] = FocusStyle();
+        Changed?.Invoke();
+    }
+
+    private static bool IsWindowsDark() =>
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
+
+    /// <summary>Text size in Windows' accessibility settings, which WPF doesn't follow by itself.</summary>
+    private static double WindowsTextScale() =>
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Accessibility", "TextScaleFactor", 100) is int percent
+            ? Math.Clamp(percent, 100, 225) / 100.0 : 1;
+
+    private static Style FocusStyle()
+    {
+        var outline = new FrameworkElementFactory(typeof(Rectangle));
+        outline.SetValue(Shape.StrokeThicknessProperty, 2.0);
+        outline.SetValue(FrameworkElement.MarginProperty, new Thickness(0));
+        outline.SetValue(UIElement.SnapsToDevicePixelsProperty, true);
+        outline.SetResourceReference(Shape.StrokeProperty, Text);
+        var style = new Style();
+        style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate { VisualTree = outline }));
+        style.Seal();
+        return style;
+    }
+
+    private static void ShowFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        // Tree items would get it around everything below them, and menus show their own.
+        if (ReferenceEquals(sender, e.NewFocus) && sender is Control control and not (Window or TreeViewItem or MenuItem))
+        {
+            control.SetResourceReference(FrameworkElement.FocusVisualStyleProperty, Focus);
+        }
+    }
+}
+
+/// <summary>The colours of one theme.</summary>
+internal sealed record Palette(
+    Color Back, Color Text, Color Dim, Color Selected, Color Line, Color Accent, Color AccentText, Color Link, Color Mention, Color Error)
+{
+    public static Palette Light { get; } = Of(0xFFFFFF, 0x1A1A1A, 0x595959, 0xCCE4F7, 0xC8C8C8, 0x0B5CAD, 0xFFFFFF, 0x0B5CAD, 0xFFF3C4, 0xB3121D);
+
+    public static Palette Dark { get; } = Of(0x1E1E1E, 0xF2F2F2, 0xCACACA, 0x264F78, 0x4A4A4A, 0x6CB8FF, 0x101010, 0x8CC8FF, 0x4A3F12, 0xFFB4B4);
+
+    private static Palette Of(params int[] c) => new(
+        Readable.Rgb(c[0]), Readable.Rgb(c[1]), Readable.Rgb(c[2]), Readable.Rgb(c[3]), Readable.Rgb(c[4]),
+        Readable.Rgb(c[5]), Readable.Rgb(c[6]), Readable.Rgb(c[7]), Readable.Rgb(c[8]), Readable.Rgb(c[9]));
+}

@@ -1,0 +1,237 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>A network or conversation in the tree. Its name says what is unread in it.</summary>
+internal sealed class ConversationNode : TreeViewItem
+{
+    private readonly TextBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _count = new() { Margin = new Thickness(6, 0, 0, 0), FontWeight = FontWeights.Bold };
+
+    public ConversationNode(Conversation conversation)
+    {
+        Conversation = conversation;
+        SetResourceReference(StyleProperty, typeof(TreeViewItem));
+        IsExpanded = true;
+        Header = new StackPanel { Orientation = Orientation.Horizontal, Children = { _name, _count } };
+        conversation.PropertyChanged += OnChanged;
+        conversation.Network.PropertyChanged += OnChanged;
+        Update();
+    }
+
+    public Conversation Conversation { get; }
+
+    public void Release()
+    {
+        Conversation.PropertyChanged -= OnChanged;
+        Conversation.Network.PropertyChanged -= OnChanged;
+    }
+
+    private void OnChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is "" or nameof(Conversation.Spoken) or nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
+        {
+            Update();
+        }
+    }
+
+    private void Update()
+    {
+        var c = Conversation;
+        AutomationProperties.SetName(this, c.Spoken);
+        _name.Text = c.Kind == ConversationKind.Server
+            ? c.Network.Title + (c.Network.IsConnected ? "" : $" ({Wording.State(c.Network.State).ToLowerInvariant()})")
+            : c.Name + (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not in it)" : c.IsOnline == false ? " (offline)" : "");
+        _name.FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal;
+        _count.Text = c.Unread == 0 ? "" : c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}";
+    }
+}
+
+/// <summary>
+/// Every network with its conversations. Moving through it only looks: Enter or a click opens,
+/// so passing a conversation doesn't mark it as read.
+/// </summary>
+internal sealed class ConversationTree : TreeView
+{
+    private readonly Dictionary<Conversation, ConversationNode> _nodes = [];
+    private readonly ChatApp _app;
+
+    public ConversationTree(ChatApp app)
+    {
+        _app = app;
+        AutomationProperties.SetName(this, "Conversations");
+        SetResourceReference(StyleProperty, typeof(TreeView));
+        foreach (var network in app.Networks)
+        {
+            Add(network);
+        }
+
+        app.Networks.CollectionChanged += OnNetworksChanged;
+        app.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatApp.Current))
+            {
+                SelectCurrent();
+            }
+        };
+        IsKeyboardFocusWithinChanged += (_, _) =>
+        {
+            if (!IsKeyboardFocusWithin)
+            {
+                SelectCurrent();
+            }
+        };
+        Loaded += (_, _) => SelectCurrent();
+    }
+
+    /// <summary>A conversation was chosen, with Enter or a click.</summary>
+    public event Action<Conversation>? Chosen;
+
+    public Conversation? Selected => (SelectedItem as ConversationNode)?.Conversation;
+
+    public void FocusSelected()
+    {
+        if (SelectedItem is ConversationNode node)
+        {
+            node.Focus();
+        }
+        else if (Items.Count > 0)
+        {
+            ((ConversationNode)Items[0]!).Focus();
+        }
+        else
+        {
+            Focus();
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter or Key.Space && Keyboard.Modifiers == ModifierKeys.None && Selected is { } chosen)
+        {
+            e.Handled = true;
+            Chosen?.Invoke(chosen);
+            return;
+        }
+
+        base.OnKeyDown(e);
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (NodeAt(e.OriginalSource) is { } node)
+        {
+            Chosen?.Invoke(node.Conversation);
+        }
+    }
+
+    protected override void OnPreviewMouseRightButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseRightButtonDown(e);
+        if (NodeAt(e.OriginalSource) is { } node)
+        {
+            node.IsSelected = true;
+        }
+    }
+
+    private static ConversationNode? NodeAt(object source)
+    {
+        var at = source as DependencyObject;
+        while (at is not null and not ConversationNode)
+        {
+            if (at is ToggleButton)
+            {
+                // The arrow that opens and closes the branch.
+                return null;
+            }
+
+            at = at is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at);
+        }
+
+        return at as ConversationNode;
+    }
+
+    private void SelectCurrent()
+    {
+        // Whoever moves through the tree keeps their place in it.
+        if (!IsKeyboardFocusWithin && _app.Current is { } current && _nodes.TryGetValue(current, out var node))
+        {
+            node.IsSelected = true;
+            node.BringIntoView();
+        }
+    }
+
+    private void OnNetworksChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        foreach (var network in e.OldItems?.OfType<ChatNetwork>() ?? [])
+        {
+            network.Conversations.CollectionChanged -= OnConversationsChanged;
+            Items.Remove(_nodes[network.Server]);
+            foreach (var conversation in network.Conversations)
+            {
+                Forget(conversation);
+            }
+        }
+
+        foreach (var network in e.NewItems?.OfType<ChatNetwork>() ?? [])
+        {
+            Add(network);
+        }
+    }
+
+    private void Add(ChatNetwork network)
+    {
+        var top = Make(network.Server);
+        foreach (var conversation in network.Conversations.Skip(1))
+        {
+            top.Items.Add(Make(conversation));
+        }
+
+        Items.Add(top);
+        network.Conversations.CollectionChanged += OnConversationsChanged;
+    }
+
+    private void OnConversationsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        var all = (ObservableCollection<Conversation>)sender!;
+        var top = _nodes[all[0]];
+        foreach (var conversation in e.OldItems?.OfType<Conversation>() ?? [])
+        {
+            var node = _nodes[conversation];
+            var hadFocus = node.IsKeyboardFocusWithin;
+            var index = top.Items.IndexOf(node);
+            top.Items.Remove(node);
+            Forget(conversation);
+            if (hadFocus)
+            {
+                // To its neighbour, so that focus doesn't fall out of the tree.
+                (top.Items.Count > 0 ? (ConversationNode)top.Items[Math.Min(index, top.Items.Count - 1)]! : top).Focus();
+            }
+        }
+
+        foreach (var conversation in e.NewItems?.OfType<Conversation>() ?? [])
+        {
+            // The network itself is the first, but isn't among its own children.
+            top.Items.Insert(all.IndexOf(conversation) - 1, Make(conversation));
+        }
+    }
+
+    private ConversationNode Make(Conversation conversation) => _nodes[conversation] = new ConversationNode(conversation);
+
+    private void Forget(Conversation conversation)
+    {
+        if (_nodes.Remove(conversation, out var node))
+        {
+            node.Release();
+        }
+    }
+}

@@ -1,0 +1,290 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using AppleCat.Irc.Session;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>
+/// Where messages are written. Enter sends and Shift+Enter starts a new line. Up and Down go
+/// through what was sent before, from the first and last line. Each conversation keeps its own text.
+/// </summary>
+internal sealed class WriteBox : TextBox
+{
+    /// <summary>More lines than this are asked about first: they were most likely pasted by mistake.</summary>
+    private const int ManyLines = 10;
+
+    private readonly ChatApp _app;
+    private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromSeconds(5) };
+    private Conversation? _conversation;
+    private Completion? _completion;
+    private bool _isSettingText;
+    private int _back;
+    private string _unsent = "";
+    private TypingState _told = TypingState.Done;
+
+    public WriteBox(ChatApp app)
+    {
+        _app = app;
+        AutomationProperties.SetName(this, "Message");
+        SetResourceReference(StyleProperty, typeof(TextBox));
+        AcceptsReturn = true;
+        AcceptsTab = false;
+        TextWrapping = TextWrapping.Wrap;
+        MaxLines = 6;
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        _pause.Tick += (_, _) => Tell(TypingState.Paused);
+    }
+
+    /// <summary>Something was sent.</summary>
+    public event Action? Sent;
+
+    public void Show(Conversation? conversation)
+    {
+        if (_conversation is { } old)
+        {
+            old.Draft = Text;
+            Tell(TypingState.Done);
+        }
+
+        _conversation = conversation;
+        _back = 0;
+        _unsent = "";
+        SetText(conversation?.Draft ?? "");
+
+        // Undo must not bring back what was written to someone else.
+        IsUndoEnabled = false;
+        IsUndoEnabled = true;
+    }
+
+    /// <summary>Puts text at the caret, with spaces around it where they are needed.</summary>
+    public void Insert(string text)
+    {
+        var start = SelectionStart;
+        var before = Text[..start];
+        var after = Text[(start + SelectionLength)..];
+        if (before.Length == 0 && !text.StartsWith('/') && !IsChannelName(text))
+        {
+            text += ":";
+        }
+        else if (before.Length > 0 && !char.IsWhiteSpace(before[^1]))
+        {
+            text = " " + text;
+        }
+
+        if (!after.StartsWith(' '))
+        {
+            text += " ";
+        }
+
+        Text = before + text + after;
+        CaretIndex = start + text.Length;
+    }
+
+    protected override void OnTextChanged(TextChangedEventArgs e)
+    {
+        base.OnTextChanged(e);
+        if (_isSettingText)
+        {
+            return;
+        }
+
+        _completion = null;
+        var isCommand = Text.StartsWith('/') && !Text.StartsWith("//", StringComparison.Ordinal);
+        Tell(Text.Length == 0 || isCommand ? TypingState.Done : TypingState.Active);
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (e.Handled)
+        {
+            return;
+        }
+
+        var keys = Keyboard.Modifiers;
+        e.Handled = (e.Key, keys) switch
+        {
+            (Key.Enter, ModifierKeys.None) => Send(),
+            (Key.Tab, ModifierKeys.None) => Complete(1),
+            (Key.Tab, ModifierKeys.Shift) => _completion is not null && Complete(-1),
+            (Key.Up, ModifierKeys.None) => CaretLine() <= 0 && GoBack(1),
+            (Key.Down, ModifierKeys.None) => CaretLine() >= LineCount - 1 && GoBack(-1),
+            _ => false,
+        };
+    }
+
+    private static bool IsChannelName(string text) => text.Length > 0 && text[0] is '#' or '&';
+
+    private int CaretLine() => GetLineIndexFromCharacterIndex(CaretIndex);
+
+    private void SetText(string text)
+    {
+        _isSettingText = true;
+        Text = text;
+        CaretIndex = text.Length;
+        _isSettingText = false;
+        _completion = null;
+    }
+
+    private bool Send()
+    {
+        if (_conversation is not { } conversation)
+        {
+            _app.Announcer.Answer("There is no network yet. Add one first");
+            return true;
+        }
+
+        var text = Text;
+        if (text.Trim().Length == 0)
+        {
+            return true;
+        }
+
+        var lines = text.TrimEnd().Split('\n').Length;
+        if (lines > ManyLines && MessageBox.Show(
+            Window.GetWindow(this)!, $"Send {lines} lines to {conversation.Name}?", "AppleCat",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            return true;
+        }
+
+        _ = SendAsync(conversation, text);
+        return true;
+    }
+
+    private async Task SendAsync(Conversation conversation, string text)
+    {
+        var replyTo = conversation.ReplyingTo;
+
+        // Gone at once, so that what is typed next isn't mixed with it. While a question was
+        // open, another conversation can have come up, and its text stays.
+        if (_conversation == conversation)
+        {
+            SetText("");
+            _back = 0;
+            _unsent = "";
+        }
+        else
+        {
+            conversation.Draft = "";
+        }
+
+        _pause.Stop();
+        _told = TypingState.Done; // The message itself says so.
+        conversation.Sent.Remove(text);
+        conversation.Sent.Add(text);
+        if (conversation.Sent.Count > 100)
+        {
+            conversation.Sent.RemoveAt(0);
+        }
+
+        var isDone = false;
+        try
+        {
+            isDone = await Commands.TypedAsync(_app, conversation, text, replyTo?.MessageId);
+        }
+        finally
+        {
+            // What couldn't be done comes back to be mended, unless something else is there by now.
+            if (!isDone && _conversation == conversation && Text.Length == 0)
+            {
+                SetText(text);
+            }
+            else if (!isDone && _conversation != conversation && conversation.Draft.Length == 0)
+            {
+                conversation.Draft = text;
+            }
+        }
+
+        if (isDone)
+        {
+            if (conversation.ReplyingTo == replyTo && !IsCommand(text))
+            {
+                conversation.ReplyingTo = null;
+            }
+
+            Sent?.Invoke();
+        }
+    }
+
+    private static bool IsCommand(string text) => text[0] == '/' && !text.StartsWith("//", StringComparison.Ordinal);
+
+    private bool Complete(int step)
+    {
+        if (!_app.Preferences.TabCompletes || _conversation is null || SelectionLength > 0)
+        {
+            return false;
+        }
+
+        // Going on with the last one only counts while the caret is still where that put it.
+        var known = _completion is { } last && last.Text == Text && last.Caret == CaretIndex ? last : null;
+        if (known is null)
+        {
+            known = Completion.Start(_conversation, Text, CaretIndex);
+        }
+        else if (known.Count == 1)
+        {
+            known = null;
+        }
+
+        if (known is null)
+        {
+            // With nothing else to choose, Tab does what it always does.
+            _completion = null;
+            return false;
+        }
+
+        known.Move(step);
+        SetText(known.Text);
+        CaretIndex = known.Caret;
+        _completion = known;
+        _app.Announcer.Answer(known.Chosen);
+        return true;
+    }
+
+    private bool GoBack(int step)
+    {
+        if (_conversation is not { Sent: { Count: > 0 } sent } || _back + step < 0 || _back + step > sent.Count)
+        {
+            return false;
+        }
+
+        if (_back == 0)
+        {
+            _unsent = Text;
+        }
+
+        _back += step;
+        SetText(_back == 0 ? _unsent : sent[^_back]);
+        if (Text.Contains('\n', StringComparison.Ordinal))
+        {
+            // Screen readers read the line that the caret is on by themselves, but only that one.
+            _app.Announcer.Answer(Text);
+        }
+
+        return true;
+    }
+
+    private void Tell(TypingState state)
+    {
+        _pause.Stop();
+        if (state == TypingState.Active)
+        {
+            _pause.Start();
+        }
+
+        // The library keeps "typing" from going out too often.
+        if (_conversation is not { } conversation || (state == _told && state != TypingState.Active)
+            || (state == TypingState.Paused && _told == TypingState.Done))
+        {
+            return;
+        }
+
+        _told = state;
+        _ = conversation.Network.TypingAsync(conversation, state);
+    }
+}

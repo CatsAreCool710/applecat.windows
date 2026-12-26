@@ -1,0 +1,160 @@
+using System.Windows.Input;
+using System.Windows.Media;
+using AppleCat.Core;
+
+namespace AppleCat.Tests;
+
+/// <summary>What only Windows has, apart from the window itself.</summary>
+public sealed class WindowsTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("applecat-test-").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public void Passwords_come_back_and_cannot_be_read_in_the_file()
+    {
+        new WindowsSecretStore(_folder).Keep("account:1", "correct horse ü");
+        var file = File.ReadAllText(Path.Combine(_folder, "secrets.json"));
+        Assert.DoesNotContain("horse", file, StringComparison.Ordinal);
+        var back = new WindowsSecretStore(_folder);
+        Assert.Equal("correct horse ü", back.Find("account:1"));
+        Assert.Null(back.Find("account:2"));
+        back.Keep("account:1", "");
+        Assert.Null(new WindowsSecretStore(_folder).Find("account:1"));
+    }
+
+    [Fact]
+    public void A_password_moved_to_another_name_or_a_broken_file_gives_nothing()
+    {
+        new WindowsSecretStore(_folder).Keep("account:1", "one");
+        var path = Path.Combine(_folder, "secrets.json");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("account:1", "server:1", StringComparison.Ordinal));
+        Assert.Null(new WindowsSecretStore(_folder).Find("server:1"));
+        File.WriteAllText(path, "{ broken");
+        Assert.Null(new WindowsSecretStore(_folder).Find("server:1"));
+        Assert.True(File.Exists(path + ".broken"));
+    }
+
+    [Theory]
+    [InlineData("Ctrl+Shift+A", Key.A, ModifierKeys.Control | ModifierKeys.Shift)]
+    [InlineData("Ctrl++", Key.OemPlus, ModifierKeys.Control)]
+    [InlineData("Ctrl+-", Key.OemMinus, ModifierKeys.Control)]
+    [InlineData("Ctrl+,", Key.OemComma, ModifierKeys.Control)]
+    [InlineData("Alt+Page up", Key.PageUp, ModifierKeys.Alt)]
+    [InlineData("Shift+F6", Key.F6, ModifierKeys.Shift)]
+    [InlineData("Alt+7", Key.D7, ModifierKeys.Alt)]
+    [InlineData("F1", Key.F1, ModifierKeys.None)]
+    public void Keys_are_written_as_people_say_them(string text, Key key, ModifierKeys modifiers)
+    {
+        var keys = new KeyChord(key, modifiers);
+        Assert.Equal(keys, KeyChord.Parse(text));
+        Assert.Equal(text, keys.ToString());
+        Assert.True(keys.IsUsable);
+    }
+
+    [Theory]
+    [InlineData("A")]
+    [InlineData("Shift+A")]
+    [InlineData("Ctrl+Alt+A")]
+    [InlineData("Ctrl+C")]
+    [InlineData("Ctrl+1")]
+    [InlineData("Ctrl+Shift+0")]
+    [InlineData("Alt+F4")]
+    [InlineData("Escape")]
+    public void Keys_that_would_get_in_the_way_are_refused(string text) => Assert.False(KeyChord.Parse(text)!.Value.IsUsable);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Ctrl+")]
+    [InlineData("Ctrl+Banana")]
+    [InlineData("Ctrl+12")]
+    public void Nonsense_is_no_key(string text) => Assert.Null(KeyChord.Parse(text));
+
+    [Fact]
+    public void Changed_keys_go_before_the_usual_ones()
+    {
+        AppAction[] actions = [new("a", "_One…", "Ctrl+1", () => { }), new("b", "Two", "Ctrl+2", () => { }), new("c", "Three", "Ctrl+3", () => { })];
+        var map = new KeyMap(actions, new() { ["b"] = "Ctrl+1", ["c"] = "" });
+        Assert.Equal("b", map.Find(KeyChord.Parse("Ctrl+1")!.Value)?.Id);
+        Assert.Null(map.Find(KeyChord.Parse("Ctrl+2")!.Value));
+        Assert.Null(map.KeysOf(actions[0]));
+        Assert.Null(map.KeysOf(actions[2]));
+        Assert.Equal("One", actions[0].Name);
+    }
+
+    public static TheoryData<bool> Themes => [false, true];
+
+    [Theory]
+    [MemberData(nameof(Themes))]
+    public void Everything_can_be_read_on_every_background(bool isDark)
+    {
+        var p = isDark ? Palette.Dark : Palette.Light;
+        foreach (var background in new[] { p.Back, p.Selected, p.Mention })
+        {
+            foreach (var color in new[] { p.Text, p.Dim, p.Link, p.Error })
+            {
+                Assert.True(Readable.Contrast(color, background) >= Readable.Enough, $"{color} on {background}: {Readable.Contrast(color, background):F2}");
+            }
+
+            // Nicks and coloured text are fitted to the selected background only.
+            foreach (var nick in new[] { "ann", "bob", "carol", "dave", "eve", "frank", "grace", "heidi", "ivan", "judy", "mallory", "niaj" })
+            {
+                Assert.True(Readable.Contrast(Readable.ForNick(nick, p.Selected), background) >= Readable.Enough, $"{nick} on {background}");
+            }
+
+            for (var i = 0; i < 99; i++)
+            {
+                var color = Readable.On(p.Selected, Readable.From(Irc.Text.TextColor.Numbered(i)));
+                Assert.True(Readable.Contrast(color, background) >= Readable.Enough, $"Colour {i} on {background}");
+            }
+        }
+
+        Assert.True(Readable.Contrast(p.AccentText, p.Accent) >= Readable.Enough);
+    }
+
+    [Fact]
+    public void A_nick_keeps_its_color() =>
+        Assert.Equal(Readable.ForNick("Ann", Colors.White), Readable.ForNick("ann", Colors.White));
+
+    [Fact]
+    public void The_command_line_gives_a_folder_and_a_link()
+    {
+        var (folder, link) = Program.Read(["--data", _folder, "irc://irc.example.org/cats"]);
+        Assert.Equal((_folder, "irc://irc.example.org/cats"), (folder, link));
+        Assert.Null(Program.Read(["https://example.org", "--data"]).Link);
+    }
+
+    [Fact]
+    public async Task A_second_AppleCat_waits_for_one_that_is_ending()
+    {
+        var first = SingleInstance.Start(_folder, "")!;
+        _ = first.ListenAsync(_ => Assert.Fail("Nothing may be handed over any more"));
+        first.StopListening();
+        var starting = Task.Run(() => SingleInstance.Start(_folder, ""), TestContext.Current.CancellationToken);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.False(starting.IsCompleted);
+        first.Dispose();
+        using var second = await starting;
+        Assert.True(second?.IsFirst);
+    }
+
+    [Fact]
+    public async Task A_second_AppleCat_hands_over_what_it_was_asked()
+    {
+        using var first = new SingleInstance(_folder);
+        using var second = new SingleInstance(_folder);
+        using var elsewhere = new SingleInstance(Path.Combine(_folder, "other"));
+        Assert.Equal((true, false, true), (first.IsFirst, second.IsFirst, elsewhere.IsFirst));
+        var called = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        _ = first.ListenAsync(called.Enqueue);
+        await Task.Run(() => second.Call("irc://irc.example.org/cats"), TestContext.Current.CancellationToken);
+        await Task.Run(() => second.Call(""), TestContext.Current.CancellationToken);
+        for (var i = 0; i < 100 && called.Count < 2; i++)
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(["irc://irc.example.org/cats", ""], called);
+    }
+}

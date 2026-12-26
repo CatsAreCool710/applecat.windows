@@ -1,0 +1,317 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+
+namespace AppleCat;
+
+/// <summary>
+/// One row of a <see cref="RowList"/>. What it shows is drawn by the kind of row; what it is
+/// called is always the item's own text, so that speech, braille and first-letter search agree.
+/// </summary>
+internal abstract class Row : ListBoxItem
+{
+    private static readonly ControlTemplate Frame = MakeFrame();
+
+    protected Row()
+    {
+        // The list's own look for selection, so that it is the same in every theme.
+        OverridesDefaultStyle = true;
+        Template = Frame;
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        Padding = new Thickness(6, 2, 6, 2);
+        BorderThickness = new Thickness(0);
+        SetResourceReference(ForegroundProperty, Theme.Text);
+        Background = System.Windows.Media.Brushes.Transparent;
+    }
+
+    public object? Item { get; private set; }
+
+    public void Show(object item)
+    {
+        Hide();
+        Item = item;
+        if (item is INotifyPropertyChanged changing)
+        {
+            changing.PropertyChanged += OnItemChanged;
+        }
+
+        Update();
+        ShowSelection();
+    }
+
+    public void Hide()
+    {
+        if (Item is INotifyPropertyChanged changing)
+        {
+            changing.PropertyChanged -= OnItemChanged;
+        }
+
+        Item = null;
+    }
+
+    /// <summary>Draws the item again.</summary>
+    public void Update()
+    {
+        if (Item is not null)
+        {
+            AutomationProperties.SetName(this, Item.ToString() ?? "");
+            Content = Draw(Item);
+        }
+    }
+
+    /// <summary>What to show for an item.</summary>
+    protected abstract UIElement Draw(object item);
+
+    /// <summary>The background when it isn't selected, or null for none.</summary>
+    protected virtual string? RestingBackground => null;
+
+    protected override void OnSelected(RoutedEventArgs e)
+    {
+        base.OnSelected(e);
+        ShowSelection();
+    }
+
+    protected override void OnUnselected(RoutedEventArgs e)
+    {
+        base.OnUnselected(e);
+        ShowSelection();
+    }
+
+    private void ShowSelection()
+    {
+        if (IsSelected)
+        {
+            SetResourceReference(BackgroundProperty, Theme.Selected);
+        }
+        else if (RestingBackground is { } name)
+        {
+            SetResourceReference(BackgroundProperty, name);
+        }
+        else
+        {
+            Background = System.Windows.Media.Brushes.Transparent;
+        }
+
+        // Contrast themes have a text colour of their own for what is selected.
+        SetResourceReference(ForegroundProperty, IsSelected ? Theme.SelectedText : Theme.Text);
+    }
+
+    private void OnItemChanged(object? sender, PropertyChangedEventArgs e) => Update();
+
+    private static ControlTemplate MakeFrame()
+    {
+        var border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(BackgroundProperty));
+        border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(PaddingProperty));
+        var content = new FrameworkElementFactory(typeof(ContentPresenter));
+        content.SetValue(ContentPresenter.ContentProperty, new TemplateBindingExtension(ContentProperty));
+        border.AppendChild(content);
+        var template = new ControlTemplate(typeof(Row)) { VisualTree = border };
+        template.Seal();
+        return template;
+    }
+}
+
+/// <summary>A row that is only its text.</summary>
+internal sealed class TextRow : Row
+{
+    protected override UIElement Draw(object item) => new TextBlock { Text = item.ToString(), TextWrapping = TextWrapping.Wrap };
+}
+
+/// <summary>
+/// A list that stays quick with thousands of rows, because only those on screen exist. Focus goes
+/// to a row, never to the list around it, and coming in from outside goes to the selected one.
+/// </summary>
+internal class RowList : ListBox
+{
+    private readonly Func<Row> _makeRow;
+    private bool _isPlacingFocus;
+    private object? _focused;
+
+    public RowList(string name, Func<Row>? makeRow = null)
+    {
+        _makeRow = makeRow ?? (() => new TextRow());
+        AutomationProperties.SetName(this, name);
+        SetResourceReference(StyleProperty, typeof(ListBox));
+        VirtualizingPanel.SetIsVirtualizing(this, true);
+        VirtualizingPanel.SetVirtualizationMode(this, VirtualizationMode.Recycling);
+        ScrollViewer.SetCanContentScroll(this, true);
+        ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        SetResourceReference(BackgroundProperty, Theme.Back);
+        SetResourceReference(ForegroundProperty, Theme.Text);
+        SetResourceReference(BorderBrushProperty, Theme.Line);
+        PreviewGotKeyboardFocus += OnFocusComing;
+    }
+
+    /// <summary>Enter was pressed on a row, or it was double-clicked.</summary>
+    public event Action<object>? Chosen;
+
+    /// <summary>The row to go to when focus comes from outside.</summary>
+    protected virtual object? RowToFocus => SelectedItem ?? (Items.Count > 0 ? Items[0] : null);
+
+    /// <summary>Puts focus on the selected row, or on the list when it is empty.</summary>
+    public void FocusRow() => FocusRow(RowToFocus);
+
+    public void FocusRow(object? item)
+    {
+        _isPlacingFocus = true;
+        try
+        {
+            if (item is null)
+            {
+                Focus();
+                return;
+            }
+
+            SelectedItem = item;
+            ScrollIntoView(item);
+            UpdateLayout();
+            if (ItemContainerGenerator.ContainerFromItem(item) is Row row)
+            {
+                row.Focus();
+            }
+            else
+            {
+                Focus();
+            }
+        }
+        finally
+        {
+            _isPlacingFocus = false;
+        }
+    }
+
+    /// <summary>Draws every row on screen again, after colours or sizes changed.</summary>
+    public void Redraw()
+    {
+        for (var i = 0; i < Items.Count; i++)
+        {
+            if (ItemContainerGenerator.ContainerFromIndex(i) is Row row)
+            {
+                row.Update();
+            }
+        }
+    }
+
+    protected override DependencyObject GetContainerForItemOverride() => _makeRow();
+
+    protected override bool IsItemItsOwnContainerOverride(object item) => item is Row;
+
+    protected override void PrepareContainerForItemOverride(DependencyObject element, object item)
+    {
+        base.PrepareContainerForItemOverride(element, item);
+        ((Row)element).Show(item);
+    }
+
+    protected override void ClearContainerForItemOverride(DependencyObject element, object item)
+    {
+        ((Row)element).Hide();
+        base.ClearContainerForItemOverride(element, item);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && SelectedItem is { } item)
+        {
+            e.Handled = true;
+            Choose(item);
+            return;
+        }
+
+        base.OnKeyDown(e);
+    }
+
+    protected override void OnMouseDoubleClick(MouseButtonEventArgs e)
+    {
+        base.OnMouseDoubleClick(e);
+        if (e.ChangedButton == MouseButton.Left && SelectedItem is { } item && RowAt(e.OriginalSource) is not null)
+        {
+            Choose(item);
+        }
+    }
+
+    protected virtual void Choose(object item) => Chosen?.Invoke(item);
+
+    protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnGotKeyboardFocus(e);
+        _focused = (e.NewFocus as Row)?.Item;
+    }
+
+    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnLostKeyboardFocus(e);
+
+        // To nowhere means that another program came to the front, and focus will be back.
+        if (e.NewFocus is not null && RowAt(e.NewFocus) is null)
+        {
+            _focused = null;
+        }
+    }
+
+    /// <summary>
+    /// When the row with focus goes away, focus goes to the one that took its place. WPF would
+    /// drop it, and the keyboard would do nothing.
+    /// </summary>
+    protected override void OnItemsChanged(NotifyCollectionChangedEventArgs e)
+    {
+        base.OnItemsChanged(e);
+        if (_focused is not { } gone || !(e.Action == NotifyCollectionChangedAction.Reset || e.OldItems?.Contains(gone) == true))
+        {
+            return;
+        }
+
+        var index = e.OldStartingIndex;
+        _focused = null;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (!IsVisible || Window.GetWindow(this) is not { IsActive: true })
+            {
+                return;
+            }
+
+            // Someone whose place in the order changed was only taken out for a moment.
+            FocusRow(Items.Contains(gone) ? gone : index >= 0 && Items.Count > 0 ? Items[Math.Min(index, Items.Count - 1)] : RowToFocus);
+        });
+    }
+
+    /// <summary>The row that part of the screen belongs to.</summary>
+    protected static Row? RowAt(object? source)
+    {
+        var at = source as DependencyObject;
+        while (at is not null and not Row)
+        {
+            // Text inside a line isn't a visual, so its parent has to be found the other way.
+            at = at is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at);
+        }
+
+        return at as Row;
+    }
+
+    private void OnFocusComing(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        // A click goes where it was aimed, and coming back to the window goes where focus was.
+        if (_isPlacingFocus || e.OldFocus is null || InputManager.Current.MostRecentInputDevice is not KeyboardDevice
+            || (e.OldFocus is DependencyObject old && IsAncestorOfAny(old)))
+        {
+            return;
+        }
+
+        var wanted = RowToFocus;
+        if (wanted is null || (e.NewFocus is Row row && ReferenceEquals(row.Item, wanted)))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => FocusRow(wanted));
+    }
+
+    private bool IsAncestorOfAny(DependencyObject element) =>
+        ReferenceEquals(element, this) || (element is System.Windows.Media.Visual visual && IsAncestorOf(visual));
+}

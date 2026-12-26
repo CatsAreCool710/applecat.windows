@@ -1,0 +1,487 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using AppleCat.Irc.Net;
+using AppleCat.Irc.Session;
+using AppleCat.Core;
+using Microsoft.Win32;
+
+namespace AppleCat;
+
+/// <summary>All networks: to add, change, remove, connect and disconnect.</summary>
+internal sealed class NetworksWindow : Dialog
+{
+    private readonly ChatApp _app;
+    private readonly RowList _list = new("Networks") { MinHeight = 220, MinWidth = 460 };
+
+    public NetworksWindow(Window owner, ChatApp app)
+        : base(owner, "Networks")
+    {
+        _app = app;
+        _list.Chosen += _ => Edit();
+        var side = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
+        void Side(string title, Action click)
+        {
+            var button = MakeButton(title, click);
+            button.Margin = new Thickness(0, 0, 0, 8);
+            side.Children.Add(button);
+        }
+
+        Side("_Add…", Add);
+        Side("_Edit…", Edit);
+        Side("_Remove…", Remove);
+        Side("_Connect", () => With(async n => await n.ConnectAsync()));
+        Side("_Disconnect", () => With(async n => await n.DisconnectAsync()));
+        var body = new DockPanel();
+        DockPanel.SetDock(side, Dock.Right);
+        body.Children.Add(_list);
+        body.Children.Insert(0, side);
+        System.Windows.Input.KeyboardNavigation.SetTabIndex(_list, 0);
+        System.Windows.Input.KeyboardNavigation.SetTabIndex(side, 1);
+        System.Windows.Input.KeyboardNavigation.SetTabNavigation(side, System.Windows.Input.KeyboardNavigationMode.Local);
+        Fill(body, MakeButton("Close", () => { }, isCancel: true));
+        Refill(app.Current?.Network);
+        foreach (var network in app.Networks)
+        {
+            network.PropertyChanged += OnNetworkChanged;
+        }
+
+        Closed += (_, _) =>
+        {
+            foreach (var network in app.Networks)
+            {
+                network.PropertyChanged -= OnNetworkChanged;
+            }
+        };
+        Loaded += (_, _) => _list.FocusRow();
+    }
+
+    private ChatNetwork? Selected => (_list.SelectedItem as Entry)?.Network;
+
+    private void OnNetworkChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
+        {
+            foreach (var entry in _list.Items.OfType<Entry>().Where(n => n.Network == sender))
+            {
+                entry.Refresh();
+            }
+        }
+    }
+
+    private void Refill(ChatNetwork? selected)
+    {
+        var entries = _app.Networks.Select(n => new Entry(n)).ToList();
+        _list.ItemsSource = entries;
+        _list.SelectedItem = entries.Find(e => e.Network == selected) ?? entries.FirstOrDefault();
+    }
+
+    private void With(Action<ChatNetwork> action)
+    {
+        if (Selected is { } network)
+        {
+            action(network);
+        }
+    }
+
+    private void Add()
+    {
+        if (NetworkEditor.Add(this, _app) is { } added)
+        {
+            added.PropertyChanged += OnNetworkChanged;
+            Refill(added);
+            _list.FocusRow();
+        }
+    }
+
+    private void Edit() => With(network =>
+    {
+        NetworkEditor.Edit(this, _app, network);
+        Refill(network);
+        _list.FocusRow();
+    });
+
+    private void Remove() => With(async network =>
+    {
+        var answer = MessageBox.Show(
+            this,
+            $"Remove {network.Title}, with its saved passwords?\n\nYes also deletes its history on this computer, which can't be undone. No keeps the history.",
+            "Remove network", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+        if (answer == MessageBoxResult.Cancel)
+        {
+            return;
+        }
+
+        network.PropertyChanged -= OnNetworkChanged;
+        var removing = _app.RemoveNetworkAsync(network, forgetsHistory: answer == MessageBoxResult.Yes);
+        Refill(null);
+        _list.FocusRow();
+        await removing;
+    });
+
+    /// <summary>A network with its state, which changes while the window is open.</summary>
+    private sealed class Entry(ChatNetwork network) : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+    {
+        public ChatNetwork Network { get; } = network;
+
+        public void Refresh() => OnPropertyChanged("");
+
+        public override string ToString() => $"{Network.Title}, {Wording.State(Network.State).ToLowerInvariant()}";
+    }
+}
+
+/// <summary>One network's settings.</summary>
+internal sealed class NetworkEditor : Dialog
+{
+    private static readonly (string Name, string Host)[] Known =
+    [
+        ("Libera.Chat", "irc.libera.chat"),
+        ("OFTC", "irc.oftc.net"),
+        ("hackint", "irc.hackint.org"),
+        ("Rizon", "irc.rizon.net"),
+        ("tilde.chat", "irc.tilde.chat"),
+    ];
+
+    private readonly ChatApp _app;
+    private readonly NetworkConfig _config;
+    private readonly Dictionary<string, string> _newKeys = [];
+    private readonly TabControl _tabs = new() { MinWidth = 520 };
+
+    private readonly TextBox _name;
+    private readonly TextBox _host;
+    private readonly TextBox _port;
+    private readonly CheckBox _usesTls;
+    private readonly TextBox _nick;
+    private readonly TextBox _otherNicks;
+    private readonly CheckBox _connects;
+
+    private readonly ComboBox _login;
+    private readonly TextBox _account;
+    private readonly PasswordBox _password;
+    private readonly TextBox _certificate;
+    private readonly Button _browse;
+    private readonly PasswordBox _certificatePassword;
+    private readonly ComboBox _bouncer;
+    private readonly TextBox _bouncerUser;
+    private readonly PasswordBox _bouncerPassword;
+    private readonly TextBox _bouncerNetwork;
+    private readonly TextBox _device;
+
+    private readonly RowList _channels = new("Channels") { Height = 160 };
+    private readonly TextBox _commands;
+
+    private readonly TextBox _userName;
+    private readonly TextBox _realName;
+    private readonly PasswordBox _serverPassword;
+    private readonly CheckBox _usesProxy;
+    private readonly ComboBox _proxyKind;
+    private readonly TextBox _proxyHost;
+    private readonly TextBox _proxyPort;
+    private readonly TextBox _proxyUser;
+    private readonly PasswordBox _proxyPassword;
+    private readonly TextBox _encoding;
+    private readonly CheckBox? _forgetsCertificate;
+
+    private NetworkEditor(Window owner, ChatApp app, NetworkConfig config, bool isNew)
+        : base(owner, isNew ? "Add network" : $"Edit {config}")
+    {
+        _app = app;
+        _config = config;
+        string? Secret(string name) => app.Secrets.Find(name);
+
+        var connection = new Form();
+        if (isNew)
+        {
+            var known = connection.AddChoice("_Well-known networks", Known.Select(k => k.Name).Prepend("Other"), 0);
+            known.SelectionChanged += (_, _) =>
+            {
+                if (known.SelectedIndex > 0)
+                {
+                    (_name!.Text, _host!.Text) = Known[known.SelectedIndex - 1];
+                    (_port!.Text, _usesTls!.IsChecked) = ("6697", true);
+                }
+            };
+        }
+
+        _name = connection.AddText("Na_me", config.Name);
+        _host = connection.AddText("_Server address", config.Host);
+        _port = connection.AddText("_Port", config.Port.ToString(CultureInfo.InvariantCulture));
+        _usesTls = connection.AddCheck("_Encrypt the connection", config.UseTls);
+        _nick = connection.AddText("_Nick", config.Nick);
+        _otherNicks = connection.AddText("_Other nicks to try, with spaces between", string.Join(' ', config.OtherNicks));
+        _connects = connection.AddCheck("_Connect when AppleCat starts", config.ConnectAtStart);
+        _tabs.Items.Add(connection.AsTab("Connection"));
+
+        var login = new Form();
+        _bouncer = login.AddChoice("_Bouncer", ["None", "ZNC", "soju"], (int)config.Bouncer);
+        _bouncerUser = login.AddText("Bouncer _user name", config.BouncerUser);
+        _bouncerPassword = login.AddPassword("Bouncer _password", Secret(Secrets.Bouncer(config.Id)));
+        _bouncerNetwork = login.AddText("_Network on the bouncer", config.BouncerNetwork);
+        _login = login.AddChoice("_Log in to an account", ["No", "With a password", "With a certificate"], (int)config.Login);
+        _account = login.AddText("_Account, if it isn't your nick", config.Account);
+        _password = login.AddPassword("Pass_word", Secret(Secrets.Account(config.Id)));
+        _certificate = login.AddText("Certificate _file", config.CertificateFile);
+        _browse = login.Add("Choose a certificate", MakeButton("B_rowse…", Browse));
+        ((StackPanel)_browse.Tag).Children.RemoveAt(0);
+        _browse.HorizontalAlignment = HorizontalAlignment.Left;
+        _browse.Margin = new Thickness(0);
+        _certificatePassword = login.AddPassword("_Certificate password", Secret(Secrets.Certificate(config.Id)));
+        _device = login.AddText("Name for this _device", config.Device);
+        _bouncer.SelectionChanged += (_, _) => ShowLogin();
+        _login.SelectionChanged += (_, _) => ShowLogin();
+        _tabs.Items.Add(login.AsTab("Login"));
+
+        var channels = new Form();
+        channels.Add("Channels to _join", _channels);
+        _channels.ItemsSource = config.Channels.Select(c => new Entry(c.Name, c.HasKey)).ToList();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        var add = MakeButton("_Add…", AddChannel);
+        add.Margin = new Thickness(0);
+        buttons.Children.Add(add);
+        buttons.Children.Add(MakeButton("_Remove", RemoveChannel));
+        channels.Children.Add(buttons);
+        _commands = channels.AddText("_Commands to send after connecting, one on each line", string.Join(Environment.NewLine, config.CommandsOnConnect), hasLines: true);
+        _tabs.Items.Add(channels.AsTab("Channels"));
+
+        var more = new Form();
+        _realName = more.AddText("_Real name, or anything else to show there", config.RealName);
+        _userName = more.AddText("_User name", config.UserName);
+        _serverPassword = more.AddPassword("Server _password, which few servers have", Secret(Secrets.Server(config.Id)));
+        _usesProxy = more.AddCheck("Connect through a pro_xy", config.UseProxy);
+        _proxyKind = more.AddChoice("Proxy _kind", ["SOCKS5, also for Tor", "HTTP"], (int)config.ProxyKind);
+        _proxyHost = more.AddText("Proxy _address", config.ProxyHost);
+        _proxyPort = more.AddText("Proxy p_ort", config.ProxyPort.ToString(CultureInfo.InvariantCulture));
+        _proxyUser = more.AddText("Proxy user _name", config.ProxyUser);
+        _proxyPassword = more.AddPassword("Proxy pass_word", Secret(Secrets.Proxy(config.Id)));
+        _encoding = more.AddText("_Encoding of old messages, such as windows-1251", config.OldEncoding);
+        if (config.AcceptedCertificates.Count > 0)
+        {
+            _forgetsCertificate = more.AddCheck("_Forget the certificate you accepted", false);
+        }
+
+        _usesProxy.Click += (_, _) => ShowProxy();
+        _tabs.Items.Add(more.AsTab("Advanced"));
+
+        ShowLogin();
+        ShowProxy();
+        Fill(_tabs, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Loaded += (_, _) => _name.Focus();
+    }
+
+    /// <summary>Asks for a new network, and gives it when there is one.</summary>
+    public static ChatNetwork? Add(Window owner, ChatApp app, NetworkConfig? start = null, string? channelKey = null)
+    {
+        var config = start ?? new NetworkConfig { Nick = app.Networks.FirstOrDefault()?.Config.Nick ?? "" };
+        var window = new NetworkEditor(owner, app, config, isNew: true);
+        if (channelKey is not null)
+        {
+            window._newKeys[config.Channels[0].Name] = channelKey;
+        }
+
+        if (window.ShowDialog() != true)
+        {
+            return null;
+        }
+
+        var network = app.AddNetwork(config);
+        window.KeepSecrets();
+        if (app.Current is null || app.Networks.Count == 1)
+        {
+            app.Current = network.Server;
+        }
+
+        _ = network.ConnectAsync();
+        return network;
+    }
+
+    public static void Edit(Window owner, ChatApp app, ChatNetwork network)
+    {
+        var config = network.Config.Copy();
+        var window = new NetworkEditor(owner, app, config, isNew: false);
+        if (window.ShowDialog() != true)
+        {
+            return;
+        }
+
+        window.KeepSecrets();
+        network.Reconfigure(config);
+        if (window._forgetsCertificate?.IsChecked == true)
+        {
+            network.Config.AcceptedCertificates = [];
+        }
+
+        app.Settings.Networks[app.Networks.IndexOf(network)] = config;
+        app.SaveSoon();
+        if (network.State != ConnectionState.Disconnected && MessageBox.Show(
+            owner, "Connect again now, to use the changes?", network.Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        {
+            _ = Reconnect(network);
+        }
+    }
+
+    private static async Task Reconnect(ChatNetwork network)
+    {
+        await network.DisconnectAsync();
+        await network.ConnectAsync();
+    }
+
+    private void ShowLogin()
+    {
+        var hasBouncer = _bouncer.SelectedIndex > 0;
+        var login = hasBouncer ? 0 : _login.SelectedIndex;
+        Form.Show(_bouncerUser, hasBouncer);
+        Form.Show(_bouncerPassword, hasBouncer);
+        Form.Show(_bouncerNetwork, hasBouncer);
+        Form.Show(_login, !hasBouncer);
+        Form.Show(_account, login > 0);
+        Form.Show(_password, login == 1);
+        Form.Show(_certificate, login == 2);
+        Form.Show(_browse, login == 2);
+        Form.Show(_certificatePassword, login == 2);
+        Form.Show(_device, hasBouncer || login > 0);
+    }
+
+    private void ShowProxy()
+    {
+        foreach (var control in new Control[] { _proxyKind, _proxyHost, _proxyPort, _proxyUser, _proxyPassword })
+        {
+            Form.Show(control, _usesProxy.IsChecked == true);
+        }
+    }
+
+    private void Browse()
+    {
+        var dialog = new OpenFileDialog { Filter = "Certificates|*.pfx;*.p12;*.pem|All files|*.*" };
+        if (dialog.ShowDialog(this) == true)
+        {
+            _certificate.Text = dialog.FileName;
+        }
+    }
+
+    private void AddChannel()
+    {
+        if (AskWindow.For(this, "Add channel", "_Channel", "#", "_Key, if it has one") is not ({ } name, { } key))
+        {
+            return;
+        }
+
+        if (ChatNetwork.CleanChannel(name) is not { } channel)
+        {
+            Refuse("That can't be a channel's name.", _channels);
+            return;
+        }
+
+        var entries = _channels.Items.OfType<Entry>().Where(e => !e.Name.Equals(channel, StringComparison.OrdinalIgnoreCase)).ToList();
+        var added = new Entry(channel, key.Length > 0);
+        entries.Add(added);
+        _newKeys[channel] = key;
+        _channels.ItemsSource = entries;
+        _channels.FocusRow(added);
+    }
+
+    private void RemoveChannel()
+    {
+        if (_channels.SelectedItem is Entry gone)
+        {
+            var index = _channels.SelectedIndex;
+            var entries = _channels.Items.OfType<Entry>().Where(e => e != gone).ToList();
+            _newKeys[gone.Name] = "";
+            _channels.ItemsSource = entries;
+            _channels.FocusRow(entries.Count == 0 ? null : entries[Math.Min(index, entries.Count - 1)]);
+        }
+    }
+
+    private void Accept()
+    {
+        static bool IsPort(string text, out int port) => int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out port) && port is > 0 and < 65536;
+        static bool HasSpace(string text) => text.Trim().Any(char.IsWhiteSpace);
+
+        void Wrong(int tab, string text, Control where)
+        {
+            _tabs.SelectedIndex = tab;
+            UpdateLayout();
+            Refuse(text, where);
+        }
+
+        if (_host.Text.Trim().Length == 0 || HasSpace(_host.Text))
+        {
+            Wrong(0, "Type the server's address, such as irc.libera.chat.", _host);
+        }
+        else if (!IsPort(_port.Text, out var port))
+        {
+            Wrong(0, "The port is a number from 1 to 65535. It is usually 6697.", _port);
+        }
+        else if (_nick.Text.Trim().Length == 0 || HasSpace(_nick.Text))
+        {
+            Wrong(0, "Type a nick, without spaces.", _nick);
+        }
+        else if (_bouncer.SelectedIndex > 0 && _bouncerUser.Text.Trim().Length == 0)
+        {
+            Wrong(1, "Type your user name on the bouncer.", _bouncerUser);
+        }
+        else if (_bouncer.SelectedIndex == 0 && _login.SelectedIndex == 1 && _password.Password.Length == 0)
+        {
+            Wrong(1, "Type the password.", _password);
+        }
+        else if (_bouncer.SelectedIndex == 0 && _login.SelectedIndex == 2 && !File.Exists(_certificate.Text.Trim()))
+        {
+            Wrong(1, "There is no such certificate file.", _certificate);
+        }
+        else if (_usesProxy.IsChecked == true && _proxyHost.Text.Trim().Length == 0)
+        {
+            Wrong(3, "Type the proxy's address.", _proxyHost);
+        }
+        else if (!IsPort(_proxyPort.Text, out var proxyPort))
+        {
+            Wrong(3, "The proxy's port is a number from 1 to 65535.", _proxyPort);
+        }
+        else
+        {
+            var c = _config;
+            c.Name = _name.Text.Trim();
+            c.Host = _host.Text.Trim();
+            c.Port = port;
+            c.UseTls = _usesTls.IsChecked == true;
+            c.Nick = _nick.Text.Trim();
+            c.OtherNicks = [.. _otherNicks.Text.Split((char[])[' ', ','], StringSplitOptions.RemoveEmptyEntries)];
+            c.ConnectAtStart = _connects.IsChecked == true;
+            c.Bouncer = (BouncerKind)_bouncer.SelectedIndex;
+            c.BouncerUser = _bouncerUser.Text.Trim();
+            c.BouncerNetwork = _bouncerNetwork.Text.Trim();
+            c.Device = _device.Text.Trim();
+            c.Login = (LoginKind)_login.SelectedIndex;
+            c.Account = _account.Text.Trim();
+            c.CertificateFile = _certificate.Text.Trim();
+            c.Channels = [.. _channels.Items.OfType<Entry>().Select(e => new ChannelConfig { Name = e.Name, HasKey = e.HasKey })];
+            c.CommandsOnConnect = [.. _commands.Text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+            c.RealName = _realName.Text.Trim();
+            c.UserName = _userName.Text.Trim();
+            c.UseProxy = _usesProxy.IsChecked == true;
+            c.ProxyKind = (ProxyKind)_proxyKind.SelectedIndex;
+            c.ProxyHost = _proxyHost.Text.Trim();
+            c.ProxyPort = proxyPort;
+            c.ProxyUser = _proxyUser.Text.Trim();
+            c.OldEncoding = _encoding.Text.Trim();
+            DialogResult = true;
+        }
+    }
+
+    private void KeepSecrets()
+    {
+        var id = _config.Id;
+        _app.Secrets.Keep(Secrets.Account(id), _password.Password);
+        _app.Secrets.Keep(Secrets.Bouncer(id), _bouncerPassword.Password);
+        _app.Secrets.Keep(Secrets.Server(id), _serverPassword.Password);
+        _app.Secrets.Keep(Secrets.Certificate(id), _certificatePassword.Password);
+        _app.Secrets.Keep(Secrets.Proxy(id), _proxyPassword.Password);
+        foreach (var (channel, key) in _newKeys)
+        {
+            _app.Secrets.Keep(Secrets.ChannelKey(id, channel), key);
+        }
+    }
+
+    private sealed record Entry(string Name, bool HasKey)
+    {
+        public override string ToString() => HasKey ? $"{Name}, with a key" : Name;
+    }
+}

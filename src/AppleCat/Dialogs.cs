@@ -1,0 +1,529 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>A window with fields and buttons, all named, sized and coloured the same way.</summary>
+internal class Dialog : Window
+{
+    private readonly DockPanel _whole = new() { Margin = new Thickness(12) };
+
+    public Dialog(Window? owner, string title, bool canResize = false)
+    {
+        Title = title;
+        ShowInTaskbar = false;
+        if (owner is { IsLoaded: true })
+        {
+            Owner = owner;
+        }
+
+        WindowStartupLocation = Owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
+        ResizeMode = canResize ? ResizeMode.CanResize : ResizeMode.NoResize;
+        SizeToContent = canResize ? SizeToContent.Manual : SizeToContent.WidthAndHeight;
+        MaxHeight = SystemParameters.WorkArea.Height;
+        MaxWidth = SystemParameters.WorkArea.Width;
+        SetResourceReference(BackgroundProperty, Theme.Back);
+        SetResourceReference(ForegroundProperty, Theme.Text);
+        Content = _whole;
+        Theme.Size(_whole);
+    }
+
+    /// <summary>Puts the buttons at the bottom, then what the dialog is about in the rest.</summary>
+    protected void Fill(UIElement body, params Button[] buttons)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        foreach (var button in buttons)
+        {
+            row.Children.Add(button);
+        }
+
+        // Added after the body, so that Tab gets to them last.
+        DockPanel.SetDock(row, Dock.Bottom);
+        KeyboardNavigation.SetTabIndex(row, 1);
+        KeyboardNavigation.SetTabNavigation(row, KeyboardNavigationMode.Local);
+        KeyboardNavigation.SetTabIndex(body, 0);
+        if (body is not ItemsControl)
+        {
+            // A list by itself keeps its own way: one stop, not one for each row.
+            KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Local);
+        }
+
+        _whole.Children.Add(row);
+        _whole.Children.Add(body);
+    }
+
+    protected static Button MakeButton(string title, Action click, bool isDefault = false, bool isCancel = false)
+    {
+        var button = new Button
+        {
+            Content = title,
+            IsDefault = isDefault,
+            IsCancel = isCancel,
+            MinWidth = 80,
+            Margin = new Thickness(8, 0, 0, 0),
+            Padding = new Thickness(12, 4, 12, 4),
+        };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    /// <summary>Says what is wrong and puts focus where to mend it.</summary>
+    protected void Refuse(string text, Control where)
+    {
+        MessageBox.Show(this, text, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        where.Focus();
+    }
+}
+
+/// <summary>Fields under each other, each with its label.</summary>
+internal sealed class Form : StackPanel
+{
+    public Form()
+    {
+        Margin = new Thickness(8);
+        MinWidth = 420;
+    }
+
+    /// <summary>A label with an access key, and what it is for. Both can be hidden together.</summary>
+    public T Add<T>(string label, T control)
+        where T : Control
+    {
+        var name = label.Replace("_", "", StringComparison.Ordinal);
+        AutomationProperties.SetName(control, name);
+        var text = new Label { Content = label + ":", Target = control, Padding = new Thickness(0, 0, 0, 2) };
+        var both = new StackPanel { Margin = new Thickness(0, 0, 0, 8), Children = { text, control } };
+        control.Tag = both;
+        Children.Add(both);
+        return control;
+    }
+
+    public TextBox AddText(string label, string value, bool hasLines = false)
+    {
+        var box = new TextBox { Text = value };
+        if (hasLines)
+        {
+            box.AcceptsReturn = true;
+            box.MinLines = 3;
+            box.MaxLines = 6;
+            box.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        }
+
+        return Add(label, box);
+    }
+
+    /// <summary>For a password. Shows that one is saved without showing it.</summary>
+    public PasswordBox AddPassword(string label, string? value) => Add(label, new PasswordBox { Password = value ?? "" });
+
+    public ComboBox AddChoice(string label, IEnumerable<string> choices, int selected)
+    {
+        var box = new ComboBox { ItemsSource = choices.ToList() };
+        box.SelectedIndex = selected;
+        return Add(label, box);
+    }
+
+    public CheckBox AddCheck(string label, bool value)
+    {
+        var box = new CheckBox { Content = label, IsChecked = value, Margin = new Thickness(0, 0, 0, 6) };
+        box.Tag = box;
+        Children.Add(box);
+        return box;
+    }
+
+    /// <summary>Shows or hides a field with its label.</summary>
+    public static void Show(Control control, bool isShown) =>
+        ((UIElement)control.Tag).Visibility = isShown ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>A page of tabs that scrolls when it doesn't fit.</summary>
+    public TabItem AsTab(string title) => new()
+    {
+        Header = title,
+        Content = new ScrollViewer { Content = this, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false },
+    };
+}
+
+/// <summary>Asks for one or two short texts.</summary>
+internal sealed class AskWindow : Dialog
+{
+    private readonly TextBox _first;
+    private readonly TextBox? _second;
+
+    private AskWindow(Window owner, string title, string label, string value, string? secondLabel)
+        : base(owner, title)
+    {
+        var form = new Form();
+        _first = form.AddText(label, value);
+        _second = secondLabel is null ? null : form.AddText(secondLabel, "");
+        Fill(form, MakeButton("OK", () => DialogResult = true, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Loaded += (_, _) =>
+        {
+            _first.Focus();
+            _first.SelectAll();
+        };
+    }
+
+    /// <summary>What was typed, or null when it was cancelled.</summary>
+    public static string? For(Window owner, string title, string label, string value = "") => For(owner, title, label, value, null)?.First;
+
+    public static (string First, string Second)? For(Window owner, string title, string label, string value, string? secondLabel)
+    {
+        var window = new AskWindow(owner, title, label, value, secondLabel);
+        return window.ShowDialog() == true ? (window._first.Text, window._second?.Text.Trim() ?? "") : null;
+    }
+}
+
+/// <summary>Asks for one of a few things.</summary>
+internal sealed class PickWindow : Dialog
+{
+    private readonly RowList _list;
+
+    private PickWindow(Window owner, string title, string label, IReadOnlyList<string> choices)
+        : base(owner, title)
+    {
+        var form = new Form();
+        _list = form.Add(label, new RowList(title) { MaxHeight = 320, ItemsSource = choices });
+        _list.SelectedIndex = 0;
+        _list.Chosen += _ => DialogResult = true;
+        Fill(form, MakeButton("OK", () => DialogResult = true, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Loaded += (_, _) => _list.FocusRow();
+    }
+
+    /// <summary>Which one was picked, or null when it was cancelled.</summary>
+    public static int? For(Window owner, string title, string label, IReadOnlyList<string> choices)
+    {
+        var window = new PickWindow(owner, title, label, choices);
+        return window.ShowDialog() == true && window._list.SelectedIndex >= 0 ? window._list.SelectedIndex : null;
+    }
+}
+
+/// <summary>Text to read by word and line, select and copy.</summary>
+internal sealed class TextWindow : Dialog
+{
+    public TextWindow(Window owner, string title, string text, bool startsAtEnd = false)
+        : base(owner, title, canResize: true)
+    {
+        Width = 760;
+        Height = 560;
+        ShowInTaskbar = true;
+        var box = new TextBox
+        {
+            Text = text,
+            IsReadOnly = true,
+            IsReadOnlyCaretVisible = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+        AutomationProperties.SetName(box, title);
+        Fill(box, MakeButton("Close", Close, isCancel: true));
+        Loaded += (_, _) =>
+        {
+            box.CaretIndex = startsAtEnd ? box.Text.LastIndexOf('\n') + 1 : 0;
+            box.Focus();
+            if (startsAtEnd)
+            {
+                box.ScrollToEnd();
+            }
+        };
+    }
+}
+
+/// <summary>Finds a conversation by part of its name.</summary>
+internal sealed class GoToWindow : Dialog
+{
+    private readonly RowList _found = new("Conversations") { Height = 260 };
+
+    public GoToWindow(Window owner, ChatApp app)
+        : base(owner, "Go to conversation")
+    {
+        var form = new Form();
+        var text = form.AddText("_Name", "");
+        form.Add("_Conversations", _found);
+        void Search()
+        {
+            var found = app.Search(text.Text);
+            _found.ItemsSource = found.Select(c => new Place(c)).ToList();
+            _found.SelectedIndex = found.Count > 0 ? 0 : -1;
+        }
+
+        text.TextChanged += (_, _) =>
+        {
+            Search();
+            app.Announcer.Answer(_found.SelectedItem is Place first ? $"{first}, 1 of {_found.Items.Count}" : "None");
+        };
+        text.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Down && _found.Items.Count > 0)
+            {
+                e.Handled = true;
+                _found.FocusRow(_found.Items[Math.Min(1, _found.Items.Count - 1)]);
+            }
+        };
+        _found.Chosen += _ => Choose();
+        Fill(form, MakeButton("Go", Choose, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Loaded += (_, _) =>
+        {
+            Search();
+            text.Focus();
+        };
+    }
+
+    public Conversation? Chosen { get; private set; }
+
+    private void Choose()
+    {
+        if (_found.SelectedItem is Place place)
+        {
+            Chosen = place.Conversation;
+            DialogResult = true;
+        }
+    }
+
+    private sealed record Place(Conversation Conversation)
+    {
+        public override string ToString() => Conversation.Kind == ConversationKind.Server || Conversation.Network.App.Networks.Count == 1
+            ? Conversation.Spoken : $"{Conversation.Spoken}, {Conversation.Network.Title}";
+    }
+}
+
+/// <summary>Searches the history on this computer.</summary>
+internal sealed class SearchWindow : Dialog
+{
+    private readonly ChatApp _app;
+    private readonly Conversation _conversation;
+    private readonly TextBox _text;
+    private readonly TextBox _sender;
+    private readonly ComboBox _where;
+    private readonly RowList _found = new("Messages found") { MinHeight = 200 };
+    private readonly TextBlock _count = new() { Margin = new Thickness(0, 6, 0, 0) };
+
+    public SearchWindow(Window owner, ChatApp app, Conversation conversation, string text)
+        : base(owner, "Search history", canResize: true)
+    {
+        Width = 760;
+        Height = 620;
+        _app = app;
+        _conversation = conversation;
+        var form = new Form();
+        _text = form.AddText("_Words", text);
+        _sender = form.AddText("_From (nick, or empty for everyone)", "");
+        var name = conversation.Kind == ConversationKind.Server ? null : conversation.Name;
+        _where = form.AddChoice("_In", name is null ? [conversation.Network.Title, "Everywhere"] : [name, conversation.Network.Title, "Everywhere"], 0);
+        _found.Chosen += Open;
+        var body = new DockPanel();
+        DockPanel.SetDock(form, Dock.Top);
+        DockPanel.SetDock(_count, Dock.Bottom);
+        body.Children.Add(form);
+        body.Children.Add(_count);
+        body.Children.Add(_found);
+        Fill(body, MakeButton("Search", Search, isDefault: true), MakeButton("Close", Close, isCancel: true));
+        Loaded += (_, _) =>
+        {
+            _text.Focus();
+            _text.SelectAll();
+            if (text.Length > 0)
+            {
+                Search();
+            }
+        };
+    }
+
+    /// <summary>The message to go to.</summary>
+    public event Action<FoundLine>? Opened;
+
+    private async void Search()
+    {
+        var hasName = _conversation.Kind != ConversationKind.Server;
+        var scope = _where.SelectedIndex + (hasName ? 0 : 1);
+        var found = await _app.History.SearchAsync(
+            _text.Text,
+            scope < 2 ? _conversation.Network.Config.Id : null,
+            scope == 0 ? _conversation.Network.HistoryKey(_conversation.Name) : null,
+            _sender.Text.Trim() is { Length: > 0 } sender ? sender : null);
+        _found.ItemsSource = found.Select(f => new Hit(f, scope > 0)).ToList();
+        _count.Text = found.Length switch
+        {
+            0 => "Nothing found",
+            >= 500 => "The newest 500 messages found",
+            _ => Wording.Count(found.Length, "message found", "messages found"),
+        };
+        _app.Announcer.Answer(_count.Text);
+        if (found.Length > 0)
+        {
+            _found.FocusRow(_found.Items[0]);
+        }
+    }
+
+    private void Open(object item) => Opened?.Invoke(((Hit)item).Found);
+
+    private sealed record Hit(FoundLine Found, bool HasPlace)
+    {
+        public override string ToString()
+        {
+            var line = Found.Line;
+            var text = Irc.Text.FormattedText.Strip(line.Text);
+            return $"{(HasPlace ? Found.Conversation + ", " : "")}{line.Sender}{(line.Kind == LineKind.Action ? " " : ": ")}{text}, {Wording.Moment(line.Time)}";
+        }
+    }
+}
+
+/// <summary>The channels of a network, to look through and join.</summary>
+internal sealed class ChannelListWindow : Dialog
+{
+    private readonly ChatApp _app;
+    private readonly ChatNetwork _network;
+    private readonly TextBox _filter;
+    private readonly ComboBox _order;
+    private readonly RowList _channels = new("Channels") { MinHeight = 200 };
+    private readonly TextBlock _count = new() { Margin = new Thickness(0, 6, 0, 0), Text = "Getting the list" };
+    private bool _isWaiting = true;
+
+    public ChannelListWindow(Window owner, ChatApp app, ChatNetwork network)
+        : base(owner, $"Channels on {network.Title}", canResize: true)
+    {
+        Width = 760;
+        Height = 620;
+        _app = app;
+        _network = network;
+        var form = new Form();
+        _filter = form.AddText("_Find", "");
+        _order = form.AddChoice("_Order", ["Most people first", "By name"], 0);
+        _filter.TextChanged += (_, _) => Filter();
+        _order.SelectionChanged += (_, _) => Filter();
+        _channels.Chosen += _ => Join();
+        var body = new DockPanel();
+        DockPanel.SetDock(form, Dock.Top);
+        DockPanel.SetDock(_count, Dock.Bottom);
+        body.Children.Add(form);
+        body.Children.Add(_count);
+        body.Children.Add(_channels);
+        Fill(body, MakeButton("_Join", Join), MakeButton("_Get list again", Ask), MakeButton("Close", Close, isCancel: true));
+        app.ChannelsListed += OnListed;
+        Closed += (_, _) => app.ChannelsListed -= OnListed;
+        Loaded += (_, _) =>
+        {
+            _filter.Focus();
+            Ask();
+        };
+    }
+
+    private async void Ask()
+    {
+        _isWaiting = true;
+        _count.Text = "Getting the list";
+        if (!await _network.ListChannelsAsync())
+        {
+            _count.Text = "Not connected";
+        }
+    }
+
+    private void OnListed(ChatNetwork network)
+    {
+        if (network == _network && _isWaiting)
+        {
+            _isWaiting = false;
+            Filter();
+            _app.Announcer.Answer(_count.Text);
+        }
+    }
+
+    private void Filter()
+    {
+        if (_isWaiting)
+        {
+            return;
+        }
+
+        var wanted = _filter.Text.Trim();
+        var found = _network.Channels
+            .Select(c => new Listed(c.Channel, c.Users, Irc.Text.FormattedText.Strip(c.Topic)))
+            .Where(c => c.Name.Contains(wanted, StringComparison.CurrentCultureIgnoreCase) || c.Topic.Contains(wanted, StringComparison.CurrentCultureIgnoreCase));
+        found = _order.SelectedIndex == 0
+            ? found.OrderByDescending(c => c.People).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            : found.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase);
+        var all = found.ToList();
+        _channels.ItemsSource = all;
+        _count.Text = Wording.Count(all.Count, "channel", "channels");
+    }
+
+    private void Join()
+    {
+        if (_channels.SelectedItem is Listed channel)
+        {
+            _ = _app.JoinAsync(_network, channel.Name);
+            Close();
+        }
+    }
+
+    private sealed record Listed(string Name, int People, string Topic)
+    {
+        public override string ToString() => $"{Name}, {Wording.Count(People, "person", "people")}{(Topic.Length > 0 ? ": " + Topic : "")}";
+    }
+}
+
+/// <summary>Every line to and from the servers, for finding out what goes wrong.</summary>
+internal sealed class RawWindow : Dialog
+{
+    private const int Most = 5000;
+    private readonly System.Collections.ObjectModel.ObservableCollection<RawText> _lines = [];
+
+    public RawWindow(Window owner, ChatApp app)
+        : base(owner, "Raw lines", canResize: true)
+    {
+        Width = 860;
+        Height = 560;
+        ShowInTaskbar = true;
+        var list = new RowList("Raw lines") { ItemsSource = _lines };
+        Fill(list,
+            MakeButton("_Copy all", () => Clipboards.Copy(app, string.Join(Environment.NewLine, _lines), "Copied")),
+            MakeButton("C_lear", _lines.Clear),
+            MakeButton("Close", Close, isCancel: true));
+        void Add(ChatNetwork network, Irc.Net.RawLineEvent line)
+        {
+            _lines.Add(new RawText($"{network.Title} {(line.IsFromServer ? "in" : "out")}: {line.Line}"));
+            if (_lines.Count > Most && list.SelectedIndex != 0)
+            {
+                _lines.RemoveAt(0);
+            }
+
+            if (!list.IsKeyboardFocusWithin)
+            {
+                list.ScrollIntoView(_lines[^1]);
+            }
+        }
+
+        app.RawLine += Add;
+        app.ShowRawLines(true);
+        Closed += (_, _) =>
+        {
+            app.RawLine -= Add;
+            app.ShowRawLines(false);
+        };
+        Loaded += (_, _) => list.FocusRow();
+    }
+
+    /// <summary>Not a plain string: two lines that say the same are still two rows.</summary>
+    private sealed class RawText(string text)
+    {
+        public override string ToString() => text;
+    }
+}
+
+/// <summary>Puts text on the clipboard, which another program can be holding on to.</summary>
+internal static class Clipboards
+{
+    public static void Copy(ChatApp app, string text, string answer)
+    {
+        try
+        {
+            Clipboard.SetDataObject(text, copy: true);
+            app.Announcer.Answer(answer);
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            app.Announcer.Answer("The clipboard is in use. Try again");
+        }
+    }
+}

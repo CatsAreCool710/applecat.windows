@@ -1,0 +1,280 @@
+using System.Diagnostics;
+using System.IO.Pipes;
+using System.Media;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Windows;
+using System.Windows.Interop;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>Sounds, notifications and the taskbar: what reaches a user who is doing something else.</summary>
+internal sealed partial class Outside : IDisposable
+{
+    private readonly ChatApp _app;
+    private readonly Window _window;
+    private readonly SoundPlayer _player = new();
+    private readonly Dictionary<(AlertKind, int), byte[]> _tones = [];
+    private readonly System.Windows.Forms.NotifyIcon _icon;
+    private Conversation? _notifiedAbout;
+
+    public Outside(ChatApp app, Window window, Action open, Action exit)
+    {
+        _app = app;
+        _window = window;
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        menu.Items.Add("Open AppleCat", null, (_, _) => open());
+        menu.Items.Add("Exit", null, (_, _) => exit());
+        _icon = new System.Windows.Forms.NotifyIcon
+        {
+            Text = "AppleCat",
+            ContextMenuStrip = menu,
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
+        };
+        _icon.MouseClick += (_, e) =>
+        {
+            if (e.Button == System.Windows.Forms.MouseButtons.Left)
+            {
+                open();
+            }
+        };
+        _icon.BalloonTipClicked += (_, _) =>
+        {
+            open();
+            if (_notifiedAbout is { } where && app.Conversations.Contains(where))
+            {
+                app.Current = where;
+            }
+        };
+        app.Alerted += OnAlert;
+        app.PreferencesChanged += ShowIcon;
+        ShowIcon();
+    }
+
+    /// <summary>Opens a web address in the browser. Nothing else, whatever it says.</summary>
+    public static void Browse(ChatApp app, string target)
+    {
+        if (!Links.IsSafe(target))
+        {
+            app.Announcer.Answer("That link can't be opened");
+            return;
+        }
+
+        try
+        {
+            using var _ = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            app.Announcer.Answer("The link couldn't be opened: " + e.Message);
+        }
+    }
+
+    public void Dispose()
+    {
+        _app.Alerted -= OnAlert;
+        _icon.Visible = false;
+        _icon.Dispose();
+        _player.Dispose();
+    }
+
+    private void ShowIcon() => _icon.Visible = _app.Preferences.ShowsNotifications || _app.Preferences.KeepsRunning;
+
+    private void OnAlert(Alert alert)
+    {
+        var p = _app.Preferences;
+        var hasSound = p.PlaysSounds && alert.Kind switch
+        {
+            AlertKind.Mention => p.SoundsForMentions,
+            AlertKind.PrivateMessage => p.SoundsForPrivateMessages,
+            AlertKind.Message => p.SoundsForMessages,
+            _ => p.SoundsForConnection,
+        };
+        if (hasSound)
+        {
+            Play(alert.Kind, p.SoundVolume);
+        }
+
+        if (alert.IsSeen || _app.IsActive || alert.Kind is not (AlertKind.Mention or AlertKind.PrivateMessage) || alert.Line is not { } line)
+        {
+            return;
+        }
+
+        if (p.FlashesTaskbar)
+        {
+            Flash();
+        }
+
+        if (p.ShowsNotifications && _icon.Visible)
+        {
+            _notifiedAbout = alert.Conversation;
+            var where = alert.Conversation.Kind == ConversationKind.Channel ? $"{line.Sender} in {alert.Conversation.Name}" : line.Sender;
+            _icon.ShowBalloonTip(
+                5000,
+                where.Length > 0 ? Wording.Shorten(where) : alert.Conversation.Network.Title,
+                Wording.Shorten(line.PlainText, 200) is { Length: > 0 } text ? text : " ",
+                System.Windows.Forms.ToolTipIcon.None);
+        }
+    }
+
+    private void Play(AlertKind kind, int volume)
+    {
+        if (!_tones.TryGetValue((kind, volume), out var tone))
+        {
+            _tones[(kind, volume)] = tone = Tones.For(kind, volume);
+        }
+
+        try
+        {
+            _player.Stream = new MemoryStream(tone);
+            _player.Play();
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException)
+        {
+            // No sound card, or it is taken.
+            Log.Write(e);
+        }
+    }
+
+    private void Flash()
+    {
+        var info = new FlashInfo
+        {
+            Size = (uint)Marshal.SizeOf<FlashInfo>(),
+            Window = new WindowInteropHelper(_window).Handle,
+            Flags = 2 | 12, // The taskbar button, until the window comes to the front.
+            Count = 3,
+        };
+        FlashWindowEx(in info);
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool FlashWindowEx(in FlashInfo info);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FlashInfo
+    {
+        public uint Size;
+        public nint Window;
+        public uint Flags;
+        public uint Count;
+        public uint Timeout;
+    }
+}
+
+/// <summary>One AppleCat for each data folder. A second one hands over what it was asked to open.</summary>
+internal sealed partial class SingleInstance : IDisposable
+{
+    private readonly string _name;
+    private readonly Mutex _mutex;
+    private readonly CancellationTokenSource _end = new();
+
+    public SingleInstance(string folder)
+    {
+        var id = SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(folder).ToUpperInvariant()));
+        _name = "AppleCat-" + Convert.ToHexString(id, 0, 8);
+        _mutex = new Mutex(initiallyOwned: false, "Local\\" + _name, out var isNew);
+        IsFirst = isNew;
+    }
+
+    public bool IsFirst { get; }
+
+    /// <summary>
+    /// Starts, or gives null after handing over to the one that is running. One that is just
+    /// ending doesn't answer, so that is waited for: two at once would spoil each other's files.
+    /// </summary>
+    public static SingleInstance? Start(string folder, string text)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            var instance = new SingleInstance(folder);
+            if (instance.IsFirst)
+            {
+                return instance;
+            }
+
+            using (instance)
+            {
+                if (instance.Call(text))
+                {
+                    return null;
+                }
+            }
+
+            if (Stopwatch.GetElapsedTime(started) > TimeSpan.FromSeconds(20))
+            {
+                throw new IOException("AppleCat is already running, but doesn't answer.");
+            }
+        }
+    }
+
+    /// <summary>Lets the next one wait for us to end, instead of handing over to us.</summary>
+    public void StopListening() => _end.Cancel();
+
+    /// <summary>
+    /// Asks the one that is running to come to the front, and to open a link if there is one.
+    /// False when it doesn't answer.
+    /// </summary>
+    public bool Call(string text)
+    {
+        try
+        {
+            // Windows only lets a program that was just started give away the front.
+            AllowSetForegroundWindow(-1);
+            using var pipe = new NamedPipeClientStream(".", _name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            pipe.Connect(2000);
+            pipe.Write(Encoding.UTF8.GetBytes(text));
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write(e);
+            return false;
+        }
+    }
+
+    public async Task ListenAsync(Action<string> called)
+    {
+        while (!_end.IsCancellationRequested)
+        {
+            try
+            {
+                using var pipe = new NamedPipeServerStream(
+                    _name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
+                await pipe.WaitForConnectionAsync(_end.Token);
+                var buffer = new byte[4096];
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(_end.Token);
+                limit.CancelAfter(TimeSpan.FromSeconds(3));
+                var length = await pipe.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, limit.Token);
+                called(Encoding.UTF8.GetString(buffer, 0, length));
+            }
+            catch (OperationCanceledException)
+            {
+                // Closing, or whoever called said nothing.
+            }
+            catch (IOException e)
+            {
+                Log.Write(e);
+                await Task.Delay(1000);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _end.Cancel();
+        _mutex.Dispose();
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool AllowSetForegroundWindow(int process);
+}
