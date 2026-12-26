@@ -1,0 +1,21 @@
+# LF everywhere, so scripts, hooks and tests are the same on every system.
+* text=auto eol=lf
+
+*.cs text diff=csharp
+*.csproj text
+*.props text
+*.slnx text
+*.sh text
+.githooks/* text
+
+*.dll binary
+*.exe binary
+*.png binary
+*.ico binary
+*.zip binary
+
+# Written by NuGet: collapsed in reviews, merged by restoring again.
+packages.lock.json linguist-generated=true
+
+# Other people's test data, kept exactly as published.
+tests/**/Vectors/* -whitespace

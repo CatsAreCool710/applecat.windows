@@ -1,0 +1,46 @@
+# Build output
+bin/
+obj/
+artifacts/
+TestResults/
+*.nupkg
+*.snupkg
+
+# Logs, crash dumps and coverage
+*.log
+*.binlog
+*.dmp
+coverage*.xml
+*.coverage
+
+# Editors and operating systems
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Agents' own settings for one computer
+.claude/settings.local.json
+.claude/worktrees/
+
+# Secrets and local data: never committed. The pre-commit hook refuses them too.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.snk
+secrets/
+local/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3

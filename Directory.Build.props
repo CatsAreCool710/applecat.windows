@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Version>0.1.0</Version>
+    <Product>AppleCat</Product>
+    <!-- The IRC library is its own repository, kept beside this one. -->
+    <AppleCatIrc Condition="'$(AppleCatIrc)' == ''">$(MSBuildThisFileDirectory)../applecat.irc</AppleCatIrc>
+  </PropertyGroup>
+</Project>

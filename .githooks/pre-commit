@@ -1,0 +1,39 @@
+#!/bin/sh
+# Before each commit: not straight onto main, nothing private, no secrets,
+# and the C# files formatted. Takes a few seconds.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+if [ "$(git symbolic-ref --quiet --short HEAD)" = main ]; then
+    echo "pre-commit: main only takes merges from dev. Run: git switch dev" >&2
+    exit 1
+fi
+
+# Even with git add --force.
+private=$(git diff --cached --name-only --diff-filter=ACMR | grep -Ei \
+    '\.(pem|key|p12|pfx|snk|db|db-wal|db-shm|sqlite3?|log|dmp)$|(^|/)\.env(\.|$)|(^|/)(bin|obj|secrets|local)/' || true)
+if [ -n "$private" ]; then
+    echo "pre-commit: these look like secrets, local data or build output:" >&2
+    echo "$private" | sed 's/^/  /' >&2
+    echo "Unstage them with: git restore --staged FILE" >&2
+    exit 1
+fi
+
+# Conflict markers and stray spaces.
+git diff --cached --check || exit 1
+
+if command -v gitleaks >/dev/null 2>&1; then
+    if ! gitleaks git . --staged --no-banner --redact --log-level warn; then
+        echo "pre-commit: gitleaks found what looks like a secret." >&2
+        exit 1
+    fi
+else
+    echo "pre-commit: gitleaks isn't installed, so secrets weren't looked for." >&2
+fi
+
+if ! git diff --cached --quiet --diff-filter=ACMR -- '*.cs'; then
+    if ! git diff --cached --name-only --diff-filter=ACMR -z -- '*.cs' \
+        | xargs -0 dotnet format whitespace --folder --verify-no-changes --include; then
+        echo "pre-commit: fix the formatting with: dotnet format" >&2
+        exit 1
+    fi
+fi
