@@ -346,8 +346,10 @@ internal sealed partial class MainWindow : IClientActions
         menu.Items.Add(Item("_Copy", () => Copy(line)));
         if (line.IsChat && !line.IsOwn && line.Sender.Length > 0)
         {
-            var sender = new MenuItem { Header = Plain(line.Sender) };
-            FillPersonMenu(sender.Items, ChatApp.HomeOf(shown, line), line.Sender);
+            // Whoever is behind a bridge isn't on this network, so there is nothing to do to them.
+            var who = line.RelayedBy.Length > 0 ? line.RelayedBy : line.Sender;
+            var sender = new MenuItem { Header = Plain(who) };
+            FillPersonMenu(sender.Items, ChatApp.HomeOf(shown, line), who);
             menu.Items.Add(sender);
         }
 
@@ -385,6 +387,12 @@ internal sealed partial class MainWindow : IClientActions
             network.SetIgnored(nick, !isIgnored);
             Announce(isIgnored ? $"No longer ignoring {nick}" : $"Ignoring {nick}");
         }, isIgnored));
+        var isBridge = network.IsBridge(nick);
+        items.Add(Item("B_ridge to another chat", () =>
+        {
+            network.SetBridge(nick, !isBridge);
+            Announce(isBridge ? $"{nick} is no longer a bridge" : $"{nick} is a bridge");
+        }, isBridge));
 
         void Run(string command) => _ = Commands.TypedAsync(_app, where, $"/{command}");
         var ask = new MenuItem { Header = "_Ask their program" };

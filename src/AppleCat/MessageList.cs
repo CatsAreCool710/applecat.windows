@@ -114,10 +114,19 @@ internal sealed class MessageRow(MessageList list) : Row
             nick.Foreground = Brush(Readable.ForNick(line.Sender, Theme.TextBackground));
         }
 
+        void AddBridge()
+        {
+            if (line.RelayedBy.Length > 0)
+            {
+                inlines.Add(Colored($" (via {line.RelayedBy})", Theme.Dim));
+            }
+        }
+
         if (line.Kind == LineKind.Action)
         {
             inlines.Add("• ");
             inlines.Add(nick);
+            AddBridge();
             inlines.Add(" ");
         }
         else
@@ -128,6 +137,7 @@ internal sealed class MessageRow(MessageList list) : Row
             }
 
             inlines.Add(nick);
+            AddBridge();
             if (line.OnlyFor.Length > 0 || line.IsPrivateInChannel)
             {
                 inlines.Add(Colored(line.OnlyFor.Length > 0 ? $" (to {line.OnlyFor} only)" : " (to you only)", Theme.Dim));

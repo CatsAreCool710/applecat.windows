@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Messages from bridges to other chats show who said them and through which bridge. Servers with relaymsg say so by themselves. For other bridges, choose Bridge to another chat in the bot's menu, or type `/bridge NICK`.
 - Encrypted channels and private chats with FiSH: `/setkey`, `/delkey`, `/keys`, or Encryption in the Conversation menu. What is said there stays out of files, notifications and scripts unless you choose otherwise.
 - Scripts in JavaScript and plugins in C#, which can change or stop everything that happens and add commands, settings, menu items and keys. See `docs/scripting.md`.
 - Passwords in commands that are sent on connecting, and in commands of your own, are kept with the other passwords instead of in the settings file.
