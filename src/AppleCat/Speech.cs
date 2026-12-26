@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -26,17 +27,19 @@ namespace AppleCat;
 /// <summary>
 /// Speaks through the screen reader that is running, in speech and braille. Tolk reaches NVDA,
 /// JAWS and others whatever program is in front. Narrator, which it doesn't know, gets
-/// Windows' own notifications.
+/// Windows' own notifications. Windows' own voice speaks only if the user turned that on, and
+/// only while there is no screen reader.
 /// </summary>
 internal sealed partial class Speech : ISpeaker, IDisposable
 {
     private readonly bool _hasTolk;
+    private bool _hasNarrator;
+    private long? _lookedAt;
 
     public Speech()
     {
         try
         {
-            // No second voice over the user's own: without a screen reader there is no speech.
             Tolk_TrySAPI(false);
             Tolk_Load();
             _hasTolk = true;
@@ -50,6 +53,15 @@ internal sealed partial class Speech : ISpeaker, IDisposable
     /// <summary>The window that notifications come from.</summary>
     public UIElement? Source { get; set; }
 
+    /// <summary>Lets Windows' own voice speak while no screen reader is running.</summary>
+    public void UseWindowsVoice(bool isWanted)
+    {
+        if (_hasTolk)
+        {
+            Tolk_TrySAPI(isWanted);
+        }
+    }
+
     public void Say(string text, bool interrupts)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -58,7 +70,8 @@ internal sealed partial class Speech : ISpeaker, IDisposable
         }
 
         // Asked each time: a screen reader can start or change while we run.
-        if (_hasTolk && Tolk_DetectScreenReader() != 0 && Tolk_Output(text, interrupts))
+        var found = _hasTolk ? Marshal.PtrToStringUni(Tolk_DetectScreenReader()) : null;
+        if (found is not null && !(found == "SAPI" && IsNarratorRunning()) && Tolk_Output(text, interrupts))
         {
             return;
         }
@@ -71,6 +84,20 @@ internal sealed partial class Speech : ISpeaker, IDisposable
                 text,
                 "AppleCat");
         }
+    }
+
+    private bool IsNarratorRunning()
+    {
+        // Looking through all programs takes a moment, too long for each of many lines.
+        if (_lookedAt is null || Stopwatch.GetElapsedTime(_lookedAt.Value) > TimeSpan.FromSeconds(3))
+        {
+            var found = Process.GetProcessesByName("Narrator");
+            _hasNarrator = found.Length > 0;
+            _lookedAt = Stopwatch.GetTimestamp();
+            Array.ForEach(found, p => p.Dispose());
+        }
+
+        return _hasNarrator;
     }
 
     public void Dispose()

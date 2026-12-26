@@ -33,10 +33,10 @@ internal sealed partial class MainWindow : IClientActions
     private readonly List<AppAction> _actions = [];
     private readonly List<(string Title, string[] Ids)> _menus =
     [
-        ("Apple_Cat", ["networks", "connect", "disconnect", "bouncer-networks", "", "settings", "", "raw", "", "exit"]),
+        ("Apple_Cat", ["networks", "connect", "disconnect", "log-in", "bouncer-networks", "", "settings", "do-not-disturb", "", "raw", "", "exit"]),
         ("Co_nversation", ["join", "chat", "channels", "new-window", "", "go-to", "next", "previous", "last-window", "last-query", "activity", "", "topic", "change-topic",
-            "history", "search", "read-as-text", "clear", "notices", "pinned", "encryption", "", "close"]),
-        ("_Message", ["reply", "react", "copy", "link", "delete", "send-file", "", "message-up", "message-down", "message-first", "message-last"]),
+            "history", "search", "read-as-text", "clear", "", "notices", "sounds-here", "notifications-here", "pinned", "encryption", "conversation-settings", "", "close"]),
+        ("_Message", ["reply", "react", "copy", "link", "delete", "send-file", "send-to-person", "files", "", "message-up", "message-down", "message-first", "message-last"]),
         ("_View", ["next-area", "previous-area", "messages", "", "people", "speech", "speech-here", "repeat", "status", "", "larger", "smaller", "usual-size"]),
         ("_Scripts", ["scripts"]),
         ("_Help", ["commands", "keys", "about"]),
@@ -111,8 +111,14 @@ internal sealed partial class MainWindow : IClientActions
         Add("connect", "_Connect", "", () => _ = _shown!.Network.ConnectAsync(), () => _shown?.Network.State == ConnectionState.Disconnected);
         Add("disconnect", "_Disconnect", "", () => _ = _shown!.Network.DisconnectAsync(),
             () => _shown is not null && _shown.Network.State != ConnectionState.Disconnected);
+        Add("log-in", "_Log in again", "", () => _ = _shown!.Network.LogInAsync(), () => _shown?.Network is { IsConnected: true, HasLogin: true });
         Add("bouncer-networks", "_Bouncer networks…", "", AddFromBouncer, () => _shown?.Network.BouncerNetworks.Count > 0);
         Add("settings", "_Settings…", "Ctrl+,", ChangeSettings);
+        Add("do-not-disturb", "D_o not disturb", "Ctrl+Shift+D", () =>
+        {
+            _app.Quiet.Toggle();
+            Announce(_app.Quiet.Text);
+        }, isOn: () => _app.Quiet.IsOn);
         Add("raw", "_Raw lines", "", ShowRaw);
         Add("exit", "E_xit", "", () => _ = ExitAsync());
 
@@ -179,6 +185,9 @@ internal sealed partial class MainWindow : IClientActions
 
         Add("next-area", "_Next area", "F6", () => MoveArea(1));
         Add("previous-area", "_Previous area", "Shift+F6", () => MoveArea(-1));
+        Add("send-to-person", "Send file t_o person…", "", () => FilesWindow.Send(this, _app, _shown!.Network, _shown.Name),
+            () => _shown is { Kind: ConversationKind.Chat, Network.IsConnected: true });
+        Add("files", "File _transfers…", "Ctrl+Shift+F", () => new FilesWindow(this, _app).ShowDialog());
         Add("send-file", "Send f_ile…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanUpload == true);
         Add("pinned", "Pinne_d", "", () =>
         {
@@ -191,9 +200,25 @@ internal sealed partial class MainWindow : IClientActions
         Add("speech", "_Speech", "Ctrl+Shift+S", () => Toggle("Speech", p => p.Speaks = !p.Speaks), isOn: () => _app.Preferences.Speaks);
         Add("speech-here", "Speech in t_his conversation", "Shift+F5", () =>
         {
-            _shown!.Notices = _shown.Notices == NoticeLevel.Nothing ? NoticeLevel.Usual : NoticeLevel.Nothing;
-            Announce($"{_shown.Title} {(_shown.Notices == NoticeLevel.Nothing ? "off" : "on")}");
-        }, HasShown, () => _shown is { Notices: not NoticeLevel.Nothing });
+            _shown!.Speech = _shown.Speech switch
+            {
+                SpeechChoice.Usual => SpeechChoice.On,
+                SpeechChoice.On => SpeechChoice.Off,
+                _ => SpeechChoice.Usual,
+            };
+            Announce(_shown.SpeechText);
+        }, HasShown, () => _shown is { Speech: not SpeechChoice.Off });
+        Add("sounds-here", "_Mute sounds here", "", () =>
+        {
+            _shown!.SoundsMutedUntil = _shown.SoundsMutedUntil is null ? DoNotDisturb.Always : null;
+            Announce($"Sounds {(_shown.SoundsMutedUntil is null ? "on" : "off")} in {_shown.Title}");
+        }, HasShown, () => _shown?.SoundsMutedUntil is not null);
+        Add("notifications-here", "Mute noti_fications here", "", () =>
+        {
+            _shown!.NotificationsMutedUntil = _shown.NotificationsMutedUntil is null ? DoNotDisturb.Always : null;
+            Announce($"Notifications {(_shown.NotificationsMutedUntil is null ? "on" : "off")} in {_shown.Title}");
+        }, HasShown, () => _shown?.NotificationsMutedUntil is not null);
+        Add("conversation-settings", "S_ettings of this conversation…", "Alt+Enter", () => new ConversationWindow(this, _shown!).ShowDialog(), HasShown);
         Add("repeat", "Repeat what was sp_oken last", "F12", _app.Announcer.Repeat);
         Add("status", "Say s_tatus", "Ctrl+I", () => Announce(_shown is null ? "Not connected" : $"{_shown.Spoken}. {State(_shown.Network)}"));
         Add("larger", "_Larger text", "Ctrl++", () => Scale(_app.Preferences.TextScale + 0.1));
@@ -246,6 +271,11 @@ internal sealed partial class MainWindow : IClientActions
                     notices.Items.Add(new MenuItem());
                     notices.SubmenuOpened += (_, _) => FillNotices(notices, _shown!);
                     refresh.Add(() => notices.IsEnabled = _shown is not null);
+                    var speech = new MenuItem { Header = "Spea_k this conversation" };
+                    speech.Items.Add(new MenuItem());
+                    speech.SubmenuOpened += (_, _) => FillSpeech(speech, _shown!);
+                    refresh.Add(() => speech.IsEnabled = _shown is not null);
+                    menu.Items.Add(speech);
                     menu.Items.Add(notices);
                     continue;
                 }
@@ -392,6 +422,7 @@ internal sealed partial class MainWindow : IClientActions
             _box.Focus();
         }));
         items.Add(Item("_Copy nick", () => Clipboards.Copy(_app, nick, "Copied")));
+        items.Add(Item("_Send file…", () => FilesWindow.Send(this, _app, network, nick)));
         var isFriend = network.Config.Friends.Contains(nick, network.Names);
         items.Add(Item("_Friend", () =>
         {
@@ -404,6 +435,12 @@ internal sealed partial class MainWindow : IClientActions
             network.SetIgnored(nick, !isIgnored);
             Announce(isIgnored ? $"No longer ignoring {nick}" : $"Ignoring {nick}");
         }, isIgnored));
+        var isAllowed = _app.Quiet.Lets(nick);
+        items.Add(Item("_Let through Do not disturb", () =>
+        {
+            _app.Quiet.Let(nick, !isAllowed);
+            Announce($"{nick} {(isAllowed ? "no longer gets" : "gets")} through Do not disturb");
+        }, isAllowed));
         var isBridge = network.IsBridge(nick);
         items.Add(Item("B_ridge to another chat", () =>
         {
@@ -462,10 +499,18 @@ internal sealed partial class MainWindow : IClientActions
             }
         }
 
+        var speech = new MenuItem { Header = "Spea_k" };
+        FillSpeech(speech, conversation);
+        menu.Items.Add(speech);
         var notices = new MenuItem { Header = "Noti_fy about" };
         FillNotices(notices, conversation);
         menu.Items.Add(notices);
+        var areSoundsOff = conversation.SoundsMutedUntil is not null;
+        menu.Items.Add(Item("Mute so_unds", () => conversation.SoundsMutedUntil = areSoundsOff ? null : DoNotDisturb.Always, areSoundsOff));
+        var areNoticesOff = conversation.NotificationsMutedUntil is not null;
+        menu.Items.Add(Item("Mute notifica_tions", () => conversation.NotificationsMutedUntil = areNoticesOff ? null : DoNotDisturb.Always, areNoticesOff));
         menu.Items.Add(Item("Le_vels…", () => ChangeLevels(conversation)));
+        menu.Items.Add(Item("Se_ttings…", () => new ConversationWindow(this, conversation).ShowDialog()));
         if (conversation.Kind != ConversationKind.Server)
         {
             menu.Items.Add(Item(conversation is { Kind: ConversationKind.Channel, IsIn: true } ? "_Leave and close" : "_Close",
@@ -497,6 +542,18 @@ internal sealed partial class MainWindow : IClientActions
         {
             conversation.Levels = levels;
             Announce(LevelText.Write(levels));
+        }
+    }
+
+    private static void FillSpeech(MenuItem menu, Conversation conversation)
+    {
+        menu.Items.Clear();
+        foreach (var (title, choice) in new[]
+        {
+            ("_While it is open", SpeechChoice.Usual), ("_Always, also in the background", SpeechChoice.On), ("_Never, except mentions", SpeechChoice.Off),
+        })
+        {
+            menu.Items.Add(Item(title, () => conversation.Speech = choice, conversation.Speech == choice));
         }
     }
 

@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using AppleCat.Core;
 
@@ -24,6 +25,27 @@ namespace AppleCat;
 /// <summary>Asks for levels, as they are typed or from a list with a check box for each.</summary>
 internal sealed class LevelsWindow : Dialog
 {
+    /// <summary>A field for levels as they are typed, with a button to choose them from a list.</summary>
+    public static TextBox AddField(Window owner, Form form, string label, Levels value)
+    {
+        var text = form.AddText(label, LevelText.Write(value));
+        var name = label.Replace("_", "", StringComparison.Ordinal);
+        var choose = MakeButton("Choose…", () =>
+        {
+            var now = Levels.None;
+            LevelText.Change(text.Text, ref now);
+            if (For(owner, name, now) is { } levels)
+            {
+                text.Text = LevelText.Write(levels);
+            }
+        });
+        AutomationProperties.SetName(choose, $"Choose {char.ToLowerInvariant(name[0])}{name[1..]}");
+        choose.HorizontalAlignment = HorizontalAlignment.Left;
+        choose.Margin = new Thickness(0, 0, 0, 8);
+        form.Children.Add(choose);
+        return text;
+    }
+
     private readonly TextBox? _name;
     private readonly TextBox _text;
     private readonly List<(CheckBox Box, Levels Level)> _boxes = [];

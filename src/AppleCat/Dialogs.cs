@@ -48,6 +48,16 @@ internal class Dialog : Window
         Theme.Size(_whole);
     }
 
+    /// <summary>A size for normal text, larger with larger text, as far as the screen allows.</summary>
+    protected void Size(double width, double height)
+    {
+        MaxWidth = SystemParameters.WorkArea.Width;
+        Width = Math.Min(width * Theme.Scale, MaxWidth);
+        Height = Math.Min(height * Theme.Scale, MaxHeight);
+        MinWidth = Width * 0.8;
+        MinHeight = Height * 0.5;
+    }
+
     /// <summary>Puts the buttons at the bottom, then what the dialog is about in the rest.</summary>
     protected void Fill(UIElement body, params Button[] buttons)
     {
@@ -153,12 +163,78 @@ internal sealed class Form : StackPanel
     public static void Show(Control control, bool isShown) =>
         ((UIElement)control.Tag).Visibility = isShown ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>A page of tabs that scrolls when it doesn't fit.</summary>
-    public TabItem AsTab(string title) => new()
+}
+
+/// <summary>Pages of fields, with their names in a list at the side. The selected one is shown.</summary>
+internal sealed class Pages : DockPanel
+{
+    private readonly List<Form> _forms = [];
+    private readonly List<string> _titles = [];
+    private readonly RowList _names;
+    private readonly TextBlock _title = new() { FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 8, 4) };
+    private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+
+    public Pages(string name)
     {
-        Header = title,
-        Content = new ScrollViewer { Content = this, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false },
-    };
+        _names = new RowList(name) { Width = 170, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(0, 0, 8, 0), Margin = new Thickness(0, 0, 8, 0) };
+        SetDock(_names, Dock.Left);
+        AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
+        SetDock(_title, Dock.Top);
+        Children.Add(_names);
+        Children.Add(_title);
+        Children.Add(_page);
+        _names.SelectionChanged += (_, _) => ShowPage();
+        _names.Chosen += _ => _page.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        PreviewKeyDown += OnKeys;
+    }
+
+    public void Add(string title, Form form)
+    {
+        _titles.Add(title);
+        _forms.Add(form);
+        _names.Items.Add(title);
+        if (_forms.Count == 1)
+        {
+            _names.SelectedIndex = 0;
+        }
+    }
+
+    /// <summary>Puts focus on the name of the page that is shown.</summary>
+    public void FocusName() => _names.FocusRow();
+
+    /// <summary>Brings up the page that a field is on, so that it can take focus.</summary>
+    public void GoTo(Control field)
+    {
+        _names.SelectedIndex = Math.Max(0, _forms.FindIndex(f => f.IsAncestorOf(field)));
+        UpdateLayout();
+    }
+
+    private void ShowPage()
+    {
+        if (_names.SelectedIndex is >= 0 and var at)
+        {
+            _title.Text = _titles[at];
+            _page.Content = _forms[at];
+            _page.ScrollToTop();
+        }
+    }
+
+    /// <summary>Ctrl+Tab and Ctrl+Page Down go to the next page from anywhere, as they do with tabs.</summary>
+    private void OnKeys(object sender, KeyEventArgs e)
+    {
+        var step = (Keyboard.Modifiers, e.Key) switch
+        {
+            (ModifierKeys.Control, Key.Tab or Key.PageDown) => 1,
+            (ModifierKeys.Control | ModifierKeys.Shift, Key.Tab) or (ModifierKeys.Control, Key.PageUp) => -1,
+            _ => 0,
+        };
+        if (step != 0)
+        {
+            e.Handled = true;
+            _names.SelectedIndex = (_names.SelectedIndex + step + _forms.Count) % _forms.Count;
+            _names.FocusRow();
+        }
+    }
 }
 
 /// <summary>Asks for one or two short texts.</summary>

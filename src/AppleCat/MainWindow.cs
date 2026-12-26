@@ -334,6 +334,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         BuildMenus();
         Theme.Use(p);
         ShowPeople();
+        ShowState();
     }
 
     private void OnThemeChanged()
@@ -459,7 +460,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     {
         Title = _shown is null ? "AppleCat"
             : _shown.IsTalk ? $"{_shown.Name}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
-        _status.Text = _shown is null ? "Not connected" : State(_shown.Network);
+        _status.Text = (_shown is null ? "Not connected" : State(_shown.Network)) + (_app.Quiet.IsOn ? ". " + _app.Quiet.Text : "");
     }
 
     private static string State(ChatNetwork network)

@@ -223,7 +223,7 @@ internal sealed class NetworkEditor : Dialog
     private readonly ChatApp _app;
     private readonly NetworkConfig _config;
     private readonly Dictionary<string, string> _newKeys = [];
-    private readonly TabControl _tabs = new() { MinWidth = 520 };
+    private readonly Pages _pages = new("Parts");
 
     private readonly TextBox _name;
     private readonly TextBox _host;
@@ -234,6 +234,7 @@ internal sealed class NetworkEditor : Dialog
     private readonly CheckBox _connects;
 
     private readonly ComboBox _login;
+    private readonly CheckBox _answers;
     private readonly TextBox _account;
     private readonly PasswordBox _password;
     private readonly TextBox _certificate;
@@ -263,8 +264,9 @@ internal sealed class NetworkEditor : Dialog
     private readonly CheckBox? _forgetsCertificate;
 
     private NetworkEditor(Window owner, ChatApp app, NetworkConfig config, bool isNew)
-        : base(owner, isNew ? "Add network" : $"Edit {config}")
+        : base(owner, isNew ? "Add network" : $"Edit {config}", canResize: true)
     {
+        Size(760, 600);
         _app = app;
         _config = config;
         string? Secret(string name) => app.Secrets.Find(name);
@@ -277,7 +279,7 @@ internal sealed class NetworkEditor : Dialog
         _nick = connection.AddText("_Nick", config.Nick.Length > 0 ? config.Nick : app.UsualNick);
         _otherNicks = connection.AddText("_Other nicks to try, with spaces between", string.Join(' ', config.OtherNicks));
         _connects = connection.AddCheck("_Connect when AppleCat starts", config.ConnectAtStart);
-        _tabs.Items.Add(connection.AsTab("Connection"));
+        _pages.Add("Connection", connection);
 
         var login = new Form();
         _bouncer = login.AddChoice("_Bouncer", ["None", "ZNC", "soju"], (int)config.Bouncer);
@@ -286,7 +288,7 @@ internal sealed class NetworkEditor : Dialog
         _bouncerNetwork = login.AddText("_Network on the bouncer", config.BouncerNetwork);
         _playback = login.AddChoice("_Messages that ZNC kept", ["What you missed", "Everything", "None"], (int)config.Playback);
         _clearsPlayback = login.AddCheck("_Clear ZNC's copy once they are here, for your other devices too", config.ClearsPlayback);
-        _login = login.AddChoice("_Log in to an account", ["No", "With a password", "With a certificate"], (int)config.Login);
+        _login = login.AddChoice("_Log in to an account", ["No", "With a password", "With a certificate", "With a password, through NickServ"], (int)config.Login);
         _account = login.AddText("_Account, if it isn't your nick", config.Account);
         _password = login.AddPassword("Pass_word", Secret(Secrets.Account(config.Id)));
         _certificate = login.AddText("Certificate _file", config.CertificateFile);
@@ -296,9 +298,10 @@ internal sealed class NetworkEditor : Dialog
         _browse.Margin = new Thickness(0);
         _certificatePassword = login.AddPassword("_Certificate password", Secret(Secrets.Certificate(config.Id)));
         _device = login.AddText("Name for this _device", config.Device);
+        _answers = login.AddCheck("Log in again when Nick_Serv asks who you are", config.AnswersNickServ);
         _bouncer.SelectionChanged += (_, _) => ShowLogin();
         _login.SelectionChanged += (_, _) => ShowLogin();
-        _tabs.Items.Add(login.AsTab("Login"));
+        _pages.Add("Login", login);
 
         var channels = new Form();
         channels.Add("Channels to _join", _channels);
@@ -310,7 +313,7 @@ internal sealed class NetworkEditor : Dialog
         buttons.Children.Add(MakeButton("_Remove", RemoveChannel));
         channels.Children.Add(buttons);
         _commands = channels.AddText("_Commands to send after connecting, one on each line", string.Join(Environment.NewLine, config.CommandsOnConnect), hasLines: true);
-        _tabs.Items.Add(channels.AsTab("Channels"));
+        _pages.Add("Channels", channels);
 
         var more = new Form();
         _realName = more.AddText("_Real name, or anything else to show there", config.RealName);
@@ -329,11 +332,11 @@ internal sealed class NetworkEditor : Dialog
         }
 
         _usesProxy.Click += (_, _) => ShowProxy();
-        _tabs.Items.Add(more.AsTab("Advanced"));
+        _pages.Add("Advanced", more);
 
         ShowLogin();
         ShowProxy();
-        Fill(_tabs, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Fill(_pages, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
         Loaded += (_, _) => _name.Focus();
     }
 
@@ -367,6 +370,9 @@ internal sealed class NetworkEditor : Dialog
             return;
         }
 
+        var old = network.Config;
+        var password = app.Secrets.Find(Secrets.Account(old.Id)) ?? "";
+        var serverPassword = app.Secrets.Find(Secrets.Server(old.Id)) ?? "";
         window.KeepSecrets();
         network.Reconfigure(config);
         if (window._forgetsCertificate?.IsChecked == true)
@@ -376,11 +382,33 @@ internal sealed class NetworkEditor : Dialog
 
         app.Settings.Networks[app.Networks.IndexOf(network)] = config;
         app.UseNick(config.Nick);
+        if (network.IsConnected && !NeedsNewConnection(old, config) && serverPassword == window._serverPassword.Password)
+        {
+            // An account can be logged in to on the connection there is.
+            if (network.HasLogin && (network.Account is null || old.Account != config.Account)
+                && (old.Login != config.Login || old.Account != config.Account || password != window._password.Password))
+            {
+                _ = network.LogInAsync();
+            }
+
+            return;
+        }
+
         if (network.State != ConnectionState.Disconnected && MessageBox.Show(
             owner, "Connect again now, to use the changes?", network.Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             _ = Reconnect(network);
         }
+    }
+
+    /// <summary>Whether something changed that only matters while connecting.</summary>
+    private static bool NeedsNewConnection(NetworkConfig a, NetworkConfig b)
+    {
+        static object Of(NetworkConfig c) => (
+            (c.Host, c.Port, c.UseTls, c.Nick, c.UserName, c.RealName, c.Device),
+            (c.Bouncer, c.BouncerUser, c.BouncerNetwork, c.BouncerNetworkId, c.Playback),
+            (c.UseProxy, c.ProxyKind, c.ProxyHost, c.ProxyPort, c.ProxyUser), c.OldEncoding);
+        return !Of(a).Equals(Of(b)) || b.Login == LoginKind.Certificate || b.Bouncer != BouncerKind.None || b.UseProxy;
     }
 
     private static async Task Reconnect(ChatNetwork network)
@@ -401,11 +429,12 @@ internal sealed class NetworkEditor : Dialog
         Form.Show(_clearsPlayback, isZnc);
         Form.Show(_login, !hasBouncer);
         Form.Show(_account, login > 0);
-        Form.Show(_password, login == 1);
+        Form.Show(_password, login is 1 or 3);
+        Form.Show(_answers, login is 1 or 3);
         Form.Show(_certificate, login == 2);
         Form.Show(_browse, login == 2);
         Form.Show(_certificatePassword, login == 2);
-        Form.Show(_device, hasBouncer || login > 0);
+        Form.Show(_device, hasBouncer || login is 1 or 2);
     }
 
     private void ShowProxy()
@@ -463,44 +492,43 @@ internal sealed class NetworkEditor : Dialog
         static bool IsPort(string text, out int port) => int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out port) && port is > 0 and < 65536;
         static bool HasSpace(string text) => text.Trim().Any(char.IsWhiteSpace);
 
-        void Wrong(int tab, string text, Control where)
+        void Wrong(string text, Control where)
         {
-            _tabs.SelectedIndex = tab;
-            UpdateLayout();
+            _pages.GoTo(where);
             Refuse(text, where);
         }
 
         if (_host.Text.Trim().Length == 0 || HasSpace(_host.Text))
         {
-            Wrong(0, "Type the server's address, such as irc.libera.chat.", _host);
+            Wrong("Type the server's address, such as irc.libera.chat.", _host);
         }
         else if (!IsPort(_port.Text, out var port))
         {
-            Wrong(0, "The port is a number from 1 to 65535. It is usually 6697.", _port);
+            Wrong("The port is a number from 1 to 65535. It is usually 6697.", _port);
         }
         else if (_nick.Text.Trim().Length == 0 || HasSpace(_nick.Text))
         {
-            Wrong(0, "Type a nick, without spaces.", _nick);
+            Wrong("Type a nick, without spaces.", _nick);
         }
         else if (_bouncer.SelectedIndex > 0 && _bouncerUser.Text.Trim().Length == 0)
         {
-            Wrong(1, "Type your user name on the bouncer.", _bouncerUser);
+            Wrong("Type your user name on the bouncer.", _bouncerUser);
         }
-        else if (_bouncer.SelectedIndex == 0 && _login.SelectedIndex == 1 && _password.Password.Length == 0)
+        else if (_bouncer.SelectedIndex == 0 && _login.SelectedIndex is 1 or 3 && _password.Password.Length == 0)
         {
-            Wrong(1, "Type the password.", _password);
+            Wrong("Type the password.", _password);
         }
         else if (_bouncer.SelectedIndex == 0 && _login.SelectedIndex == 2 && !File.Exists(_certificate.Text.Trim()))
         {
-            Wrong(1, "There is no such certificate file.", _certificate);
+            Wrong("There is no such certificate file.", _certificate);
         }
         else if (_usesProxy.IsChecked == true && _proxyHost.Text.Trim().Length == 0)
         {
-            Wrong(3, "Type the proxy's address.", _proxyHost);
+            Wrong("Type the proxy's address.", _proxyHost);
         }
         else if (!IsPort(_proxyPort.Text, out var proxyPort))
         {
-            Wrong(3, "The proxy's port is a number from 1 to 65535.", _proxyPort);
+            Wrong("The proxy's port is a number from 1 to 65535.", _proxyPort);
         }
         else
         {
@@ -526,6 +554,7 @@ internal sealed class NetworkEditor : Dialog
             c.Device = _device.Text.Trim();
             c.Login = (LoginKind)_login.SelectedIndex;
             c.Account = _account.Text.Trim();
+            c.AnswersNickServ = _answers.IsChecked == true;
             c.CertificateFile = _certificate.Text.Trim();
             c.Channels = [.. _channels.Items.OfType<Entry>().Select(e => new ChannelConfig { Name = e.Name, HasKey = e.HasKey })];
             c.CommandsOnConnect = [.. _commands.Text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];

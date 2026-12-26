@@ -21,11 +21,12 @@ Settings, history and errors are kept in `%APPDATA%\AppleCat`. To keep them else
 - **Messages:** replies, reactions, deleting, formatting, links, typing notices and tab completion, where the server has them.
 - **Windows and levels:** as usual on IRC. Every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a window of your own can collect the lines of any of them.
 - **Times:** before or after each line, in your own format, on screen and in speech.
-- **Sounds:** 52 events, each with a sound that can be turned off or replaced, and protection against floods.
+- **Sounds:** 54 events, each with a sound that can be turned off or replaced, and protection against floods.
 - **History:** kept on this computer and searchable. Servers and bouncers that keep messages fill in what was missed.
-- **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken. Busy channels are summed up.
+- **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken. Everything is, except in channels that aren't open. The Windows voice speaks only if you turn it on. Busy channels are summed up.
 - **Encryption:** FiSH keys for channels and private chats, and Off-the-Record (OTR) for private chats, with proof of who is there. What is said there stays out of files, notifications and scripts unless you choose otherwise.
-- **Files:** sent to servers that take them, by pasting, dropping or from the menu.
+- **Files:** sent to servers that take them, by pasting, dropping or from the menu. Or straight to a person and from one (DCC), going on where a broken transfer stopped.
+- **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each conversation.
 - **Scripts and plugins:** in [JavaScript and C#](docs/scripting.md), with commands, settings, menu items and keys of their own.
 - **Look:** light, dark, or the Windows contrast theme, with text of any size.
 
@@ -33,7 +34,9 @@ Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+; go to windows 1 to 30, Ctrl+1 
 
 F1 lists the commands and Shift+F1 the keys. Keys can be changed in the settings.
 
-Not included yet: file transfers between people (DCC), link previews, opening `irc:` links from other programs without setting that up yourself, and an installer.
+A file between people goes over a direct connection, so each of you learns the other's address, and one of you must be able to accept connections. By default they connect to you if your address can be reached from everywhere, and otherwise you to them. Direct chats and encrypted transfers (SDCC) aren't supported.
+
+Not included yet: link previews, opening `irc:` links from other programs without setting that up yourself, and an installer.
 
 ## Tests
 

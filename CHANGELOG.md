@@ -6,6 +6,17 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Files go straight to people and come from them (DCC): `/dcc send NICK FILE`, `/dcc get`, or File transfers in the Message menu. A broken transfer goes on where it stopped. Nothing is taken without your yes, except from accounts in `trusted_senders`. Windows is told that received files came from someone else.
+- `/login` logs in without connecting again. AppleCat also logs in again when NickServ asks, but only the NickServ it saw first on that connection.
+- Servers without SASL can log you in through NickServ, with the password kept with the others.
+- After connecting, one line says how many messages you missed.
+- ZNC's networks are listed, like soju's, and `/bouncer add` and `/bouncer remove` work with ZNC.
+- Do not disturb, with Ctrl+Shift+D or `/dnd 2h`. It holds back speech, sounds and notifications, and marks you away.
+- Filters for words that you don't want to see, everywhere or in one conversation, with `/filter`.
+- Speech, sounds and notifications can be turned off or on for each conversation, for a while or for good. Alt+Enter opens all of a conversation's settings, and Shift+F5 changes its speech.
+- The Up key goes back to what you sent in that conversation.
+- Joining a channel says who is there, the topic and who set it.
+- Settings and the network editor have a list of pages at the side instead of tabs.
 - Missed messages are complete: when the connection breaks while they come in, AppleCat goes on from there the next time, and a line says so when there were too many to get. The same words said twice show twice.
 - What you hadn't read still counts as unread after AppleCat was closed.
 - After sleep, or when the network changes, AppleCat checks its connections at once.
@@ -30,7 +41,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - A link opened while AppleCat closes is no longer lost.
 - A list of networks to start from, with the common ones in it.
 - Channels and private chats in one window, with login, certificates, proxies, ZNC and soju.
-- Speech and braille through the screen reader, with a choice of what is spoken.
+- Speech and braille through the screen reader, with a choice of what is spoken. Everything in the open conversation is, your own messages too, and other channels stay quiet unless you choose otherwise. The Windows voice speaks only if you turn it on.
 - Replies, reactions, typing notices, deleting, mentions, friends and ignoring.
 - History on this computer, with search, and older messages from servers that keep them.
 - Windows notifications, light, dark and contrast themes, and text of any size.

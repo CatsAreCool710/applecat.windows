@@ -40,33 +40,36 @@ internal sealed class SettingsWindow : Dialog
     private readonly Action<SoundEvent, IReadOnlyDictionary<SoundEvent, string>, int> _play;
     private readonly List<(TextBox Text, Action<Levels> Keep)> _levels = [];
     private readonly List<(TextBox Text, string Name, int Least, int Most, Action<int> Keep)> _numbers = [];
-    private readonly TabControl _tabs = new() { MinWidth = 540 };
+    private readonly Pages _pages = new("Settings");
     private ComboBox? _volume;
 
     public SettingsWindow(
         Window owner, Preferences preferences, IReadOnlyList<AppAction> actions, Action<SoundEvent, IReadOnlyDictionary<SoundEvent, string>, int> play)
-        : base(owner, "Settings")
+        : base(owner, "Settings", canResize: true)
     {
+        Size(800, 600);
         _play = play;
         _switches = new(preferences.SoundSwitches);
         _files = new(preferences.SoundFiles);
         _p = preferences;
         _actions = actions;
         _keys = new Dictionary<string, string>(preferences.Keys);
-        var tabs = _tabs;
-        tabs.Items.Add(Speech().AsTab("Speech"));
-        tabs.Items.Add(Messages().AsTab("Messages"));
-        tabs.Items.Add(Times().AsTab("Times"));
-        tabs.Items.Add(Windows().AsTab("Windows"));
-        tabs.Items.Add(Look().AsTab("Appearance"));
-        tabs.Items.Add(Alerts().AsTab("Alerts"));
-        tabs.Items.Add(SoundsPage().AsTab("Sounds"));
-        tabs.Items.Add(Floods().AsTab("Sound floods"));
-        tabs.Items.Add(Writing().AsTab("Writing"));
-        tabs.Items.Add(History().AsTab("History"));
-        tabs.Items.Add(KeysPage().AsTab("Keys"));
-        Fill(tabs, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
-        Loaded += (_, _) => ((TabItem)tabs.Items[0]!).Focus();
+        _pages.Add("Speech", Speech());
+        _pages.Add("Messages", Messages());
+        _pages.Add("Times", Times());
+        _pages.Add("Windows", Windows());
+        _pages.Add("Appearance", Look());
+        _pages.Add("Alerts", Alerts());
+        _pages.Add("Do not disturb", Quiet());
+        _pages.Add("Filters", Hidden());
+        _pages.Add("Sounds", SoundsPage());
+        _pages.Add("Sound floods", Floods());
+        _pages.Add("Writing", Writing());
+        _pages.Add("History", History());
+        _pages.Add("Files", Files());
+        _pages.Add("Keys", KeysPage());
+        Fill(_pages, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Loaded += (_, _) => _pages.FocusName();
     }
 
     private void Check(Form form, string label, bool value, Action<bool> keep)
@@ -82,26 +85,8 @@ internal sealed class SettingsWindow : Dialog
         return box;
     }
 
-    /// <summary>Levels as they are typed, with a button to choose them from a list.</summary>
-    private void LevelsField(Form form, string label, Levels value, Action<Levels> keep)
-    {
-        var text = form.AddText(label, LevelText.Write(value));
-        var name = label.Replace("_", "", StringComparison.Ordinal);
-        var choose = MakeButton("Choose…", () =>
-        {
-            var now = Levels.None;
-            LevelText.Change(text.Text, ref now);
-            if (LevelsWindow.For(this, name, now) is { } levels)
-            {
-                text.Text = LevelText.Write(levels);
-            }
-        });
-        AutomationProperties.SetName(choose, $"Choose {char.ToLowerInvariant(name[0])}{name[1..]}");
-        choose.HorizontalAlignment = HorizontalAlignment.Left;
-        choose.Margin = new Thickness(0, 0, 0, 8);
-        form.Children.Add(choose);
-        _levels.Add((text, keep));
-    }
+    private void LevelsField(Form form, string label, Levels value, Action<Levels> keep) =>
+        _levels.Add((LevelsWindow.AddField(this, form, label, value), keep));
 
     private void Number(Form form, string label, int value, int least, int most, Action<int> keep) => _numbers.Add((
         form.AddText(label, value.ToString(CultureInfo.CurrentCulture)), label.Replace("_", "", StringComparison.Ordinal), least, most, keep));
@@ -119,7 +104,9 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Yo_ur own messages, once sent", _p.SpeaksOwnMessages, v => _p.SpeaksOwnMessages = v);
         Check(f, "Connecting and _losing the connection", _p.SpeaksConnection, v => _p.SpeaksConnection = v);
         Check(f, "F_riends coming and going", _p.SpeaksFriends, v => _p.SpeaksFriends = v);
+        Check(f, "The to_pic when you join a channel", _p.SpeaksTopicOnJoin, v => _p.SpeaksTopicOnJoin = v);
         Check(f, "Someone starting to _type", _p.SpeaksTyping, v => _p.SpeaksTyping = v);
+        Check(f, "Use Windows' own _voice when no screen reader is running", _p.UsesWindowsVoice, v => _p.UsesWindowsVoice = v);
         Check(f, "Channel names as _words, without signs", _p.SpeaksPlainNames, v => _p.SpeaksPlainNames = v);
         LevelsField(f, "Lines that are spok_en in the open conversation", _p.SpokenLevels, v => _p.SpokenLevels = v);
         return f;
@@ -204,6 +191,25 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Notifications show what _encrypted messages say", _p.NotifiesEncrypted, v => _p.NotifiesEncrypted = v);
         Check(f, "_Flash the taskbar button", _p.FlashesTaskbar, v => _p.FlashesTaskbar = v);
         Check(f, "_Keep running in the notification area when the window is closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
+        return f;
+    }
+
+    private Form Quiet()
+    {
+        var f = new Form();
+        Check(f, "Mark me _away while it is on", _p.QuietIsAway, v => _p.QuietIsAway = v);
+        Check(f, "Let _private messages through", _p.QuietAllowsPrivate, v => _p.QuietAllowsPrivate = v);
+        var nicks = f.AddText("_Nicks that get through, one on each line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
+        _apply.Add(() => _p.QuietAllowed = Lines(nicks.Text));
+        return f;
+    }
+
+    private Form Hidden()
+    {
+        var f = new Form();
+        var texts = f.AddText("_Hide messages with these texts, one on each line. With a * in it, a text is what the whole message is like",
+            string.Join(Environment.NewLine, _p.Filters), hasLines: true);
+        _apply.Add(() => _p.Filters = Lines(texts.Text));
         return f;
     }
 
@@ -335,6 +341,7 @@ internal sealed class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "_Tab finishes nicks, channels and commands", _p.TabCompletes, v => _p.TabCompletes = v);
+        Check(f, "_Up and Down go through what you sent in that conversation only", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
         Check(f, "Check _spelling", _p.ChecksSpelling, v => _p.ChecksSpelling = v);
         Check(f, "Tell others when you are t_yping", _p.SendsTyping, v => _p.SendsTyping = v);
         Check(f, "Tell others which _program you use, when they ask", _p.AnswersVersion, v => _p.AnswersVersion = v);
@@ -357,6 +364,19 @@ internal sealed class SettingsWindow : Dialog
         var folder = f.AddText("_Folder for them, or empty for AppleCat logs in Documents", _p.LogFolder);
         _apply.Add(() => _p.LogFolder = Path.IsPathFullyQualified(folder.Text.Trim()) ? folder.Text.Trim() : "");
         Choice(f, "_Text files", ["One for each conversation", "One for each month", "One for each day"], (int)_p.LogFiles, v => _p.LogFiles = (LogFiles)Math.Max(0, v));
+        return f;
+    }
+
+    private Form Files()
+    {
+        var f = new Form();
+        var folder = f.AddText("_Folder for files from people, or empty for Downloads", _p.FileFolder);
+        _apply.Add(() => _p.FileFolder = Path.IsPathFullyQualified(folder.Text.Trim()) ? folder.Text.Trim() : "");
+        Choice(f, "When you _send a file", ["Decide by this computer's address", "They connect to this computer", "This computer connects to them"], (int)_p.FileWay, v => _p.FileWay = (FileWay)Math.Max(0, v));
+        var ports = f.AddText("_Ports to listen on, such as 5000-5010, or empty for any", _p.FilePorts);
+        _apply.Add(() => _p.FilePorts = FileTransfers.Ports(ports.Text) is null ? "" : ports.Text.Trim());
+        var address = f.AddText("_Address to give to others, or empty for this computer's own", _p.FileAddress);
+        _apply.Add(() => _p.FileAddress = System.Net.IPAddress.TryParse(address.Text.Trim(), out _) ? address.Text.Trim() : "");
         return f;
     }
 
@@ -432,7 +452,7 @@ internal sealed class SettingsWindow : Dialog
             var levels = Levels.None;
             if (LevelText.Change(text.Text, ref levels) is not null)
             {
-                GoToTab(text);
+                _pages.GoTo(text);
                 LevelsWindow.Check(this, text, out _);
                 return;
             }
@@ -444,7 +464,7 @@ internal sealed class SettingsWindow : Dialog
         {
             if (!int.TryParse(text.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var number) || number < least || number > most)
             {
-                GoToTab(text);
+                _pages.GoTo(text);
                 MessageBox.Show(this, $"{name}: a number from {least} to {most}.", "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
                 text.Focus();
                 text.SelectAll();
@@ -458,20 +478,7 @@ internal sealed class SettingsWindow : Dialog
         DialogResult = true;
     }
 
-    /// <summary>Brings up the page that a field is on, so that it can take focus.</summary>
-    private void GoToTab(TextBox text)
-    {
-        foreach (TabItem tab in _tabs.Items)
-        {
-            if (((ScrollViewer)tab.Content).Content is Form form && form.IsAncestorOf(text))
-            {
-                _tabs.SelectedItem = tab;
-                UpdateLayout();
-            }
-        }
-    }
-
-    private static List<string> Lines(string text) =>
+    internal static List<string> Lines(string text) =>
         [.. text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
 
     private sealed record KeyEntry(AppAction Action, string Keys)

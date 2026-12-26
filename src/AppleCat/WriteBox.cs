@@ -285,16 +285,7 @@ internal sealed class WriteBox : TextBox
 
         _pause.Stop();
         _told = TypingState.Done; // The message itself says so.
-        conversation.Sent.Remove(text);
-        if (!Commands.HasSecret(_app, conversation, text))
-        {
-            conversation.Sent.Add(text);
-        }
-
-        if (conversation.Sent.Count > 100)
-        {
-            conversation.Sent.RemoveAt(0);
-        }
+        _app.WasSent(conversation, text);
 
         var isDone = false;
         try
@@ -365,7 +356,7 @@ internal sealed class WriteBox : TextBox
 
     private bool GoBack(int step)
     {
-        if (_conversation is not { Sent: { Count: > 0 } sent } || _back + step < 0 || _back + step > sent.Count)
+        if (_conversation is null || _app.SentFrom(_conversation) is not { Count: > 0 } sent || _back + step < 0 || _back + step > sent.Count)
         {
             return false;
         }

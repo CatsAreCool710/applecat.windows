@@ -100,6 +100,9 @@ internal static class Program
             Pause = static async () => await Dispatcher.Yield(DispatcherPriority.Background),
         };
         chat.Failed += Log.Write;
+        FilesWindow.Prepare(chat.Files);
+        chat.PreferencesChanged += () => speech.UseWindowsVoice(settings.Preferences.UsesWindowsVoice);
+        speech.UseWindowsVoice(settings.Preferences.UsesWindowsVoice);
         Theme.Start(settings.Preferences);
         var window = new MainWindow(chat, folder);
         speech.Source = window;
