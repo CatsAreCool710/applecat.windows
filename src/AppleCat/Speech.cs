@@ -70,7 +70,7 @@ internal sealed partial class Speech : ISpeaker, IDisposable
         }
 
         _voice ??= WindowsVoice.Make();
-        _voice?.Use(preferences.Voice, preferences.VoiceSpeed, preferences.VoiceVolume);
+        _voice?.Use(preferences.Voice, preferences.VoiceSpeed, preferences.VoiceVolume, preferences.VoicePitch);
     }
 
     public void Say(string text, bool interrupts)

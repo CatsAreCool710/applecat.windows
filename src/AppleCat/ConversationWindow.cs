@@ -82,6 +82,12 @@ internal sealed class ConversationWindow : Dialog
         Check(f, "_Speech", c.Speaks, v => c.Speaks = v);
         Check(f, "Don't speak in the _background", !c.SpeaksInBackground, v => c.SpeaksInBackground = !v);
         Check(f, "Speak while _another conversation is open", c.SpeaksWhenNotOpen, v => c.SpeaksWhenNotOpen = v);
+        if (c.IsTalk)
+        {
+            var typing = f.AddChoice("When someone _types", ["As in Settings", "Nothing", "Sound", "Speech", "Sound and speech"], (int)c.Typing);
+            _apply.Add(() => c.Typing = (TypingNews)Math.Max(0, typing.SelectedIndex));
+        }
+
         Muted(f, "S_ounds", c.SoundsMutedUntil, v => c.SoundsMutedUntil = v);
         Muted(f, "_Notifications", c.NotificationsMutedUntil, v => c.NotificationsMutedUntil = v);
         if (c.IsTalk)
@@ -130,6 +136,7 @@ internal sealed class ConversationWindow : Dialog
             Check(f, speak, (c.SpokenLevels & level) != Levels.None, v => c.SpokenLevels = v ? c.SpokenLevels | level : c.SpokenLevels & ~level);
         }
 
+        Check(f, "Hide all of these from _inactive nicks", c.HidesIdleTraffic, v => c.HidesIdleTraffic = v);
         f.AddNote("What isn't shown isn't spoken either." + (hidden.Count == 0 ? ""
             : $" Hidden levels, in Settings or this network's settings, already hide these everywhere: {string.Join(", ", hidden.Select(t => t.Name.ToLowerInvariant()))}."));
         return f;
@@ -147,16 +154,43 @@ internal sealed class ConversationWindow : Dialog
             _apply.Add(() => c.Filters = SettingsWindow.Lines(texts.Text));
         }
 
+        Check(f, "_Pin above other conversations", c.IsPinned, v => c.IsPinned = v);
+        var number = f.AddText("N_umber (0 for the next free one)", c.Number.ToString(System.Globalization.CultureInfo.CurrentCulture));
+        _checks.Add((number, t => IsNumber(t, out _) ? null : "Type a number from 0 to 999"));
+        _apply.Add(() =>
+        {
+            if (IsNumber(number.Text.Trim(), out var chosen) && chosen != c.Number)
+            {
+                c.Network.App.SetNumber(c, chosen);
+            }
+        });
         _levels.Add((LevelsWindow.AddField(this, f, "Hidden _levels", c.Hidden), v => c.Hidden = v));
+        var spoken = LevelsWindow.AddField(this, f, "_Spoken levels", c.SpokenLevels);
+        var before = spoken.Text;
+        _levels.Add((spoken, v =>
+        {
+            // The check boxes of the other page change some of them too.
+            if (spoken.Text != before)
+            {
+                c.SpokenLevels = v;
+            }
+        }
+        ));
         _levels.Add((LevelsWindow.AddField(this, f, "_Window levels (lines from elsewhere shown here)", c.Levels), v => c.Levels = v));
         return f;
     }
+
+    private static bool IsNumber(string text, out int number) =>
+        int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.CurrentCulture, out number) && number <= 999;
 
     private Form History()
     {
         var (f, c) = (new Form(), _conversation);
         Check(f, "_Save message history", c.IsKept, v => c.IsKept = v);
         Check(f, "_Log to a text file", c.IsLogged, v => c.IsLogged = v);
+        var logName = f.AddText("Log file _name pattern (blank for the same as others)", c.LogName ?? "");
+        _checks.Add((logName, t => t.Length == 0 ? null : LogStyle.WhyNotName(t)));
+        _apply.Add(() => c.LogName = logName.Text.Trim() is { Length: > 0 } name ? name : null);
         var (app, id, key) = (c.Network.App, c.Network.Config.Id, c.Network.HistoryKey(c.Name));
         var export = MakeButton("_Export history…", () => _ = SavedHistoryWindow.ExportAsync(this, app, id, key, c.Network.Title, c.Title));
         export.Margin = new Thickness(0);
@@ -176,7 +210,7 @@ internal sealed class ConversationWindow : Dialog
         HashSet<char> letters = [];
         foreach (var setting in extension.SettingsOf(_conversation))
         {
-            SettingsWindow.AddSetting(form, extension, setting, letters, extension.Read(setting, _conversation), v => extension.Change(setting, _conversation, v), _apply, _checks);
+            SettingsWindow.AddSetting(form, extension.App, setting, letters, extension.Read(setting, _conversation), t => extension.WhyNot(setting, t), v => extension.Change(setting, _conversation, v), _apply, _checks);
         }
 
         return form;

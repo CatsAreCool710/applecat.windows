@@ -55,6 +55,10 @@ F4 opens the selected message by itself, in a box where you can read it by lette
 
 `/query nick` opens one, and so does Enter in the nick list. Ctrl+Q goes to the last one.
 
+### Message requests
+
+Private messages from strangers can wait until you accept them. Turn that on under Messages, Private chats in Settings. You hear once that someone wrote. Message requests in the Tools menu, or `/requests`, shows who is waiting, and there you accept, refuse or ignore them. Friends and people you wrote to aren't strangers.
+
 ## Being away
 
 `/away Lunch` tells others that you are away, and `/back` that you are here. The nick list says for how long someone has been away, and `/awaylist` lists them with their reasons.

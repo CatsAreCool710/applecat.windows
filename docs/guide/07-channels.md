@@ -10,7 +10,7 @@ A ban can be for a host, a nick, an account or a whole domain, and for a time or
     /kickban ann Enough
     /unban ann
 
-`/bans` lists them with numbers, and `/unban 2` removes the second. The lists in Channel tools tell who added each one and when, where the server says so.
+`/bans` lists them with numbers, and `/unban 2` removes the second. `/bans ann` shows only those that keep ann out. The lists in Channel tools tell who added each one and when, where the server says so.
 
 ## Leaving
 

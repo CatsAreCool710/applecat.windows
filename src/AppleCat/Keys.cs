@@ -68,11 +68,30 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
             or { Modifiers: ModifierKeys.Alt, Key: Key.F4 or Key.Tab or Key.Space or Key.Escape }
         || keys.MessageNumber != 0 || keys.WindowNumber != 0;
 
-    /// <summary>1 to 10 for Ctrl+1 to Ctrl+0, which read the newest messages, and 0 for other keys.</summary>
-    public int MessageNumber => Modifiers == ModifierKeys.Control ? Array.IndexOf(WindowKeys, Key, 0, 10) + 1 : 0;
+    /// <summary>1 to 10 for the keys, usually Ctrl+1 to Ctrl+0, which read the newest messages, and 0 for other keys.</summary>
+    public int MessageNumber => WindowNumber == 0 && Modifiers == Of(ForMessages) ? Array.IndexOf(WindowKeys, Key, 0, 10) + 1 : 0;
 
-    /// <summary>The window that a key goes to: Alt with the digits, then the two rows of letters under them.</summary>
-    public int WindowNumber => Modifiers == ModifierKeys.Alt ? Array.IndexOf(WindowKeys, Key) + 1 : 0;
+    /// <summary>The window that a key goes to, usually Alt with the digits, then the two rows of letters under them.</summary>
+    public int WindowNumber => Modifiers == Of(ForWindows)
+        ? Array.IndexOf(WindowKeys, Key, 0, ForWindows == NumberKeys.Alt ? WindowKeys.Length : 10) + 1 : 0;
+
+    /// <summary>What the user holds with a number for each. With other keys than Alt, the letters are free for shortcuts.</summary>
+    public static NumberKeys ForWindows { get; set; } = NumberKeys.Alt;
+
+    public static NumberKeys ForMessages { get; set; } = NumberKeys.Ctrl;
+
+    /// <summary>The first and last of ten, for people to read, or null when there are none.</summary>
+    public static string? Range(NumberKeys held) => Of(held) is { } keys
+        ? $"{new KeyChord(Key.D1, keys).Shown} to {new KeyChord(Key.D0, keys).Shown}" : null;
+
+    private static ModifierKeys? Of(NumberKeys held) => held switch
+    {
+        NumberKeys.Alt => ModifierKeys.Alt,
+        NumberKeys.Ctrl => ModifierKeys.Control,
+        NumberKeys.AltShift => ModifierKeys.Alt | ModifierKeys.Shift,
+        NumberKeys.CtrlShift => ModifierKeys.Control | ModifierKeys.Shift,
+        _ => null,
+    };
 
     private static readonly Key[] WindowKeys =
     [
@@ -178,6 +197,64 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
     }
 }
 
+/// <summary>A shortcut as it is saved: keys that are held together, or those and what is pressed after them, such as "Ctrl+K, C".</summary>
+internal static class KeyText
+{
+    private const int MostKeys = 4;
+
+    public static List<KeyChord>? Parse(string text)
+    {
+        List<KeyChord> all = [];
+        foreach (var part in Shortcuts.Split(text))
+        {
+            if (KeyChord.Parse(part) is not { } keys)
+            {
+                return null;
+            }
+
+            all.Add(keys);
+        }
+
+        return all.Count > 0 ? all : null;
+    }
+
+    /// <summary>The one way to write a shortcut, or null for what isn't one.</summary>
+    public static string? Canon(string text) => Parse(text) is { } all ? string.Join(", ", all) : null;
+
+    /// <summary>With what is printed on this keyboard.</summary>
+    public static string Shown(string text) => Parse(text) is { } all ? string.Join(", ", all.Select(k => k.Shown)) : text;
+
+    /// <summary>Why it can't be a shortcut, or null.</summary>
+    public static string? WhyNot(string text)
+    {
+        if (Parse(text) is not { } all)
+        {
+            return $"{text} isn't a shortcut. Type it as in Ctrl+Shift+A, F9 or Ctrl+K, C";
+        }
+
+        if (KeyChord.IsReserved(all[0]))
+        {
+            return $"{all[0]} is reserved";
+        }
+
+        if (!all[0].IsUsable)
+        {
+            return $"{all[0]} can't be used. Use Ctrl, Alt or an F key, but not Ctrl and Alt together";
+        }
+
+        return all.Count > MostKeys ? $"A shortcut can have {MostKeys} keys after each other"
+            : all.Skip(1).FirstOrDefault(k => k.Key == Key.Escape || k.Modifiers.HasFlag(ModifierKeys.Windows) || k.Modifiers.HasFlag(ModifierKeys.Control | ModifierKeys.Alt)
+                || k is { Modifiers: ModifierKeys.Alt, Key: Key.F4 or Key.Tab or Key.Space }) is { Key: not Key.None } bad ? $"{bad} can't come after other keys" : null;
+    }
+
+    /// <summary>
+    /// The one of <paramref name="others"/> that starts with these keys, or that these start with.
+    /// Only one of them could ever be pressed.
+    /// </summary>
+    public static string? Blocker(string keys, IEnumerable<string> others) =>
+        others.FirstOrDefault(o => Shortcuts.IsStart(keys, o) || Shortcuts.IsStart(o, keys));
+}
+
 /// <summary>
 /// Something the user can do from a menu or by a key. The title has its access key, and the id
 /// is what a changed key is saved under.
@@ -195,6 +272,9 @@ internal sealed record AppAction(string Id, string Title, string UsualKeys, Acti
     /// <summary>The menu that it is in then.</summary>
     public ActionPlace Place { get; init; }
 
+    /// <summary>The menu within that menu, or empty.</summary>
+    public string Group { get; init; } = "";
+
     /// <summary>For something that is on or off.</summary>
     public Func<bool>? IsOn { get; init; }
 
@@ -204,24 +284,26 @@ internal sealed record AppAction(string Id, string Title, string UsualKeys, Acti
 /// <summary>Which keys do what: the usual ones, and those the user changed.</summary>
 internal sealed class KeyMap(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed)
 {
-    private readonly Dictionary<KeyChord, AppAction> _byKeys = Build(actions, changed);
+    private readonly Dictionary<string, AppAction> _byKeys = Build(actions, changed);
 
-    public AppAction? Find(KeyChord keys) => _byKeys.GetValueOrDefault(keys);
+    /// <summary>All shortcuts that do something.</summary>
+    public IEnumerable<string> All => _byKeys.Keys;
+
+    public AppAction? Find(string keys) => _byKeys.GetValueOrDefault(keys);
 
     /// <summary>The keys for something, or null for none.</summary>
-    public KeyChord? KeysOf(AppAction action) => _byKeys.FirstOrDefault(k => k.Value == action) is { Value: not null } found ? found.Key : null;
+    public string? KeysOf(AppAction action) => _byKeys.FirstOrDefault(k => k.Value == action) is { Value: not null } found ? found.Key : null;
 
-    private static Dictionary<KeyChord, AppAction> Build(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed)
+    private static Dictionary<string, AppAction> Build(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed)
     {
         // Keys that were chosen before AppleCat took them for something else go back to the usual ones.
-        bool IsChanged(AppAction action) =>
-            changed.TryGetValue(action.Id, out var text) && (KeyChord.Parse(text) is not { } chosen || chosen.IsUsable);
+        bool IsChanged(AppAction action) => changed.TryGetValue(action.Id, out var text) && (KeyText.Canon(text) is null || KeyText.WhyNot(text) is null);
 
         // What the user chose goes before what is usual.
-        var map = new Dictionary<KeyChord, AppAction>();
+        var map = new Dictionary<string, AppAction>();
         foreach (var action in actions.Where(IsChanged))
         {
-            if (KeyChord.Parse(changed[action.Id]) is { } keys)
+            if (KeyText.Canon(changed[action.Id]) is { } keys)
             {
                 map.TryAdd(keys, action);
             }
@@ -229,7 +311,7 @@ internal sealed class KeyMap(IReadOnlyList<AppAction> actions, Dictionary<string
 
         foreach (var action in actions.Where(a => !IsChanged(a)))
         {
-            if (KeyChord.Parse(action.UsualKeys) is { } keys)
+            if (KeyText.Canon(action.UsualKeys) is { } keys)
             {
                 map.TryAdd(keys, action);
             }

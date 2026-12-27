@@ -5,6 +5,12 @@
 Every action can have a shortcut, on the Keyboard shortcuts page of Settings. A shortcut can also run a command:
 
     /bind Ctrl+F2 /away Lunch
+    /bind Ctrl+K,A /join #cats
+    /bind Ctrl+F3 /away Lunch; /disconnect Lunch
+
+The second has two keys: Ctrl+K, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all of them, `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. New shortcut for a command, on the same page of Settings, does this without typing it.
+
+The page also has what to hold with a number to go to a conversation or to read a recent message.
 
 ## Aliases
 
@@ -28,7 +34,7 @@ Ctrl+F in Settings finds a setting by any words in its name or the name of its p
 
 ## Settings by typing
 
-Every setting has a name for `/set`. The [settings](settings) page lists them. `/set -default NAME` puts one back as it was at first.
+Everything in Settings has a name for `/set`, and everything with a name is in a window. The [settings](settings) page lists them. `/set -default NAME` puts one back as it was at first.
 
 ## Scripts and plugins
 

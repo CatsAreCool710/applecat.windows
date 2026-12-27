@@ -28,7 +28,10 @@ internal sealed class WindowsVoice : IDisposable
     private const int Usual = 1 | 16;
     private const int InPlaceOfTheRest = 2;
 
+    private const int IsMarkup = 1 | 8;
+
     private readonly dynamic _voice;
+    private int _pitch;
 
     private WindowsVoice(object voice) => _voice = voice;
 
@@ -50,7 +53,7 @@ internal sealed class WindowsVoice : IDisposable
     public IReadOnlyList<string> Names() => [.. All().Select(v => v.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Returns false when Windows doesn't take that.</summary>
-    public bool Use(string name, int speed, int volume)
+    public bool Use(string name, int speed, int volume, int pitch)
     {
         try
         {
@@ -61,6 +64,7 @@ internal sealed class WindowsVoice : IDisposable
 
             _voice.Rate = Math.Clamp((speed / 5) - 10, -10, 10);
             _voice.Volume = Math.Clamp(volume, 0, 100);
+            _pitch = Math.Clamp((pitch / 5) - 10, -10, 10);
             return true;
         }
         catch (Exception e) when (IsKnown(e))
@@ -74,7 +78,10 @@ internal sealed class WindowsVoice : IDisposable
     {
         try
         {
-            _voice.Speak(text, interrupts ? Usual | InPlaceOfTheRest : Usual);
+            // Only markup can change how high it is.
+            var (said, how) = _pitch == 0 || text.Length == 0 ? (text, Usual)
+                : ($"<pitch absmiddle=\"{_pitch.ToString(System.Globalization.CultureInfo.InvariantCulture)}\"/>{System.Security.SecurityElement.Escape(text)}", IsMarkup);
+            _voice.Speak(said, interrupts ? how | InPlaceOfTheRest : how);
             return true;
         }
         catch (Exception e) when (IsKnown(e))

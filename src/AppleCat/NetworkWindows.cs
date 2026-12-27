@@ -334,6 +334,7 @@ internal sealed class NetworkEditor : Dialog
     private readonly CheckBox _optional;
     private readonly TextBox _service;
     private readonly TextBox _command;
+    private readonly TextBox _servicesHost;
     private readonly TextBox _byBouncer;
     private readonly CheckBox _usesPinned;
     private readonly CheckBox _sharesMutes;
@@ -428,6 +429,9 @@ internal sealed class NetworkEditor : Dialog
         _answers = login.AddCheck("Identify when NickSer_v asks", config.AnswersNickServ);
         _service = login.AddText("Service _name (blank for NickServ)", config.NickServName);
         _command = login.AddText("Lo_gin command (blank for IDENTIFY), such as AUTH $account $password", config.NickServCommand);
+        _servicesHost = login.AddText("Services _host (blank to trust the first that answers)", config.NickServAddress);
+        var uploads = login.AddText("Other hosts that may get my password for _uploads, one per line", string.Join(Environment.NewLine, config.UploadHosts), hasLines: true);
+        _apply.Add(() => config.UploadHosts = SettingsWindow.Lines(uploads.Text));
 
         var bouncer = new Form();
         _bouncer = bouncer.AddChoice("_Bouncer", ["None", "ZNC", "soju"], (int)config.Bouncer);
@@ -468,9 +472,10 @@ internal sealed class NetworkEditor : Dialog
         _commands = channels.AddText("_Commands to run on connect, one per line", string.Join(Environment.NewLine, config.CommandsOnConnect), hasLines: true);
         channels.AddVariables(app.AllVariables, hasPlace: false, "_Variables for commands");
         _delay = channels.AddText("_Wait before commands and joins (seconds)", config.JoinDelay.ToString(CultureInfo.CurrentCulture));
+        Own(channels, "Seconds before connecting a_gain (each try after waits twice as long)", "reconnect_seconds");
         _pages.Add("On connect", channels);
 
-        _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels and private chats", Places()), ("Routing", Routes()));
+        _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels", Places()), ("Private chats", Chats()), ("Routing", Routes()));
         _pages.Add("Speech", Heard());
         _pages.Add("Sounds and notifications", Alerts());
         _pages.Add("Default messages", ("Quit, part, kick and away", Defaults()), ("CTCP replies", Replies()));
@@ -483,6 +488,7 @@ internal sealed class NetworkEditor : Dialog
     }
 
     private readonly List<Action> _apply = [];
+    private readonly List<(TextBox Field, Func<string, string?> WhyNot)> _checks = [];
     private TextBox? _hidden;
 
     private void Choice(Form form, string label, string[] choices, int value, Action<int> keep)
@@ -519,10 +525,16 @@ internal sealed class NetworkEditor : Dialog
         var usual = option.Read(_app.Preferences);
         var value = _config.Own.GetValueOrDefault(name, usual);
         Func<string> read;
-        if (choices.Length == 0)
+        if (option.IsSwitch)
         {
             var box = form.AddCheck(label, value == "on");
             read = () => box.IsChecked == true ? "on" : "off";
+        }
+        else if (choices.Length == 0)
+        {
+            var box = form.AddText(label, value);
+            _checks.Add((box, t => option.Write(new Preferences(), t)));
+            read = () => box.Text.Trim();
         }
         else
         {
@@ -556,7 +568,10 @@ internal sealed class NetworkEditor : Dialog
         _apply.Add(() => c.MentionWords = SettingsWindow.Lines(words.Text));
         var texts = f.AddText("Message _filters, one per line (* is a wildcard)", string.Join(Environment.NewLine, c.Filters), hasLines: true);
         _apply.Add(() => c.Filters = SettingsWindow.Lines(texts.Text));
+        Own(f, "My _nick is a highlight word", "highlight_nick");
         _hidden = LevelsWindow.AddField(this, f, "Hidden _levels", c.Hidden);
+        Own(f, "Hide _joins, parts, quits and nick changes from inactive nicks", "smart_filter");
+        Own(f, "Look up the _titles of links in new messages", "link_titles");
         return f;
     }
 
@@ -565,13 +580,31 @@ internal sealed class NetworkEditor : Dialog
         var f = new Form();
         Own(f, "_Go to a channel when you join it", "focus_joined");
         Own(f, "_List nicks when you join a channel", "names_on_join");
+        Own(f, "Show /names in _columns", "names_columns");
+        Own(f, "Most colu_mns (0 for as many as fit)", "names_max_columns");
+        Own(f, "Widest li_ne of them, in characters (0 for the width of the list)", "names_max_width");
         Own(f, "Join channels when _invited", "join_on_invite");
+        Own(f, "_Ask whether to join channels when invited", "invite_ask");
         Own(f, "_Rejoin a channel after being kicked", "rejoin_after_kick");
         Own(f, "Show hosts in joins, parts and _quits", "show_hosts");
+        Own(f, "Show in channels when people go away and come bac_k", "show_away");
+        Own(f, "Show the _topic when you join a channel", "show_topic_on_join");
         Own(f, "_Ban by default", "ban_type", ChannelWindow.BanKinds);
+        return f;
+    }
+
+    private Form Chats()
+    {
+        var (f, c) = (new Form(), _config);
         Own(f, "_Open a private chat when you use /msg", "autocreate_own_query");
+        Own(f, "_Levels that open a private chat", "autocreate_query_level");
+        var known = f.AddText("People whose messages never wait as _requests, one nick per line", string.Join(Environment.NewLine, c.Known), hasLines: true);
+        _apply.Add(() => c.Known = SettingsWindow.Lines(known.Text));
         Own(f, "Mark me back when I _send a message", "back_on_message");
         Own(f, "Answer private messages while I'm _away, once for each person", "away_answer");
+        Own(f, "Ans_wer", "away_answer_text");
+        Own(f, "Answer the same person a_gain after (minutes, 0 for once until I'm back)", "away_answer_again");
+        Own(f, "Show someone's away _message only once", "away_reply_once");
         Maybe(f, "Send t_yping notifications", _config.SendsTyping, _app.Preferences.SendsTyping, v => _config.SendsTyping = v);
         return f;
     }
@@ -619,8 +652,12 @@ internal sealed class NetworkEditor : Dialog
         var (f, c) = (new Form(), _config);
         Check(f, "S_ounds", !c.MutesSounds, v => c.MutesSounds = !v);
         Check(f, "Windows no_tifications", !c.MutesNotifications, v => c.MutesNotifications = !v);
+        Own(f, "_Mentions and highlight words", "notify_mentions");
+        Own(f, "_Private messages", "notify_private");
         Own(f, "When you are _kicked", "notify_kicks");
         Own(f, "When a _connection is lost", "notify_connection");
+        Own(f, "When it is connected _again", "notify_reconnect");
+        Own(f, "When a _login fails", "notify_login");
         Own(f, "When fri_ends come online", "notify_friends");
         Own(f, "_Reactions to your messages", "notify_reactions");
         Own(f, "Sho_w encrypted message text in notifications", "notify_encrypted");
@@ -633,6 +670,7 @@ internal sealed class NetworkEditor : Dialog
     {
         var (f, c) = (new Form(), _config);
         Maybe(f, "_Save message history", c.KeepsHistory, _app.Preferences.KeepsHistory, v => c.KeepsHistory = v);
+        Own(f, "Messages to _get from the server after being away (0 for none)", "history_fetch");
         Own(f, "Save _encrypted messages", "keep_encrypted");
         Own(f, "Save _joins, parts, quits and other events", "keep_events");
         Maybe(f, "Log to _text files", c.Logs, _app.Preferences.WritesLogs, v => c.Logs = v);
@@ -721,7 +759,7 @@ internal sealed class NetworkEditor : Dialog
         Shown(!hasBouncer, _login);
         Shown(login != LoginKind.None, _account);
         Shown(login is LoginKind.Password or LoginKind.NickServ, _password, _answers);
-        Shown(login == LoginKind.NickServ, _service, _command);
+        Shown(login == LoginKind.NickServ, _service, _command, _servicesHost);
         Shown(login == LoginKind.Password, _method);
         Shown(login != LoginKind.NickServ && login != LoginKind.None, _optional);
     }
@@ -796,6 +834,16 @@ internal sealed class NetworkEditor : Dialog
     {
         // Numbers that aren't any become 0, which is refused below with the rest.
         static int Port(TextBox box) => int.TryParse(box.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var port) ? port : 0;
+        foreach (var (field, whyNot) in _checks)
+        {
+            if (whyNot(field.Text.Trim()) is { } wrong)
+            {
+                _pages.GoTo(field);
+                Refuse(wrong + ".", field);
+                return;
+            }
+        }
+
         var c = _config;
         c.Name = _name.Text.Trim();
         c.Host = _host.Text.Trim();
@@ -824,6 +872,7 @@ internal sealed class NetworkEditor : Dialog
         c.ConnectsWithoutLogin = _optional.IsChecked == true;
         c.NickServName = _service.Text.Trim();
         c.NickServCommand = _command.Text.Trim();
+        c.NickServAddress = _servicesHost.Text.Trim();
         c.UsesBouncerCertificate = _usesPinned.IsChecked == true;
         c.SharesMutes = _sharesMutes.IsChecked == true;
         c.SharesPins = _sharesPins.IsChecked == true;

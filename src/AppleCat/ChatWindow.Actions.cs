@@ -51,7 +51,7 @@ internal sealed partial class ChatWindow : IClientActions
             "speech-here", "sounds-here", "notifications-here", "mute-here", "mute-for", "pinned", "encryption", "conversation-settings", "", "leave", "detach-channel", "close"]),
         ("_Go", ["go-to", "next", "previous", "next-network", "previous-network", "last-window", "last-query", "activity", "", "first-unread", "mentions-window", "links-window", "", "messages", "next-area", "previous-area"]),
         ("_Speech", ["speech", "speech-background", "do-not-disturb", "", "repeat", "status", "lag"]),
-        (ToolsMenu, ["files", "scripts", "ignored", "timers", "saved-history", "operator", "raw", "", "backup", "restore", "portable-copy"]),
+        (ToolsMenu, ["files", "scripts", "ignored", "message-requests", "timers", "saved-history", "operator", "raw", "", "backup", "restore", "portable-copy"]),
         ("_Help", ["help", "commands", "shortcuts", "setup", "", "whats-new", "update", "about"]),
     ];
 
@@ -61,7 +61,7 @@ internal sealed partial class ChatWindow : IClientActions
     private ChatLine? Message => _messages.Selected ?? _shown?.Lines.LastOrDefault(l => l is { IsChat: true, IsOwn: false });
 
     /// <summary>Everything in the menus is a command too, by the names that changed keys are saved under.</summary>
-    IReadOnlyList<ClientAction> IClientActions.Actions => [.. _actions.Select(a => new ClientAction(a.Id, a.Name, _keys.KeysOf(a)?.ToString() ?? "", () =>
+    IReadOnlyList<ClientAction> IClientActions.Actions => [.. _actions.Select(a => new ClientAction(a.Id, a.Name, _keys.KeysOf(a) ?? "", () =>
     {
         if (!a.CanRun())
         {
@@ -92,23 +92,16 @@ internal sealed partial class ChatWindow : IClientActions
         {
             changed[action] = "";
         }
-        else if (KeyChord.Parse(keys) is not { } chord)
+        else if (WhyNotKeys(keys, _keys.All.Where(k => _keys.Find(k)!.Id != action).Concat(_app.Preferences.CommandKeys.Keys)) is { } problem)
         {
-            return $"{keys} isn't a shortcut. Type it as in Ctrl+Shift+A or F9";
-        }
-        else if (!chord.IsUsable)
-        {
-            return $"{chord} is reserved";
+            return problem;
         }
         else
         {
-            // Whatever had them has none now.
-            if (_keys.Find(chord) is { } other && other.Id != action)
-            {
-                changed[other.Id] = "";
-            }
-
-            changed[action] = chord.ToString();
+            var chosen = KeyText.Canon(keys)!;
+            FreeKeys(chosen, action);
+            _app.Preferences.CommandKeys.Remove(chosen);
+            changed[action] = chosen;
         }
 
         _app.ApplyPreferences();
@@ -127,35 +120,110 @@ internal sealed partial class ChatWindow : IClientActions
         return picker.ShowDialog(this) == true ? picker.FileName : null;
     }
 
+    async Task<string?> IClientActions.PickFolderAsync(string title)
+    {
+        await Dispatcher.Yield();
+        var picker = new Microsoft.Win32.OpenFolderDialog { Title = title };
+        return picker.ShowDialog(this) == true ? picker.FolderName : null;
+    }
+
+    void IClientActions.Insert(string text) => _box.Insert(text);
+
+    async Task<IReadOnlyList<string>?> IClientActions.AskAsync(Question question)
+    {
+        await Dispatcher.Yield();
+        return new QuestionWindow(this, _app, question).Ask();
+    }
+
+    bool IClientActions.ShowList(ListContent list)
+    {
+        if (OwnedWindows.OfType<ListWindow>().FirstOrDefault(w => w.Content == list) is { } open)
+        {
+            _ = Dispatcher.BeginInvoke(() => Dialog.BringUp(open));
+            return true;
+        }
+
+        var window = new ListWindow(this, list) { ShowActivated = IsActive };
+        list.Opened();
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            // It can have been closed again at once.
+            if (list.IsOpen)
+            {
+                window.Show();
+            }
+        });
+        return true;
+    }
+
+    bool IClientActions.ShowPage(string title, string markdown)
+    {
+        _ = Dispatcher.BeginInvoke(() => new PageWindow(this, title, markdown) { ShowActivated = IsActive }.Show());
+        return true;
+    }
+
     string? IClientActions.BindCommand(string keys, string? command)
     {
-        if (KeyChord.Parse(keys) is not { } chord)
-        {
-            return $"{keys} isn't a shortcut. Type it as in Ctrl+Shift+A or F9";
-        }
-
-        if (!chord.IsUsable)
-        {
-            return $"{chord} is reserved";
-        }
-
-        if (command is not null && _keys.Find(chord) is { } other)
-        {
-            return $"{chord} is the shortcut for {other.Name}. To free it, type /bind {other.Id} none";
-        }
-
         if (command is null)
         {
-            _app.Preferences.CommandKeys.Remove(chord.ToString());
+            _app.Preferences.CommandKeys.Remove(KeyText.Canon(keys) ?? keys);
+        }
+        else if (WhyNotKeys(keys, _keys.All.Concat(_app.Preferences.CommandKeys.Keys)) is { } problem)
+        {
+            return problem;
         }
         else
         {
-            _app.Preferences.CommandKeys[chord.ToString()] = command;
+            var chosen = KeyText.Canon(keys)!;
+            FreeKeys(chosen, "");
+            _app.Preferences.CommandKeys[chosen] = command;
         }
 
         _app.ApplyPreferences();
         return null;
     }
+
+    /// <summary>What is wrong with keys, with these others there.</summary>
+    private static string? WhyNotKeys(string keys, IEnumerable<string> others) => KeyText.WhyNot(keys)
+        ?? (KeyText.Canon(keys)! is var chosen && KeyText.Blocker(chosen, others) is { } other
+            ? $"{other} is a shortcut, so {chosen} can't be one. To free it, type /bind -delete {other}" : null);
+
+    /// <summary>Whatever has these keys has none now, unless it is <paramref name="action"/>.</summary>
+    private void FreeKeys(string keys, string action)
+    {
+        if (_keys.Find(keys) is { } other && other.Id != action)
+        {
+            _app.Preferences.Keys[other.Id] = "";
+        }
+    }
+
+    // The name of an action may be that of a key too, such as Clear.
+    string? IClientActions.KeyOf(string text) => _actions.Exists(a => a.Id.Equals(text, StringComparison.OrdinalIgnoreCase)) ? null : KeyText.Canon(text);
+
+    ClientAction? IClientActions.ActionWith(string keys) => _keys.Find(keys) is { } action ? Find(action) : null;
+
+    ClientAction? IClientActions.ResetKeys(string keys)
+    {
+        if (_actions.Find(a => a.UsualKeys.Length > 0 && KeyText.Canon(a.UsualKeys) == keys) is not { } usual)
+        {
+            // Something else may have them now, which has others usually.
+            if (_keys.Find(keys) is { } had)
+            {
+                _app.Preferences.Keys.Remove(had.Id);
+                _app.ApplyPreferences();
+            }
+
+            return null;
+        }
+
+        FreeKeys(keys, usual.Id);
+        _app.Preferences.CommandKeys.Remove(keys);
+        _app.Preferences.Keys.Remove(usual.Id);
+        _app.ApplyPreferences();
+        return Find(usual);
+    }
+
+    private ClientAction Find(AppAction action) => ((IClientActions)this).Actions.First(a => a.Name == action.Id);
 
     private void MakeActions()
     {
@@ -300,6 +368,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("topic", "Say _topic", "Ctrl+T", () => Announce(_topic.Text.Length > 0 ? _topic.Text : "No topic"), IsChannel);
         Add("change-topic", "Chan_ge topic…", "", ChangeTopic, IsChannel);
         Add("channel-modes", "Ch_annel tools…", "Ctrl+Shift+M", () => new ChannelWindow(this, _shown!).ShowDialog(), () => IsChannel() && _shown!.IsIn);
+        Add("message-requests", "Message re_quests…", "", () => _ = Commands.TypedAsync(_app, _shown!, "/requests"), HasShown);
         Add("timers", "_Timers…", "", () => new TimersWindow(this, _app, _shown!).ShowDialog(), HasShown);
         Add("operator", "_IRCop tools…", "", () => new OperatorWindow(this, _app, _shown!).ShowDialog(), () => _shown?.Network.IsConnected == true);
         Add("bold", "_Bold", "Ctrl+B", () => _box.Format('\u0002', "Bold"), HasShown);
@@ -365,6 +434,8 @@ internal sealed partial class ChatWindow : IClientActions
         Add("own-window", "Own _window", "Ctrl+Shift+W", () => Main.ToggleOwnWindow(_shown!), HasShown, () => _main is not null);
         Add("nick-list", "Nick l_ist", "Ctrl+Shift+P", () => Toggle("Nick list", p => p.ShowsPeople = !p.ShowsPeople),
             isOn: () => _app.Preferences.ShowsPeople);
+        Add("conversation-list", "Conversation li_st", "", () => Toggle("Conversation list", p => p.ShowsConversations = !p.ShowsConversations),
+            isOn: () => _app.Preferences.ShowsConversations);
         Add("topic-bar", "Topic _bar", "", () => Toggle("Topic bar", p => p.ShowsTopic = !p.ShowsTopic), isOn: () => _app.Preferences.ShowsTopic);
         Add("status-bar", "Stat_us bar", "", () => Toggle("Status bar", p => p.ShowsStatusBar = !p.ShowsStatusBar), isOn: () => _app.Preferences.ShowsStatusBar);
         Add("speech", "_Speech", "Ctrl+Shift+S", () => Toggle("Speech", p => p.Speaks = !p.Speaks), isOn: () => _app.Preferences.Speaks);
@@ -394,7 +465,8 @@ internal sealed partial class ChatWindow : IClientActions
         }, HasShown, () => _shown?.NotificationsMutedUntil is not null);
         Add("conversation-settings", "Conversation s_ettings…", "Alt+Enter", () => new ConversationWindow(this, _shown!).ShowDialog(), HasShown);
         Add("repeat", "_Repeat last speech", "F12", _app.Announcer.Repeat);
-        Add("status", "Say s_tatus", "Ctrl+I", () => Announce(_shown is null ? "Not connected" : $"{_shown.Spoken}. {Wording.StateOf(_shown.Network)}"));
+        Add("status", "Say s_tatus", "Ctrl+I", () => Announce(string.Join(". ",
+            [.. _shown is null ? ["Not connected"] : (string[])[_shown.Spoken, Wording.StateOf(_shown.Network)], .. _app.Extensions.StatusTexts])));
         Add("zoom-in", "_Zoom in", "Ctrl++", () => Scale(_app.Preferences.TextScale + 0.1));
         Add("zoom-out", "Zoom _out", "Ctrl+-", () => Scale(_app.Preferences.TextScale - 0.1));
         Add("default-zoom", "_Default zoom", "", () => Scale(1));
@@ -548,21 +620,64 @@ internal sealed partial class ChatWindow : IClientActions
         _actions.RemoveAll(a => a.IsAdded);
         foreach (var action in _app.Extensions.Actions.Where(a => !_actions.Exists(o => o.Id.Equals(a.Name, StringComparison.OrdinalIgnoreCase))).ToList())
         {
-            _actions.Add(new AppAction(action.Name, action.About.Replace("_", "__", StringComparison.Ordinal), action.Keys, () => action.Run()) { IsAdded = true, Place = action.Place });
+            _actions.Add(new AppAction(action.Name, Plain(action.About), action.Keys, () => action.Run())
+            {
+                IsAdded = true,
+                Place = action.Place,
+                Group = action.Group,
+                CanRun = () => action.IsFor?.Invoke(Here) != false,
+                IsOn = action.IsOn is { } isOn ? () => isOn(Here) : null,
+            });
         }
 
         _keys = new KeyMap(_actions, _app.Preferences.Keys);
         BuildMenus();
     }
 
+    /// <summary>What something from a script or plugin is about when it isn't used in the menu of a row.</summary>
+    private ActionTarget Here => new(_shown, _shown is { Kind: ConversationKind.Chat } chat ? chat.Name : "");
+
     // ---- Menus.
+
+    /// <summary>The menu of the menu bar that has what scripts and plugins put there. Those of messages and nicks are only in the menus of rows.</summary>
+    private static ActionPlace? PlaceOf(string menu) => menu switch
+    {
+        "Apple_Cat" => ActionPlace.Program,
+        "E_dit" => ActionPlace.Edit,
+        "_View" => ActionPlace.View,
+        "Co_nversation" => ActionPlace.Conversation,
+        "_Go" => ActionPlace.Go,
+        "_Speech" => ActionPlace.Speech,
+        ToolsMenu => ActionPlace.Tools,
+        "_Help" => ActionPlace.Help,
+        _ => null,
+    };
+
+    /// <summary>The menu for a group within a menu, which is made for the first in it.</summary>
+    private static ItemCollection GroupIn(ItemCollection items, string group)
+    {
+        if (group.Length == 0)
+        {
+            return items;
+        }
+
+        var title = Plain(group);
+        if (items.OfType<MenuItem>().FirstOrDefault(i => i.HasItems && (string)i.Header == title) is not { } menu)
+        {
+            menu = new MenuItem { Header = title };
+            items.Add(menu);
+        }
+
+        return menu.Items;
+    }
 
     private void BuildMenus()
     {
         _menu.Items.Clear();
         foreach (var (title, own) in _menus)
         {
-            var added = title == ToolsMenu ? _actions.Where(a => a is { IsAdded: true, Place: ActionPlace.Tools }).Select(a => a.Id).ToList() : [];
+            var place = PlaceOf(title);
+            var added = _actions.Where(a => a.IsAdded && a.Place == place).Select(a => a.Id).ToList();
             string[] ids = added.Count > 0 ? [.. own, "", .. added] : own;
             var menu = new MenuItem { Header = title };
             var refresh = new List<Action>();
@@ -575,14 +690,18 @@ internal sealed partial class ChatWindow : IClientActions
                 }
 
                 var action = _actions.Find(a => a.Id == id)!;
-                var item = new MenuItem { Header = action.Title, InputGestureText = _keys.KeysOf(action)?.Shown ?? action.Gesture, IsCheckable = action.IsOn is not null };
+                var item = new MenuItem { Header = action.Title, InputGestureText = _keys.KeysOf(action) is { } shown ? KeyText.Shown(shown) : action.Gesture, IsCheckable = action.IsOn is not null };
                 item.Click += (_, _) => action.Run();
                 refresh.Add(() =>
                 {
                     item.IsEnabled = action.CanRun();
                     item.IsChecked = action.IsOn?.Invoke() ?? false;
+                    if (action.IsAdded)
+                    {
+                        Show(item, item.IsEnabled);
+                    }
                 });
-                menu.Items.Add(item);
+                GroupIn(menu.Items, action.Group).Add(item);
             }
 
             menu.SubmenuOpened += (_, e) =>
@@ -590,6 +709,10 @@ internal sealed partial class ChatWindow : IClientActions
                 if (e.OriginalSource == menu)
                 {
                     refresh.ForEach(r => r());
+                    foreach (var group in menu.Items.OfType<MenuItem>().Where(i => i.HasItems))
+                    {
+                        Show(group, group.Items.OfType<MenuItem>().Any(i => i.Visibility == Visibility.Visible));
+                    }
                 }
             };
             _menu.Items.Add(menu);
@@ -748,7 +871,7 @@ internal sealed partial class ChatWindow : IClientActions
         items.Add(new Separator());
         foreach (var action in actions)
         {
-            items.Add(Item(Plain(action.About), () => action.RunOn!(target)));
+            GroupIn(items, action.Group).Add(Item(Plain(action.About), () => action.RunOn!(target), action.IsOn?.Invoke(target)));
         }
     }
 
@@ -1479,20 +1602,20 @@ internal sealed partial class ChatWindow : IClientActions
 
     /// <summary>What every key does, by the menu that it is in.</summary>
     internal IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> KeysByMenu() =>
-        KeyHelp.ByMenu(_actions, _menus, _keys, _app.Preferences.CommandKeys.Select(k => (k.Key, k.Value)));
+        KeyHelp.ByMenu(_actions, _menus, _keys, _app.Preferences.CommandKeys.Select(k => (k.Key, k.Value)), _app.Preferences.SendsOnEnter);
 }
 
 /// <summary>What every key does. The guides have the same list.</summary>
 internal static class KeyHelp
 {
     public static IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> ByMenu(
-        IReadOnlyList<AppAction> actions, IReadOnlyList<(string Title, string[] Ids)> menus, KeyMap keys, IEnumerable<(string Keys, string Command)> commands)
+        IReadOnlyList<AppAction> actions, IReadOnlyList<(string Title, string[] Ids)> menus, KeyMap keys, IEnumerable<(string Keys, string Command)> commands, bool sendsOnEnter = true)
     {
-        string? KeysOf(AppAction action) => action.Gesture.Length > 0 ? action.Gesture : keys.KeysOf(action)?.Shown;
+        string? KeysOf(AppAction action) => action.Gesture.Length > 0 ? action.Gesture : keys.KeysOf(action) is { } own ? KeyText.Shown(own) : null;
         IEnumerable<(string, string)> Entries(IEnumerable<AppAction> some) => some.Where(a => KeysOf(a) is not null).Select(a => (KeysOf(a)!, a.Name));
         yield return ("Message box",
         [
-            ("Enter", "Sends the message"), ("Shift+Enter", "New line in the message"), ("Tab", "Finishes a nick, channel, command or :emoji: name"),
+            (sendsOnEnter ? "Enter" : "Ctrl+Enter", "Sends the message"), (sendsOnEnter ? "Shift+Enter" : "Enter", "New line in the message"), ("Tab", "Finishes a nick, channel, command or :emoji: name"),
             ("Up and Down", "Messages you sent, from the first and last line"), ("Escape", "Cancels a reply"),
         ]);
         yield return ("Message list",
@@ -1500,11 +1623,27 @@ internal static class KeyHelp
             ("Enter", "Opens the link in a message, or its menu when it has none"), ("Up on the first message", "Loads older messages"),
             ("Shift+Up and Shift+Down", "Select several messages, which Ctrl+C copies"), ("Ctrl+A", "Selects all messages"), ("Letters", "Go on in the message box"), ("Escape", "Goes to the message box"),
         ]);
-        yield return ("By number",
-        [
-            ("Alt+1 to Alt+0", "Conversations 1 to 10"), ("Alt+Q to Alt+P", "Conversations 11 to 20"), ("Alt+A to " + new KeyChord(Key.OemSemicolon, ModifierKeys.Alt).Shown, "Conversations 21 to 30"),
-            ("Ctrl+1 to Ctrl+0", "Reads one of the last ten messages, the newest first. Twice copies it"),
-        ]);
+        List<(string, string)> numbers = [];
+        if (KeyChord.Range(KeyChord.ForWindows) is { } toConversations)
+        {
+            numbers.Add((toConversations, "Conversations 1 to 10"));
+            if (KeyChord.ForWindows == NumberKeys.Alt)
+            {
+                numbers.Add(("Alt+Q to Alt+P", "Conversations 11 to 20"));
+                numbers.Add(("Alt+A to " + new KeyChord(Key.OemSemicolon, ModifierKeys.Alt).Shown, "Conversations 21 to 30"));
+            }
+        }
+
+        if (KeyChord.ForMessages != KeyChord.ForWindows && KeyChord.Range(KeyChord.ForMessages) is { } toRead)
+        {
+            numbers.Add((toRead, "Reads one of the last ten messages, the newest first. Twice copies it"));
+        }
+
+        if (numbers.Count > 0)
+        {
+            yield return ("By number", numbers);
+        }
+
         foreach (var (title, ids) in menus)
         {
             yield return (title.Replace("_", "", StringComparison.Ordinal) + " menu", Entries(ids.Select(id => actions.FirstOrDefault(a => a.Id == id)).OfType<AppAction>()));

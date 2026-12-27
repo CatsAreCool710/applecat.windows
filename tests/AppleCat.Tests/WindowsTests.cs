@@ -37,7 +37,7 @@ public sealed class WindowsTests : IDisposable
         if (voice?.Names() is { Count: > 0 } names)
         {
             Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-            Assert.All(names, n => Assert.True(voice.Use(n, 50, 100), n));
+            Assert.All(names, n => Assert.True(voice.Use(n, 50, 100, 60), n));
         }
     }
 
@@ -198,16 +198,35 @@ public sealed class WindowsTests : IDisposable
     {
         AppAction[] actions = [new("a", "_One…", "Ctrl+J", () => { }), new("b", "Two", "Ctrl+K", () => { }), new("c", "Three", "Ctrl+L", () => { })];
         var map = new KeyMap(actions, new() { ["b"] = "Ctrl+J", ["c"] = "" });
-        Assert.Equal("b", map.Find(KeyChord.Parse("Ctrl+J")!.Value)?.Id);
-        Assert.Null(map.Find(KeyChord.Parse("Ctrl+K")!.Value));
+        Assert.Equal("b", map.Find("Ctrl+J")?.Id);
+        Assert.Null(map.Find("Ctrl+K"));
         Assert.Null(map.KeysOf(actions[0]));
         Assert.Null(map.KeysOf(actions[2]));
         Assert.Equal("One", actions[0].Name);
 
         // Alt with a letter goes to a window now, so the usual keys come back.
         map = new KeyMap(actions, new() { ["b"] = "Alt+Q" });
-        Assert.Equal("b", map.Find(KeyChord.Parse("Ctrl+K")!.Value)?.Id);
-        Assert.Null(map.Find(KeyChord.Parse("Alt+Q")!.Value));
+        Assert.Equal("b", map.Find("Ctrl+K")?.Id);
+        Assert.Null(map.Find("Alt+Q"));
+    }
+
+    [Fact]
+    public void Shortcuts_can_have_a_key_after_others()
+    {
+        Assert.Equal("Ctrl+K, C", KeyText.Canon("ctrl+k,c"));
+        Assert.Equal("Ctrl+K, Ctrl+Comma", KeyText.Canon("Ctrl+K, Ctrl+,"));
+        Assert.Null(KeyText.Canon("Ctrl+K, nothing"));
+        Assert.Null(KeyText.WhyNot("Ctrl+K, C"));
+        Assert.NotNull(KeyText.WhyNot("K, C"));
+        Assert.NotNull(KeyText.WhyNot("Ctrl+K, Escape"));
+        Assert.NotNull(KeyText.WhyNot("Ctrl+C, C"));
+
+        // Only one of the two could ever be pressed.
+        Assert.Equal("Ctrl+K", KeyText.Blocker("Ctrl+K, C", ["Ctrl+J", "Ctrl+K"]));
+        Assert.Equal("Ctrl+K, C", KeyText.Blocker("Ctrl+K", ["Ctrl+K, C"]));
+        Assert.Null(KeyText.Blocker("Ctrl+K, C", ["Ctrl+K, D", "Ctrl+K, C"]));
+        AppAction[] actions = [new("a", "_One…", "Ctrl+J", () => { })];
+        Assert.Equal("a", new KeyMap(actions, new() { ["a"] = "ctrl+k, a" }).Find("Ctrl+K, A")?.Id);
     }
 
     public static TheoryData<bool> Themes => [false, true];

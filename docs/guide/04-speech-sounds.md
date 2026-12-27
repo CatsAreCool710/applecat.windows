@@ -10,9 +10,11 @@ On the Speech page of Settings you choose what is spoken, in which words and in 
 - Ctrl+F5 does that for while AppleCat is in the background.
 - Shift+F5 turns the open conversation on or off.
 
-Read messages from, on the Speech page, says which conversations are read: only the current one, that and server windows, all of them, or all except server windows. Mentions and private messages have settings of their own, and each conversation can differ from this in its own settings.
+On the Speech page, one setting is for messages in the current conversation, and Also read messages from is for the others: none of them, server windows, all of them, or all except server windows. Mentions and private messages have settings of their own, and each conversation can differ from this in its own settings.
 
-Who is typing in the current conversation is spoken in the background too, and has a sound. The Speech and Sounds pages each have a setting to turn that off.
+The tab Background and busy channels says what is spoken while another program is in front: everything as usual, or only mentions, private messages and notices to you. It also has whether speech goes on while the computer is locked, and how many messages of a busy channel are read before the rest are summarized.
+
+Who is typing in the current conversation is spoken in the background too, and has a sound. The Speech and Sounds pages each have a setting to turn that off, and each conversation can have sound, speech, both or nothing.
 
 ## Messages and the nick list
 
@@ -26,11 +28,13 @@ There are 58 events with a sound. Each can be turned off or have a file of your 
 
 A sound profile says which sounds are on: Default, Essentials, Conversations, Channels, Comings and goings, or Everything. Change a sound in one of them on the Events tab, and it becomes Custom. Save as keeps what is on as a profile of your own, and changes to that are kept in it. `/soundprofile Night` switches to one from the message box.
 
-A sound theme says what the sounds sound like, and goes with any profile. When a lot happens at once, sounds are held back.
+A sound theme says what the sounds sound like, and goes with any profile.
+
+When a lot happens at once, sounds are held back. The Flood protection tab has the numbers for that: the time between two sounds, and how many mentions in how many seconds are too many. For mentions you missed while you were away, you choose one sound, every sound or none.
 
 ## Notifications
 
-They come from Windows, for mentions and private messages at first. You can answer in the notification itself, mark the conversation as read, or mute it for an hour.
+They come from Windows, for mentions, private messages and more, each of which you can turn off. You can answer in the notification itself, mark the conversation as read, or mute it for an hour.
 
 ## Quiet
 

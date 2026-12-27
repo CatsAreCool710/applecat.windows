@@ -10,6 +10,14 @@ The first version.
 
 ### Added
 
+- **Message requests:** private messages from people you don't know can wait until you accept them.
+- **Shortcuts for commands:** put a command, or several, on any keys, also on two keys one after the other. An action can have more than one shortcut.
+- **Many more settings:** what is spoken in the background, which events notify you, every number of the sound flood protection, how large the history gets, what to hold with a number key, whether Enter sends, and more. All of them are in Settings and in `/set`.
+- **More for scripts and plugins:** they can show lists, ask questions, show pages, fill every menu and put a text in the status bar.
+- **Ban search:** `/bans ann` shows the bans that keep ann out.
+- **Conversation list** in the View menu shows or hides it.
+- **Get more** has a tab for plugins and one for scripts.
+- **Wide `/names`:** as many columns as fit in the window.
 - **Speech filters:** messages that contain a text of your choice stay in the list and aren't spoken, everywhere, on one network or in one channel.
 - **Joins, parts and quits** can be hidden, or shown and not spoken, in each channel's settings.
 - **Development builds** are offered the next one by themselves. `/set update_channel stable` keeps to finished releases.

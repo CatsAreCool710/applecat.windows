@@ -148,6 +148,21 @@ public class DescribedTests
         }
     }
 
+    /// <summary>A list as a plugin shows it, with everything that one can have.</summary>
+    private static ListContent SampleList()
+    {
+        var list = new ListContent("Files")
+        {
+            About = "What bots offer in this channel.",
+            Empty = "Nothing yet",
+            HasFilter = true,
+            TakesSeveral = true,
+            Buttons = [new("Get", _ => { }), new("Clear the list", _ => { }) { NeedsRow = false }],
+        };
+        list.Set([new("1", "holiday.zip, 12 MB, from bot"), new("2", "music.zip, 80 MB, from bot")]);
+        return list;
+    }
+
     /// <summary>Choosing a preset puts its formats in the fields.</summary>
     private static IEnumerable<string> LookAtPresets()
     {
@@ -292,6 +307,14 @@ public class DescribedTests
             ("Scripts", new ScriptsWindow(null!, app)),
             ("What's new", new NewsWindow(null, "Example", "You have 1.0.0. 1.1.0 is available.", [new("1.1.0", ["Something new"])], canUpdate: true)),
             ("Get scripts and plugins", new CatalogWindow(null, app)),
+            ("List", new ListWindow(null, SampleList())),
+            ("Empty list", new ListWindow(null, new ListContent("Rolls") { Empty = "No rolls yet" })),
+            ("Question", new QuestionWindow(null, app, new Question("Search for files", "Several words can be in any order.",
+            [
+                new("words", "Words"), new("isExact", "Whole words only", "off") { Kind = Core.Extensions.ExtensionSettingKind.Switch },
+                new("most", "Most results", "50") { Kind = Core.Extensions.ExtensionSettingKind.Number, Least = 1 },
+            ]))),
+            ("Yes or no", new QuestionWindow(null, app, new Question("Clear the list?", "Finished ones are removed.", []) { Yes = "Clear" })),
             ("Update", new UpdateWindow(null, app, new Updater(app, "0.1.0"), new("0.2.0", false, "## New\n- **More**", new("https://example.org/"), new("https://example.org/a"), 5, ""), _ => { }, () => Task.CompletedTask)),
             ("Install", new InstallWindow(null, app, Package())),
             ("Import networks", new ImportWindow(null, app, Importing.Read("N=Example\nI=ann\nP=secret\nL=6\nF=4\nS=irc.example.org/6697\nJ=#cats\n\nN=Other\nS=irc.other.example\n"))),
@@ -390,7 +413,7 @@ public class DescribedTests
             yield return $"A {field.Field.GetType().Name} in {field.Place} can't be found, because it has no name";
         }
 
-        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Encryption"), ("typing background", "Typing in the current conversation when AppleCat is in the background, in Speech, What is spoken") })
+        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Encryption"), ("typing background", "In the background, speak who is typing in the current conversation, in Speech, Background and busy channels") })
         {
             if (FindSettingWindow.Matching(all, text).FirstOrDefault()?.ToString() is var found && found != first)
             {

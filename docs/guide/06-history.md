@@ -10,7 +10,7 @@ AppleCat keeps what was said on this computer, and starts where you left off. Go
 - `/lastlog word` lists the messages here with a word in them.
 - `/scrollback goto yesterday` goes to a day, and `/scrollback goto 14:05` to a time.
 
-How long it is kept is under History and logs in Settings. Encrypted conversations are left out unless you choose otherwise.
+How long it is kept, how large it can get and how much is fetched from the server after you were away are under History and logs in Settings. Encrypted conversations are left out unless you choose otherwise.
 
 Saved history, in the Tools menu, lists every conversation with history, also those that are closed. You can export one to a text file or delete it.
 

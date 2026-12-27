@@ -306,7 +306,8 @@ internal sealed class WriteBox : FieldText
         {
             (Key.Enter, ModifierKeys.None) when _suggestions is { IsOpen: true, Chosen: >= 0 and var chosen } => Use(chosen),
             (Key.Enter, ModifierKeys.None) when _suggestions.IsOpen && _app.Preferences.EnterTakesSuggestion && IsUnfinished() => Use(0),
-            (Key.Enter, ModifierKeys.None) => Send(),
+            (Key.Enter, ModifierKeys.None) when _app.Preferences.SendsOnEnter => Send(),
+            (Key.Enter, ModifierKeys.Control) when !_app.Preferences.SendsOnEnter => Send(),
             (Key.Tab, ModifierKeys.None) when _suggestions.IsOpen => Use(Math.Max(0, _suggestions.Chosen)),
             (Key.Up, ModifierKeys.None) when _suggestions.IsOpen => _suggestions.Move(-1),
             (Key.Down, ModifierKeys.None) when _suggestions.IsOpen => _suggestions.Move(1),

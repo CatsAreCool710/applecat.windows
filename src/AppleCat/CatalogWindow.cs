@@ -23,12 +23,13 @@ using AppleCat.Core.Extensions;
 
 namespace AppleCat;
 
-/// <summary>The scripts and plugins on AppleCat's site, to install or update.</summary>
+/// <summary>The plugins and scripts on AppleCat's site, on a tab each, to install or update.</summary>
 internal sealed class CatalogWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly TextBox _search;
-    private readonly RowList _list = new("Scripts and plugins") { Height = 260 };
+    private readonly Tabs _tabs = new() { Margin = new Thickness(8, 0, 8, 0) };
+    private readonly RowList[] _lists = [new("Plugins") { Height = 220 }, new("Scripts") { Height = 220 }];
     private readonly TextBox _about;
     private readonly Button _install;
     private readonly Button _updateAll;
@@ -40,9 +41,26 @@ internal sealed class CatalogWindow : Dialog
         : base(owner, "Get scripts and plugins")
     {
         _app = app;
+        var top = new Form();
+        _search = top.AddText("_Find", "");
+        AutomationProperties.SetName(_tabs, "Scripts and plugins");
+        foreach (var list in _lists)
+        {
+            _tabs.Items.Add(new TabItem { Header = new GroupTitle(), Content = list });
+            list.SelectionChanged += (_, _) => ShowSelected();
+            list.Chosen += _ => _ = InstallAsync();
+            list.ContextMenu = ChatWindow.MakeContextMenu(list, FillMenu);
+        }
+
+        _tabs.SelectedIndex = 0;
+        _tabs.SelectionChanged += (_, e) =>
+        {
+            if (e.OriginalSource == _tabs)
+            {
+                ShowSelected();
+            }
+        };
         var form = new Form();
-        _search = form.AddText("_Find", "");
-        form.Add("_Scripts and plugins", _list);
         _about = form.AddText("_Details", _state, hasLines: true);
         _about.IsReadOnly = true;
         _about.AcceptsReturn = false;
@@ -51,11 +69,8 @@ internal sealed class CatalogWindow : Dialog
         _install = MakeButton("_Install", () => _ = InstallAsync());
         _updateAll = MakeButton("Update _all", () => _ = UpdateAllAsync());
         _page = MakeButton("Open _web page", () => UpdateWindow.Browse(Catalog.PageOf(Selected!.Item.Info)));
-        Fill(form, _install, _updateAll, _page, MakeButton("Close", Close, isCancel: true));
+        Fill(new StackPanel { Children = { top, _tabs, form } }, _install, _updateAll, _page, MakeButton("Close", Close, isCancel: true));
         _search.TextChanged += (_, _) => Refresh();
-        _list.SelectionChanged += (_, _) => ShowSelected();
-        _list.Chosen += _ => _ = InstallAsync();
-        _list.ContextMenu = ChatWindow.MakeContextMenu(_list, FillMenu);
         Refresh();
         Loaded += (_, _) =>
         {
@@ -64,7 +79,9 @@ internal sealed class CatalogWindow : Dialog
         };
     }
 
-    private Row? Selected => _list.SelectedItem as Row;
+    private RowList List => _lists[Math.Max(0, _tabs.SelectedIndex)];
+
+    private Row? Selected => List.SelectedItem as Row;
 
     private async Task LoadAsync()
     {
@@ -81,14 +98,30 @@ internal sealed class CatalogWindow : Dialog
             : Wording.Count(_app.Catalog.Items.Length, "script or plugin", "scripts and plugins")));
     }
 
-    /// <summary>Those to update first, then the rest by kind and name.</summary>
+    /// <summary>On each tab those to update first, then the rest by name. The tabs say how many there are of what was looked for.</summary>
     private void Refresh()
     {
         var text = _search.Text.Trim();
         bool Has(string where) => where.Contains(text, StringComparison.CurrentCultureIgnoreCase);
         var rows = _app.Catalog.Items.Where(i => Has(i.Info.Name) || Has(i.Info.About) || Has(i.Info.Group))
             .Select(i => new Row(i, _app.Catalog.VersionHere(i), _app.Catalog.IsUpdate(i))).OrderByDescending(r => r.IsUpdate).ToList();
-        _list.Refill(rows, r => (r.Item.Info.Kind, r.Item.Info.Name));
+        for (var i = 0; i < _lists.Length; i++)
+        {
+            List<Row> own = [.. rows.Where(r => r.Item.Info.IsPlugin == (i == 0))];
+            _lists[i].Refill(own, r => r.Item.Info.Name);
+            var updates = own.Count(r => r.IsUpdate);
+            var title = (i == 0 ? "Plugins" : "Scripts") + (updates > 0 ? $" ({Wording.Count(updates, "update", "updates")})" : text.Length > 0 ? $" ({own.Count} found)" : "");
+            var tab = (TabItem)_tabs.Items[i];
+            ((GroupTitle)tab.Header).Text = title;
+            AutomationProperties.SetName(tab, title);
+        }
+
+        if (text.Length > 0 && List.Items.Count == 0 && Array.FindIndex(_lists, l => l.Items.Count > 0) is >= 0 and var other)
+        {
+            // What was looked for is on the other tab only.
+            _tabs.SelectedIndex = other;
+        }
+
         ShowSelected();
     }
 
@@ -204,7 +237,7 @@ internal sealed class CatalogWindow : Dialog
         Refresh();
         if (focused is { IsEnabled: false } && GetWindow(focused) == this)
         {
-            _list.FocusRow();
+            List.FocusRow();
         }
 
         if (problem is not null)
@@ -215,6 +248,6 @@ internal sealed class CatalogWindow : Dialog
 
     private sealed record Row(CatalogItem Item, string? Here, bool IsUpdate)
     {
-        public override string ToString() => $"{Item.Info.Name} {Item.Info.Version}, {Item.Info.Kind}{(IsUpdate ? $", update{(Here is { Length: > 0 } ? $", you have {Here}" : "")}" : Here is not null ? ", installed" : "")}";
+        public override string ToString() => $"{Item.Info.Name} {Item.Info.Version}{(IsUpdate ? $", update{(Here is { Length: > 0 } ? $", you have {Here}" : "")}" : Here is not null ? ", installed" : "")}";
     }
 }

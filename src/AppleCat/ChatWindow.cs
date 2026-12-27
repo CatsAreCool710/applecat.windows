@@ -62,6 +62,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private readonly RowList _people;
     private readonly GridSplitter _peopleSplitter;
     private readonly ColumnDefinition _treeColumn = new() { MinWidth = 80 };
+    private GridSplitter? _treeSplitter;
     private readonly ColumnDefinition _peopleColumn = new();
     private readonly TextBlock _status = new();
     private readonly TextBlock _answer = new() { TextTrimming = TextTrimming.CharacterEllipsis };
@@ -136,6 +137,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
         _app.PreferencesChanged += UsePreferences;
         _app.Extensions.Changed += UseExtensions;
+        _app.Extensions.StatusChanged += ShowState;
         _app.Sounded += OnSounded;
         Theme.Changed += OnThemeChanged;
         _clock.Tick += (_, _) =>
@@ -194,6 +196,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         // Before the control with focus sees them. Those with Alt come after it instead: when they
         // are taken before, WPF thinks Alt was pressed alone, and goes to the menu bar.
         PreviewKeyDown += (_, e) => OnKeys(e, hasAlt: false);
+        Deactivated += (_, _) => _begun = "";
         UseMouse();
         KeyDown += (_, e) => OnKeys(e, hasAlt: true);
         UsePreferences();
@@ -614,7 +617,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (_tree is not null)
         {
             Column(_tree, _treeColumn);
-            Column(MakeSplitter(), new ColumnDefinition { Width = GridLength.Auto });
+            Column(_treeSplitter = MakeSplitter(), new ColumnDefinition { Width = GridLength.Auto });
         }
 
         Column(middle, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
@@ -652,6 +655,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
 
         _box.CheckSpelling(p, System.IO.Path.Combine(_folder, "words.lex"));
+        (KeyChord.ForWindows, KeyChord.ForMessages) = (p.ConversationKeys, p.MessageKeys);
         _keys = new KeyMap(_actions, p.Keys);
         BuildMenus();
         if (_main is null)
@@ -661,7 +665,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
         Topmost = p.StaysOnTop;
 
-        _treeColumn.Width = new GridLength(p.TreeWidth);
+        ShowTree();
         _tree?.Redraw();
         _people.Redraw();
         Measure();
@@ -762,6 +766,25 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private void OnNetworkChanged(object? sender, PropertyChangedEventArgs e) => ShowState();
 
+    private void ShowTree()
+    {
+        if (_tree is null)
+        {
+            return;
+        }
+
+        var isShown = _app.Preferences.ShowsConversations;
+        if (!isShown)
+        {
+            KeepWidths();
+        }
+
+        Show(_tree, isShown);
+        _treeSplitter?.Visibility = _tree.Visibility;
+        _treeColumn.MinWidth = isShown ? 80 : 0;
+        _treeColumn.Width = new GridLength(isShown ? _app.Preferences.TreeWidth : 0);
+    }
+
     private void ShowPeople()
     {
         var isShown = _app.Preferences.ShowsPeople && _shown?.Kind == ConversationKind.Channel;
@@ -816,7 +839,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         Title = _shown is null ? "AppleCat"
             : _shown.IsTalk ? $"{_shown.Title}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
-        _status.Text = (_shown is null ? "Not connected" : Wording.StateOf(_shown.Network)) + (_app.Quiet.IsOn ? ". " + _app.Quiet.Text : "");
+        _status.Text = string.Join(". ", [_shown is null ? "Not connected" : Wording.StateOf(_shown.Network), .. _app.Quiet.IsOn ? (string[])[_app.Quiet.Text] : [], .. _app.Extensions.StatusTexts]);
     }
 
     // ---- Moving around.
@@ -865,7 +888,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private void MoveArea(int step)
     {
         var areas = new List<(FrameworkElement Area, Action Focus)>();
-        if (_tree is not null)
+        if (_tree is { IsVisible: true })
         {
             areas.Add((_tree, _tree.FocusSelected));
         }
@@ -893,7 +916,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
             return;
         }
 
-        if (keys.WindowNumber is > 0 and var number)
+        if (_begun.Length > 0)
+        {
+            // The next key of a shortcut of several, whatever it does by itself.
+            e.Handled = true;
+            GoOn(keys);
+        }
+        else if (keys.WindowNumber is > 0 and var number)
         {
             e.Handled = true;
             if (_app.Numbered.ElementAtOrDefault(number - 1) is { } wanted)
@@ -957,9 +986,55 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 _box.Focus();
             }
         }
-        else if (_keys.Find(keys) is { } action)
+        else if (IsStart(keys.ToString()))
         {
             e.Handled = true;
+            Begin(keys.ToString());
+        }
+        else
+        {
+            e.Handled = Press(keys.ToString());
+        }
+    }
+
+    /// <summary>The first keys of a shortcut of several, such as Ctrl+K of Ctrl+K, C, or empty.</summary>
+    private string _begun = "";
+
+    private bool IsStart(string keys) => _keys.All.Concat(_app.Preferences.CommandKeys.Keys).Any(k => Shortcuts.IsStart(keys, k));
+
+    private void Begin(string keys)
+    {
+        _begun = keys;
+        Announce(KeyText.Shown(keys) + ", next key");
+    }
+
+    private void GoOn(KeyChord keys)
+    {
+        var all = $"{_begun}, {keys}";
+        if (keys is { Key: Key.Escape, Modifiers: ModifierKeys.None })
+        {
+            _begun = "";
+            Announce("Canceled");
+        }
+        else if (IsStart(all))
+        {
+            Begin(all);
+        }
+        else
+        {
+            _begun = "";
+            if (!Press(all))
+            {
+                Announce(KeyText.Shown(all) + " isn't a shortcut");
+            }
+        }
+    }
+
+    /// <summary>Does what is on these keys. False when nothing is.</summary>
+    private bool Press(string keys)
+    {
+        if (_keys.Find(keys) is { } action)
+        {
             if (action.CanRun())
             {
                 action.Run();
@@ -968,12 +1043,17 @@ internal sealed partial class ChatWindow : Window, IDisposable
             {
                 Announce($"{action.Name}: not available");
             }
+
+            return true;
         }
-        else if (_shown is not null && _app.Preferences.CommandKeys.TryGetValue(keys.ToString(), out var command))
+
+        if (_shown is null || !_app.Preferences.CommandKeys.TryGetValue(keys, out var command))
         {
-            e.Handled = true;
-            _ = Commands.KeyedAsync(_app, _shown, command);
+            return false;
         }
+
+        _ = Commands.KeyedAsync(_app, _shown, command);
+        return true;
     }
 
     // ---- Other windows.

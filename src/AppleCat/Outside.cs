@@ -120,7 +120,7 @@ internal sealed partial class Outside : IDisposable
     private void OnAlert(Alert alert)
     {
         var p = _app.Preferences;
-        if (alert.IsSeen || _app.IsActive)
+        if (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || alert.Conversation == _app.Current)))
         {
             return;
         }

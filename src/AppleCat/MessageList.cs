@@ -796,6 +796,11 @@ internal sealed class MessageList : RowList
             IsFollowing = false;
             ScrollIntoView(place);
         }
+        else if (Preferences.OpensAtUnread && conversation.FirstUnread is { } unread && conversation.Lines.Contains(unread))
+        {
+            conversation.Place = unread;
+            GoTo(unread);
+        }
         else
         {
             GoToEnd();
