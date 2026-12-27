@@ -23,6 +23,7 @@ using System.Windows.Threading;
 using AppleCat.Core;
 using AppleCat.Irc.Net;
 using AppleCat.Irc.Protocol;
+using AppleCat.Irc.Session;
 
 namespace AppleCat;
 
@@ -43,12 +44,12 @@ internal sealed partial class ChatWindow : IClientActions
     private readonly List<AppAction> _actions = [];
     private readonly List<(string Title, string[] Ids)> _menus =
     [
-        ("Apple_Cat", ["networks", "connect", "disconnect", "log-in", "bouncer", "", "settings", "", "exit"]),
+        ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log-in", "bouncer", "", "change-nick", "away", "", "settings", "", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
         ("_View", ["full-screen", "own-window", "new-window", "", "nick-list", "topic-bar", "status-bar", "always-on-top", "", "zoom-in", "zoom-out", "default-zoom"]),
-        ("Co_nversation", ["join", "chat", "channels", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "", "history", "clear", "",
+        ("Co_nversation", ["join", "chat", "channels", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "", "mark-read", "mark-all-read", "history", "clear", "",
             "speech-here", "sounds-here", "notifications-here", "mute-here", "pinned", "encryption", "conversation-settings", "", "close"]),
-        ("_Go", ["go-to", "next", "previous", "next-network", "previous-network", "last-window", "last-query", "activity", "", "messages", "next-area", "previous-area"]),
+        ("_Go", ["go-to", "next", "previous", "next-network", "previous-network", "last-window", "last-query", "activity", "mentions", "", "messages", "next-area", "previous-area"]),
         ("_Speech", ["speech", "speech-background", "do-not-disturb", "", "repeat", "status", "lag"]),
         (ToolsMenu, ["files", "scripts", "operator", "raw", "", "backup", "restore", "portable-copy"]),
         ("_Help", ["help", "commands", "shortcuts", "setup", "", "whats-new", "update", "about"]),
@@ -167,6 +168,12 @@ internal sealed partial class ChatWindow : IClientActions
         Add("connect", "_Connect", "", () => _ = _shown!.Network.ConnectAsync(), () => _shown?.Network.State == ConnectionState.Disconnected);
         Add("disconnect", "_Disconnect", "", () => _ = _shown!.Network.DisconnectAsync(),
             () => _shown is not null && _shown.Network.State != ConnectionState.Disconnected);
+        Add("reconnect", "_Reconnect", "", () => _ = Commands.TypedAsync(_app, _shown!, "/reconnect"), () => _shown?.Network.IsConnected == true);
+        Add("change-nick", "Change nic_k…", "", ChangeNick, () => _shown?.Network.IsConnected == true);
+        Add("away", "_Away", "", () => _ = Commands.TypedAsync(_app, _shown!, "/away"), () => _shown?.Network.IsConnected == true, () => _shown?.Network.IsAway == true);
+        Add("mark-read", "Mar_k as read", "", () => _ = Commands.TypedAsync(_app, _shown!, "/markread"), HasShown);
+        Add("mark-all-read", "Mark a_ll as read", "", () => _ = Commands.TypedAsync(_app, _shown!, "/markread all"), HasShown);
+        Add("mentions", "Mentions _of you", "", () => _ = Commands.TypedAsync(_app, _shown!, "/mentions"), HasShown);
         Add("log-in", "_Log in again", "", () => _ = _shown!.Network.LogInAsync(), () => _shown?.Network is { IsConnected: true, HasLogin: true });
         Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", () => new BouncerWindow(this, _app, _shown!.Network).Show(), () => _shown?.Network is { IsConnected: true, Config.Bouncer: not Irc.Session.BouncerKind.None });
         Add("settings", "_Settings…", "Ctrl+,", () => ChangeSettings());
@@ -639,6 +646,12 @@ internal sealed partial class ChatWindow : IClientActions
             }
         }
 
+        if (line is { IsOwn: true, SendState: SendState.Failed })
+        {
+            menu.Items.Add(Item("Send a_gain", () => _ = ChatApp.HomeOf(shown, line).Network.SayAsync(ChatApp.HomeOf(shown, line), line.Text,
+                line.Kind switch { LineKind.Action => MessageKind.Action, LineKind.Notice => MessageKind.Notice, _ => MessageKind.Message })));
+        }
+
         foreach (var link in Links.Find(line.PlainText, ChatApp.HomeOf(shown, line).Network.Rules).Select(l => l.Target).Distinct().Take(20))
         {
             menu.Items.Add(Item("Open " + Plain(Wording.Shorten(link, 80)), () => OpenTarget(link, line)));
@@ -1106,6 +1119,15 @@ internal sealed partial class ChatWindow : IClientActions
         if (window.ShowDialog() == true)
         {
             Go(window.Chosen, focusesBox: true);
+        }
+    }
+
+    private void ChangeNick()
+    {
+        var network = _shown!.Network;
+        if (AskWindow.For(this, $"Nick on {network.Title}", "_Nick", network.Nick)?.Trim() is { Length: > 0 } nick && nick != network.Nick)
+        {
+            _ = Commands.TypedAsync(_app, network.Server, "/nick " + nick);
         }
     }
 

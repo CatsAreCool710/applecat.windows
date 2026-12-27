@@ -22,6 +22,8 @@ A message mentions you when your nick is in it as a word of its own. "apples" do
 
 Highlight words count as mentions too. They can be for everywhere, one network or one channel, and a `*` in one stands for any letters.
 
+Mentions of you in the Go menu, or `/mentions`, lists the latest ones from all conversations.
+
 ## Copying
 
 Ctrl+C in the message list copies the message, in the format that you choose under Messages, Copying. Ctrl+Shift+C copies only its link. Ctrl and a number says one of the last ten messages, and copies it when pressed twice.
