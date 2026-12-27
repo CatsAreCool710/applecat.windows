@@ -297,6 +297,8 @@ public class DescribedTests
             ("Levels", new LevelsWindow(null!, "Levels", Levels.All, asksName: true)),
             ("Go to", new GoToWindow(null!, app)),
             ("Search", new SearchWindow(null!, app, channel, "")),
+            ("Timers", new TimersWindow(null, app, channel)),
+            ("Add timer", new FieldsWindow(null!, "Add timer", null, TimersWindow.Fields("timer1"))),
             ("Mentions", new FoundWindow(null, app, channel, isLinks: false)),
             ("Links", new FoundWindow(null, app, channel, isLinks: true)),
             ("Channel list", new ChannelListWindow(null!, app, network)),

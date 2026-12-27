@@ -14,6 +14,10 @@ An alias is a name of your own for one or more commands. AppleCat comes with som
 
 `$*` is all that you type after the name, `$0` the first word, and `$1-` everything from the second on.
 
+## Timers
+
+A timer runs a command after a time, once or again and again, such as `/speak Tea is ready` after 4 minutes. Timers in the Tools menu starts, lists and stops them. So does `/timer`. They end when AppleCat is closed.
+
 ## Variables
 
 A [variable](variables) is a name with a `$` in front that AppleCat fills in, such as `$N` for your nick. They work in aliases, shortcuts, default messages, CTCP replies, commands on connecting, and scripts.

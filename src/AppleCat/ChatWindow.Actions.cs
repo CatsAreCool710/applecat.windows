@@ -47,11 +47,11 @@ internal sealed partial class ChatWindow : IClientActions
         ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log-in", "bouncer", "", "change-nick", "away", "register", "", "settings", "", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "find-older", "find-newer", "", "view-message", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
         ("_View", ["full-screen", "own-window", "new-window", "", "nick-list", "topic-bar", "status-bar", "always-on-top", "", "zoom-in", "zoom-out", "default-zoom"]),
-        ("Co_nversation", ["join", "chat", "channels", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "", "mark-read", "mark-all-read", "history", "clear", "",
+        ("Co_nversation", ["join", "ask-for-invite", "chat", "channels", "look-up", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "", "mark-read", "mark-all-read", "history", "clear", "",
             "speech-here", "sounds-here", "notifications-here", "mute-here", "mute-for", "pinned", "encryption", "conversation-settings", "", "leave", "detach-channel", "close"]),
         ("_Go", ["go-to", "next", "previous", "next-network", "previous-network", "last-window", "last-query", "activity", "", "first-unread", "mentions-window", "links-window", "", "messages", "next-area", "previous-area"]),
         ("_Speech", ["speech", "speech-background", "do-not-disturb", "", "repeat", "status", "lag"]),
-        (ToolsMenu, ["files", "scripts", "ignored", "saved-history", "operator", "raw", "", "backup", "restore", "portable-copy"]),
+        (ToolsMenu, ["files", "scripts", "ignored", "timers", "saved-history", "operator", "raw", "", "backup", "restore", "portable-copy"]),
         ("_Help", ["help", "commands", "shortcuts", "setup", "", "whats-new", "update", "about"]),
     ];
 
@@ -260,6 +260,8 @@ internal sealed partial class ChatWindow : IClientActions
 
         Add("join", "_Join channel…", "Ctrl+J", Join, HasShown);
         Add("chat", "_Private chat…", "Ctrl+P", OpenChat, HasShown);
+        Add("ask-for-invite", "Ask for an _invite…", "", AskForInvite, () => _shown?.Network.IsConnected == true);
+        Add("look-up", "Look _up someone…", "", LookUp, () => _shown?.Network.IsConnected == true);
         Add("channels", "C_hannel list", "Ctrl+Shift+L", () => new ChannelListWindow(this, _app, _shown!.Network).Show(), HasShown);
         Add("go-to", "Go to conversat_ion…", "Ctrl+G", GoTo, HasShown);
         Add("next", "_Next conversation", "Ctrl+Tab", () => Go(_app.Neighbor(1)), HasShown);
@@ -298,6 +300,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("topic", "Say _topic", "Ctrl+T", () => Announce(_topic.Text.Length > 0 ? _topic.Text : "No topic"), IsChannel);
         Add("change-topic", "Chan_ge topic…", "", ChangeTopic, IsChannel);
         Add("channel-modes", "Ch_annel tools…", "Ctrl+Shift+M", () => new ChannelWindow(this, _shown!).ShowDialog(), () => IsChannel() && _shown!.IsIn);
+        Add("timers", "_Timers…", "", () => new TimersWindow(this, _app, _shown!).ShowDialog(), HasShown);
         Add("operator", "_IRCop tools…", "", () => new OperatorWindow(this, _app, _shown!).ShowDialog(), () => _shown?.Network.IsConnected == true);
         Add("bold", "_Bold", "Ctrl+B", () => _box.Format('\u0002', "Bold"), HasShown);
         Add("italic", "_Italic", "Ctrl+Shift+I", () => _box.Format('\u001d', "Italic"), HasShown);
@@ -758,6 +761,35 @@ internal sealed partial class ChatWindow : IClientActions
     private void CopyAll(IReadOnlyList<ChatLine> lines) => CopyMany(lines.Select(l => _app.Wording.Copied(l)), lines.Count);
 
     private void CopyMany(IEnumerable<string> texts, int count) => Clipboards.Copy(_app, string.Join(Environment.NewLine, texts), $"Copied {count} messages");
+
+    /// <summary>For a channel that only takes people who were invited.</summary>
+    private void AskForInvite()
+    {
+        var network = _shown!.Network;
+        if (FieldsWindow.For(
+            this,
+            "Ask for an invite",
+            "The ops of the channel are asked to let you in. Not every server has this.",
+            new Field("_Channel", _shown is { Kind: ConversationKind.Channel, IsIn: false } ? _shown.Name : "") { WhyNot = t => network.Rules.IsChannel(t) && !t.Any(char.IsWhiteSpace) ? null : "Type a channel, such as #cats" },
+            new Field("_Message to them")) is [var channel, var message])
+        {
+            _ = Commands.TypedAsync(_app, _shown!, $"/knock {channel} {message}");
+        }
+    }
+
+    /// <summary>Someone who is there, or who last had a nick.</summary>
+    private void LookUp()
+    {
+        if (FieldsWindow.For(
+            this,
+            "Look up someone",
+            null,
+            new Field("_Nick", _shown!.IsTalk && _shown.Kind != ConversationKind.Channel ? _shown.Name : "") { WhyNot = Field.Word },
+            new Field("_Look for", "0", FieldKind.Choice) { Choices = ["Who has it now", "Who had it before"] }) is [var nick, var way])
+        {
+            _ = Commands.TypedAsync(_app, _shown!, $"/{(way == "0" ? "whois" : "whowas")} {nick}");
+        }
+    }
 
     private static bool CanDetach(Conversation? where) => where is { Kind: ConversationKind.Channel, IsIn: true, Network.CanDetach: true };
 

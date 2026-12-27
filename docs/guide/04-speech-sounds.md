@@ -37,4 +37,4 @@ They come from Windows, for mentions and private messages at first. You can answ
 - **Do not disturb** holds back speech, sounds and notifications, for a time or until you turn it off. People you choose still get through.
 - **Mute everything** in the Conversation menu is for one conversation. Mute everything for has a choice of times, from 30 minutes to a week.
 - **Filters** hide messages with a text in them, everywhere or in one channel.
-- `/ignore` hides what someone writes. Ignored, friends and relay bots, in the Tools menu, has everyone you ignore, and you can add and remove them there.
+- `/ignore` hides what someone writes. Ignored, friends and relay bots, in the Tools menu, has everyone you ignore, and you can add and remove them there. If the server can hold back messages itself, its lists are there too.

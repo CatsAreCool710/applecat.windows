@@ -31,6 +31,8 @@ internal sealed class IgnoredWindow : Dialog
         ("Friends", "You are told when they come online and go offline."),
         ("Accounts whose files are accepted", "Small files from these accounts are received without asking."),
         ("Relay bots", "Bots that pass on messages from elsewhere. Their messages show who wrote them."),
+        ("Silenced on the server", "The server doesn't pass on what these masks send, so it doesn't reach your other programs either."),
+        ("Allowed to write to you", "While you have user mode +g, only these nicks can send you private messages."),
     ];
 
     private static readonly (string Name, string Time)[] Times = [("Until removed", ""), ("30 minutes", "30"), ("1 hour", "1h"), ("1 day", "1d"), ("1 week", "7d")];
@@ -41,22 +43,53 @@ internal sealed class IgnoredWindow : Dialog
     private readonly RowList _list = new("Entries") { Height = 220 };
     private readonly Button _remove;
 
+    /// <summary>The numbers of the lists that this server has.</summary>
+    private readonly List<int> _kinds;
+
+    /// <summary>What the server said is in its lists, or null as long as it wasn't asked.</summary>
+    private readonly Dictionary<ServerListKind, IReadOnlyList<string>?> _onServer = [];
+
     public IgnoredWindow(Window owner, ChatNetwork network)
         : base(owner, $"Ignored, friends and relay bots: {network.Title}")
     {
         _network = network;
         var form = new Form();
-        _kind = form.AddChoice("_List", Kinds.Select(k => k.Name), 0);
+        _kinds = [.. Enumerable.Range(0, Kinds.Length).Where(k => k < 4 || network.Lists.Has(OnServer(k)))];
+        _kind = form.AddChoice("_List", _kinds.Select(k => Kinds[k].Name), 0);
         _note = form.AddNote("");
         form.Add("_Entries", _list);
         _remove = MakeButton("_Remove", Remove);
         Fill(form, MakeButton("_Add…", Add), _remove, MakeButton("Close", Close, isCancel: true));
-        _kind.SelectionChanged += (_, _) => Refresh();
+        _kind.SelectionChanged += (_, _) =>
+        {
+            Refresh();
+            if (Kind > 3)
+            {
+                _ = AskServerAsync();
+            }
+        };
         Refresh();
         Loaded += (_, _) => _list.FocusRow();
     }
 
-    private int Kind => Math.Max(0, _kind.SelectedIndex);
+    private int Kind => _kinds[Math.Max(0, _kind.SelectedIndex)];
+
+    private static ServerListKind OnServer(int kind) => kind == 4 ? ServerListKind.Silence : ServerListKind.Accept;
+
+    /// <summary>Asks for the list again, since the server can shorten or refuse what it was sent.</summary>
+    private async Task AskServerAsync(string? to = null)
+    {
+        var kind = Kind;
+        var found = await _network.Lists.AskAsync(OnServer(kind));
+        _onServer[OnServer(kind)] = found;
+        if (Kind != kind)
+        {
+            return;
+        }
+
+        Refresh(to);
+        _network.App.Announcer.Answer(found is null ? "The server didn't send its list" : Wording.Count(found.Count, "entry", "entries"));
+    }
 
     private void Refresh(string? to = null)
     {
@@ -66,7 +99,8 @@ internal sealed class IgnoredWindow : Dialog
             0 => [.. _network.IgnoredEntries.Select(i => new Row(i.Mask, i.Description + (i.IsEverywhere ? ", on every network" : ""), i))],
             1 => [.. c.Friends.Select(f => new Row(f, f))],
             2 => [.. c.TrustedSenders.Select(f => new Row(f, f))],
-            _ => [.. c.Bridges.Select(f => new Row(f, f))],
+            3 => [.. c.Bridges.Select(f => new Row(f, f))],
+            _ => [.. (_onServer.GetValueOrDefault(OnServer(Kind)) ?? []).Select(f => new Row(f, f))],
         };
         _note.Text = Kinds[Kind].Note;
         _list.Refill(rows, r => (Kind, r));
@@ -105,8 +139,15 @@ internal sealed class IgnoredWindow : Dialog
             return;
         }
 
-        if (FieldsWindow.For(this, "Add", null, new Field(Kind == 2 ? "_Account" : "_Nick") { WhyNot = Field.Word }) is not [var name])
+        if (FieldsWindow.For(this, "Add", null, new Field(Kind switch { 2 => "_Account", 4 => "_Mask, such as ann!*@* or *!*@example.org", _ => "_Nick" }) { WhyNot = Field.Word }) is not [var name])
         {
+            return;
+        }
+
+        if (Kind > 3)
+        {
+            await _network.Lists.ChangeAsync(OnServer(Kind), name, isAdded: true);
+            await AskServerAsync(name);
             return;
         }
 
@@ -115,10 +156,18 @@ internal sealed class IgnoredWindow : Dialog
         _list.FocusRow();
     }
 
-    private void Remove()
+    private async void Remove()
     {
         if (_list.SelectedItem is not Row row)
         {
+            return;
+        }
+
+        if (Kind > 3)
+        {
+            await _network.Lists.ChangeAsync(OnServer(Kind), row.Name, isAdded: false);
+            await AskServerAsync();
+            _list.FocusRow();
             return;
         }
 

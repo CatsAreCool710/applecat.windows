@@ -15,6 +15,9 @@ The first version.
 - **Selecting several:** messages to copy at once, and nicks to mention, invite, ignore, op or kick together.
 - **Long texts** can go out as a file with one link, or joined into one line, in place of many messages.
 - **Networks** can be moved up and down in the list. `/server` with an address connects right away.
+- **Timers** in the Tools menu run a command after a time, once or again and again.
+- **Conversation menu:** Ask for an invite, and Look up someone, also who had a nick before.
+- **Server's own lists** of who is silenced, and who may write to you, beside the people you ignore.
 - **Menus:** Invite to channel for a nick, Detach for a channel on soju or ZNC, and items from scripts and plugins for messages, nicks and conversations.
 - **Away:** sending a message can mark you back, and people who write to you privately can get one answer each while you are away.
 - **Command output,** such as that of `/help` and `/names`, is read with its timestamps, as it stands in the list. Speech settings can skip them.
