@@ -10,6 +10,12 @@
 ;   /DOUTFILE=<file>      the installer to write
 ;   /DAPP=<name>          only for trying it out beside the real one
 ;
+; AppleCat runs it to update itself, with these:
+;   /UPDATE               asks nothing, waits for AppleCat to end, and starts it again
+;   /PORTABLE             only replaces the program's files, for a portable copy
+;   /NOSTART              doesn't start it again
+;   /D=<folder>           where it is; the last one, and without quotes
+;
 ; A newer installer updates an older AppleCat in its folder, and asks nothing
 ; that was chosen before. Settings, history and passwords are in
 ; %APPDATA%\AppleCat, and neither an update nor the uninstaller touches them.
@@ -42,11 +48,16 @@ VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 Jeremiah Ticket"
 
 !include MUI2.nsh
 !include LogicLib.nsh
+!include FileFunc.nsh
 !include WordFunc.nsh
 
 ; The version that is there already, or empty; and as four numbers.
 Var Installed
 Var InstalledNumber
+; 1 when AppleCat updates itself, when it is a portable copy, and when it stays closed.
+Var Updating
+Var Portable
+Var NoStart
 Var WelcomeTitle
 Var WelcomeText
 
@@ -60,12 +71,14 @@ Var WelcomeText
 !define MUI_FINISHPAGE_RUN_TEXT "Start ${APP}"
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "This removes ${APP} from this computer. Your settings, history and passwords in $APPDATA\AppleCat are kept."
 
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenItself
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
 !insertmacro MUI_PAGE_DIRECTORY
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenItself
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -167,14 +180,35 @@ FunctionEnd
 !insertmacro BOTH ""
 !insertmacro BOTH "un."
 
+Function SkipWhenItself
+  ${If} $Updating == 1
+    Abort
+  ${EndIf}
+FunctionEnd
+
 Function SkipWhenUpdating
   ${If} $Installed != ""
+  ${OrIf} $Updating == 1
     Abort
   ${EndIf}
 FunctionEnd
 
 Section "${APP} (required)" SecMain
   SectionIn RO
+  ${If} $Updating == 1
+    ; It is ending by itself, which takes a moment.
+    DetailPrint "Waiting for ${APP} to close"
+    StrCpy $3 0
+    ${Do}
+      Call IsRunning
+      ${If} $0 == 0
+      ${OrIf} $3 >= 120
+        ${Break}
+      ${EndIf}
+      Sleep 250
+      IntOp $3 $3 + 1
+    ${Loop}
+  ${EndIf}
   Call CloseRunning
   ; What an older version had and this one doesn't would stay behind.
   Call RemoveFiles
@@ -186,6 +220,9 @@ Section "${APP} (required)" SecMain
     MessageBox MB_OK|MB_ICONSTOP "Not every file could be written to $INSTDIR. ${APP} isn't installed completely. Run Setup again." /SD IDOK
     SetErrorLevel 3
     Abort
+  ${EndIf}
+  ${If} $Portable == 1
+    Return
   ${EndIf}
   ; A Data folder would make this a portable copy. RMDir only takes an empty one.
   RMDir "$INSTDIR\Data"
@@ -220,12 +257,14 @@ SectionEnd
 
 Section /o "Desktop shortcut" SecDesktop
   ${If} $Installed == ""
+  ${AndIf} $Portable != 1
     CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
   ${EndIf}
 SectionEnd
 
 Section /o "Start ${APP} with Windows" SecStartup
   ${If} $Installed == ""
+  ${AndIf} $Portable != 1
     ExecWait '"$INSTDIR\${EXE}" --start-with-windows' $0
     ${If} $0 != 0
       DetailPrint "Starting with Windows couldn't be set up. The General page of ${APP}'s settings has it too."
@@ -235,6 +274,34 @@ SectionEnd
 
 Function .onInit
   SetShellVarContext current
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/UPDATE" $R1
+  ${IfNot} ${Errors}
+    StrCpy $Updating 1
+    SetAutoClose true
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $R0 "/NOSTART" $R1
+  ${IfNot} ${Errors}
+    StrCpy $NoStart 1
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $R0 "/PORTABLE" $R1
+  ${IfNot} ${Errors}
+    ; Only what is one already: the program with its Data beside it.
+    StrCpy $Portable 1
+    StrCpy $Updating 1
+    SetAutoClose true
+    ${IfNot} ${FileExists} "$INSTDIR\${EXE}"
+    ${OrIfNot} ${FileExists} "$INSTDIR\Data\*.*"
+      MessageBox MB_OK|MB_ICONSTOP "There is no portable ${APP} in $INSTDIR." /SD IDOK
+      SetErrorLevel 2
+      Abort
+    ${EndIf}
+    Return
+  ${EndIf}
+
   ReadRegStr $Installed HKCU "${UNINST_KEY}" "DisplayVersion"
   ReadRegStr $InstalledNumber HKCU "${UNINST_KEY}" "VersionNumber"
   ${IfNot} ${FileExists} "$INSTDIR\${EXE}"
@@ -263,6 +330,19 @@ Function .onInit
   StrCpy $WelcomeText "${APP} is in $INSTDIR. Your settings, history and passwords are kept."
 FunctionEnd
 
+Function .onInstSuccess
+  ${If} $Updating == 1
+  ${AndIf} $NoStart != 1
+    Exec '"$INSTDIR\${EXE}"'
+  ${EndIf}
+FunctionEnd
+
+Function .onInstFailed
+  ${If} $Updating == 1
+    MessageBox MB_OK|MB_ICONSTOP "${APP} couldn't be updated. The page https://github.com/CatsAreCool710/applecat.windows/releases has the installer and the portable copy." /SD IDOK
+  ${EndIf}
+FunctionEnd
+
 Function un.onInit
   SetShellVarContext current
 FunctionEnd
@@ -273,7 +353,11 @@ Section "Uninstall"
   Call un.RemoveFiles
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
-  Delete "$SMPROGRAMS\${APP}.lnk"
-  Delete "$DESKTOP\${APP}.lnk"
-  DeleteRegKey HKCU "${UNINST_KEY}"
+  ; What Windows has may belong to a copy in another folder by now.
+  ReadRegStr $1 HKCU "${UNINST_KEY}" "InstallLocation"
+  ${If} $1 == "$INSTDIR"
+    Delete "$SMPROGRAMS\${APP}.lnk"
+    Delete "$DESKTOP\${APP}.lnk"
+    DeleteRegKey HKCU "${UNINST_KEY}"
+  ${EndIf}
 SectionEnd

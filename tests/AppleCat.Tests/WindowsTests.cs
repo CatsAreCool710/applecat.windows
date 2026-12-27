@@ -268,6 +268,14 @@ public sealed class WindowsTests : IDisposable
         var (folder, link) = Program.Read(["--data", _folder, "irc://irc.example.org/cats"]);
         Assert.Equal((_folder, "irc://irc.example.org/cats"), (folder, link));
         Assert.Null(Program.Read(["https://example.org", "--data"]).Link);
+
+        // A link with quotation marks in it becomes several arguments, none of which are the user's.
+        var other = Path.Combine(_folder, "other");
+        foreach (var wrong in new[] { "irc:", "IRCS:", "irc://" })
+        {
+            Assert.NotEqual(other, Program.Read([wrong, "--data", other]).Folder);
+        }
+
         var package = Path.Combine(_folder, "a cat.applecat");
         Assert.Null(Program.Read([package]).Link);
         File.WriteAllText(package, "");
@@ -310,6 +318,13 @@ public sealed class WindowsTests : IDisposable
             other.OpenLinks(false);
             Assert.NotNull(Command("ircs"));
             ours.OpenLinks(false);
+            Assert.Equal(("other.exe %1", null), (Command("irc"), Command("ircs")));
+
+            // What opened links before gets them back.
+            ours.OpenLinks(true);
+            Assert.Equal(Command("ircs"), Command("irc"));
+            other.OpenLinks(true);
+            other.OpenLinks(false);
             Assert.Equal(("other.exe %1", null), (Command("irc"), Command("ircs")));
 
             Assert.False(ours.OpensPackages);

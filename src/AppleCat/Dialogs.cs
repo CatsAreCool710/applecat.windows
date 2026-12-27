@@ -167,6 +167,15 @@ internal sealed class Form : StackPanel
         return Add(label, box);
     }
 
+    /// <summary>What can be in the texts above it, one on a line.</summary>
+    public void AddVariables(IEnumerable<Variable> variables, bool hasPlace, string? title = null)
+    {
+        var box = AddText(title ?? "Va_riables you can use", string.Join(Environment.NewLine, variables.Where(v => hasPlace || !v.NeedsPlace).Select(v => $"${v.Name}: {v.About}")), hasLines: true);
+        box.IsReadOnly = true;
+        box.IsReadOnlyCaretVisible = true;
+        box.MaxLines = 8;
+    }
+
     /// <summary>Something to know before going on. It has a tab stop, or a screen reader could miss it.</summary>
     public TextBox AddNote(string text)
     {
@@ -291,6 +300,15 @@ internal sealed class Pages : DockPanel
 
     /// <summary>Puts focus on the name of the page that is shown.</summary>
     public void FocusName() => _names.FocusRow();
+
+    /// <summary>Brings up the page with this title, if there is one.</summary>
+    public void Open(string title)
+    {
+        if (_all.FindIndex(p => p.Title.Equals(title, StringComparison.OrdinalIgnoreCase)) is >= 0 and var index)
+        {
+            _names.SelectedIndex = index;
+        }
+    }
 
     /// <summary>Brings up the page that a field is on, so that it can take focus.</summary>
     public void GoTo(Control field)
@@ -840,7 +858,7 @@ internal sealed class ChannelListWindow : Dialog
 internal sealed class RawWindow : Dialog
 {
     private const int Most = 5000;
-    private readonly System.Collections.ObjectModel.ObservableCollection<RawText> _lines = [];
+    private readonly System.Collections.ObjectModel.ObservableCollection<RowText> _lines = [];
 
     public RawWindow(Window owner, ChatApp app)
         : base(owner, "Raw log", canResize: true)
@@ -854,7 +872,7 @@ internal sealed class RawWindow : Dialog
             MakeButton("Close", Close, isCancel: true));
         void Add(ChatNetwork network, Irc.Net.RawLineEvent line)
         {
-            _lines.Add(new RawText($"{network.Title} {(line.IsFromServer ? "in" : "out")}: {line.Line}"));
+            _lines.Add(new RowText($"{network.Title} {(line.IsFromServer ? "in" : "out")}: {line.Line}"));
             if (_lines.Count > Most && list.SelectedIndex != 0)
             {
                 _lines.RemoveAt(0);
@@ -875,12 +893,12 @@ internal sealed class RawWindow : Dialog
         };
         Loaded += (_, _) => list.FocusRow();
     }
+}
 
-    /// <summary>Not a plain string: two lines that say the same are still two rows.</summary>
-    private sealed class RawText(string text)
-    {
-        public override string ToString() => text;
-    }
+/// <summary>Not a plain string: two lines that say the same are still two rows.</summary>
+internal sealed class RowText(string text)
+{
+    public override string ToString() => text;
 }
 
 /// <summary>Puts text on the clipboard, which another program can be holding on to.</summary>

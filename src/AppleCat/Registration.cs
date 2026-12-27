@@ -40,6 +40,8 @@ internal sealed partial class Registration(RegistryKey user, string program)
     private const string PackageEnding = AppleCat.Core.Extensions.ExtensionPackage.Ending;
     private const string Classes = @"Software\Classes\";
     private const string OwnKey = @"Software\AppleCat";
+    /// <summary>What opened links before, to give them back to.</summary>
+    private const string Before = OwnKey + @"\Before";
     private const string Capabilities = OwnKey + @"\Capabilities";
     private const string Programs = @"Software\RegisteredApplications";
     private const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -71,6 +73,12 @@ internal sealed partial class Registration(RegistryKey user, string program)
             foreach (var name in _schemes.Append(LinkClass).Where(n => CommandOf(n) == _opens))
             {
                 user.DeleteSubKeyTree(Classes + name, throwOnMissingSubKey: false);
+                if (Text(Before, name) is { } command)
+                {
+                    Set(Classes + name, "", "URL:IRC link");
+                    Set(Classes + name, "URL Protocol", "");
+                    Set(Classes + name + @"\shell\open\command", "", command);
+                }
             }
 
             if (CommandOf(LinkClass) is null)
@@ -82,6 +90,15 @@ internal sealed partial class Registration(RegistryKey user, string program)
         }
         else
         {
+            foreach (var scheme in _schemes)
+            {
+                // Another copy of AppleCat isn't another program.
+                if (CommandOf(scheme) is { Length: > 0 } command && !command.Contains(@"\AppleCat.exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    Set(Before, scheme, command);
+                }
+            }
+
             foreach (var name in _schemes.Append(LinkClass))
             {
                 Set(Classes + name, "", "URL:IRC link");

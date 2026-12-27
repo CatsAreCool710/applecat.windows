@@ -60,15 +60,8 @@ internal sealed class FormatsWindow : Dialog
             _boxes.Add((format, box));
         }
 
-        f.Children.Add(new TextBlock
-        {
-            Text = "Use {nick}, {role}, {sign}, {channel}, {network}, {time} and {message}. {sign} is the channel's sign for the role, such as @. "
-                + "Text in [square brackets] is left out when its name has nothing to say. Type [[ and ]] for brackets that are always there.",
-            TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 480,
-            Margin = new Thickness(0, 0, 0, 8),
-            HorizontalAlignment = HorizontalAlignment.Left,
-        });
+        f.AddNote("Use {nick}, {role}, {sign}, {channel}, {network}, {time} and {message}. {sign} is the channel's sign for the role, such as @. "
+                + "Text in [square brackets] is left out when its name has nothing to say. Type [[ and ]] for brackets that are always there.");
         _examples = f.AddText("E_xamples", "", hasLines: true);
         _examples.IsReadOnly = true;
         _examples.IsReadOnlyCaretVisible = true;
@@ -102,7 +95,7 @@ internal sealed class FormatsWindow : Dialog
     /// <summary>A button that opens this, and hands on what was chosen.</summary>
     public static Button Button(Window owner, FormatSet set, Func<SpeechFormats> read, Action<SpeechFormats> keep, SpeechFormats? inherited)
     {
-        var button = MakeButton(set == SpeechFormats.List ? "Message fo_rmats…" : set == SpeechFormats.Reading ? "Message list reading _order…" : "Speech fo_rmats…", () =>
+        var button = MakeButton(set == SpeechFormats.List ? "Messa_ge formats…" : set == SpeechFormats.Reading ? "Message list reading _order…" : "Speech fo_rmats…", () =>
         {
             var window = new FormatsWindow(owner, set, read(), inherited);
             if (window.ShowDialog() == true)

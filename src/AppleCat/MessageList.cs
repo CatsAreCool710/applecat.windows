@@ -589,12 +589,13 @@ internal sealed class MessageList : RowList
     private bool _isReading;
     private bool _isShowing;
     private bool _isScrollWaiting;
+    private long _wheeledAt = -10_000;
 
     public MessageList()
         : base("Messages")
     {
-        // Typing a nick goes to their lines, though the time comes first in what is read.
-        TextSearch.SetTextPath(this, nameof(ChatLine.Searched));
+        // Letters go to the message box instead.
+        IsTextSearchEnabled = false;
         IsKeyboardFocusWithinChanged += (_, _) =>
         {
             if (IsKeyboardFocusWithin)
@@ -606,7 +607,11 @@ internal sealed class MessageList : RowList
                 Dispatcher.BeginInvoke(DispatcherPriority.Input, OnFocusGone);
             }
         };
-        PreviewMouseWheel += (_, e) => _isFollowing &= e.Delta < 0 || _scroller is not { ScrollableHeight: > 0 };
+        PreviewMouseWheel += (_, e) =>
+        {
+            _isFollowing &= e.Delta < 0 || _scroller is not { ScrollableHeight: > 0 };
+            _wheeledAt = Environment.TickCount64;
+        };
     }
 
     public Preferences Preferences { get; set; } = new();
@@ -697,6 +702,16 @@ internal sealed class MessageList : RowList
         }
     }
 
+    /// <summary>
+    /// A row has focus, so commands are about it. Going from one conversation to another never takes
+    /// focus out of the list, so that focus is within it says nothing new then.
+    /// </summary>
+    protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnGotKeyboardFocus(e);
+        _isReading = true;
+    }
+
     protected override void OnSelectionChanged(SelectionChangedEventArgs e)
     {
         base.OnSelectionChanged(e);
@@ -760,7 +775,8 @@ internal sealed class MessageList : RowList
             return;
         }
 
-        if (!KeepAt(line))
+        // Someone who clicked a message and then scrolled up from it stays where they scrolled to.
+        if (IsWheeling || !KeepAt(line))
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => _scroller?.ScrollToVerticalOffset(added));
         }
@@ -790,6 +806,21 @@ internal sealed class MessageList : RowList
         else if (SelectedItem is { } place)
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => ScrollIntoView(place));
+        }
+    }
+
+    /// <summary>Something was typed here, which is meant for the message box.</summary>
+    public event Action<string>? Typed;
+
+    protected override void OnTextInput(TextCompositionEventArgs e)
+    {
+        base.OnTextInput(e);
+
+        // Not Escape or Enter, which come as text too, and nothing with Alt or Ctrl, which e.Text leaves out.
+        if (!e.Handled && Typed is not null && e.Text.Length > 0 && !e.Text.All(char.IsControl))
+        {
+            e.Handled = true;
+            Typed(e.Text);
         }
     }
 
@@ -880,11 +911,15 @@ internal sealed class MessageList : RowList
         }
 
         _isFollowing = e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 1;
-        if (e.VerticalOffset == 0 && e.VerticalChange < 0 && e.ExtentHeight > e.ViewportHeight && !IsKeyboardFocusWithin)
+        if (e.VerticalOffset == 0 && e.VerticalChange < 0 && e.ExtentHeight > e.ViewportHeight
+            && (!IsKeyboardFocusWithin || IsWheeling))
         {
             OlderWanted?.Invoke(false);
         }
     }
+
+    /// <summary>The mouse wheel is scrolling, whatever has focus.</summary>
+    private bool IsWheeling => Environment.TickCount64 - _wheeledAt < 1000;
 
     private static ScrollViewer? FindScroller(DependencyObject from)
     {

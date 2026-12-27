@@ -17,4 +17,8 @@
     <Using Include="Xunit" />
     <Using Include="System.IO" />
   </ItemGroup>
+  <!-- Projects with windows don't have this one by themselves. -->
+  <ItemGroup>
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
 </Project>

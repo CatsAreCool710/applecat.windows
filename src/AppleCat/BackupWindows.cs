@@ -67,7 +67,7 @@ internal sealed class RestoreWindow : Dialog
     {
         var what = "settings" + (contents.HasScripts ? ", scripts" : "") + (contents.HasHistory ? ", history" : "");
         var form = new Form();
-        form.AddNote($"This replaces: {what}. AppleCat restarts to do it. What you have now is kept in the folder {Backup.Replaced}, beside your settings, until the next time you restore.");
+        var note = form.AddNote($"This replaces: {what}. AppleCat restarts to do it. What you have now is kept in the folder {Backup.Replaced}, beside your settings, until the next time you restore.");
         if (contents.HasPasswords)
         {
             _password = form.AddPassword("_Password of the backup (blank to leave saved passwords as they are)", null);
@@ -78,7 +78,7 @@ internal sealed class RestoreWindow : Dialog
         }
 
         Fill(form, MakeButton("_Restore and restart", () => DialogResult = true, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
-        Loaded += (_, _) => _password?.Focus();
+        Loaded += (_, _) => note.Focus();
     }
 
     public string Password => _password?.Password ?? "";

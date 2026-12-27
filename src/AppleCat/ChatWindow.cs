@@ -43,6 +43,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private readonly ChatApp _app;
     private readonly string _folder;
     private readonly Outside? _outside;
+    private readonly Updater? _updater;
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly Queue<CertificateQuestion> _questions = [];
 
@@ -67,6 +68,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private Conversation? _shown;
     private ChatNetwork? _shownNetwork;
     private string? _arriving;
+    private string? _toOpen;
     private bool _isLoadingOlder;
     private bool _isAsking;
     private bool _isExiting;
@@ -100,6 +102,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Loaded += (_, _) => Restore();
         if (main is null)
         {
+            _updater = new Updater(app, ChatApp.Version);
             _outside = new Outside(app, this, () => Front.ComeBack(), () => _ = AskToExitAsync());
             ListenToApp();
         }
@@ -117,6 +120,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
             if (_main is null)
             {
                 _app.Tick();
+                _updater!.Tick();
+                OpenWaiting();
                 _outside!.Clean();
             }
 
@@ -135,6 +140,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _messages.LinkOpened += OpenTarget;
         _messages.OlderWanted += isByKeyboard => _ = LoadOlderAsync(isByKeyboard);
         _messages.Chosen += _ => ChooseMessage();
+        _messages.Typed += _box.GoOnWith;
         _box.Sent += _messages.GoToEnd;
         _messages.SizeChanged += (_, _) => Measure();
         _people.Chosen += person => Go(_shown!.Network.OpenChat(((Person)person).Nick), focusesBox: true);
@@ -177,7 +183,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 FollowCurrent();
             }
         };
-        _app.WhoisArrived += (_, whois) => Front.ShowText(whois.User.Nick, string.Join(Environment.NewLine, Wording.Whois(whois)));
+        _app.WhoisArrived += (_, whois) => Front.ShowText(whois.User.Nick, string.Join(Environment.NewLine, Wording.Whois(whois, _app.Clock.GetUtcNow())));
         _app.WindowAsked += (request, conversation, text) => Front.OnWindowAsked(request, conversation, text);
         _app.Client = this;
         _app.Uploads.Finished += (where, link) =>
@@ -236,7 +242,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     public event Action? Exiting;
 
     /// <summary>Called once the window is up.</summary>
-    public async void Begin(string? problem, bool isOlder, string? link)
+    public async void Begin(string? problem, bool isOlder, string? unfinished, string? link)
     {
         _box.Focus();
         _clock.Start();
@@ -247,8 +253,24 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 "AppleCat", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
+        if (unfinished is not null)
+        {
+            MessageBox.Show(this, unfinished, "AppleCat", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
         OnConversationsChanged();
         await _app.StartAsync();
+        if (_app.Settings.LastVersion != ChatApp.Version)
+        {
+            if (_app.Settings.LastVersion.Length > 0)
+            {
+                _app.Inform($"This is AppleCat {ChatApp.Version}. You had {_app.Settings.LastVersion} before");
+            }
+
+            _app.Settings.LastVersion = ChatApp.Version;
+            _app.SaveSoon();
+        }
+
         if (_app.History.Problem is { } trouble)
         {
             Announce("The history can't be used: " + trouble);
@@ -303,7 +325,18 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Front.ComeBack();
         if (Program.IsPackage(text) || IrcLink.Parse(text) is not null)
         {
-            _ = Dispatcher.BeginInvoke(() => OpenLink(text));
+            _toOpen = text;
+            _ = Dispatcher.BeginInvoke(OpenWaiting);
+        }
+    }
+
+    /// <summary>Opens the link or package that came last, once no dialog is in the way.</summary>
+    private void OpenWaiting()
+    {
+        if (_toOpen is { } text && Blocking is null)
+        {
+            _toOpen = null;
+            Front.OpenLink(text);
         }
     }
 
@@ -380,13 +413,23 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _whole.Children.Add(Dialog.Stack(null, grid, _bar));
     }
 
-    private static GridSplitter MakeSplitter() => new()
+    private GridSplitter MakeSplitter()
     {
-        Width = 5,
-        HorizontalAlignment = HorizontalAlignment.Stretch,
-        ResizeBehavior = GridResizeBehavior.PreviousAndNext,
-        Focusable = false,
-    };
+        var splitter = new GridSplitter
+        {
+            Width = 5,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            ResizeBehavior = GridResizeBehavior.PreviousAndNext,
+            Focusable = false,
+        };
+        splitter.DragCompleted += (_, _) =>
+        {
+            // Every change of a setting uses the width again.
+            KeepWidths();
+            _app.SaveSoon();
+        };
+        return splitter;
+    }
 
     private void UsePreferences()
     {
@@ -564,7 +607,20 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     // ---- Moving around.
 
-    private void Go(Conversation? conversation, bool focusesBox = false)
+    /// <summary>Goes to the next network, at what was open there last, and says which one it is.</summary>
+    private void GoToNetwork(int step)
+    {
+        if (_app.NeighborNetwork(step) is { } there)
+        {
+            Go(there, said: there.Kind == ConversationKind.Server ? null : $"{there.Network.SpokenName}, {there.Spoken}");
+        }
+        else
+        {
+            Announce("No other server is open");
+        }
+    }
+
+    private void Go(Conversation? conversation, bool focusesBox = false, string? said = null)
     {
         if (conversation is null)
         {
@@ -579,8 +635,11 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (conversation != _app.Current)
         {
             // Taken before it is opened, which marks it as read.
-            Main._arriving = conversation.Spoken;
+            Main._arriving = said ?? conversation.Spoken;
             _app.Current = conversation;
+
+            // A window that shows it already didn't take it, and it isn't for the next one.
+            Main._arriving = null;
             if (Front is var front && front != this && !front.IsActive)
             {
                 front.ComeBack();
@@ -671,7 +730,11 @@ internal sealed partial class ChatWindow : Window, IDisposable
         else if (keys is { Key: Key.Escape, Modifiers: ModifierKeys.None })
         {
             e.Handled = true;
-            if (_box.IsKeyboardFocusWithin && _shown?.ReplyingTo is not null)
+            if (_box.IsKeyboardFocusWithin && _box.HideSuggestions())
+            {
+                // One thing at a time: a reply is still there.
+            }
+            else if (_box.IsKeyboardFocusWithin && _shown?.ReplyingTo is not null)
             {
                 CancelReply();
             }
@@ -695,7 +758,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         else if (_shown is not null && _app.Preferences.CommandKeys.TryGetValue(keys.ToString(), out var command))
         {
             e.Handled = true;
-            _ = Commands.TypedAsync(_app, _shown, command);
+            _ = Commands.KeyedAsync(_app, _shown, command);
         }
     }
 
@@ -722,6 +785,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 break;
             case WindowRequest.Copy:
                 Clipboards.Copy(_app, text, "Copied " + text);
+                break;
+            case WindowRequest.Settings:
+                // Not while the command that asked for it is still running.
+                Dispatcher.BeginInvoke(() => ChangeSettings(text));
                 break;
         }
     }
@@ -843,6 +910,20 @@ internal sealed partial class ChatWindow : Window, IDisposable
         [return: MarshalAs(UnmanagedType.Bool)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static partial bool ShutdownBlockReasonDestroy(nint window);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static partial bool IsWindowEnabled(nint window);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static partial bool SetForegroundWindow(nint window);
+
+        [LibraryImport("user32.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static partial nint GetLastActivePopup(nint owner);
     }
 
     private async Task LeaveAsync()

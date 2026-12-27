@@ -44,14 +44,14 @@ internal sealed partial class ChatWindow : IClientActions
     private readonly List<(string Title, string[] Ids)> _menus =
     [
         ("Apple_Cat", ["networks", "connect", "disconnect", "log-in", "bouncer", "", "settings", "", "exit"]),
-        ("E_dit", ["undo", "redo", "", "cut", "copy-text", "paste", "select-all", "", "search", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
+        ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
         ("_View", ["full-screen", "own-window", "new-window", "", "nick-list", "topic-bar", "status-bar", "", "larger", "smaller", "default-size"]),
         ("Co_nversation", ["join", "chat", "channels", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "", "history", "clear", "",
             "speech-here", "sounds-here", "notifications-here", "mute-here", "pinned", "encryption", "conversation-settings", "", "close"]),
-        ("_Go", ["go-to", "next", "previous", "last-window", "last-query", "activity", "", "messages", "next-area", "previous-area"]),
+        ("_Go", ["go-to", "next", "previous", "next-network", "previous-network", "last-window", "last-query", "activity", "", "messages", "next-area", "previous-area"]),
         ("_Speech", ["speech", "speech-background", "do-not-disturb", "", "repeat", "status", "lag"]),
         (ToolsMenu, ["files", "scripts", "operator", "raw", "", "backup", "restore", "portable-copy"]),
-        ("_Help", ["commands", "shortcuts", "setup", "", "about"]),
+        ("_Help", ["commands", "shortcuts", "setup", "", "update", "about"]),
     ];
 
     private KeyMap _keys = new([], []);
@@ -169,7 +169,7 @@ internal sealed partial class ChatWindow : IClientActions
             () => _shown is not null && _shown.Network.State != ConnectionState.Disconnected);
         Add("log-in", "_Log in again", "", () => _ = _shown!.Network.LogInAsync(), () => _shown?.Network is { IsConnected: true, HasLogin: true });
         Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", () => new BouncerWindow(this, _app, _shown!.Network).Show(), () => _shown?.Network is { IsConnected: true, Config.Bouncer: not Irc.Session.BouncerKind.None });
-        Add("settings", "_Settings…", "Ctrl+,", ChangeSettings);
+        Add("settings", "_Settings…", "Ctrl+,", () => ChangeSettings());
         Add("do-not-disturb", "D_o not disturb", "Ctrl+Shift+D", () =>
         {
             _app.Quiet.Toggle();
@@ -205,7 +205,21 @@ internal sealed partial class ChatWindow : IClientActions
             Gesture = "Ctrl+C",
             CanRun = () => (FocusManager.GetFocusedElement(this) is { } on && ApplicationCommands.Copy.CanExecute(null, on)) || _messages.Selected is not null,
         });
-        Edit("paste", "_Paste", "Ctrl+V", ApplicationCommands.Paste);
+        _actions.Add(new AppAction("paste", "_Paste", "", () =>
+        {
+            // From the message list too, which has nowhere of its own to put it.
+            if (!Pastes(FocusManager.GetFocusedElement(this)))
+            {
+                _box.Focus();
+            }
+
+            ApplicationCommands.Paste.Execute(null, FocusManager.GetFocusedElement(this));
+        })
+        {
+            Gesture = "Ctrl+V",
+            CanRun = () => Pastes(FocusManager.GetFocusedElement(this)) || ApplicationCommands.Paste.CanExecute(null, _box),
+        });
+        static bool Pastes(IInputElement? on) => on is not null && ApplicationCommands.Paste.CanExecute(null, on);
         Edit("select-all", "Select _all", "Ctrl+A", ApplicationCommands.SelectAll);
 
         Add("join", "_Join channel…", "Ctrl+J", Join, HasShown);
@@ -216,6 +230,8 @@ internal sealed partial class ChatWindow : IClientActions
         Add("previous", "Pre_vious conversation", "Ctrl+Shift+Tab", () => Go(_app.Neighbor(-1)), HasShown);
         Add("new-window", "_New window…", "", MakeWindow, () => _app.Networks.Count > 0);
         Add("last-window", "L_ast viewed conversation", "", () => Go(_app.Previous), () => _app.Previous is not null);
+        Add("next-network", "Next ser_ver", "Ctrl+Page down", () => GoToNetwork(1), HasShown);
+        Add("previous-network", "Previo_us server", "Ctrl+Page up", () => GoToNetwork(-1), HasShown);
         Add("last-query", "Last private c_hat", "Ctrl+Q", () =>
         {
             if (_app.NextQuery() is { } query)
@@ -274,7 +290,11 @@ internal sealed partial class ChatWindow : IClientActions
 
         Add("reply", "_Reply", "Ctrl+R", () => Reply(_shown!, Message!), () => Message is { IsChat: true });
         Add("react", "R_eact…", "Ctrl+E", () => AskReaction(Message!), () => CanReact(Message));
-        Add("copy", "_Copy message", "Ctrl+Shift+C", () => Copy(Message!), HasMessage);
+        Add("copy", "_Copy message", "", () => Copy(Message!), HasMessage);
+        Add("copy-link", "Copy lin_k", "Ctrl+Shift+C", () => CopyLink(Message!), HasMessage);
+        Add("copy-words", "Copy only what was _said", "", () => CopyText(Message!.ShownPlainText), HasMessage);
+        Add("copy-with-time", "Copy with _time and nick", "", () => CopyText(_app.Wording.Copied(Message!, Wording.CopyFormats[^1].Format)), HasMessage);
+        Add("copy-nick", "Copy _nick", "", () => CopyText(Message!.Sender), () => Message is { IsChat: true });
         Add("link", "Open _link", "Ctrl+L", OpenLinkOfMessage, HasMessage);
         Add("delete", "_Delete…", "", () => Delete(Message!), () => CanDelete(Message));
         Add("message-up", "_Previous message", "Alt+Up", () => Read(-1), HasShown);
@@ -351,6 +371,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("commands", "_Commands", "F1", ShowCommands);
         Add("shortcuts", "_Keyboard shortcuts", "Shift+F1", ShowKeys);
         Add("setup", "_Setup…", "", () => SetUp());
+        Add("update", "Check for _updates…", "", () => _ = CheckForUpdatesAsync());
         Add("about", "_About AppleCat", "", () => new AboutWindow(this, _folder).ShowDialog());
     }
 
@@ -621,6 +642,23 @@ internal sealed partial class ChatWindow : IClientActions
         }
 
         menu.Items.Add(Item("_Copy", () => Copy(line)));
+        var copies = new MenuItem { Header = "Copy _as" };
+        foreach (var (name, format) in Wording.CopyFormats)
+        {
+            copies.Items.Add(Item(Plain(name), () => CopyText(_app.Wording.Copied(line, format))));
+        }
+
+        if (line.IsChat && line.Sender.Length > 0)
+        {
+            copies.Items.Add(Item("Only the _nick", () => CopyText(line.Sender)));
+        }
+
+        if (LinksOf(line) is { Count: > 0 } links)
+        {
+            copies.Items.Add(Item(links.Count == 1 ? "Only the _link" : "One of the _links…", () => CopyLink(line)));
+        }
+
+        menu.Items.Add(copies);
         menu.Items.Add(Item("Read as te_xt", ReadAsText));
         if (line.IsChat && !line.IsOwn && line.Sender.Length > 0)
         {
@@ -869,6 +907,27 @@ internal sealed partial class ChatWindow : IClientActions
         }
     }
 
+    /// <summary>Copies the link of a message, or the one chosen from several.</summary>
+    private void CopyLink(ChatLine line)
+    {
+        var links = LinksOf(line);
+        if (links.Count == 0)
+        {
+            Announce("No link in this message");
+        }
+        else if (links.Count == 1)
+        {
+            CopyText(links[0]);
+        }
+        else if (PickWindow.For(this, "Copy link", "_Links", links) is { } picked)
+        {
+            CopyText(links[picked]);
+        }
+    }
+
+    /// <summary>Copies something and says what, because it isn't all of the message.</summary>
+    private void CopyText(string text) => Clipboards.Copy(_app, text, "Copied " + Wording.Shorten(text, 100));
+
     private void Copy(ChatLine line) => Clipboards.Copy(_app, _app.Wording.Copied(line), "Copied");
 
     private void Delete(ChatLine line)
@@ -1073,9 +1132,10 @@ internal sealed partial class ChatWindow : IClientActions
         }
     }
 
-    private void ChangeSettings()
+    private void ChangeSettings(string? page = null)
     {
-        var window = new SettingsWindow(this, _app.Preferences, _actions, Main._outside!.Play, Announce, _app.DataFolder, _app.Extensions.Loaded);
+        var window = new SettingsWindow(this, _app.Preferences, _actions, Main._outside!.Play, Announce, _app.DataFolder, _app.Extensions.Loaded, _app);
+        window.Show(page);
         if (window.ShowDialog() == true)
         {
             _app.ApplyPreferences();

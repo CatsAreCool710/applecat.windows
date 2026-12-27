@@ -50,7 +50,7 @@ internal sealed class ScriptsWindow : Dialog
         _load = MakeButton("_Load", Toggle);
         _reload = MakeButton("_Reload", () => Load(Selected!));
         _remove = MakeButton("Re_move…", Remove);
-        Fill(form, _load, _reload, MakeButton("_Install…", Install), _remove, MakeButton("Script _folder", () => Open(app.Extensions.ScriptFolder)),
+        Fill(form, _load, _reload, MakeButton("_Get more…", GetMore), MakeButton("_Install from file…", Install), _remove, MakeButton("Script _folder", () => Open(app.Extensions.ScriptFolder)),
             MakeButton("_Plugin folder", () => Open(app.Extensions.PluginFolder)), MakeButton("Close", Close, isCancel: true));
         _list.SelectionChanged += (_, _) => ShowSelected();
         _list.Chosen += _ => Toggle();
@@ -90,11 +90,17 @@ internal sealed class ScriptsWindow : Dialog
     private void ShowSelected()
     {
         var row = Selected;
+        if ((_reload.IsKeyboardFocused && row?.IsLoaded != true) || ((_load.IsKeyboardFocused || _remove.IsKeyboardFocused) && row is null))
+        {
+            // Focus would be nowhere once the button is off.
+            _list.FocusRow();
+        }
+
         _load.IsEnabled = row is not null;
         _load.Content = row?.IsLoaded == true ? "Un_load" : "_Load";
         _reload.IsEnabled = row?.IsLoaded == true;
         _remove.IsEnabled = row is not null;
-        _about.Text = row is null ? "No scripts or plugins" : _app.Extensions.Describe(row.Name, row.IsPlugin);
+        _about.Text = row is null ? "No scripts or plugins yet. Get more has those on AppleCat's site" : _app.Extensions.Describe(row.Name, row.IsPlugin);
     }
 
     private void Toggle()
@@ -125,6 +131,12 @@ internal sealed class ScriptsWindow : Dialog
         {
             _app.Announcer.Answer(_app.Extensions.Greeting(row.Name));
         }
+    }
+
+    private void GetMore()
+    {
+        new CatalogWindow(this, _app).ShowDialog();
+        Refresh();
     }
 
     private void Install()

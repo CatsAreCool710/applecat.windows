@@ -34,6 +34,9 @@ internal sealed class ChannelWindow : Dialog
 
     private readonly Conversation _channel;
     private readonly Dictionary<char, CheckBox> _switches = [];
+
+    /// <summary>What the server said last, to tell what the user changed since.</summary>
+    private readonly Dictionary<char, string> _known = [];
     private readonly TextBox _key;
     private readonly TextBox _limit;
     private readonly ComboBox _kind;
@@ -182,13 +185,25 @@ internal sealed class ChannelWindow : Dialog
     {
         foreach (var (mode, box) in _switches)
         {
-            box.IsChecked = _channel.HasMode(mode);
+            var now = _channel.HasMode(mode);
+            if (box.IsChecked == (_known.GetValueOrDefault(mode, "") == "on"))
+            {
+                box.IsChecked = now;
+            }
+
+            _known[mode] = now ? "on" : "";
         }
 
-        // Not over what is being typed.
-        if (!_key.IsKeyboardFocusWithin && !_limit.IsKeyboardFocusWithin)
+        // What the user changed and didn't apply yet stays.
+        foreach (var (mode, box) in new[] { ('k', _key), ('l', _limit) })
         {
-            (_key.Text, _limit.Text) = (_channel.ModeValue('k') ?? "", _channel.ModeValue('l') ?? "");
+            var now = _channel.ModeValue(mode) ?? "";
+            if (box.Text == _known.GetValueOrDefault(mode, "") && box.Text != now)
+            {
+                box.Text = now;
+            }
+
+            _known[mode] = now;
         }
 
         var masks = _channel.ListOf(Kind);

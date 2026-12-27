@@ -25,6 +25,9 @@ namespace AppleCat;
 /// </summary>
 internal static class Portable
 {
+    /// <summary>What the installer leaves beside the program, to remove it again.</summary>
+    public const string Uninstaller = "uninstall.exe";
+
     private const string DataName = "Data";
 
     /// <summary>What stays behind: the history is copied in its own way, and errors were about here.</summary>
@@ -66,7 +69,7 @@ internal static class Portable
         var isNew = !Directory.Exists(finished) || !Directory.EnumerateFileSystemEntries(finished).Any();
         await Task.Run(() =>
         {
-            CopyAll(programFolder, to, name => !name.Equals(DataName, StringComparison.OrdinalIgnoreCase));
+            CopyAll(programFolder, to, name => !name.Equals(DataName, StringComparison.OrdinalIgnoreCase) && !name.Equals(Uninstaller, StringComparison.OrdinalIgnoreCase));
             if (!isNew)
             {
                 return;

@@ -86,6 +86,7 @@ internal sealed class Suggestions
             return;
         }
 
+        Theme.Size(_list);
         _list.ItemsSource = Enumerable.Range(0, Math.Min(Most, found.Count)).Select(i =>
             found.About(i) is { Length: > 0 } about ? $"{found.Choices[i]}   {Wording.Shorten(about, 80)}" : found.Choices[i]).ToList();
         _list.SelectedIndex = -1;

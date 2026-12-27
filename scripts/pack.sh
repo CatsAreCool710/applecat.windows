@@ -36,18 +36,15 @@ done
 [ -n "${makensis:-}" ] || { echo "NSIS isn't installed, or MAKENSIS doesn't say where it is." >&2; exit 1; }
 
 export MSBUILDDISABLENODEREUSE=1
-version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+# What it is called: the version in Directory.Build.props, or for development builds
+# what APPLECAT_VERSION says, such as 0.2.0-dev.42.
+version=${APPLECAT_VERSION:-$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)}
 rm -rf artifacts/app artifacts/portable artifacts/release
 mkdir -p artifacts/portable/AppleCat artifacts/release
 
 dotnet publish src/AppleCat --configuration Release --self-contained --output artifacts/app \
-    -maxcpucount:4 -p:UseSharedCompilation=false -p:DebugType=none -verbosity:quiet -nologo
+    "-p:Version=$version" -maxcpucount:4 -p:UseSharedCompilation=false -p:DebugType=none -verbosity:quiet -nologo
 cp LICENSE README.md artifacts/app/
-
-cp -R artifacts/app/. artifacts/portable/AppleCat/
-mkdir artifacts/portable/AppleCat/Data
-# Windows' own tar makes zip files too, and keeps empty folders.
-"$(cygpath "$SYSTEMROOT")/System32/tar.exe" -a -c -f "artifacts/release/AppleCat-$version-portable.zip" -C artifacts/portable AppleCat
 
 # What the installer puts there, so that it and the uninstaller delete that and
 # nothing else: files, then folders from the inside out, which end with a \.
@@ -57,8 +54,17 @@ mkdir artifacts/portable/AppleCat/Data
         | sed 's:^\./::; s:/:\\:g; s:$:\r:' > ../files.lst
     mv ../files.lst files.lst
 )
-# Four numbers, without what follows a hyphen.
-numbers=$(printf '%s' "$version" | sed 's/[-+].*//').0
+
+cp -R artifacts/app/. artifacts/portable/AppleCat/
+mkdir artifacts/portable/AppleCat/Data
+# Windows' own tar makes zip files too, and keeps empty folders.
+"$(cygpath "$SYSTEMROOT")/System32/tar.exe" -a -c -f "artifacts/release/AppleCat-$version-portable.zip" -C artifacts/portable AppleCat
+
+# Four numbers. The last one is that of a development build, and a release comes after all of its own.
+case $version in
+    *-dev.*) numbers=${version%%-*}.${version##*.} ;;
+    *) numbers=${version%%[-+]*}.65535 ;;
+esac
 MSYS2_ARG_CONV_EXCL='*' "$makensis" /V2 "/DVERSION=$version" "/DNUMBER=$numbers" \
     "/DSOURCE=$(cygpath -w "$PWD/artifacts/app")" "/DOUTFILE=$(cygpath -w "$PWD/artifacts/release")\\AppleCat-$version-setup.exe" \
     ${APPLECAT_SETUP_NAME:+"/DAPP=$APPLECAT_SETUP_NAME"} "$(cygpath -w packaging/applecat.nsi)"

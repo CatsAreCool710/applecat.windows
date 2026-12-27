@@ -293,9 +293,34 @@ internal sealed partial class ChatWindow
         }
     }
 
+    /// <summary>The window of the dialog or message that has to be answered first, or null.</summary>
+    private static nint? Blocking
+    {
+        get
+        {
+            var all = Application.Current.Windows.OfType<Window>().Where(w => w.IsVisible)
+                .Select(w => new System.Windows.Interop.WindowInteropHelper(w).Handle).Where(h => h != 0).ToList();
+            if (all.TrueForAll(Native.IsWindowEnabled))
+            {
+                return null;
+            }
+
+            // A message belongs to a window that it turned off, and isn't one of ours.
+            var last = all.Select(Native.GetLastActivePopup).LastOrDefault(Native.IsWindowEnabled);
+            return last != 0 ? last : null;
+        }
+    }
+
     /// <summary>Shows the window and brings it to the front.</summary>
     private void ComeBack()
     {
+        if (Blocking is { } dialog)
+        {
+            // Windows gives a window no keys while a dialog waits for an answer.
+            _ = Native.SetForegroundWindow(dialog);
+            return;
+        }
+
         Show();
         if (WindowState == WindowState.Minimized)
         {
@@ -323,6 +348,12 @@ internal sealed partial class ChatWindow
 
         Placement.Keep(this, _place);
         (_place.IsMaximized, _place.IsFullScreen) = (_isMaximized, _isFullScreen);
+        KeepWidths();
+    }
+
+    /// <summary>Remembers how wide the lists beside the messages are.</summary>
+    private void KeepWidths()
+    {
         if (_main is null && _treeColumn.ActualWidth > 0)
         {
             _app.Preferences.TreeWidth = (int)_treeColumn.ActualWidth;
@@ -341,6 +372,29 @@ internal sealed partial class ChatWindow
             || MessageBox.Show(this, "You are still connected. Exit AppleCat?", "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             await ExitAsync();
+        }
+    }
+
+    /// <summary>Looks for a newer AppleCat because the user asked, and shows it or says that there is none.</summary>
+    private async Task CheckForUpdatesAsync()
+    {
+        var updater = Main._updater!;
+        Announce("Checking for updates");
+        if (await updater.CheckAsync() is { } problem)
+        {
+            Announce(problem);
+        }
+        else if (updater.Found is not { } found)
+        {
+            Announce(_app.Preferences.TakesDevBuilds ? $"AppleCat {updater.Version} is the newest version" : $"There is no stable release newer than AppleCat {updater.Version}");
+        }
+        else if (IsVisible)
+        {
+            new UpdateWindow(this, _app, updater, found, setup =>
+            {
+                Updater.Install(setup, startsAgain: _folder == Program.Read([]).Folder);
+                return Main.ExitAsync();
+            }).ShowDialog();
         }
     }
 

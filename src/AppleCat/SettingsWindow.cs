@@ -33,6 +33,9 @@ internal sealed class SettingsWindow : Dialog
     private readonly Preferences _p;
     private readonly IReadOnlyList<AppAction> _actions;
     private readonly Dictionary<string, string> _keys;
+
+    /// <summary>Shortcuts that commands had, and actions get instead.</summary>
+    private readonly HashSet<string> _freed = [];
     private readonly RowList _keyList = new("Keyboard shortcuts") { Height = 320 };
 
     private readonly RowList _soundList = new("Sounds") { Height = 260 };
@@ -43,16 +46,18 @@ internal sealed class SettingsWindow : Dialog
     private readonly List<(TextBox Text, string Name, int Least, int Most, Action<int> Keep)> _numbers = [];
     private readonly Pages _pages = new("Categories");
     private readonly Action<string> _say;
+    private readonly ChatApp? _app;
     private readonly List<(TextBox Field, Func<string, string?> WhyNot)> _checks = [];
     private int[] _volumes = [];
     private ComboBox? _volume;
 
     public SettingsWindow(
         Window owner, Preferences preferences, IReadOnlyList<AppAction> actions, Action<SoundEvent, IReadOnlyDictionary<SoundEvent, string>, int> play,
-        Action<string>? say = null, string dataFolder = "", IEnumerable<Extension>? extensions = null)
+        Action<string>? say = null, string dataFolder = "", IEnumerable<Extension>? extensions = null, ChatApp? app = null)
         : base(owner, "Settings", canResize: true)
     {
         _say = say ?? (static _ => { });
+        _app = app;
         Size(800, 600);
         _play = play;
         _switches = new(preferences.SoundSwitches);
@@ -72,6 +77,7 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
         _pages.Add("File transfers", Files());
         _pages.Add("Keyboard shortcuts", KeysPage());
+        _pages.Add("Aliases", Aliases());
         foreach (var extension in extensions?.Where(e => e.OwnSettings.Count > 0) ?? [])
         {
             AddPage(extension);
@@ -137,8 +143,44 @@ internal sealed class SettingsWindow : Dialog
                 var box = form.AddText(label, value, setting.Kind == ExtensionSettingKind.Lines);
                 _checks.Add((box, t => extension.WhyNot(setting, t)));
                 _apply.Add(() => Keep(box.Text.Trim()));
+                if (setting.HasVariables)
+                {
+                    AddExample(form, extension.App, box);
+                    form.AddVariables(extension.App.AllVariables, hasPlace: true, title: setting.Name == extension.OwnSettings.First(s => s.HasVariables).Name ? null : "Variables for " + setting.Label);
+                }
+
                 break;
         }
+    }
+
+    /// <summary>Shows what a text with variables comes to in the conversation that is open.</summary>
+    private static void AddExample(Form form, ChatApp app, TextBox box)
+    {
+        var example = form.AddText("Example", "");
+        example.IsReadOnly = true;
+        void Fill()
+        {
+            if ((app.Current ?? app.Networks.FirstOrDefault()?.Server) is { } here)
+            {
+                var (text, isAction) = Variables.Compose(box.Text, here.Network, here);
+                example.Text = isAction ? $"{here.Network.Nick} {text}" : text;
+            }
+        }
+
+        // Not at each letter, because some variables take a moment to find out.
+        var wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        wait.Tick += (_, _) =>
+        {
+            wait.Stop();
+            Fill();
+        };
+        box.TextChanged += (_, _) =>
+        {
+            wait.Stop();
+            wait.Start();
+        };
+        box.Unloaded += (_, _) => wait.Stop();
+        Fill();
     }
 
     /// <summary>Gives a label the first letter that no other on the page has, for use with Alt.</summary>
@@ -309,6 +351,8 @@ internal sealed class SettingsWindow : Dialog
             WantsLinks = v;
         });
         InWindows(f, "Open script and plugin _packages (.applecat) with AppleCat", Registration.Own.OpensPackages, Registration.Own.OpenPackages);
+        Check(f, "Check for _updates of AppleCat, scripts and plugins once a day", _p.ChecksForUpdates, v => _p.ChecksForUpdates = v);
+        Choice(f, "Update AppleCat _to", ["Stable releases", "Development builds, which may have bugs"], _p.TakesDevBuilds ? 1 : 0, v => _p.TakesDevBuilds = v == 1);
         Choice(f, "_OTR requests", ["Accept from verified nicks, ask about others", "Accept all", "Ignore all"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
         return f;
     }
@@ -395,6 +439,9 @@ internal sealed class SettingsWindow : Dialog
         var f = new Form();
         var words = f.AddText("_Highlight words, one per line (* is a wildcard)", string.Join(Environment.NewLine, _p.MentionWords), hasLines: true);
         _apply.Add(() => _p.MentionWords = Lines(words.Text));
+        var atStart = f.AddCheck("My _nick counts only at the start of a message", _p.IsNickAtStartOnly);
+        f.AddNote("For a nick that is also a common word. Otherwise it counts anywhere, as a whole word.");
+        _apply.Add(() => _p.IsNickAtStartOnly = atStart.IsChecked == true);
         var texts = f.AddText("Message _filters, one per line (* is a wildcard)", string.Join(Environment.NewLine, _p.Filters), hasLines: true);
         _apply.Add(() => _p.Filters = Lines(texts.Text));
         LevelsField(f, "Hidden le_vels", _p.HiddenLevels, v => _p.HiddenLevels = v);
@@ -414,6 +461,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Join channels when _invited", _p.JoinsOnInvite, v => _p.JoinsOnInvite = v);
         Check(f, "_Rejoin a channel after being kicked", _p.RejoinsAfterKick, v => _p.RejoinsAfterKick = v);
         Check(f, "Show hosts in joins, parts and _quits", _p.ShowsHosts, v => _p.ShowsHosts = v);
+        Check(f, "Show in channels when people go away and come bac_k", _p.ShowsAway, v => _p.ShowsAway = v);
         Choice(f, "_Ban by default", ChannelWindow.BanKinds, (int)_p.BanType, v => _p.BanType = (Irc.Protocol.BanKind)Math.Max(0, v));
         Heading(f, "Private chats");
         Check(f, "_Open a private chat when you use /msg", _p.OpensOwnChats, v => _p.OpensOwnChats = v);
@@ -498,7 +546,7 @@ internal sealed class SettingsWindow : Dialog
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
         Tick(f, "_Bold text for all messages", _p.HasBoldText, (p, v) => p.HasBoldText = v);
         Pick(f, "_Spacing", ["Tight", "Normal", "Relaxed"], (int)_p.Spacing, (p, v) => p.Spacing = (MessageSpacing)v);
-        Percent(f, "Line hei_ght", [100, 115, 125, 150, 175, 200, 250], _p.LineHeight, (p, v) => p.LineHeight = v);
+        Percent(f, "Line _height", [100, 115, 125, 150, 175, 200, 250], _p.LineHeight, (p, v) => p.LineHeight = v);
         Tick(f, "_Dividers between messages", _p.HasDividers, (p, v) => p.HasDividers = v);
         Tick(f, "Shade e_very other message", _p.ShadesRows, (p, v) => p.ShadesRows = v);
         Tick(f, "_Icons for events, encrypted messages and conversations", _p.ShowsIcons, (p, v) => p.ShowsIcons = v);
@@ -525,6 +573,89 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
+    /// <summary>The user's own names for commands, those that AppleCat came with among them.</summary>
+    private Form Aliases()
+    {
+        var f = new Form();
+        var aliases = new SortedDictionary<string, string>(_app?.Settings.Aliases ?? [], StringComparer.OrdinalIgnoreCase);
+        var list = new RowList("Aliases") { Height = 320 };
+        void Refresh(string? at, int index = 0)
+        {
+            var rows = aliases.Select(a => new AliasRow(a.Key, a.Value, Commands.HasSecret(a.Value))).ToList();
+            list.ItemsSource = rows;
+            list.FocusRow(rows.Find(r => r.Name == at) ?? (rows.Count == 0 ? null : rows[Math.Clamp(index, 0, rows.Count - 1)]));
+        }
+
+        void Change(AliasRow? old)
+        {
+            var asked = FieldsWindow.For(this, old is null ? "Add alias" : "Change alias",
+                "$* is all that you type after the name, $0 the first word of it, and $1- all from the second on. A ; goes between commands. /variables lists what else can be in it.",
+                new Field("_Name, such as hi", old?.Name ?? "") { WhyNot = t => Commands.AliasProblem(t.TrimStart('/')) },
+                new Field("_Command, such as /me waves at $*", old?.Text ?? "") { WhyNot = Field.Needed });
+            if (asked is [var name, var text])
+            {
+                name = name.TrimStart('/');
+                if (old is not null)
+                {
+                    aliases.Remove(old.Name);
+                }
+
+                aliases[name] = text;
+                Refresh(aliases.Keys.First(k => k.Equals(name, StringComparison.OrdinalIgnoreCase)));
+            }
+        }
+
+        void Remove()
+        {
+            if (list.SelectedItem is AliasRow gone)
+            {
+                var index = list.SelectedIndex;
+                aliases.Remove(gone.Name);
+                Refresh(null, index);
+            }
+        }
+
+        list.ItemsSource = aliases.Select(a => new AliasRow(a.Key, a.Value, Commands.HasSecret(a.Value))).ToList();
+        list.Chosen += row => Change(row as AliasRow);
+        list.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Delete)
+            {
+                e.Handled = true;
+                Remove();
+            }
+        };
+        f.Add("_Aliases, names of your own for commands", list);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        var add = MakeButton("A_dd…", () => Change(null));
+        add.Margin = new Thickness(0);
+        buttons.Children.Add(add);
+        buttons.Children.Add(MakeButton("_Change…", () => Change(list.SelectedItem as AliasRow ?? null)));
+        buttons.Children.Add(MakeButton("_Remove", Remove));
+        buttons.Children.Add(MakeButton("Restore de_faults", () =>
+        {
+            var count = DefaultAliases.Restore(aliases);
+            Refresh(null);
+            _say(count == 0 ? "None of the default aliases is gone" : $"{Wording.Count(count, "alias", "aliases")} back");
+        }));
+        f.Children.Add(buttons);
+        _apply.Add(() =>
+        {
+            if (_app is not null)
+            {
+                _app.Settings.Aliases = new Dictionary<string, string>(aliases);
+                _app.SaveSoon();
+            }
+        });
+        return f;
+    }
+
+    /// <summary>An alias in the list. One with a password says so instead.</summary>
+    private sealed record AliasRow(string Name, string Text, bool IsSecret)
+    {
+        public override string ToString() => $"/{Name}: {(IsSecret ? "has a password in it" : Text)}";
+    }
+
     private Form Copies()
     {
         var f = new Form();
@@ -537,6 +668,8 @@ internal sealed class SettingsWindow : Dialog
         copies.SelectionChanged += (_, _) => ShowCopied();
         ShowCopied();
         _checks.Add((copied, t => IsOwn() ? SpeechFormats.WhyNot(t) : null));
+        f.AddNote("Ctrl+C in the message list copies like this, and so does pressing Ctrl and a number twice. Ctrl+Shift+C copies a link. "
+                + "The keyboard shortcuts can have more: to copy only what was said, with the time, or the nick.");
         _apply.Add(() => _p.CopyFormat = IsOwn() ? copied.Text.Trim() : copies.SelectedIndex <= 0 ? "" : ways[copies.SelectedIndex].Format);
         return f;
     }
@@ -887,8 +1020,10 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
-    private static void AddVariables(Form form) =>
-        form.AddText("Va_riables you can use", string.Join(Environment.NewLine, Variables.All.Select(v => $"${v.Name}: {v.About}")), hasLines: true).IsReadOnly = true;
+    private void AddVariables(Form form, bool hasPlace = true) => form.AddVariables(_app?.AllVariables ?? Variables.All, hasPlace);
+
+    /// <summary>Opens at a page.</summary>
+    internal void Show(string? page) => _pages.Open(page ?? "");
 
     private Form Replies()
     {
@@ -901,7 +1036,7 @@ internal sealed class SettingsWindow : Dialog
 
         var others = f.AddText("_Other CTCP replies, one per line, such as SOURCE example.org", CtcpText.Write(_p.CtcpReplies.RemoveRange(shown)), hasLines: true);
         _apply.Add(() => _p.CtcpReplies = CtcpText.Read(others.Text).SetItems(_p.CtcpReplies.Where(r => shown.Contains(r.Key))));
-        AddVariables(f);
+        AddVariables(f, hasPlace: false);
         return f;
     }
 
@@ -1004,7 +1139,14 @@ internal sealed class SettingsWindow : Dialog
         buttons.Children.Add(MakeButton("Reset to _default", () => SetKeys(null)));
         f.Children.Add(buttons);
         FillKeys(0);
-        _apply.Add(() => _p.Keys = _keys);
+        _apply.Add(() =>
+        {
+            _p.Keys = _keys;
+            foreach (var keys in _freed)
+            {
+                _p.CommandKeys.Remove(keys);
+            }
+        });
         return f;
     }
 
@@ -1031,6 +1173,17 @@ internal sealed class SettingsWindow : Dialog
             }
 
             _keys[other.Id] = "";
+        }
+
+        if (!_freed.Contains(keys.ToString()) && _p.CommandKeys.TryGetValue(keys.ToString(), out var command))
+        {
+            if (MessageBox.Show(this, $"{keys} is the shortcut for {command}. Use it for {entry.Action.Name} instead?", "Keyboard shortcuts",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            _freed.Add(keys.ToString());
         }
 
         SetKeys(keys.ToString());

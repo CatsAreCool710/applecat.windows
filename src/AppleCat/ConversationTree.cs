@@ -98,7 +98,7 @@ internal sealed class ConversationNode : TreeViewItem
         AutomationProperties.SetName(this, c.Spoken);
         _name.Text = c.Kind == ConversationKind.Server
             ? c.Network.Title + (c.Network.IsConnected ? "" : $" ({Wording.State(c.Network.State).ToLowerInvariant()})")
-            : c.Name + (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not joined)" : c.IsOnline == false ? " (offline)" : "") + (c.Encryption is { Length: > 0 } encryption ? $" ({encryption})" : "");
+            : c.Name + (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not joined)" : c.IsOnline == false ? " (offline)" : c.Away is not null ? " (away)" : "") + (c.Encryption is { Length: > 0 } encryption ? $" ({encryption})" : "");
         _name.ToolTip = _name.Text;
         _name.FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal;
         _icon.Child = c.Network.App.Preferences.ShowsIcons ? Icons.Make(Icons.Of(c.Kind), Math.Round(FontSize * 0.9), Theme.Dim) : null;

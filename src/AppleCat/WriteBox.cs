@@ -104,6 +104,14 @@ internal sealed class WriteBox : FieldText
         CaretIndex = start + text.Length;
     }
 
+    /// <summary>Takes focus and goes on with what was typed elsewhere, as if it had been typed here.</summary>
+    public void GoOnWith(string text)
+    {
+        Focus();
+        SelectedText = text;
+        CaretIndex = SelectionStart + SelectionLength;
+    }
+
     /// <summary>Puts a formatting code at the caret, or around what is selected.</summary>
     public void Format(char code, string name, string value = "")
     {
@@ -273,6 +281,9 @@ internal sealed class WriteBox : FieldText
         Tell(Text.Length == 0 || isCommand ? TypingState.Done : TypingState.Active);
     }
 
+    /// <summary>Puts the suggestions away. False when there were none.</summary>
+    public bool HideSuggestions() => _suggestions.Hide();
+
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
@@ -287,7 +298,6 @@ internal sealed class WriteBox : FieldText
             (Key.Enter, ModifierKeys.None) when _suggestions is { IsOpen: true, Chosen: >= 0 and var chosen } => Use(chosen),
             (Key.Enter, ModifierKeys.None) => Send(),
             (Key.Tab, ModifierKeys.None) when _suggestions.IsOpen => Use(Math.Max(0, _suggestions.Chosen)),
-            (Key.Escape, ModifierKeys.None) => _suggestions.Hide(),
             (Key.Up, ModifierKeys.None) when _suggestions.IsOpen => _suggestions.Move(-1),
             (Key.Down, ModifierKeys.None) when _suggestions.IsOpen => _suggestions.Move(1),
             (Key.Tab, ModifierKeys.None) => Complete(1),

@@ -232,11 +232,11 @@ internal sealed class RemoveWindow : Dialog
         : base(owner, "Remove " + name)
     {
         var form = new Form();
-        form.Children.Add(new TextBlock { Text = $"Remove {name} and its saved passwords?", TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Thickness(0, 0, 0, 12) });
+        var note = form.AddNote($"Remove {name} and its saved passwords?");
         _history = form.AddCheck("Also delete its _history on this computer (can't be undone)", false);
         var cancel = MakeButton("Cancel", () => { }, isCancel: true);
         Fill(form, MakeButton("_Remove", () => DialogResult = true), cancel);
-        Loaded += (_, _) => cancel.Focus();
+        Loaded += (_, _) => note.Focus();
     }
 
     /// <summary>Whether to delete the history too, or null when it was cancelled.</summary>
@@ -403,6 +403,7 @@ internal sealed class NetworkEditor : Dialog
         buttons.Children.Add(MakeButton("_Remove", RemoveChannel));
         channels.Children.Add(buttons);
         _commands = channels.AddText("_Commands to run on connect, one per line", string.Join(Environment.NewLine, config.CommandsOnConnect), hasLines: true);
+        channels.AddVariables(app.AllVariables, hasPlace: false, "_Variables for commands");
         _delay = channels.AddText("_Wait before commands and joins (seconds)", config.JoinDelay.ToString(CultureInfo.CurrentCulture));
         _pages.Add("On connect", channels);
 
@@ -587,6 +588,7 @@ internal sealed class NetworkEditor : Dialog
         Text("_Part message", c.PartMessage, v => c.PartMessage = v);
         Text("_Kick message", c.KickMessage, v => c.KickMessage = v);
         Text("_Away message", c.AwayMessage, v => c.AwayMessage = v);
+        f.AddVariables(_app.AllVariables, hasPlace: true);
         return f;
     }
 
@@ -595,6 +597,7 @@ internal sealed class NetworkEditor : Dialog
         var f = new Form();
         var replies = f.AddText("C_TCP replies, one per line, such as VERSION AppleCat (a name alone for no reply)", CtcpText.Write(_config.CtcpReplies), hasLines: true);
         _apply.Add(() => _config.CtcpReplies = CtcpText.Read(replies.Text));
+        f.AddVariables(_app.AllVariables, hasPlace: false);
         return f;
     }
 

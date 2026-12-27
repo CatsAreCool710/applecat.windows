@@ -43,6 +43,11 @@ internal static partial class Program
         {
             Directory.CreateDirectory(folder);
             ErrorLog.Path = Path.Combine(folder, "errors.log");
+
+            // AppleCat starts in the folder of a package that is opened, and what is in there, such as
+            // downloads, must not be taken for a part of the program.
+            _ = Native.SetDllDirectory("");
+            Environment.CurrentDirectory = Portable.ProgramFolder;
             AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash(e.ExceptionObject);
             TaskScheduler.UnobservedTaskException += (_, e) =>
             {
@@ -135,10 +140,10 @@ internal static partial class Program
                 link = Path.GetFullPath(args[i]);
                 break;
             }
-            else if (IrcLink.Parse(args[i]) is not null)
+            else if (args[i].StartsWith("irc:", StringComparison.OrdinalIgnoreCase) || args[i].StartsWith("ircs:", StringComparison.OrdinalIgnoreCase))
             {
-                // Others write links, so nothing after one is an option.
-                link = args[i];
+                // Others write links, so nothing after one is an option, not even after one that is wrong.
+                link = IrcLink.Parse(args[i]) is null ? null : args[i];
                 break;
             }
         }
@@ -171,6 +176,7 @@ internal static partial class Program
         var chat = new ChatApp(settings, store, new WindowsSecretStore(folder), new PromiseStore(folder), history, speech)
         {
             DataFolder = folder,
+            MayCheckForUpdates = true,
             UsualLogFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AppleCat logs"),
             Pause = static async () => await Dispatcher.Yield(DispatcherPriority.Background),
         };
@@ -195,7 +201,8 @@ internal static partial class Program
         window.Exiting += instance.StopListening;
         _ = instance.ListenAsync(text => window.Called(text));
         window.ShowFirst(isQuiet);
-        window.Begin(store.Problem ?? problem, store.IsOlder, link);
+        window.Begin(store.Problem, store.IsOlder, problem, link);
+        _ = Task.Run(Updater.Clean);
     }
 
     private static ChatApp? _chat;
@@ -231,6 +238,11 @@ internal static partial class Program
         [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static partial int RegisterApplicationRestart(string arguments, int flags);
+
+        [LibraryImport("kernel32.dll", EntryPoint = "SetDllDirectoryW", StringMarshalling = StringMarshalling.Utf16)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static partial bool SetDllDirectory(string folder);
     }
 
     private static void OnMistake(object sender, DispatcherUnhandledExceptionEventArgs e)

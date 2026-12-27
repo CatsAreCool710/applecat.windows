@@ -32,6 +32,7 @@ internal sealed class BouncerWindow : Dialog
     private readonly bool _isZnc;
     private readonly RowList _networks = new("Networks") { Height = 200 };
     private readonly RowList _answers = new("Answers from the bouncer") { Height = 110 };
+    private readonly System.Collections.ObjectModel.ObservableCollection<RowText> _said = [];
 
     public BouncerWindow(Window owner, ChatApp app, ChatNetwork network)
         : base(owner, $"{(network.Config.Bouncer == BouncerKind.Znc ? "ZNC" : "soju")}: {network.Title}", canResize: true)
@@ -51,6 +52,7 @@ internal sealed class BouncerWindow : Dialog
 
         var said = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         said.Children.Add(new FieldLabel { Content = "A_nswers:", Target = _answers, Padding = new Thickness(0, 0, 0, 2) });
+        _answers.ItemsSource = _said;
         said.Children.Add(_answers);
         Fill(Stack(null, pages, said), MakeButton("Close", Close, isCancel: true));
 
@@ -100,15 +102,17 @@ internal sealed class BouncerWindow : Dialog
 
     private void Hear(string who, string text)
     {
-        var rows = _answers.Items.OfType<string>().TakeLast(499).Append(text).ToList();
-        var isAtEnd = !_answers.IsKeyboardFocusWithin;
-        var at = _answers.SelectedIndex;
-        _answers.ItemsSource = rows;
-        _answers.SelectedIndex = isAtEnd ? rows.Count - 1 : Math.Min(at, rows.Count - 1);
-        _answers.ScrollIntoView(_answers.SelectedItem);
-        if (!isAtEnd)
+        _said.Add(new RowText(text));
+        if (_said.Count > 500 && _answers.SelectedIndex != 0)
         {
-            _answers.FocusRow();
+            _said.RemoveAt(0);
+        }
+
+        // Someone who reads them stays where they are.
+        if (!_answers.IsKeyboardFocusWithin)
+        {
+            _answers.SelectedIndex = _said.Count - 1;
+            _answers.ScrollIntoView(_said[^1]);
         }
     }
 

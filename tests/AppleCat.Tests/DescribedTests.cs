@@ -23,6 +23,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
 using AppleCat.Core;
 using AppleCat.Core.Tests;
 using AppleCat.Irc.Session;
@@ -99,7 +100,8 @@ public class DescribedTests
             ("Edit network with NickServ", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.NickServ }, isNew: true)),
             ("Edit network with a certificate", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.Certificate }, isNew: true)),
             ("Edit network with soju", new NetworkEditor(null!, app, new NetworkConfig { Bouncer = BouncerKind.Soju }, isNew: true)),
-            ("Settings", new SettingsWindow(null!, app.Preferences, actions, (_, _, _) => { }, extensions: app.Extensions.Loaded)),
+            ("Settings", new SettingsWindow(null!, app.Preferences, actions, (_, _, _) => { }, extensions: app.Extensions.Loaded, app: app)),
+            ("Settings with their own layout", new SettingsWindow(null!, new Preferences { Layout = MessageLayout.Custom }, actions, (_, _, _) => { })),
             ("Speech formats", new FormatsWindow(null, SpeechFormats.Speech, app.Preferences.SpeechFormats, null)),
             ("Message formats", new FormatsWindow(null, SpeechFormats.List, new(), null)),
             ("Reading order", new FormatsWindow(null, SpeechFormats.Reading, new(), null)),
@@ -112,6 +114,8 @@ public class DescribedTests
             ("Restore", new RestoreWindow(null, new BackupContents(true, true, true))),
             ("Files", new FilesWindow(null!, app)),
             ("Scripts", new ScriptsWindow(null!, app)),
+            ("Get scripts and plugins", new CatalogWindow(null, app)),
+            ("Update", new UpdateWindow(null, app, new Updater(app, "0.1.0"), new("0.2.0", false, "## New\n- **More**", new("https://example.org/"), new("https://example.org/a"), 5, ""), _ => Task.CompletedTask)),
             ("Install", new InstallWindow(null, app, Package())),
             ("Levels", new LevelsWindow(null!, "Levels", Levels.All, asksName: true)),
             ("Go to", new GoToWindow(null!, app)),
@@ -173,6 +177,13 @@ public class DescribedTests
     /// <summary>Goes through the tabs with the arrow keys, there and back.</summary>
     private static IEnumerable<string> ArrowsMiss(Tabs tabs, PresentationSource source)
     {
+        // Arrows with Ctrl or the like are something else, and whoever works on this computer may be holding one down.
+        for (var i = 0; Keyboard.Modifiers != ModifierKeys.None && i < 500; i++)
+        {
+            Thread.Sleep(20);
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+        }
+
         foreach (var (key, step) in new[] { (Key.Right, 1), (Key.Left, -1), (Key.Down, 1), (Key.Up, -1) })
         {
             tabs.SelectedIndex = step > 0 ? 0 : tabs.Items.Count - 1;
@@ -226,7 +237,7 @@ public class DescribedTests
         {
             yield return "nothing is told";
         }
-        else if (told[^1] is not { Type: AutomationControlType.Button, Name: "OK" or "Cancel" or "Close" })
+        else if (told[^1] is not { Type: AutomationControlType.Button, Name: "OK" or "Cancel" or "Close" or "Later" })
         {
             yield return $"\"{told[^1].Name}\" comes after the last button";
         }

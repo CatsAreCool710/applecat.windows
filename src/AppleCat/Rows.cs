@@ -199,7 +199,7 @@ internal sealed class PersonRow(Func<Preferences> preferences) : Row
 
         text.Inlines.Add(new System.Windows.Documents.Run(person.Nick));
         var words = style switch { RoleStyle.Words => roles.Select(r => r.Name), RoleStyle.Signs => roles.Where(r => r.Sign.Length == 0).Select(r => r.Name), _ => [] };
-        var more = string.Join(", ", user.IsAway ? words.Append("away") : words);
+        var more = string.Join(", ", user.IsAway ? words.Append(person.Away) : words);
         if (more.Length > 0)
         {
             var run = new System.Windows.Documents.Run($" ({more})");
