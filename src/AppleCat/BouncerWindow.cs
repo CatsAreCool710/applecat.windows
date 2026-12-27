@@ -18,6 +18,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 using AppleCat.Core;
 using AppleCat.Irc.Net;
 using AppleCat.Irc.Session;
@@ -155,6 +156,7 @@ internal sealed class BouncerWindow : Dialog
         more = MakeButton("_More…", () =>
         {
             var menu = new ContextMenu { PlacementTarget = more, Placement = PlacementMode.Bottom };
+            menu.Opened += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => menu.Items.OfType<MenuItem>().FirstOrDefault(i => i.IsEnabled)?.Focus());
             menu.IsOpen = FillMenu(menu);
         });
         f.Children.Add(Buttons(

@@ -16,6 +16,8 @@ Who is typing in the current conversation is spoken in the background too, and h
 
 ## Messages and the nick list
 
+What commands list, such as `/help` and `/names`, is read as it stands in the list, with its timestamps. On the Speech page of Settings, under How it is spoken, you can skip them there.
+
 How a message is read in the list is separate from how it looks. You can have the nick first and the time last, for example, or the role of whoever wrote it.
 
 ## Sounds

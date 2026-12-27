@@ -58,6 +58,14 @@ internal sealed class WriteBox : FieldText
         _pause.Tick += (_, _) => Tell(TypingState.Paused);
     }
 
+    /// <summary>A command was sent a moment ago, so what is answered now is most likely about it.</summary>
+    public bool WasCommanded => _commandedAt is { } at && Environment.TickCount64 - at < 15_000;
+
+    private long? _commandedAt;
+
+    /// <summary>Hands over what is written here, to be saved.</summary>
+    public void KeepDraft() => _conversation?.Draft = Text;
+
     /// <summary>Something was sent.</summary>
     public event Action? Sent;
 
@@ -260,6 +268,7 @@ internal sealed class WriteBox : FieldText
     protected override void OnTextChanged(TextChangedEventArgs e)
     {
         base.OnTextChanged(e);
+        FlowDirection = Fields.DirectionOf(Text);
         if (_isSettingText)
         {
             return;
@@ -373,6 +382,7 @@ internal sealed class WriteBox : FieldText
         _pause.Stop();
         _told = TypingState.Done; // The message itself says so.
         _app.WasSent(conversation, text);
+        _commandedAt = IsCommand(text) ? Environment.TickCount64 : null;
 
         var isDone = false;
         try
@@ -381,7 +391,9 @@ internal sealed class WriteBox : FieldText
         }
         finally
         {
-            // What couldn't be done comes back to be mended, unless something else is there by now.
+            // A message that couldn't be sent comes back, unless something else is there by now. A
+            // command doesn't: what was wrong is told, and Up brings it back to be mended.
+            isDone |= IsCommand(text);
             if (!isDone && _conversation == conversation && Text.Length == 0)
             {
                 SetText(text);

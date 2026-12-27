@@ -313,6 +313,7 @@ public class DescribedTests
             ("Edit network with a password", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.Password }, isNew: true)),
             ("Fields", new FieldsWindow(null!, "Fields", "What it is about", new Field("_Name"), new Field("Pass_word", Kind: FieldKind.Password), new Field("_On", "on", FieldKind.Check))),
             ("Ask", new AskWindow(null!, "Ask", "_First", "", "_Second")),
+            ("Certificate", new CertificateWindow(null, "Net", "It expired", "irc.test", "AA:BB")),
         ];
         foreach (var (name, dialog) in all)
         {
@@ -651,6 +652,7 @@ public class DescribedTests
                 return 0;
             });
             box.Show(dogs);
+
             box.Text = "/echo hi";
             foreach (var key in new[] { Key.A, Key.Space, Key.Back, Key.Enter })
             {
@@ -662,6 +664,23 @@ public class DescribedTests
             Is("", box.Text, "Enter empties the box");
             Is("32 8 13", string.Join(' ', told), "space, backspace and Enter are told");
             Is("0", $"{arrived}", "and never become text");
+
+            // A command never stays, whether it exists or not. A message that can't be sent does.
+            foreach (var (typed, left) in new[] { ("/nothinglikethis", ""), ("/join", ""), ("hello", "hello") })
+            {
+                box.Text = typed;
+                box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, window, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                box.Dispatcher.Invoke(() => { }, DispatcherPriority.SystemIdle);
+                Is(left, box.Text, "what is left after sending " + typed);
+            }
+
+            box.Text = "not sent yet";
+            box.KeepDraft();
+            Is("not sent yet", dogs.Draft, "what was written is handed over to be saved");
+            box.Text = "\u05e9\u05dc\u05d5\u05dd, 1";
+            Is("RightToLeft", box.FlowDirection.ToString(), "Hebrew runs from the right");
+            Is("LeftToRight", Fields.DirectionOf("1. hi \u05e9").ToString(), "the first letter says which way");
+            box.Text = "";
         }
 
         // How to choose a suggestion is said, and Enter does what the setting says.

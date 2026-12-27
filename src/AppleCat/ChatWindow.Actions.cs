@@ -68,7 +68,8 @@ internal sealed partial class ChatWindow : IClientActions
             return false;
         }
 
-        a.Run();
+        // Not inside the script or command that asks: a dialog would keep it waiting past its time.
+        _ = Dispatcher.BeginInvoke(a.Run);
         return true;
     }))];
 
@@ -350,7 +351,7 @@ internal sealed partial class ChatWindow : IClientActions
             _shown!.IsMuted = !_shown.IsMuted;
             Announce($"{_shown.Title} {(_shown.IsMuted ? "muted" : "not muted")}");
         }, HasShown, () => _shown?.IsMuted == true);
-        Add("mute-for", "Mute e_verything for…", "", () => MuteFor(_shown!), HasShown);
+        Add("mute-for", "Mute everything _for…", "", () => MuteFor(_shown!), HasShown);
         Add("sounds-here", "_Mute sounds here", "", () =>
         {
             _shown!.SoundsMutedUntil = _shown.SoundsMutedUntil is null ? DoNotDisturb.Always : null;
@@ -544,7 +545,7 @@ internal sealed partial class ChatWindow : IClientActions
                 }
 
                 var action = _actions.Find(a => a.Id == id)!;
-                var item = new MenuItem { Header = action.Title, InputGestureText = _keys.KeysOf(action)?.ToString() ?? action.Gesture, IsCheckable = action.IsOn is not null };
+                var item = new MenuItem { Header = action.Title, InputGestureText = _keys.KeysOf(action)?.Shown ?? action.Gesture, IsCheckable = action.IsOn is not null };
                 item.Click += (_, _) => action.Run();
                 refresh.Add(() =>
                 {
@@ -634,11 +635,7 @@ internal sealed partial class ChatWindow : IClientActions
 
         if (line is { IsChat: true, IsDeleted: false })
         {
-            if (line.MessageId is not null)
-            {
-                menu.Items.Add(Item("_Reply", () => Reply(shown, line)));
-            }
-
+            menu.Items.Add(Item("_Reply", () => Reply(shown, line)));
             if (CanReact(line))
             {
                 var react = new MenuItem { Header = "R_eact" };
@@ -653,7 +650,7 @@ internal sealed partial class ChatWindow : IClientActions
             }
         }
 
-        if (line is { IsOwn: true, SendState: SendState.Failed })
+        if (line is { IsOwn: true, SendState: SendState.Failed or SendState.Unknown })
         {
             menu.Items.Add(Item("Send a_gain", () => _ = ChatApp.HomeOf(shown, line).Network.SayAsync(ChatApp.HomeOf(shown, line), line.Text,
                 line.Kind switch { LineKind.Action => MessageKind.Action, LineKind.Notice => MessageKind.Notice, _ => MessageKind.Message })));
@@ -1262,7 +1259,7 @@ internal sealed partial class ChatWindow : IClientActions
     {
         if (_raw is not null)
         {
-            _raw.Activate();
+            Dialog.BringUp(_raw);
             return;
         }
 
@@ -1295,7 +1292,7 @@ internal static class KeyHelp
     public static IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> ByMenu(
         IReadOnlyList<AppAction> actions, IReadOnlyList<(string Title, string[] Ids)> menus, KeyMap keys, IEnumerable<(string Keys, string Command)> commands)
     {
-        string? KeysOf(AppAction action) => action.Gesture.Length > 0 ? action.Gesture : keys.KeysOf(action)?.ToString();
+        string? KeysOf(AppAction action) => action.Gesture.Length > 0 ? action.Gesture : keys.KeysOf(action)?.Shown;
         IEnumerable<(string, string)> Entries(IEnumerable<AppAction> some) => some.Where(a => KeysOf(a) is not null).Select(a => (KeysOf(a)!, a.Name));
         yield return ("Message box",
         [
@@ -1309,7 +1306,7 @@ internal static class KeyHelp
         ]);
         yield return ("By number",
         [
-            ("Alt+1 to Alt+0", "Conversations 1 to 10"), ("Alt+Q to Alt+P", "Conversations 11 to 20"), ("Alt+A to Alt+Semicolon", "Conversations 21 to 30"),
+            ("Alt+1 to Alt+0", "Conversations 1 to 10"), ("Alt+Q to Alt+P", "Conversations 11 to 20"), ("Alt+A to " + new KeyChord(Key.OemSemicolon, ModifierKeys.Alt).Shown, "Conversations 21 to 30"),
             ("Ctrl+1 to Ctrl+0", "Reads one of the last ten messages, the newest first. Twice copies it"),
         ]);
         foreach (var (title, ids) in menus)

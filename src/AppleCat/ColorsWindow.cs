@@ -28,11 +28,14 @@ internal sealed class ColorsWindow : Dialog
     private readonly Dictionary<string, string> _texts;
     private readonly RowList _list = new("Colors", () => new ColorRow()) { Height = 300 };
     private readonly TextBox _text;
+    private readonly Action<string>? _say;
     private bool _isFilling;
 
-    public ColorsWindow(Window? owner, IReadOnlyDictionary<string, string> colors)
+    /// <param name="say">Tells of changes that focus isn't on.</param>
+    public ColorsWindow(Window? owner, IReadOnlyDictionary<string, string> colors, Action<string>? say = null)
         : base(owner, "Message colors")
     {
+        _say = say;
         _texts = new(colors);
         foreach (var color in ChatColors.All)
         {
@@ -42,14 +45,19 @@ internal sealed class ColorsWindow : Dialog
         var form = new Form();
         form.Add("_Colors", _list);
         _text = form.AddText("Color _name or number, such as orange or #FF8800 (blank for default)", "");
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         buttons.Children.Add(MakeButton("C_hoose…", Choose));
-        buttons.Children.Add(MakeButton("Reset to _default", () => _text.Text = ""));
+        buttons.Children.Add(MakeButton("Reset to _default", () =>
+        {
+            _text.Text = "";
+            _say?.Invoke($"{Selected?.Color.Label}, default color");
+        }));
         buttons.Children.Add(MakeButton("Reset _all", () =>
         {
             _texts.Clear();
             Fill();
             _list.Redraw();
+            _say?.Invoke("All colors are the default ones");
         }));
         form.Children.Add(buttons);
         _list.SelectionChanged += (_, _) => Fill();
@@ -96,6 +104,7 @@ internal sealed class ColorsWindow : Dialog
         if (ColorPicker.Ask(new System.Windows.Interop.WindowInteropHelper(this).Handle, new Rgb(entry.Now.R, entry.Now.G, entry.Now.B)) is { } chosen)
         {
             _text.Text = ChatColors.Write(chosen);
+            _say?.Invoke($"{entry.Color.Label}, {_text.Text}");
         }
     }
 

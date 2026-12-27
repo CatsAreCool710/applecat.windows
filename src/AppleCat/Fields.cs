@@ -31,6 +31,31 @@ namespace AppleCat;
 internal static class Fields
 {
     /// <summary>
+    /// Which way a text runs: right to left when its first letter is one of a script such as Arabic
+    /// or Hebrew. Otherwise its punctuation and numbers would be in the wrong places.
+    /// </summary>
+    public static FlowDirection DirectionOf(string text)
+    {
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (rune.Value is (>= 0x590 and <= 0x8FF) or (>= 0xFB1D and <= 0xFDFF) or (>= 0xFE70 and <= 0xFEFE) or (>= 0x10800 and <= 0x10FFF) or (>= 0x1E800 and <= 0x1EFFF))
+            {
+                // Their own digits and marks don't say anything yet.
+                if (System.Text.Rune.IsLetter(rune))
+                {
+                    return FlowDirection.RightToLeft;
+                }
+            }
+            else if (System.Text.Rune.IsLetter(rune))
+            {
+                break;
+            }
+        }
+
+        return FlowDirection.LeftToRight;
+    }
+
+    /// <summary>
     /// The keys for a letter, as people say them. OK and Cancel have none: WPF gives the characters
     /// of Enter and Escape for them, which can't be read.
     /// </summary>
@@ -81,13 +106,25 @@ internal sealed class FieldButton : Button
 
 internal sealed class FieldCheckBox : CheckBox
 {
+    private static readonly DataTemplate Label = MakeLabel();
+
     public FieldCheckBox()
     {
         SetResourceReference(StyleProperty, typeof(CheckBox));
+        ContentTemplate = Label;
         Fields.Enlarge(this);
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    /// <summary>The usual text of a check box, but it goes on in the next line when the window is too narrow for it.</summary>
+    private static DataTemplate MakeLabel()
+    {
+        var text = new FrameworkElementFactory(typeof(AccessText));
+        text.SetBinding(AccessText.TextProperty, new System.Windows.Data.Binding());
+        text.SetValue(AccessText.TextWrappingProperty, TextWrapping.Wrap);
+        return new DataTemplate { VisualTree = text };
+    }
 
     private sealed class Peer(CheckBox owner) : CheckBoxAutomationPeer(owner)
     {

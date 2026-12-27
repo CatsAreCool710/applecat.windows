@@ -101,15 +101,28 @@ internal abstract class Row : ListBoxItem
     /// <summary>The background when it isn't selected, or null for none.</summary>
     protected virtual string? RestingBackground => null;
 
+    /// <summary>Its parts have other colors when it is selected.</summary>
+    protected virtual bool ChangesWhenSelected => false;
+
     protected override void OnSelected(RoutedEventArgs e)
     {
         base.OnSelected(e);
-        ShowSelection();
+        ShowAgain();
     }
 
     protected override void OnUnselected(RoutedEventArgs e)
     {
         base.OnUnselected(e);
+        ShowAgain();
+    }
+
+    private void ShowAgain()
+    {
+        if (ChangesWhenSelected && Item is not null)
+        {
+            Content = Draw(Item);
+        }
+
         ShowSelection();
     }
 
@@ -170,6 +183,8 @@ internal sealed class TextRow : Row
 /// <summary>Someone in the nick list: what they are, the nick, and what else there is to know.</summary>
 internal sealed class PersonRow(Func<Preferences> preferences) : Row
 {
+    protected override bool ChangesWhenSelected => true;
+
     protected override UIElement Draw(object item)
     {
         var person = (Person)item;

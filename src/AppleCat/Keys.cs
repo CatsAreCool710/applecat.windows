@@ -16,12 +16,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows.Input;
 
 namespace AppleCat;
 
 /// <summary>A key with what is held down with it, such as Ctrl+Shift+A.</summary>
-internal readonly record struct KeyChord(Key Key, ModifierKeys Modifiers)
+internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers)
 {
     private static readonly (string Name, Key Key)[] Names =
     [
@@ -117,7 +118,32 @@ internal readonly record struct KeyChord(Key Key, ModifierKeys Modifiers)
             ? new KeyChord(key, modifiers) : null;
     }
 
-    public override string ToString()
+    /// <summary>
+    /// The keys with what is printed on this keyboard, for people to read. Slash and Semicolon are
+    /// other keys on many keyboards than on one from the US, whose names the settings are saved with.
+    /// </summary>
+    public string Shown
+    {
+        get
+        {
+            var key = Key;
+            var sign = key is < Key.Oem1 or > Key.OemBackslash ? '\0'
+                : char.ToUpper((char)(MapVirtualKey((uint)KeyInterop.VirtualKeyFromKey(key), 2) & 0x7FFF), CultureInfo.CurrentCulture);
+            if (sign <= ' ')
+            {
+                return ToString();
+            }
+
+            var named = Array.Find(Names, n => n.Name == sign.ToString());
+            return Held() + (named.Name is null ? sign.ToString() : Array.Find(Names, n => n.Key == named.Key).Name);
+        }
+    }
+
+    [LibraryImport("user32.dll", EntryPoint = "MapVirtualKeyW")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial uint MapVirtualKey(uint code, uint kind);
+
+    private string Held()
     {
         var text = "";
         if (Modifiers.HasFlag(ModifierKeys.Control))
@@ -135,6 +161,12 @@ internal readonly record struct KeyChord(Key Key, ModifierKeys Modifiers)
             text += "Shift+";
         }
 
+        return text;
+    }
+
+    public override string ToString()
+    {
+        var text = Held();
         var key = Key;
         if (Array.Find(Names, n => n.Key == key) is { Name: not null } named)
         {

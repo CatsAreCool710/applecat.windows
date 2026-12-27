@@ -27,6 +27,7 @@ namespace AppleCat;
 internal class Dialog : Window
 {
     private readonly Border _whole = new() { Margin = new Thickness(12) };
+    private readonly Size _room;
 
     public Dialog(Window? owner, string title, bool canResize = false)
     {
@@ -45,18 +46,34 @@ internal class Dialog : Window
         WindowStartupLocation = Owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         ResizeMode = canResize ? ResizeMode.CanResize : ResizeMode.NoResize;
         SizeToContent = canResize ? SizeToContent.Manual : SizeToContent.WidthAndHeight;
-        MaxHeight = SystemParameters.WorkArea.Height;
-        MaxWidth = SystemParameters.WorkArea.Width;
+        _room = Placement.RoomAt(Owner);
+        (MaxWidth, MaxHeight) = (_room.Width, _room.Height);
         SetResourceReference(BackgroundProperty, Theme.Back);
         SetResourceReference(ForegroundProperty, Theme.Text);
         Content = _whole;
-        Theme.Size(_whole);
+        Resize();
+        Loaded += (_, _) => Theme.Changed += Resize;
+        Closed += (_, _) => Theme.Changed -= Resize;
+    }
+
+    /// <summary>The zoom can change while it is open.</summary>
+    private void Resize() => Theme.Size(_whole);
+
+    /// <summary>Goes to a window that is open, which may be minimized.</summary>
+    public static void BringUp(Window window)
+    {
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+
+        window.Activate();
     }
 
     /// <summary>A size for normal text, larger with larger text, as far as the screen allows.</summary>
     protected void Size(double width, double height)
     {
-        MaxWidth = SystemParameters.WorkArea.Width;
+        MaxWidth = _room.Width;
         Width = Math.Min(width * Theme.Scale, MaxWidth);
         Height = Math.Min(height * Theme.Scale, MaxHeight);
         MinWidth = Width * 0.8;
@@ -66,7 +83,8 @@ internal class Dialog : Window
     /// <summary>Puts the buttons at the bottom, then what the dialog is about in the rest.</summary>
     protected void Fill(UIElement body, params Button[] buttons)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        // With large text they may not fit beside each other.
+        var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
         foreach (var button in buttons)
         {
             row.Children.Add(button);
@@ -115,7 +133,7 @@ internal class Dialog : Window
             IsDefault = isDefault,
             IsCancel = isCancel,
             MinWidth = 80,
-            Margin = new Thickness(8, 0, 0, 0),
+            Margin = new Thickness(8, 4, 0, 0),
             Padding = new Thickness(12, 4, 12, 4),
         };
         button.Click += (_, _) => click();
@@ -127,6 +145,25 @@ internal class Dialog : Window
     {
         MessageBox.Show(this, text, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
         where.Focus();
+    }
+}
+
+/// <summary>
+/// Asks about a certificate that can't be trusted. It opens by itself, maybe while the user is
+/// typing, so focus is on the text and nothing but its button, or Tab and Space, says yes.
+/// </summary>
+internal sealed class CertificateWindow : Dialog
+{
+    public CertificateWindow(Window? owner, string network, string problems, string subject, string fingerprint)
+        : base(owner, $"Certificate of {network}")
+    {
+        var form = new Form();
+        var note = form.AddNote($"The certificate of {network} can't be trusted: {problems}\n\n"
+            + "Someone could be listening in. Trust it only if you know that it is right.\n\n"
+            + $"It says it is for {subject}.\n\nSHA-256 fingerprint: {fingerprint}");
+        AutomationProperties.SetName(note, "Warning");
+        Fill(form, MakeButton("Trust this certificate", () => DialogResult = true), MakeButton("Cancel", () => { }, isCancel: true));
+        Loaded += (_, _) => note.Focus();
     }
 }
 
@@ -189,7 +226,7 @@ internal sealed class Form : StackPanel
             TextWrapping = TextWrapping.Wrap,
             BorderThickness = new Thickness(0),
             Background = System.Windows.Media.Brushes.Transparent,
-            Width = 420,
+            Width = 420, // The text grows with the zoom, and its window with it.
             Margin = new Thickness(0, 0, 0, 8),
         };
         AutomationProperties.SetName(note, "Note");
@@ -624,8 +661,7 @@ internal sealed class TextWindow : Dialog
         var text = AboutWindow.Report(app);
         return new TextWindow(owner, "Debug report", text, false, MakeButton("_Copy", () =>
         {
-            AboutWindow.Copy(text);
-            app.Announcer.Answer("Copied");
+            Clipboards.Copy(app, text, "Copied");
         }));
     }
 
@@ -783,7 +819,9 @@ internal sealed class SearchWindow : Dialog
             scope < 2 ? _conversation.Network.Config.Id : null,
             scope == 0 ? _conversation.Network.HistoryKey(_conversation.Name) : null,
             _sender.Text.Trim() is { Length: > 0 } sender ? sender : null);
-        _found.ItemsSource = found.Select(f => new Hit(f, scope > 0)).ToList();
+        // Two networks can both have a #cats.
+        var networks = scope == 2 ? _app.Networks.ToDictionary(n => n.Config.Id, n => n.Title) : [];
+        _found.ItemsSource = found.Select(f => new Hit(f, scope > 0, networks.GetValueOrDefault(f.NetworkId, ""))).ToList();
         _count.Text = found.Length switch
         {
             0 => "Nothing found",
@@ -799,13 +837,13 @@ internal sealed class SearchWindow : Dialog
 
     private void Open(object item) => Opened?.Invoke(((Hit)item).Found);
 
-    private sealed record Hit(FoundLine Found, bool HasPlace)
+    private sealed record Hit(FoundLine Found, bool HasPlace, string Network)
     {
         public override string ToString()
         {
             var line = Found.Line;
             var text = Irc.Text.FormattedText.Strip(line.Text);
-            return $"{(HasPlace ? Found.Conversation + ", " : "")}{line.Sender}{(line.Kind == LineKind.Action ? " " : ": ")}{text}, {Wording.Moment(line.Time)}";
+            return $"{(HasPlace ? Found.Conversation + (Network.Length > 0 ? $" on {Network}, " : ", ") : "")}{line.Sender}{(line.Kind == LineKind.Action ? " " : ": ")}{text}, {Wording.Moment(line.Time)}";
         }
     }
 }
@@ -927,7 +965,8 @@ internal sealed class RawWindow : Dialog
         void Add(ChatNetwork network, Irc.Net.RawLineEvent line)
         {
             _lines.Add(new RowText($"{network.Title} {(line.IsFromServer ? "in" : "out")}: {line.Line}"));
-            if (_lines.Count > Most && list.SelectedIndex != 0)
+            // Not from under someone who reads the oldest, but not without end either.
+            if (_lines.Count > Most && (list.SelectedIndex != 0 || _lines.Count > 2 * Most))
             {
                 _lines.RemoveAt(0);
             }

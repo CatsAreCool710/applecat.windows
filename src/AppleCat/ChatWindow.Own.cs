@@ -341,6 +341,7 @@ internal sealed partial class ChatWindow
 
     private void KeepPlace()
     {
+        _box.KeepDraft();
         if (!_isRestored)
         {
             return;
@@ -424,7 +425,7 @@ internal sealed partial class ChatWindow
 
                 Hide();
                 _app.IsActive &= _own.Any(w => w.IsActive);
-                Announce(_own.Count > 0 ? "Main window closed" : "AppleCat is still running");
+                Announce(_own.Count > 0 ? "Main window closed" : "AppleCat is still running, in the notification area");
             });
         }
         else

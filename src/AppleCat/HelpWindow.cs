@@ -42,7 +42,7 @@ internal sealed class HelpWindow : Dialog
     {
         if (Open.TryGetValue(title, out var there))
         {
-            there.Activate();
+            BringUp(there);
             return;
         }
 

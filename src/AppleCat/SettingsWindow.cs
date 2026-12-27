@@ -494,6 +494,7 @@ internal sealed class SettingsWindow : Dialog
         f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Speech, () => formats, v => formats = v, null));
         _apply.Add(() => _p.SpeechFormats = formats);
         Choice(f, "_Timestamps", TimePlaces, (int)_p.SpokenTime, v => _p.SpokenTime = (TimePlace)v);
+        Check(f, "Skip timestamps when reading command o_utput", _p.SkipsAnswerTimes, v => _p.SkipsAnswerTimes = v);
         Choice(f, "_Emoji", ["Read all", "Count repeats", "Skip"], (int)_p.SpokenEmoji, v => _p.SpokenEmoji = (SpokenEmoji)Math.Max(0, v));
         Choice(f, "Lin_ks", ["Whole address", "Site only", "Only \"link\""], (int)_p.SpokenLinks, v => _p.SpokenLinks = (SpokenLinks)Math.Max(0, v));
         Check(f, "_Quoted message in replies", _p.SpeaksReplies, v => _p.SpeaksReplies = v);
@@ -635,7 +636,7 @@ internal sealed class SettingsWindow : Dialog
         Keep(p => p.Colors = new(colors));
         var choose = MakeButton("Message _colors…", () =>
         {
-            var window = new ColorsWindow(this, colors);
+            var window = new ColorsWindow(this, colors, _say);
             if (window.ShowDialog() == true)
             {
                 colors = window.Colors;
@@ -1345,7 +1346,7 @@ internal sealed class SettingsWindow : Dialog
         var f = new Form();
         f.Add("_Keyboard shortcuts", _keyList);
         _keyList.Chosen += _ => ChangeKeys();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        var buttons = new WrapPanel();
         var change = MakeButton("_Change shortcut…", ChangeKeys);
         change.Margin = new Thickness(0);
         buttons.Children.Add(change);
@@ -1367,7 +1368,7 @@ internal sealed class SettingsWindow : Dialog
     private void FillKeys(int selected)
     {
         var map = new KeyMap(_actions, _keys);
-        _keyList.Refill([.. _actions.Select(a => new KeyEntry(a, map.KeysOf(a)?.ToString() ?? "no shortcut"))], e => e.Action.Id);
+        _keyList.Refill([.. _actions.Select(a => new KeyEntry(a, map.KeysOf(a)?.Shown ?? "no shortcut"))], e => e.Action.Id);
         _keyList.SelectedIndex = selected;
     }
 

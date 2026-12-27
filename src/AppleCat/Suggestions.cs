@@ -36,6 +36,7 @@ internal sealed class Suggestions
 
     private readonly ChatApp _app;
     private readonly Popup _popup;
+    private readonly DockPanel _inside;
     private readonly ListBox _list = new() { Focusable = false, MaxHeight = 220, MinWidth = 260 };
     private readonly TextBlock _keys = new() { Margin = new Thickness(6, 4, 6, 4) };
     private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromMilliseconds(700) };
@@ -62,7 +63,8 @@ internal sealed class Suggestions
         ((Border)_popup.Child).SetResourceReference(Border.BorderBrushProperty, Theme.Line);
         _list.SetResourceReference(Control.BackgroundProperty, Theme.Back);
         _list.SetResourceReference(Control.ForegroundProperty, Theme.Text);
-        Theme.Size(_list);
+        _inside = inside;
+        Theme.Size(_inside);
         _pause.Tick += (_, _) =>
         {
             _pause.Stop();
@@ -93,7 +95,7 @@ internal sealed class Suggestions
             return;
         }
 
-        Theme.Size(_list);
+        Theme.Size(_inside);
         _list.ItemsSource = Enumerable.Range(0, Math.Min(Most, found.Count)).Select(i =>
             found.About(i) is { Length: > 0 } about ? $"{found.Choices[i]}   {Wording.Shorten(about, 80)}" : found.Choices[i]).ToList();
         _list.SelectedIndex = -1;

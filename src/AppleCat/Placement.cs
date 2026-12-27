@@ -63,6 +63,38 @@ internal static partial class Placement
         }
     }
 
+    /// <summary>The room for windows on the screen that a window is on, in its own units.</summary>
+    public static Size RoomAt(Window? window)
+    {
+        var data = new ScreenData { Size = Marshal.SizeOf<ScreenData>() };
+        if (window is null || new WindowInteropHelper(window).Handle is not (not 0 and var handle) || !GetMonitorInfo(MonitorFromWindow(handle, 2), ref data))
+        {
+            return SystemParameters.WorkArea.Size;
+        }
+
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
+        return new((data.Work.Right - data.Work.Left) / dpi.DpiScaleX, (data.Work.Bottom - data.Work.Top) / dpi.DpiScaleY);
+    }
+
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial nint MonitorFromWindow(nint window, uint otherwise);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial bool GetMonitorInfo(nint monitor, ref ScreenData data);
+
+    /// <summary>MONITORINFO.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ScreenData
+    {
+        public int Size;
+        public Edges Whole;
+        public Edges Work;
+        public int Flags;
+    }
+
     private static int Whole(double value) => (int)Math.Clamp(value, -100_000, 100_000);
 
     [LibraryImport("user32.dll")]

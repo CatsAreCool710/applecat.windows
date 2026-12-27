@@ -10,6 +10,10 @@ The first version.
 
 ### Added
 
+- **Command output,** such as that of `/help` and `/names`, is read with its timestamps, as it stands in the list. Speech settings can skip them.
+- **Status bar:** shows what screen readers are told, such as why a command didn't work.
+- **Drafts:** what you typed and didn't send is still there after AppleCat was closed.
+- **Right to left:** Arabic, Hebrew and the like are laid out that way.
 - **Conversation settings** have a page for each script and plugin that has something to set for one channel or private chat.
 - **Message viewer:** F4 opens the selected message by itself, to read by letter and word and to copy a part.
 - **Lists** that change while you are in them keep your place. Space on a sound event says only what changed.
@@ -52,5 +56,14 @@ The first version.
 
 ### Fixed
 
+- **Commands** always leave the message box when you press Enter, also when they don't exist. Up brings them back.
+- **Certificates:** the question about one that can't be trusted can't be answered by accident while you type.
+- **Passwords:** a password that NickServ refused doesn't replace the one that works. Passwords in key commands are protected like the others.
+- **Bans for a time** end even if you weren't an operator for a while. A kick followed by joining again leaves you where you are.
+- **Getting scripts and plugins** no longer takes focus somewhere else.
+- **Shortcuts** are named after the keys on your keyboard, not a US one.
+- **Search** says which network a message is from, and goes to old messages at once.
+- **Large text and several screens:** long labels and rows of buttons go on in the next line, and dialogs fit the screen that they are on. Zoom changes open ones too.
+- **Contrast themes:** who is away can be read in the selected row of the nick list.
 - **Speech:** a server window can be kept from being read while another conversation is open, in its own settings.
 - **Notes** in dialogs can be read line by line with the arrows.

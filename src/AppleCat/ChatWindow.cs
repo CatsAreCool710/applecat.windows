@@ -72,7 +72,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private readonly ColumnDefinition _treeColumn = new() { MinWidth = 80 };
     private readonly ColumnDefinition _peopleColumn = new();
     private readonly TextBlock _status = new();
+    private readonly TextBlock _answer = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _caption = new();
+    private long _answerAt;
     private readonly StatusBar _bar = new();
     private long _captionAt;
 
@@ -158,6 +160,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
             if (_caption.Text.Length > 0 && Environment.TickCount64 - _captionAt > 5000)
             {
                 _caption.Text = "";
+                ShowBar();
+            }
+
+            if (_answer.Text.Length > 0 && Environment.TickCount64 - _answerAt > 10_000)
+            {
+                _answer.Text = "";
+                ShowBar();
             }
         };
 
@@ -240,6 +249,17 @@ internal sealed partial class ChatWindow : Window, IDisposable
             Announce($"The link is in the message box{(where == _app.Current ? "" : " of " + where.Title)}");
         };
         _app.LineAsked += (_, line) => Front.GoToLine(line);
+        _app.Announcer.Answered += text =>
+        {
+            if (Dispatcher.CheckAccess())
+            {
+                Front.ShowAnswer(text);
+            }
+            else
+            {
+                _ = Dispatcher.BeginInvoke(() => Front.ShowAnswer(text));
+            }
+        };
         _app.CertificateAsked += question =>
         {
             _questions.Enqueue(question);
@@ -337,7 +357,28 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (_app.Preferences.ShowsSounds)
         {
             (_caption.Text, _captionAt) = ("♪ " + Sounds.Of(sound).Name, Environment.TickCount64);
+            ShowBar();
         }
+    }
+
+    /// <summary>
+    /// What a screen reader is told is seen too, or a command that can't be done would seem to do
+    /// nothing. Without a status bar, only what answers a command brings it out for a moment.
+    /// </summary>
+    private void ShowAnswer(string text)
+    {
+        if (_app.Preferences.ShowsStatusBar || _box.WasCommanded)
+        {
+            (_answer.Text, _answerAt) = (Wording.Shorten(text.ReplaceLineEndings(" "), 300), Environment.TickCount64);
+            ShowBar();
+        }
+    }
+
+    private void ShowBar()
+    {
+        var isWanted = _app.Preferences.ShowsStatusBar;
+        Show(_status, isWanted);
+        Show(_bar, isWanted || _caption.Text.Length > 0 || _answer.Text.Length > 0);
     }
 
     private void GoToLine(ChatLine line)
@@ -466,6 +507,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         DockPanel.SetDock(_menu, Dock.Top);
         _whole.Children.Add(_menu);
         _bar.Items.Add(new StatusBarItem { Content = _status });
+        _bar.Items.Add(new StatusBarItem { Content = _answer });
         _bar.Items.Add(new StatusBarItem { Content = _caption, HorizontalAlignment = HorizontalAlignment.Right });
         AutomationProperties.SetName(_bar, "Status");
 
@@ -573,7 +615,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         ShowPeople();
         ShowTopic();
         ShowState();
-        _bar.Visibility = p.ShowsStatusBar ? Visibility.Visible : Visibility.Collapsed;
+        ShowBar();
         _people.LayoutTransform = p.NickListSize == 100 ? Transform.Identity : new ScaleTransform(p.NickListSize / 100.0, p.NickListSize / 100.0);
     }
 
@@ -699,6 +741,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private void ShowTopic()
     {
         _topic.Text = Irc.Text.FormattedText.Strip(_shown?.Topic ?? "");
+        _topic.FlowDirection = Fields.DirectionOf(_topic.Text);
         Show(_topic, _app.Preferences.ShowsTopic && _topic.Text.Length > 0);
     }
 
@@ -934,7 +977,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             }
             else
             {
-                Announce("That message isn't there any more");
+                Announce("That message isn't in the history any more");
             }
         };
         window.Show();
@@ -959,13 +1002,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                     continue;
                 }
 
-                var answer = MessageBox.Show(
-                    Front,
-                    $"The certificate of {network.Title} can't be trusted: {certificate.Problems}\n\n"
-                    + $"Someone could be listening in. Trust it only if you know that it is right.\n\n"
-                    + $"It says it is for {certificate.Subject}.\n\nSHA-256 fingerprint: {certificate.Fingerprint}\n\nTrust this one certificate from now on?",
-                    $"Certificate of {network.Title}", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-                if (answer == MessageBoxResult.Yes)
+                if (new CertificateWindow(Front, network.Title, certificate.Problems, certificate.Subject, certificate.Fingerprint).ShowDialog() == true)
                 {
                     await network.AcceptCertificateAsync(certificate.Fingerprint);
                 }

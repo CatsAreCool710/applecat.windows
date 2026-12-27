@@ -98,7 +98,7 @@ internal sealed class MessageRow(MessageList list) : Row
         {
             if (!line.IsContinued)
             {
-                var head = new StackPanel { Orientation = Orientation.Horizontal, Children = { nick } };
+                var head = new WrapPanel { Children = { nick } };
                 if (time is not null)
                 {
                     time.Margin = new Thickness(preferences.ShownTime == TimePlace.After ? 8 : 0, 0, 8, 0);
@@ -127,6 +127,7 @@ internal sealed class MessageRow(MessageList list) : Row
             Dock(nick, System.Windows.Controls.Dock.Left);
         }
 
+        body.FlowDirection = Fields.DirectionOf(line.ShownPlainText);
         whole.Children.Add(body);
         if (!preferences.HasDividers)
         {

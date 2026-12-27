@@ -96,8 +96,8 @@ internal sealed class CatalogWindow : Dialog
     {
         var row = Selected;
         _install.Content = row?.IsUpdate == true ? "_Update" : row?.Here is not null ? "_Install again" : "_Install";
-        _install.IsEnabled = !_isBusy && row is not null;
-        _updateAll.IsEnabled = !_isBusy && _app.Catalog.Updates.Count > 0;
+        _install.IsEnabled = row is not null;
+        _updateAll.IsEnabled = _app.Catalog.Updates.Count > 0;
         _page.IsEnabled = row is not null;
         _about.Text = row is null ? _state.Length > 0 ? _state : "Nothing found" : TextOf(row);
     }
@@ -172,17 +172,19 @@ internal sealed class CatalogWindow : Dialog
         return problems.Count > 0 ? string.Join('\n', problems) : null;
     });
 
-    /// <summary>One at a time. Focus stays where it was, since the buttons are off only meanwhile.</summary>
+    /// <summary>
+    /// One at a time. The buttons stay on meanwhile: one that goes off loses focus, and the user
+    /// may have gone somewhere else by the time that it would be given back.
+    /// </summary>
     private async Task WorkAsync(Func<Task<string?>> work)
     {
         if (_isBusy)
         {
+            _app.Announcer.Answer("Still busy with the last one");
             return;
         }
 
-        var focus = System.Windows.Input.Keyboard.FocusedElement as Control;
         _isBusy = true;
-        ShowSelected();
         string? problem;
         try
         {
@@ -198,12 +200,9 @@ internal sealed class CatalogWindow : Dialog
             return;
         }
 
+        var focused = System.Windows.Input.Keyboard.FocusedElement as Button;
         Refresh();
-        if (focus is Button { IsEnabled: true } button)
-        {
-            button.Focus();
-        }
-        else if (focus is Button)
+        if (focused is { IsEnabled: false } && GetWindow(focused) == this)
         {
             _list.FocusRow();
         }
