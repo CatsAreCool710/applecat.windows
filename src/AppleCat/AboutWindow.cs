@@ -59,11 +59,12 @@ internal sealed class AboutWindow : Dialog
 
     private readonly RowList _parts = new("Licenses") { Height = 200, ItemsSource = Parts };
     private readonly string _folder;
+    private readonly ChatApp? _app;
 
-    public AboutWindow(Window owner, string folder)
+    public AboutWindow(Window owner, string folder, ChatApp? app = null)
         : base(owner, "About AppleCat")
     {
-        _folder = folder;
+        (_folder, _app) = (folder, app);
         var form = new Form();
         form.AddNote($"{VersionText()}\n{(Portable.IsPortable ? "Portable copy" : "")}".TrimEnd()
             + "\n\nAn IRC client for Windows.\nCopyright © 2026 Jeremiah Ticket\n\n"
@@ -72,7 +73,7 @@ internal sealed class AboutWindow : Dialog
         form.Add("_Made with", _parts);
         _parts.SelectedIndex = 0;
         _parts.Chosen += _ => ShowLicense();
-        Fill(form, MakeButton("Show _license", ShowLicense), MakeButton("_Copy version", () => Copy(VersionText())), MakeButton("Open data _folder", OpenFolder),
+        Fill(form, MakeButton("Show _license", ShowLicense), MakeButton("_Copy version", () => Copy(VersionText())), MakeButton("_Debug report…", () => TextWindow.ForReport(this, _app!).ShowDialog()), MakeButton("Open data _folder", OpenFolder),
             MakeButton("Close", Close, isDefault: false, isCancel: true));
         Loaded += (_, _) => MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
     }
@@ -110,7 +111,10 @@ internal sealed class AboutWindow : Dialog
         }
     }
 
-    private static void Copy(string text)
+    /// <summary>What to send along when something is wrong. It has no names, addresses or messages.</summary>
+    internal static string Report(ChatApp app) => DebugReport.Of(app, VersionText().ReplaceLineEndings("\n").Split('\n')[0], Portable.IsPortable ? "Portable copy" : "Installed copy");
+
+    internal static void Copy(string text)
     {
         try
         {

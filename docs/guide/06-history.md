@@ -10,6 +10,8 @@ AppleCat keeps what was said on this computer, and starts where you left off. Go
 
 How long it is kept is under History and logs in Settings. Encrypted conversations are left out unless you choose otherwise.
 
+Saved history, in the Tools menu, lists every conversation with history, also those that are closed. You can export one to a text file or delete it.
+
 ## Text logs
 
 These are plain files for other programs to read. They are off until you turn them on. You choose which conversations share a file, when a new one starts, and how files and folders are named. An example shows the result as you change it.

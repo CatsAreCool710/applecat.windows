@@ -44,14 +44,14 @@ internal sealed partial class ChatWindow : IClientActions
     private readonly List<AppAction> _actions = [];
     private readonly List<(string Title, string[] Ids)> _menus =
     [
-        ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log-in", "bouncer", "", "change-nick", "away", "", "settings", "", "exit"]),
+        ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log-in", "bouncer", "", "change-nick", "away", "register", "", "settings", "", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
         ("_View", ["full-screen", "own-window", "new-window", "", "nick-list", "topic-bar", "status-bar", "always-on-top", "", "zoom-in", "zoom-out", "default-zoom"]),
         ("Co_nversation", ["join", "chat", "channels", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "", "mark-read", "mark-all-read", "history", "clear", "",
-            "speech-here", "sounds-here", "notifications-here", "mute-here", "pinned", "encryption", "conversation-settings", "", "close"]),
+            "speech-here", "sounds-here", "notifications-here", "mute-here", "mute-for", "pinned", "encryption", "conversation-settings", "", "leave", "close"]),
         ("_Go", ["go-to", "next", "previous", "next-network", "previous-network", "last-window", "last-query", "activity", "mentions", "", "messages", "next-area", "previous-area"]),
         ("_Speech", ["speech", "speech-background", "do-not-disturb", "", "repeat", "status", "lag"]),
-        (ToolsMenu, ["files", "scripts", "operator", "raw", "", "backup", "restore", "portable-copy"]),
+        (ToolsMenu, ["files", "scripts", "ignored", "saved-history", "operator", "raw", "", "backup", "restore", "portable-copy"]),
         ("_Help", ["help", "commands", "shortcuts", "setup", "", "whats-new", "update", "about"]),
     ];
 
@@ -175,6 +175,9 @@ internal sealed partial class ChatWindow : IClientActions
         Add("mark-all-read", "Mark a_ll as read", "", () => _ = Commands.TypedAsync(_app, _shown!, "/markread all"), HasShown);
         Add("mentions", "Mentions _of you", "", () => _ = Commands.TypedAsync(_app, _shown!, "/mentions"), HasShown);
         Add("log-in", "_Log in again", "", () => _ = _shown!.Network.LogInAsync(), () => _shown?.Network is { IsConnected: true, HasLogin: true });
+        Add("register", "Re_gister account…", "", () => _ = RegisterAccount.AskAsync(this, _shown!.Network), () => _shown?.Network is { IsConnected: true, Account: null });
+        Add("ignored", "I_gnored, friends and relay bots…", "", () => new IgnoredWindow(this, _shown!.Network).ShowDialog(), HasShown);
+        Add("saved-history", "Saved _history…", "", () => new SavedHistoryWindow(this, _app).ShowDialog());
         Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", OpenBouncer, () => _shown?.Network is { IsConnected: true } its && (its.Config.Bouncer != BouncerKind.None || its.FoundBouncer != BouncerKind.None));
         Add("settings", "_Settings…", "Ctrl+,", () => ChangeSettings());
         Add("do-not-disturb", "D_o not disturb", "Ctrl+Shift+D", () =>
@@ -293,6 +296,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("search", "_Search history…", "Ctrl+F", () => ShowSearch(_shown!, ""), HasShown);
         Add("read-as-text", "Read as te_xt", "Ctrl+Shift+T", ReadAsText, HasShown);
         Add("clear", "Clea_r", "", () => _ = Commands.TypedAsync(_app, _shown!, "/clear"), HasShown);
+        Add("leave", "Leave _but keep open", "", () => _ = _shown!.Network.LeaveAsync(_shown, staysOpen: true), () => IsChannel() && _shown!.IsIn);
         Add("close", "_Close", "Ctrl+W", () => _ = _shown!.Network.CloseAsync(_shown), () => _shown is { Kind: not ConversationKind.Server });
 
         Add("reply", "_Reply", "Ctrl+R", () => Reply(_shown!, Message!), () => Message is { IsChat: true });
@@ -345,6 +349,7 @@ internal sealed partial class ChatWindow : IClientActions
             _shown!.IsMuted = !_shown.IsMuted;
             Announce($"{_shown.Title} {(_shown.IsMuted ? "muted" : "not muted")}");
         }, HasShown, () => _shown?.IsMuted == true);
+        Add("mute-for", "Mute e_verything for…", "", () => MuteFor(_shown!), HasShown);
         Add("sounds-here", "_Mute sounds here", "", () =>
         {
             _shown!.SoundsMutedUntil = _shown.SoundsMutedUntil is null ? DoNotDisturb.Always : null;
@@ -382,7 +387,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("setup", "_Setup…", "", () => SetUp());
         Add("whats-new", "What's _new", "", () => HelpWindow.Show(this, WhatIsNew.Title, HelpPage.OfMarkdown(WhatIsNew.All), OpenLink));
         Add("update", "Check for _updates…", "", () => _ = CheckForUpdatesAsync());
-        Add("about", "_About AppleCat", "", () => new AboutWindow(this, _folder).ShowDialog());
+        Add("about", "_About AppleCat", "", () => new AboutWindow(this, _folder, _app).ShowDialog());
     }
 
     private void Tell(string? problem, string what, bool isOn) => Announce(problem ?? $"{what} {(isOn ? "on" : "off")}");
@@ -802,6 +807,7 @@ internal sealed partial class ChatWindow : IClientActions
             () => conversation.NotificationsMutedUntil = areNoticesOff ? null : DoNotDisturb.Always, () => $"Notifications {(areNoticesOff ? "on" : "off")} in {conversation.Title}"), areNoticesOff));
         menu.Items.Add(Item("Mute e_verything here", () => Told(
             () => conversation.IsMuted = !conversation.IsMuted, () => $"{conversation.Title} {(conversation.IsMuted ? "muted" : "not muted")}"), conversation.IsMuted));
+        menu.Items.Add(Item("Mute everything _for…", () => MuteFor(conversation)));
         if (conversation.IsTalk)
         {
             menu.Items.Add(Item("Pi_nned", () => Told(
@@ -813,8 +819,27 @@ internal sealed partial class ChatWindow : IClientActions
         if (conversation.Kind != ConversationKind.Server)
         {
             menu.Items.Add(new Separator());
+            if (conversation is { Kind: ConversationKind.Channel, IsIn: true })
+            {
+                menu.Items.Add(Item("Leave _but keep open", () => _ = network.LeaveAsync(conversation, staysOpen: true)));
+            }
+
             menu.Items.Add(Item(conversation is { Kind: ConversationKind.Channel, IsIn: true } ? "Leave and _close" : "_Close",
                 () => _ = network.CloseAsync(conversation)));
+        }
+    }
+
+    /// <summary>Asks how long to mute a conversation, and does it.</summary>
+    private void MuteFor(Conversation conversation)
+    {
+        (string Name, TimeSpan Time)[] times =
+        [
+            ("30 minutes", TimeSpan.FromMinutes(30)), ("1 hour", TimeSpan.FromHours(1)), ("8 hours", TimeSpan.FromHours(8)), ("1 day", TimeSpan.FromDays(1)), ("1 week", TimeSpan.FromDays(7)),
+        ];
+        if (PickWindow.For(this, $"Mute {conversation.Title}", "_For", [.. times.Select(t => t.Name)]) is { } picked)
+        {
+            conversation.MutedUntil = _app.Clock.GetUtcNow() + times[picked].Time;
+            Announce($"{conversation.Title} muted for {times[picked].Name}");
         }
     }
 

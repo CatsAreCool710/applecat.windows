@@ -15,7 +15,7 @@ The first version.
 - **Messages:** replies, reactions, deleting, formatting, links and typing notifications, where the server has them. Replies can quote what they answer, for people with older clients.
 - **Message list:** new messages and new days are separators of their own, which screen readers announce as such. New messages moves on when you read elsewhere, and goes when you leave the conversation.
 - **Typing:** screen readers read words as you type them. There are suggestions for commands, @nicks, #channels and :emoji, which say how to choose them, tab completion, spelling, and a question when a message was all in capitals.
-- **Speech:** through NVDA, JAWS and others, or Narrator. You choose what is spoken, in which words and order, and where the network's name and the word mention go. A Windows voice can read when no screen reader is running, with its own speed and volume.
+- **Speech:** through NVDA, JAWS and others, or Narrator. You choose what is spoken, in which words and order, and where the network's name and the word mention go. A Windows voice can read when no screen reader is running, with its own speed and volume. Typing in the current conversation is heard in the background too, unless you turn that off.
 - **Accessibility:** a page in the settings with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names, and a frame around the window for mentions.
 - **Look:** light, dark or your contrast theme, four message layouts, one of them your own, and your choice of colors, fonts, icons and spacing. Zoom with Ctrl+Plus, Ctrl+Minus or Ctrl and the mouse wheel.
 - **Windows:** full screen with F11, and a window of its own for any conversation with Ctrl+Shift+W, on any screen. Everything comes back in its place.
@@ -27,9 +27,15 @@ The first version.
 - **Channel and IRCop tools:** bans by nick, host, account or domain, for a time or for good, modes, topic, server bans, announcements and statistics.
 - **History and logs:** kept on this computer and searchable, with text logs in files, folders and names of your choice.
 - **Encryption:** FiSH for channels and private chats, and Off-the-Record for private chats. Passwords are protected by Windows.
+- **Accounts:** Register account in the AppleCat menu makes one on the network, and logs in to it from then on.
+- **Ignored, friends and relay bots:** one window for all of them, with levels and times for who is ignored.
+- **Saved history:** a list of every conversation with history, to export or delete one at a time.
+- **Settings:** Ctrl+F finds any setting by its name.
+- **Netsplits:** everyone who leaves or comes back in one is told in one line.
+- **Leaving:** a channel can stay open after you leave it, and you choose for each whether it is joined on connecting.
 - **Files:** sent to servers that take them, or straight to a person.
 - **Commands:** everything is one, settings included. Short ones such as `/j` are aliases that you can change or remove, and keys can run commands.
-- **Scripts and plugins:** in JavaScript and C#, with commands, settings pages, variables and keys. They come in packages that open with Enter in File Explorer, or from Get more in Scripts and plugins.
+- **Scripts and plugins:** in JavaScript and C#, with commands, settings pages, variables and keys. They come in packages that open with Enter in File Explorer, or from Get more in Scripts and plugins. A tab for each tells what has updates.
 - **Help:** a help file with F1, all commands with Ctrl+Shift+/, all keyboard shortcuts with Ctrl+/, and `/help` for each command, with examples and what else to look at.
 - **Updates:** stable versions or development builds from GitHub, as often as you like, with what's new before you update, as a page with headings. The portable copy updates too.
 - **Installer and portable copy:** the installer sets up `irc:` links and `.applecat` packages, and asks about starting with Windows. The uninstaller asks whether your settings and history go too.

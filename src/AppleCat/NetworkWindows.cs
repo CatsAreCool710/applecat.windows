@@ -437,7 +437,7 @@ internal sealed class NetworkEditor : Dialog
 
         var channels = new Form();
         channels.Add("Auto-_join channels", _channels);
-        _channels.ItemsSource = config.Channels.Select(c => new Entry(c.Name, c.HasKey)).ToList();
+        _channels.ItemsSource = config.Channels.Where(c => !c.IsLeft).Select(c => new Entry(c.Name, c.HasKey)).ToList();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
         var add = MakeButton("_Add…", AddChannel);
         add.Margin = new Thickness(0);
@@ -851,7 +851,10 @@ internal sealed class NetworkEditor : Dialog
         }
 
         c.Hidden = hidden;
-        c.Channels = [.. _channels.Items.OfType<Entry>().Select(e => new ChannelConfig { Name = e.Name, HasKey = e.HasKey })];
+        // Channels that are only kept open aren't in the list, and stay as they are.
+        var joined = _channels.Items.OfType<Entry>().ToList();
+        c.Channels = [.. joined.Select(e => new ChannelConfig { Name = e.Name, HasKey = e.HasKey }),
+            .. c.Channels.Where(o => o.IsLeft && !joined.Exists(e => e.Name.Equals(o.Name, StringComparison.OrdinalIgnoreCase)))];
         _apply.ForEach(a => a());
         DialogResult = true;
     }

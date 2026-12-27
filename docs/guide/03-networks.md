@@ -10,6 +10,8 @@ Each network has its own nick, login, channels to join, and commands to run on c
 - **NickServ** is for networks without SASL.
 - **Certificate** needs no password. `/certificate make` makes one, and `/certificate add` tells your account about it.
 
+Register account, in the AppleCat menu, makes an account on the network you are in, with the server itself or with NickServ. AppleCat logs in to it from then on.
+
 ## Encryption on the way
 
 AppleCat connects with TLS unless you turn that off for a network. If a server's certificate isn't right, AppleCat doesn't connect, and tells you why.

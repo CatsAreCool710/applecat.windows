@@ -904,6 +904,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
             case WindowRequest.Copy:
                 Clipboards.Copy(_app, text, "Copied " + text);
                 break;
+            case WindowRequest.DebugReport:
+                TextWindow.ForReport(this, _app).Show();
+                break;
             case WindowRequest.Settings:
                 // Not while the command that asked for it is still running.
                 Dispatcher.BeginInvoke(() => ChangeSettings(text));

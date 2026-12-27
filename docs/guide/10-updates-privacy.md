@@ -16,4 +16,4 @@ You can choose stable versions, or development builds, which have the newest cha
 
 Settings and history are in `%APPDATA%\AppleCat`, or in the `Data` folder of a portable copy. Passwords and keys are encrypted by Windows, for you on that computer.
 
-If something goes wrong, `errors.log` in that folder tells what. It isn't sent to anyone.
+If something goes wrong, `errors.log` in that folder tells what. Debug report, in About AppleCat, puts the latest errors together with versions and changed settings, without names, addresses or messages, so that you can copy it into a report. Nothing is sent by itself.

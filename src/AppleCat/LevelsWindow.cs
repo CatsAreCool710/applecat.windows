@@ -122,6 +122,13 @@ internal sealed class LevelsWindow : Dialog
     }
 
     /// <summary>Says so when a word isn't a level, and goes back to it. True when all are.</summary>
+    /// <summary>What is wrong with levels as they were typed, or null.</summary>
+    public static string? WhyNot(string text)
+    {
+        var levels = Levels.None;
+        return LevelText.Change(text, ref levels) is { } wrong ? $"There is no level {wrong}" : null;
+    }
+
     public static bool Check(Window owner, TextBox text, out Levels levels)
     {
         levels = Levels.None;

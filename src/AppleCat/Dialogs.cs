@@ -310,6 +310,25 @@ internal sealed class Pages : DockPanel
         }
     }
 
+    /// <summary>Every field that can be changed, with the names of its page and tab.</summary>
+    public IEnumerable<FoundField> Fields()
+    {
+        static IEnumerable<Control> Under(DependencyObject parent) => LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>()
+            .SelectMany(c => c is TextBox or CheckBox or ComboBox or PasswordBox or RowList or Button ? [(Control)c] : Under(c));
+        foreach (var (title, body, forms) in _all)
+        {
+            for (var i = 0; i < forms.Length; i++)
+            {
+                var place = body is TabControl tabs ? $"{title}, {AutomationProperties.GetName((TabItem)tabs.Items[i])}" : title;
+                foreach (var field in Under(forms[i]).Where(f => f is not TextBox { IsReadOnly: true }))
+                {
+                    var name = AutomationProperties.GetName(field);
+                    yield return new FoundField(name.Length > 0 ? name : (((ContentControl)field).Content as string ?? "").Replace("_", "", StringComparison.Ordinal).TrimEnd('…'), place, field);
+                }
+            }
+        }
+    }
+
     /// <summary>Brings up the page that a field is on, so that it can take focus.</summary>
     public void GoTo(Control field)
     {
@@ -596,7 +615,18 @@ internal sealed class PickWindow : Dialog
 /// <summary>Text to read by word and line, select and copy.</summary>
 internal sealed class TextWindow : Dialog
 {
-    public TextWindow(Window owner, string title, string text, bool startsAtEnd = false)
+    /// <summary>The debug report, with a button to copy it.</summary>
+    public static TextWindow ForReport(Window owner, ChatApp app)
+    {
+        var text = AboutWindow.Report(app);
+        return new TextWindow(owner, "Debug report", text, false, MakeButton("_Copy", () =>
+        {
+            AboutWindow.Copy(text);
+            app.Announcer.Answer("Copied");
+        }));
+    }
+
+    public TextWindow(Window owner, string title, string text, bool startsAtEnd = false, params Button[] buttons)
         : base(owner, title, canResize: true)
     {
         Size(760, 560);
@@ -611,7 +641,7 @@ internal sealed class TextWindow : Dialog
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
         AutomationProperties.SetName(box, title);
-        Fill(box, MakeButton("Close", Close, isCancel: true));
+        Fill(box, [.. buttons, MakeButton("Close", Close, isCancel: true)]);
         Loaded += (_, _) =>
         {
             box.CaretIndex = startsAtEnd ? box.Text.LastIndexOf('\n') + 1 : 0;

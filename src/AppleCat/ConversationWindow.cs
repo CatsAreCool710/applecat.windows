@@ -36,7 +36,7 @@ internal sealed class ConversationWindow : Dialog
         _conversation = conversation;
         _pages = new Pages("Categories");
         _pages.Add("Speech and alerts", Alerts());
-        _pages.Add("Messages", Lines());
+        _pages.Add(conversation.Kind == ConversationKind.Channel ? "Channel and messages" : "Messages", Lines());
         if (conversation.IsTalk)
         {
             _pages.Add("History", History());
@@ -77,7 +77,7 @@ internal sealed class ConversationWindow : Dialog
             Check(f, "Notifications for _every message", c.NotifiesAll, v => c.NotifiesAll = v);
         }
 
-        Check(f, "_Mute everything, including mentions", c.IsMuted, v => c.IsMuted = v);
+        Check(f, "_Mute everything, including mentions" + (c.MutedUntil is { } until && until != DoNotDisturb.Always ? $" (until {Wording.Until(until, DateTimeOffset.UtcNow)})" : ""), c.IsMuted, v => c.IsMuted = v);
         if (c.Kind == ConversationKind.Channel)
         {
             var words = f.AddText("Extra _highlight words, one per line (* is a wildcard)",
@@ -93,6 +93,7 @@ internal sealed class ConversationWindow : Dialog
         var (f, c) = (new Form(), _conversation);
         if (c.Kind == ConversationKind.Channel)
         {
+            Check(f, "_Join on connect", c.JoinsOnConnect, v => c.JoinsOnConnect = v);
             var texts = f.AddText("Message _filters, one per line (* is a wildcard, mentions still show)",
                 string.Join(Environment.NewLine, c.Filters), hasLines: true);
             _apply.Add(() => c.Filters = SettingsWindow.Lines(texts.Text));
@@ -108,6 +109,15 @@ internal sealed class ConversationWindow : Dialog
         var (f, c) = (new Form(), _conversation);
         Check(f, "_Save message history", c.IsKept, v => c.IsKept = v);
         Check(f, "_Log to a text file", c.IsLogged, v => c.IsLogged = v);
+        var (app, id, key) = (c.Network.App, c.Network.Config.Id, c.Network.HistoryKey(c.Name));
+        var export = MakeButton("_Export history…", () => _ = SavedHistoryWindow.ExportAsync(this, app, id, key, c.Network.Title, c.Title));
+        export.Margin = new Thickness(0);
+        f.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 8, 0, 0),
+            Children = { export, MakeButton("_Delete history…", () => SavedHistoryWindow.Delete(this, app, id, key, c.Title)) },
+        });
         return f;
     }
 

@@ -18,6 +18,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using AppleCat.Core;
+using AppleCat.Irc.Session;
 
 namespace AppleCat;
 
@@ -37,6 +38,12 @@ internal sealed class ChannelWindow : Dialog
 
     /// <summary>What the server said last, to tell what the user changed since.</summary>
     private readonly Dictionary<char, string> _known = [];
+    /// <summary>An entry of a list, with who added it and when, if the server tells.</summary>
+    private sealed record ListRow(ChannelListEntry Entry)
+    {
+        public override string ToString() => Entry.Mask + (Entry.SetBy is { Length: > 0 } by ? $", by {by.Split('!')[0]}" : "") + (Entry.SetAt is { } at ? $", {Wording.Moment(at)}" : "");
+    }
+
     private readonly TextBox _key;
     private readonly TextBox _limit;
     private readonly ComboBox _kind;
@@ -206,8 +213,8 @@ internal sealed class ChannelWindow : Dialog
             _known[mode] = now;
         }
 
-        var masks = _channel.ListOf(Kind);
-        if (!masks.SequenceEqual(_entries.Items.OfType<string>()))
+        var masks = _channel.EntriesOf(Kind).Select(e => new ListRow(e)).ToList();
+        if (!masks.SequenceEqual(_entries.Items.OfType<ListRow>()))
         {
             var at = _entries.SelectedIndex;
             _entries.ItemsSource = masks;
@@ -245,9 +252,9 @@ internal sealed class ChannelWindow : Dialog
 
     private void Remove()
     {
-        if (_entries.SelectedItem is string mask)
+        if (_entries.SelectedItem is ListRow row)
         {
-            _ = _channel.Network.ChangeListAsync(_channel, Kind, mask, isAdded: false);
+            _ = _channel.Network.ChangeListAsync(_channel, Kind, row.Entry.Mask, isAdded: false);
         }
         else
         {

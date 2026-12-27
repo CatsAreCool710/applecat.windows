@@ -76,6 +76,7 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("Notifications", ("Windows notifications", Notifications()), ("Do not disturb", Quiet()));
         _pages.Add("Default messages", ("Quit, part, kick and away", Defaults()), ("CTCP replies", Replies()));
         _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
+        _pages.Add("Encryption", Encryption());
         _pages.Add("File transfers", Files());
         _pages.Add("Keyboard shortcuts", KeysPage());
         _pages.Add("Aliases", Aliases());
@@ -84,22 +85,55 @@ internal sealed class SettingsWindow : Dialog
             AddPage(extension);
         }
 
-        Fill(_pages, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        var find = MakeButton("Find a setting…", FindSetting);
+        AutomationProperties.SetAcceleratorKey(find, "Ctrl+F");
+        find.ToolTip = "Ctrl+F";
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                FindSetting();
+            }
+        };
+        Fill(_pages, find, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
         Loaded += (_, _) => _pages.FocusName();
         ShowPreview();
     }
 
     // ---- Those of scripts and plugins, which look like all the others.
 
+    private void FindSetting()
+    {
+        if (FindSettingWindow.For(this, [.. _pages.Fields()]) is { } found)
+        {
+            _pages.GoTo(found.Field);
+            if (found.Field is RowList list)
+            {
+                list.FocusRow();
+            }
+            else
+            {
+                found.Field.Focus();
+            }
+        }
+    }
+
     private void AddPage(Extension extension)
     {
         var tabs = extension.OwnSettings.GroupBy(s => s.Tab).Select(tab =>
         {
             var form = new Form();
-            var letters = new HashSet<char>();
+            HashSet<char> letters = tab.Any(s => s.HasVariables) ? ['R'] : [];
             foreach (var setting in tab)
             {
-                AddSetting(form, extension, setting, WithLetter(setting.Label, letters));
+                AddSetting(form, extension, setting, letters);
+            }
+
+            if (tab.Any(s => s.HasVariables))
+            {
+                // Its own are what its texts are about. Those of AppleCat work too, and are listed when it has none.
+                form.AddVariables(extension.Variables is { Count: > 0 } own ? own : extension.App.AllVariables, hasPlace: true);
             }
 
             return (Title: tab.Key.Length > 0 ? tab.Key : "Settings", Form: form);
@@ -114,9 +148,11 @@ internal sealed class SettingsWindow : Dialog
         }
     }
 
-    private void AddSetting(Form form, Extension extension, ExtensionSetting setting, string label)
+    private void AddSetting(Form form, Extension extension, ExtensionSetting setting, HashSet<char> letters)
     {
         var value = extension.Read(setting);
+        var presets = setting.Presets.IsEmpty ? null : form.AddChoice(WithLetter(setting.Label + ": preset", letters), setting.Presets.Select(p => p.Name).Append("Custom"), 0);
+        var label = WithLetter(setting.Label, letters);
 
         // One that wasn't touched here stays as it is, also when a command changed it meanwhile.
         void Keep(string now)
@@ -147,11 +183,30 @@ internal sealed class SettingsWindow : Dialog
                 if (setting.HasVariables)
                 {
                     AddExample(form, extension.App, box);
-                    form.AddVariables(extension.App.AllVariables, hasPlace: true, title: setting.Name == extension.OwnSettings.First(s => s.HasVariables).Name ? null : "Variables for " + setting.Label);
+                }
+
+                if (presets is not null)
+                {
+                    LinkPresets(presets, setting, box);
                 }
 
                 break;
         }
+    }
+
+    /// <summary>Choosing a preset puts its text in the box, and the choice follows what is typed there.</summary>
+    private static void LinkPresets(ComboBox presets, ExtensionSetting setting, TextBox box)
+    {
+        int Now() => setting.Presets.Select(p => p.Value).ToList().IndexOf(box.Text.Trim()) is >= 0 and var at ? at : setting.Presets.Length;
+        presets.SelectedIndex = Now();
+        presets.SelectionChanged += (_, _) =>
+        {
+            if (presets.SelectedIndex >= 0 && presets.SelectedIndex < setting.Presets.Length)
+            {
+                box.Text = setting.Presets[presets.SelectedIndex].Value;
+            }
+        };
+        box.TextChanged += (_, _) => presets.SelectedIndex = Now();
     }
 
     /// <summary>Shows what a text with variables comes to in the conversation that is open.</summary>
@@ -352,7 +407,6 @@ internal sealed class SettingsWindow : Dialog
             WantsLinks = v;
         });
         InWindows(f, "Open script and plugin _packages (.applecat) with AppleCat", Registration.Own.OpensPackages, Registration.Own.OpenPackages);
-        Choice(f, "_OTR requests", ["Accept from verified nicks, ask about others", "Accept all", "Ignore all"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
         return f;
     }
 
@@ -415,6 +469,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "_Friends going online and offline", _p.SpeaksFriends, v => _p.SpeaksFriends = v);
         Check(f, "Topic when you _join a channel", _p.SpeaksTopicOnJoin, v => _p.SpeaksTopicOnJoin = v);
         Check(f, "T_yping notifications", _p.SpeaksTyping, v => _p.SpeaksTyping = v);
+        Check(f, "Typing in the current conversation when AppleCat is in the bac_kground", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
         Check(f, "S_ummarize busy channels", _p.SumsUpBusyChannels, v => _p.SumsUpBusyChannels = v);
         LevelsField(f, "Spoken _levels", _p.SpokenLevels, v => _p.SpokenLevels = v);
         return f;
@@ -460,6 +515,7 @@ internal sealed class SettingsWindow : Dialog
         LevelsField(f, "Hidden le_vels", _p.HiddenLevels, v => _p.HiddenLevels = v);
         LevelsField(f, "_Unread levels", _p.ActivityLevels, v => _p.ActivityLevels = v);
         Check(f, "Hide _joins, parts, quits and nick changes from inactive nicks", _p.HidesIdleTraffic, v => _p.HidesIdleTraffic = v);
+        Check(f, "Combine netspli_ts into one line", _p.FoldsNetsplits, v => _p.FoldsNetsplits = v);
         Number(f, "Inactive after (_minutes)", _p.IdleMinutes, 1, 1440, v => _p.IdleMinutes = v);
         return f;
     }
@@ -472,6 +528,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "_List nicks when you join a channel", _p.ListsNicksOnJoin, v => _p.ListsNicksOnJoin = v);
         Check(f, "S_how /names in columns", _p.ListsNicksInColumns, v => _p.ListsNicksInColumns = v);
         Check(f, "Join channels when _invited", _p.JoinsOnInvite, v => _p.JoinsOnInvite = v);
+        Check(f, "K_eep channels open after leaving them", _p.KeepsLeftChannels, v => _p.KeepsLeftChannels = v);
         Check(f, "_Rejoin a channel after being kicked", _p.RejoinsAfterKick, v => _p.RejoinsAfterKick = v);
         Check(f, "Show hosts in joins, parts and _quits", _p.ShowsHosts, v => _p.ShowsHosts = v);
         Check(f, "Show in channels when people go away and come bac_k", _p.ShowsAway, v => _p.ShowsAway = v);
@@ -779,7 +836,6 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "When fri_ends come online", _p.NotifiesFriends, v => _p.NotifiesFriends = v);
         Check(f, "_Reactions to your messages", _p.NotifiesReactions, v => _p.NotifiesReactions = v);
         Check(f, "Pop up even if a _screen reader has read the message", _p.PopsUpSpoken, v => _p.PopsUpSpoken = v);
-        Check(f, "Sho_w encrypted message text in notifications", _p.NotifiesEncrypted, v => _p.NotifiesEncrypted = v);
         Rest(f, shows);
         Check(f, "_Flash the taskbar button", _p.FlashesTaskbar, v => _p.FlashesTaskbar = v);
         Check(f, "Show how many wait _on the taskbar button", _p.ShowsWaitingOnTaskbar, v => _p.ShowsWaitingOnTaskbar = v);
@@ -809,6 +865,7 @@ internal sealed class SettingsWindow : Dialog
         _volume = Amount(f, "_Volume", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], Percentage, _p.SoundVolume, v => _p.SoundVolume = v, out _volumes);
         Choice(f, "_Play message and event sounds for", ["Current conversation", "All conversations"], (int)_p.SoundPlace, v => _p.SoundPlace = (SoundPlace)Math.Max(0, v));
         Check(f, "Play sounds when AppleCat is in the bac_kground", _p.PlaysSoundsInBackground, v => _p.PlaysSoundsInBackground = v);
+        Check(f, "Pla_y the typing sound when AppleCat is in the background", _p.PlaysTypingInBackground, v => _p.PlaysTypingInBackground = v);
         Check(f, "Flood p_rotection", _p.LimitsSounds, v => _p.LimitsSounds = v);
         Check(f, "Mute mentions and private messages durin_g a flood", _p.QuietsFloods, v => _p.QuietsFloods = v);
         Check(f, "Play one sound for _missed mentions and private messages", _p.PlaysMissedSound, v => _p.PlaysMissedSound = v);
@@ -1113,6 +1170,21 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
+    private Form Encryption()
+    {
+        var f = new Form();
+        Choice(f, "_OTR requests", ["Accept from verified nicks, ask about others", "Accept all", "Ignore all"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
+        Check(f, "_Save encrypted messages, as text that anyone with your files can read", _p.KeepsEncrypted, v => _p.KeepsEncrypted = v);
+        Check(f, "Show the text of encrypted messages in _notifications", _p.NotifiesEncrypted, v => _p.NotifiesEncrypted = v);
+        Check(f, "Let scripts and _plugins read encrypted conversations", _p.ScriptsReadEncrypted, v => _p.ScriptsReadEncrypted = v);
+        Check(f, "Read FiSH messages in the older, weaker _ECB form", _p.ReadsFishEcb, v => _p.ReadsFishEcb = v);
+        var keys = _app?.Networks.Where(n => n.Otr.Fingerprint.Length > 0).Select(n => $"{n.Title}: {n.Otr.Fingerprint}").ToList() ?? [];
+        var own = f.AddText("Your OTR _fingerprints", keys.Count > 0 ? string.Join(Environment.NewLine, keys) : "None yet. A key is made with your first OTR chat", hasLines: true);
+        own.IsReadOnly = true;
+        own.IsReadOnlyCaretVisible = true;
+        return f;
+    }
+
     private Form History()
     {
         var f = new Form();
@@ -1126,7 +1198,6 @@ internal sealed class SettingsWindow : Dialog
             365 => "1 year",
             _ => $"{d} days",
         }, _p.HistoryDays, v => _p.HistoryDays = v, out _);
-        Check(f, "Save _encrypted messages", _p.KeepsEncrypted, v => _p.KeepsEncrypted = v);
         Check(f, "Save _joins, parts, quits and other events", _p.KeepsEvents, v => _p.KeepsEvents = v);
         return f;
     }

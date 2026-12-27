@@ -18,6 +18,10 @@ An alias is a name of your own for one or more commands. AppleCat comes with som
 
 A [variable](variables) is a name with a `$` in front that AppleCat fills in, such as `$N` for your nick. They work in aliases, shortcuts, default messages, CTCP replies, commands on connecting, and scripts.
 
+## Finding a setting
+
+Ctrl+F in Settings finds a setting by any words in its name or the name of its page, and goes to it.
+
 ## Settings by typing
 
 Every setting has a name for `/set`. The [settings](settings) page lists them. `/set -default NAME` puts one back as it was at first.
@@ -25,5 +29,7 @@ Every setting has a name for `/set`. The [settings](settings) page lists them. `
 ## Scripts and plugins
 
 `/script find` and `/plugin find` list what you can get, and so does Get more in the window for them, in the Tools menu. Before anything is installed, AppleCat shows who made it, its license and what it does.
+
+That window has a tab for plugins and one for scripts. Each tab tells how many have updates, and Update or Update all installs them. Their settings are in Settings, on a page for each.
 
 Scripts are written in JavaScript. [How to write one](scripting) has everything they can do.

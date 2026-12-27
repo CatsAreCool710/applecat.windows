@@ -205,7 +205,8 @@ public class DescribedTests
         var app = new TestApp(config, folder: data).App;
         Directory.CreateDirectory(app.Extensions.ScriptFolder);
         File.WriteAllText(Path.Combine(app.Extensions.ScriptFolder, "Example.js"), """
-            applecat.setting("format", { about: "Format of what it says", default: "$song" });
+            applecat.variable("mood", "fine", "how it is");
+            applecat.setting("format", { about: "Format of what it says", default: "$song", variables: true, presets: { "Short": "$song", "Long": "$song, $mood" } });
             applecat.setting("on", { about: "Format it", default: true });
             applecat.setting("count", { about: "How many", default: 3, least: 1, most: 9 });
             applecat.setting("look", { about: "Look", default: "a", choices: { a: "First", b: "Second" }, tab: "More" });
@@ -248,7 +249,11 @@ public class DescribedTests
             ("soju", new BouncerWindow(null!, new TestApp(new NetworkConfig { Bouncer = BouncerKind.Soju }).App is var other ? other : null!, other.Networks[0])),
             ("IRCop tools", new OperatorWindow(null!, app, channel)),
             ("Setup", new SetupWindow(null!, app)),
-            ("About", new AboutWindow(null!, "C:\\Data")),
+            ("About", new AboutWindow(null!, "C:\\Data", app)),
+            ("Ignored", new IgnoredWindow(null!, network)),
+            ("Saved history", new SavedHistoryWindow(null, app)),
+            ("Find a setting", new FindSettingWindow(null, [new("Speech", "Speech, What is spoken", new CheckBox())])),
+            ("Debug report", TextWindow.ForReport(null!, app)),
             ("Edit network with a password", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.Password }, isNew: true)),
             ("Fields", new FieldsWindow(null!, "Fields", "What it is about", new Field("_Name"), new Field("Pass_word", Kind: FieldKind.Password), new Field("_On", "on", FieldKind.Check))),
             ("Ask", new AskWindow(null!, "Ask", "_First", "", "_Second")),
@@ -260,6 +265,11 @@ public class DescribedTests
             dialog.Content = null;
             using var source = new HwndSource(new HwndSourceParameters(name, 1000, 4000) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = content };
             var pages = Under(content).OfType<Pages>().FirstOrDefault();
+            if (name == "Settings")
+            {
+                wrong.AddRange(LookAtFinding(pages!));
+            }
+
             if (pages is not null)
             {
                 wrong.AddRange(pages.Names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => $"{name}: \"{g.Key}\" is the name of more than one page or tab"));
@@ -294,6 +304,35 @@ public class DescribedTests
         }
 
         Directory.Delete(data, recursive: true);
+    }
+
+    /// <summary>Every setting can be found by its name, and a plugin's presets fill in its text.</summary>
+    private static IEnumerable<string> LookAtFinding(Pages pages)
+    {
+        var all = pages.Fields().ToList();
+        foreach (var field in all.Where(f => f.Name.Length == 0))
+        {
+            yield return $"A {field.Field.GetType().Name} in {field.Place} can't be found, because it has no name";
+        }
+
+        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Encryption"), ("typing background", "Typing in the current conversation when AppleCat is in the background, in Speech, What is spoken") })
+        {
+            if (FindSettingWindow.Matching(all, text).FirstOrDefault()?.ToString() is var found && found != first)
+            {
+                yield return $"\"{text}\" finds {found}";
+            }
+        }
+
+        var preset = (ComboBox)all.Single(f => f.Name == "Format of what it says: preset").Field;
+        var box = (TextBox)all.Single(f => f.Name == "Format of what it says").Field;
+        List<string> seen = [box.Text];
+        preset.SelectedIndex = 1;
+        seen.Add(box.Text);
+        box.Text = "mine";
+        if (!seen.SequenceEqual(["$song", "$song, $mood"]) || preset.SelectedItem as string != "Custom")
+        {
+            yield return $"The presets gave {string.Join(" | ", seen)}, and then {preset.SelectedItem}";
+        }
     }
 
     /// <summary>Goes through the tabs with the arrow keys, there and back.</summary>
@@ -339,7 +378,7 @@ public class DescribedTests
                 yield return $"\"{t.Name}\" has an underscore";
             }
 
-            if (t.Keys.Length > 0 && !(t.Keys.Length == 5 && t.Keys.StartsWith("Alt+", StringComparison.Ordinal)))
+            if (t.Keys.Length > 0 && t.Keys != "Ctrl+F" && !(t.Keys.Length == 5 && t.Keys.StartsWith("Alt+", StringComparison.Ordinal)))
             {
                 yield return $"\"{t.Name}\" has the keys \"{t.Keys}\"";
             }
