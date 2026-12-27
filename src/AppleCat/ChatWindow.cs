@@ -104,7 +104,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _main = main;
         _place = place;
         _tree = main is null ? new ConversationTree(app) : null;
-        _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences));
+        _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences)) { SelectionMode = SelectionMode.Extended };
         _box = new WriteBox(app) { Margin = new Thickness(4) };
         _peopleSplitter = MakeSplitter();
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat;component/AppleCat.ico"));
@@ -181,6 +181,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _messages.OlderWanted += isByKeyboard => _ = LoadOlderAsync(isByKeyboard);
         _messages.Chosen += _ => ChooseMessage();
         _messages.Typed += _box.GoOnWith;
+        _messages.AllSelected += () => Announce($"{Wording.Count(_messages.Several.Count, "message", "messages")} selected");
         _box.Sent += _messages.GoToEnd;
         _messages.SizeChanged += (_, _) => Measure();
         _people.Chosen += person => Go(_shown!.Network.OpenChat(((Person)person).Nick), focusesBox: true);
@@ -886,7 +887,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         else if (keys is { Key: Key.C, Modifiers: ModifierKeys.Control } && _messages.IsKeyboardFocusWithin && _messages.Selected is { } selected)
         {
             e.Handled = true;
-            Copy(selected);
+            CopySelected(selected);
         }
         else if (keys is { Key: Key.Escape, Modifiers: ModifierKeys.None })
         {
@@ -969,18 +970,65 @@ internal sealed partial class ChatWindow : Window, IDisposable
         var window = new SearchWindow(this, _app, conversation, text);
         window.Opened += async found =>
         {
-            if (await _app.OpenAsync(found) is { } line)
+            if (await GoToFoundAsync(found, window) is { } line && _app.Current is { } where)
             {
-                window.Close();
-                Front.ComeBack();
-                Front.GoToLine(line);
-            }
-            else
-            {
-                Announce("That message isn't in the history any more");
+                // F3 goes on from there.
+                Finding.Start(where, window.Words, line);
             }
         };
         window.Show();
+    }
+
+    /// <summary>Closes the window that it was found in, and goes to it.</summary>
+    private async Task<ChatLine?> GoToFoundAsync(FoundLine found, Window window)
+    {
+        if (await _app.OpenAsync(found) is not { } line)
+        {
+            Announce("That message isn't in the history any more");
+            return null;
+        }
+
+        window.Close();
+        Front.ComeBack();
+        Front.GoToLine(line);
+        return line;
+    }
+
+    /// <summary>Shows every mention or link, and says so when there is none.</summary>
+    private async Task ShowFoundAsync(bool isLinks)
+    {
+        var window = await FoundWindow.MakeAsync(this, _app, _shown, isLinks);
+        if (window.IsEmpty && (!isLinks || _shown?.IsTalk != true))
+        {
+            Announce(isLinks ? "No links" : "No mentions");
+            window.Close();
+            return;
+        }
+
+        window.Opened += found => _ = GoToFoundAsync(found, window);
+        window.LinkOpened += link => OpenTarget(link.Target, null);
+        window.Show();
+    }
+
+    /// <summary>Goes on to the next older or newer message with the same words, or asks for words first.</summary>
+    private async Task FindAgainAsync(bool isNewer)
+    {
+        var shown = _shown!;
+        if (!Finding.HasStarted(shown))
+        {
+            if (AskWindow.For(this, $"Find in {shown.Title}", "_Words") is not { } words || words.Trim().Length == 0)
+            {
+                return;
+            }
+
+            Finding.Start(shown, words.Trim());
+            isNewer = false;
+        }
+
+        if (await _app.Finding.AgainAsync(shown, isNewer) is { } problem)
+        {
+            Announce(problem);
+        }
     }
 
     private async void AskAboutCertificates()

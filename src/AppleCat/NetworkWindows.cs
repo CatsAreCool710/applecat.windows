@@ -60,6 +60,8 @@ internal sealed class NetworksWindow : Dialog
         Side("Add _bouncer…", AddBouncer);
         Side("_Edit…", Edit);
         Side("_Remove…", Remove);
+        Side("Move _up", () => Move(-1));
+        Side("Move do_wn", () => Move(1));
         side.Children.Add(_atStart);
         var body = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
         Grid.SetColumn(side, 1);
@@ -165,6 +167,14 @@ internal sealed class NetworksWindow : Dialog
 
         Chosen = network;
         DialogResult = true;
+    });
+
+    /// <summary>The order here is that of the conversations too.</summary>
+    private void Move(int by) => With(network =>
+    {
+        var hasMoved = _app.MoveNetwork(network, by);
+        Refill(network);
+        _app.Announcer.Answer(hasMoved ? $"{network.Title} is {_app.Networks.IndexOf(network) + 1} of {_app.Networks.Count}" : $"{network.Title} is {(by < 0 ? "first" : "last")} already");
     });
 
     private void SetAtStart(ChatNetwork network)

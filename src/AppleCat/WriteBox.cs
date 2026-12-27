@@ -351,15 +351,45 @@ internal sealed class WriteBox : FieldText
         }
 
         var lines = text.TrimEnd().Split('\n').Length;
-        if (_app.Preferences.PasteAsksFrom is > 0 and var many && lines >= many && MessageBox.Show(
-            Window.GetWindow(this)!, $"Send {lines} lines to {conversation.Name}?", "AppleCat",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (!IsCommand(text) && _app.Preferences.PasteAsksFrom is > 0 and var many && lines >= many)
         {
-            return true;
+            if (LongMessage.For(Window.GetWindow(this)!, conversation, lines) is not { } how)
+            {
+                return true;
+            }
+
+            if (how == LongMessage.Way.AsFile)
+            {
+                _ = UploadAsync(conversation, text);
+                return true;
+            }
+
+            text = how == LongMessage.Way.InOneLine ? Uploads.JoinLines(text) : text;
         }
 
         _ = SendAsync(conversation, text);
         return true;
+    }
+
+    /// <summary>The text stays where it is until its file is at the server.</summary>
+    private async Task UploadAsync(Conversation conversation, string text)
+    {
+        if (_conversation == conversation)
+        {
+            SetText("");
+        }
+
+        if (!await _app.Uploads.SendTextAsync(conversation, text))
+        {
+            if (_conversation == conversation && Text.Length == 0)
+            {
+                SetText(text);
+            }
+            else if (_conversation != conversation && conversation.Draft.Length == 0)
+            {
+                conversation.Draft = text;
+            }
+        }
     }
 
     private async Task SendAsync(Conversation conversation, string text)

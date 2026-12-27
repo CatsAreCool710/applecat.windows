@@ -4,7 +4,9 @@
 
 AppleCat keeps what was said on this computer, and starts where you left off. Going up from the first message loads older ones, also from servers and bouncers that keep them.
 
-- Ctrl+F searches everything that was ever said.
+- Ctrl+F searches everything that was ever said, and what your bouncer keeps too, if it can search.
+- F3 goes on to the next older message with the same words, and Shift+F3 to the next newer one.
+- Ctrl+Shift+N goes to the first message you haven't read.
 - `/lastlog word` lists the messages here with a word in them.
 - `/scrollback goto yesterday` goes to a day, and `/scrollback goto 14:05` to a time.
 

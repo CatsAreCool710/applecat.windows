@@ -297,6 +297,8 @@ public class DescribedTests
             ("Levels", new LevelsWindow(null!, "Levels", Levels.All, asksName: true)),
             ("Go to", new GoToWindow(null!, app)),
             ("Search", new SearchWindow(null!, app, channel, "")),
+            ("Mentions", new FoundWindow(null, app, channel, isLinks: false)),
+            ("Links", new FoundWindow(null, app, channel, isLinks: true)),
             ("Channel list", new ChannelListWindow(null!, app, network)),
             ("Channel tools", new ChannelWindow(null!, channel)),
             ("Add bouncer", new FieldsWindow(null!, "Add bouncer", null, NetworksWindow.BouncerFields(app))),
@@ -629,6 +631,22 @@ public class DescribedTests
         Is("line 28", (list.SelectedItem as ChatLine)?.Text, "sending leaves it selected");
         Is(null, list.Selected, "commands are about the newest after sending");
         Is("line 30", list.Step(-1)?.Text, "and reading starts at the newest again");
+
+        // Several can be selected, in any order, and come in the order of the list.
+        Is(0, list.Several.Count, "one isn't several");
+        list.SelectedItems.Add(cats.Lines[^3]);
+        list.SelectedItems.Add(cats.Lines[^2]);
+        Is("line 28, line 29, line 30", string.Join(", ", list.Several.Select(l => l.Text)), "several");
+        Is("line 29", list.Step(-1)?.Text, "going on");
+        Is(0, list.Several.Count, "going on selects only one");
+        var said = 0;
+        list.AllSelected += () => said = list.Several.Count;
+        list.SelectEverything();
+        Is(31, said, "all are selected");
+        list.GoTo(cats.Lines.First(l => !l.IsSeparator));
+        Is("line 0", list.Selected?.Text, "the first of several");
+        Is(0, list.Several.Count, "is then the only one");
+        list.GoToEnd();
 
         // Screen readers only know from Windows' own characters where a word ends.
         app.Current = dogs;

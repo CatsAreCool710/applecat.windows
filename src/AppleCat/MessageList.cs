@@ -652,6 +652,7 @@ internal sealed class MessageList : RowList
     {
         // Letters go to the message box instead.
         IsTextSearchEnabled = false;
+        SelectionMode = SelectionMode.Extended;
         IsKeyboardFocusWithinChanged += (_, _) =>
         {
             if (IsKeyboardFocusWithin)
@@ -699,7 +700,20 @@ internal sealed class MessageList : RowList
     /// <summary>The user went past the top. True when they used the keyboard.</summary>
     public event Action<bool>? OlderWanted;
 
-    public ChatLine? Selected => _isReading ? SelectedItem as ChatLine : null;
+    public ChatLine? Selected => _isReading ? FocusedItem as ChatLine : null;
+
+    /// <summary>What is selected when it is more than one message, without what only divides them.</summary>
+    public IReadOnlyList<ChatLine> Several => _isReading && SelectedItems.Count > 1
+        && SelectedRows<ChatLine>().Where(l => !l.IsSeparator).ToList() is { Count: > 1 } several ? several : [];
+
+    /// <summary>Every message was selected, which a screen reader doesn't tell by itself.</summary>
+    public event Action? AllSelected;
+
+    public void SelectEverything()
+    {
+        SelectAll();
+        AllSelected?.Invoke();
+    }
 
     /// <summary>Someone reads further up, so the oldest lines have to stay.</summary>
     public bool IsReadingAbove => _conversation is not null && (!IsFollowing || (IsKeyboardFocusWithin && SelectedIndex < Items.Count - 1));
@@ -796,6 +810,11 @@ internal sealed class MessageList : RowList
     {
         IsFollowing = false;
         _isReading = true;
+        if (SelectedItems.Count > 1)
+        {
+            UnselectAll();
+        }
+
         SelectedItem = line;
         ScrollIntoView(line);
         if (IsKeyboardFocusWithin)
@@ -883,7 +902,15 @@ internal sealed class MessageList : RowList
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        if (!e.Handled && SelectedIndex <= 0 && Keyboard.Modifiers == ModifierKeys.None && e.Key is Key.Up or Key.PageUp)
+        if (!e.Handled && e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            SelectEverything();
+            return;
+        }
+
+        var isAtTop = SelectedItems.Count < 2 ? SelectedIndex <= 0 : ReferenceEquals(FocusedItem, Items[0]);
+        if (!e.Handled && isAtTop && Keyboard.Modifiers == ModifierKeys.None && e.Key is Key.Up or Key.PageUp)
         {
             e.Handled = true;
             if (SelectedIndex < 0 && RowToFocus is { } start)

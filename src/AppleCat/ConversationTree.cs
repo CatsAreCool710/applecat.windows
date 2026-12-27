@@ -260,6 +260,22 @@ internal sealed class ConversationTree : TreeView
 
     private void OnNetworksChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        if (e.Action == NotifyCollectionChangedAction.Move)
+        {
+            foreach (var moved in e.NewItems!.OfType<ChatNetwork>())
+            {
+                if (_nodes.TryGetValue(moved.Server, out var node))
+                {
+                    Items.Remove(node);
+                    Items.Insert(_app.Networks.TakeWhile(n => n != moved).Count(n => _nodes.ContainsKey(n.Server)), node);
+                }
+            }
+
+            SelectCurrent();
+            Changed?.Invoke();
+            return;
+        }
+
         foreach (var network in e.OldItems?.OfType<ChatNetwork>() ?? [])
         {
             network.PropertyChanged -= OnNetworkChanged;

@@ -29,15 +29,23 @@ A message mentions you when your nick is in it as a word of its own. "apples" do
 
 Highlight words count as mentions too. They can be for everywhere, one network or one channel, and a `*` in one stands for any letters.
 
-Mentions of you in the Go menu, or `/mentions`, lists the latest ones from all conversations.
+Mentions of you in the Go menu has all of them, from every conversation. Enter goes to one, and the next time it starts where you were. `/mentions` lists the latest ones here instead.
 
 ## Copying
 
 Ctrl+C in the message list copies the message, in the format that you choose under Messages, Copying. Ctrl+Shift+C copies only its link. Ctrl and a number says one of the last ten messages, and copies it when pressed twice.
 
+Shift+Up and Shift+Down in the message list select several messages, and Ctrl+A selects all. Ctrl+C then copies them, one on a line.
+
 ## Links
 
 Enter on a message opens its link. When there are several, you choose from a list.
+
+Links in the Go menu has every link that was sent here, or everywhere. Enter opens one, and Go to message shows what was said about it.
+
+## Long texts
+
+When what you send has five lines or more, AppleCat asks how: as a text file with one link, where the server takes files, joined into one line, or as it is. The number of lines is under Messages in Settings.
 
 F4 opens the selected message by itself, in a box where you can read it by letter, word and line, and select and copy a part of it. Below the message are what it answers, its reactions and when it came. `/view` does the same with the last message.
 

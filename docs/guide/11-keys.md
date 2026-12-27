@@ -14,6 +14,8 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 
 - **Enter**: Opens the link in a message, or its menu when it has none
 - **Up on the first message**: Loads older messages
+- **Shift+Up and Shift+Down**: Select several messages, which Ctrl+C copies
+- **Ctrl+A**: Selects all messages
 - **Letters**: Go on in the message box
 - **Escape**: Goes to the message box
 
@@ -40,6 +42,8 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+V**: Paste
 - **Ctrl+A**: Select all
 - **Ctrl+F**: Search history
+- **F3**: Find older
+- **Shift+F3**: Find newer
 - **F4**: View message
 - **Ctrl+Shift+T**: Read as text
 - **Ctrl+B**: Bold
@@ -77,6 +81,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+Page up**: Previous server
 - **Ctrl+Q**: Last private chat
 - **Ctrl+Shift+A**: Next unread
+- **Ctrl+Shift+N**: First unread message
 - **Ctrl+M**: Messages
 - **F6**: Next pane
 - **Shift+F6**: Previous pane

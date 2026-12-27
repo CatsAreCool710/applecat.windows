@@ -10,6 +10,12 @@ The first version.
 
 ### Added
 
+- **Mentions and links** have a window each in the Go menu, from every conversation. Enter goes to a mention, or opens a link.
+- **Finding:** F3 and Shift+F3 go to the next older or newer message with the same words, and Ctrl+Shift+N to the first one you haven't read. Search can ask your bouncer too.
+- **Selecting several:** messages to copy at once, and nicks to mention, invite, ignore, op or kick together.
+- **Long texts** can go out as a file with one link, or joined into one line, in place of many messages.
+- **Networks** can be moved up and down in the list. `/server` with an address connects right away.
+- **Menus:** Invite to channel for a nick, Detach for a channel on soju or ZNC, and items from scripts and plugins for messages, nicks and conversations.
 - **Away:** sending a message can mark you back, and people who write to you privately can get one answer each while you are away.
 - **Command output,** such as that of `/help` and `/names`, is read with its timestamps, as it stands in the list. Speech settings can skip them.
 - **Status bar:** shows what screen readers are told, such as why a command didn't work.

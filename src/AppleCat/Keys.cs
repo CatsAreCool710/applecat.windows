@@ -18,6 +18,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows.Input;
+using AppleCat.Core;
 
 namespace AppleCat;
 
@@ -190,6 +191,9 @@ internal sealed record AppAction(string Id, string Title, string UsualKeys, Acti
 
     /// <summary>It comes from a script or plugin.</summary>
     public bool IsAdded { get; init; }
+
+    /// <summary>The menu that it is in then.</summary>
+    public ActionPlace Place { get; init; }
 
     /// <summary>For something that is on or off.</summary>
     public Func<bool>? IsOn { get; init; }

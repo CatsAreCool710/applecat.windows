@@ -780,6 +780,7 @@ internal sealed class SearchWindow : Dialog
     private readonly TextBox _text;
     private readonly TextBox _sender;
     private readonly ComboBox _where;
+    private readonly CheckBox _onBouncer;
     private readonly RowList _found = new("Messages found") { MinHeight = 200 };
     private readonly TextBlock _count = new() { Margin = new Thickness(0, 6, 0, 0) };
 
@@ -794,6 +795,8 @@ internal sealed class SearchWindow : Dialog
         _sender = form.AddText("_Nick (blank for all)", "");
         var name = conversation.IsTalk ? conversation.Name : null;
         _where = form.AddChoice("_In", name is null ? [conversation.Network.Title, "Everywhere"] : [name, conversation.Network.Title, "Everywhere"], 0);
+        _onBouncer = form.AddCheck("What the _bouncer keeps, too", false);
+        Form.Show(_onBouncer, app.Networks.Any(n => n.CanSearch));
         _found.Chosen += Open;
         Fill(Stack(form, _found, _count), MakeButton("Search", Search, isDefault: true), MakeButton("Close", Close, isCancel: true));
         Loaded += (_, _) =>
@@ -819,13 +822,18 @@ internal sealed class SearchWindow : Dialog
             scope < 2 ? _conversation.Network.Config.Id : null,
             scope == 0 ? _conversation.Network.HistoryKey(_conversation.Name) : null,
             _sender.Text.Trim() is { Length: > 0 } sender ? sender : null);
+        if (_onBouncer.IsChecked == true && _text.Text.Trim() is { Length: > 0 } text)
+        {
+            found = await WithBouncerAsync(found, text, scope);
+        }
+
         // Two networks can both have a #cats.
         var networks = scope == 2 ? _app.Networks.ToDictionary(n => n.Config.Id, n => n.Title) : [];
         _found.ItemsSource = found.Select(f => new Hit(f, scope > 0, networks.GetValueOrDefault(f.NetworkId, ""))).ToList();
         _count.Text = found.Length switch
         {
             0 => "Nothing found",
-            >= 500 => "The newest 500 messages found",
+            >= 500 => $"The newest {found.Length} messages found",
             _ => Wording.Count(found.Length, "message found", "messages found"),
         };
         _app.Announcer.Answer(_count.Text);
@@ -835,16 +843,44 @@ internal sealed class SearchWindow : Dialog
         }
     }
 
+    /// <summary>What the bouncers of the searched networks found, with what is here, each message once.</summary>
+    private async Task<System.Collections.Immutable.ImmutableArray<FoundLine>> WithBouncerAsync(System.Collections.Immutable.ImmutableArray<FoundLine> here, string text, int scope)
+    {
+        var networks = _app.Networks.Where(n => n.CanSearch && (scope == 2 || n == _conversation.Network)).ToList();
+        if (networks.Count == 0)
+        {
+            _app.Announcer.Answer("This bouncer can't search");
+            return here;
+        }
+
+        _count.Text = "Asking the bouncer…";
+        var known = here.Select(f => (f.NetworkId, f.Line.MessageId ?? $"{f.Line.Time.ToUnixTimeMilliseconds()} {f.Line.Sender} {f.Line.Text}")).ToHashSet();
+        var all = here.ToList();
+        foreach (var network in networks)
+        {
+            var more = await network.SearchBouncerAsync(text, scope == 0 ? _conversation.Name : null, _sender.Text.Trim() is { Length: > 0 } sender ? sender : null);
+            all.AddRange((more ?? []).Where(f => known.Add((f.NetworkId, f.Line.MessageId ?? $"{f.Line.Time.ToUnixTimeMilliseconds()} {f.Line.Sender} {f.Line.Text}"))));
+        }
+
+        return [.. all.OrderByDescending(f => f.Line.Time)];
+    }
+
     private void Open(object item) => Opened?.Invoke(((Hit)item).Found);
 
-    private sealed record Hit(FoundLine Found, bool HasPlace, string Network)
+    /// <summary>What was looked for, to go on with once the window is closed.</summary>
+    public string Words => _text.Text.Trim();
+}
+
+/// <summary>A message that was found, as a row: where it is when that isn't clear, who said it, and when.</summary>
+internal sealed record Hit(FoundLine Found, bool HasPlace, string Network)
+{
+    public string Place => Found.Conversation + (Network.Length > 0 ? $" on {Network}" : "");
+
+    public override string ToString()
     {
-        public override string ToString()
-        {
-            var line = Found.Line;
-            var text = Irc.Text.FormattedText.Strip(line.Text);
-            return $"{(HasPlace ? Found.Conversation + (Network.Length > 0 ? $" on {Network}, " : ", ") : "")}{line.Sender}{(line.Kind == LineKind.Action ? " " : ": ")}{text}, {Wording.Moment(line.Time)}";
-        }
+        var line = Found.Line;
+        var text = Irc.Text.FormattedText.Strip(line.Text);
+        return $"{(HasPlace ? Place + ", " : "")}{line.Sender}{(line.Kind == LineKind.Action ? " " : ": ")}{text}, {Wording.Moment(line.Time)}";
     }
 }
 

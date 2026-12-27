@@ -45,11 +45,11 @@ internal sealed partial class ChatWindow : IClientActions
     private readonly List<(string Title, string[] Ids)> _menus =
     [
         ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log-in", "bouncer", "", "change-nick", "away", "register", "", "settings", "", "exit"]),
-        ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "view-message", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
+        ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "find-older", "find-newer", "", "view-message", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
         ("_View", ["full-screen", "own-window", "new-window", "", "nick-list", "topic-bar", "status-bar", "always-on-top", "", "zoom-in", "zoom-out", "default-zoom"]),
         ("Co_nversation", ["join", "chat", "channels", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "", "mark-read", "mark-all-read", "history", "clear", "",
-            "speech-here", "sounds-here", "notifications-here", "mute-here", "mute-for", "pinned", "encryption", "conversation-settings", "", "leave", "close"]),
-        ("_Go", ["go-to", "next", "previous", "next-network", "previous-network", "last-window", "last-query", "activity", "mentions", "", "messages", "next-area", "previous-area"]),
+            "speech-here", "sounds-here", "notifications-here", "mute-here", "mute-for", "pinned", "encryption", "conversation-settings", "", "leave", "detach-channel", "close"]),
+        ("_Go", ["go-to", "next", "previous", "next-network", "previous-network", "last-window", "last-query", "activity", "", "first-unread", "mentions-window", "links-window", "", "messages", "next-area", "previous-area"]),
         ("_Speech", ["speech", "speech-background", "do-not-disturb", "", "repeat", "status", "lag"]),
         (ToolsMenu, ["files", "scripts", "ignored", "saved-history", "operator", "raw", "", "backup", "restore", "portable-copy"]),
         ("_Help", ["help", "commands", "shortcuts", "setup", "", "whats-new", "update", "about"]),
@@ -174,7 +174,18 @@ internal sealed partial class ChatWindow : IClientActions
         Add("away", "_Away", "", () => _ = Commands.TypedAsync(_app, _shown!, "/away"), () => _shown?.Network.IsConnected == true, () => _shown?.Network.IsAway == true);
         Add("mark-read", "Mar_k as read", "", () => _ = Commands.TypedAsync(_app, _shown!, "/markread"), HasShown);
         Add("mark-all-read", "Mark a_ll as read", "", () => _ = Commands.TypedAsync(_app, _shown!, "/markread all"), HasShown);
-        Add("mentions", "Mentions _of you", "", () => _ = Commands.TypedAsync(_app, _shown!, "/mentions"), HasShown);
+        Add("mentions-window", "Mentions _of you…", "", () => _ = ShowFoundAsync(isLinks: false));
+        Add("links-window", "Lin_ks…", "", () => _ = ShowFoundAsync(isLinks: true));
+        Add("find-older", "Find ol_der", "F3", () => _ = FindAgainAsync(isNewer: false), HasShown);
+        Add("find-newer", "Find ne_wer", "Shift+F3", () => _ = FindAgainAsync(isNewer: true), HasShown);
+        Add("first-unread", "_First unread message", "Ctrl+Shift+N", () =>
+        {
+            if (!_app.Finding.GoToFirstUnread(_shown!))
+            {
+                Announce("Nothing unread here");
+            }
+        }, HasShown);
+        Add("detach-channel", "Detac_h", "", () => _ = DetachAsync(_shown!), () => CanDetach(_shown));
         Add("log-in", "_Log in again", "", () => _ = _shown!.Network.LogInAsync(), () => _shown?.Network is { IsConnected: true, HasLogin: true });
         Add("register", "Re_gister account…", "", () => _ = RegisterAccount.AskAsync(this, _shown!.Network), () => _shown?.Network is { IsConnected: true, Account: null });
         Add("ignored", "I_gnored, friends and relay bots…", "", () => new IgnoredWindow(this, _shown!.Network).ShowDialog(), HasShown);
@@ -209,7 +220,7 @@ internal sealed partial class ChatWindow : IClientActions
             }
             else if (_messages.Selected is { } line)
             {
-                Copy(line);
+                CopySelected(line);
             }
         })
         {
@@ -231,7 +242,21 @@ internal sealed partial class ChatWindow : IClientActions
             CanRun = () => Pastes(FocusManager.GetFocusedElement(this)) || ApplicationCommands.Paste.CanExecute(null, _box),
         });
         static bool Pastes(IInputElement? on) => on is not null && ApplicationCommands.Paste.CanExecute(null, on);
-        Edit("select-all", "Select _all", "Ctrl+A", ApplicationCommands.SelectAll);
+        _actions.Add(new AppAction("select-all", "Select _all", "", () =>
+        {
+            if (_messages.IsKeyboardFocusWithin)
+            {
+                _messages.SelectEverything();
+            }
+            else
+            {
+                ApplicationCommands.SelectAll.Execute(null, FocusManager.GetFocusedElement(this));
+            }
+        })
+        {
+            Gesture = "Ctrl+A",
+            CanRun = () => FocusManager.GetFocusedElement(this) is { } on && ApplicationCommands.SelectAll.CanExecute(null, on),
+        });
 
         Add("join", "_Join channel…", "Ctrl+J", Join, HasShown);
         Add("chat", "_Private chat…", "Ctrl+P", OpenChat, HasShown);
@@ -518,7 +543,7 @@ internal sealed partial class ChatWindow : IClientActions
         _actions.RemoveAll(a => a.IsAdded);
         foreach (var action in _app.Extensions.Actions.Where(a => !_actions.Exists(o => o.Id.Equals(a.Name, StringComparison.OrdinalIgnoreCase))).ToList())
         {
-            _actions.Add(new AppAction(action.Name, action.About.Replace("_", "__", StringComparison.Ordinal), action.Keys, () => action.Run()) { IsAdded = true });
+            _actions.Add(new AppAction(action.Name, action.About.Replace("_", "__", StringComparison.Ordinal), action.Keys, () => action.Run()) { IsAdded = true, Place = action.Place });
         }
 
         _keys = new KeyMap(_actions, _app.Preferences.Keys);
@@ -532,7 +557,7 @@ internal sealed partial class ChatWindow : IClientActions
         _menu.Items.Clear();
         foreach (var (title, own) in _menus)
         {
-            var added = title == ToolsMenu ? _actions.Where(a => a.IsAdded).Select(a => a.Id).ToList() : [];
+            var added = title == ToolsMenu ? _actions.Where(a => a is { IsAdded: true, Place: ActionPlace.Tools }).Select(a => a.Id).ToList() : [];
             string[] ids = added.Count > 0 ? [.. own, "", .. added] : own;
             var menu = new MenuItem { Header = title };
             var refresh = new List<Action>();
@@ -566,7 +591,7 @@ internal sealed partial class ChatWindow : IClientActions
         }
 
         _messages.ContextMenu ??= MakeContextMenu(_messages, m => FillMessageMenu(m, _messages.Selected));
-        _people.ContextMenu ??= MakeContextMenu(_people, m => FillPersonMenu(m.Items, _shown, (_people.SelectedItem as Person)?.Nick));
+        _people.ContextMenu ??= MakeContextMenu(_people, FillNickMenu);
         if (_tree is { } tree)
         {
             tree.ContextMenu ??= MakeContextMenu(tree, m => FillConversationMenu(m, tree.Selected));
@@ -633,6 +658,14 @@ internal sealed partial class ChatWindow : IClientActions
             return;
         }
 
+        if (_messages.Several is { Count: > 1 } several)
+        {
+            // What is about one message would leave open which.
+            menu.Items.Add(Item($"_Copy {several.Count} messages", () => CopyAll(several)));
+            menu.Items.Add(Item("Copy only what was _said", () => CopyMany(several.Select(l => l.ShownPlainText), several.Count)));
+            return;
+        }
+
         if (line is { IsChat: true, IsDeleted: false })
         {
             menu.Items.Add(Item("_Reply", () => Reply(shown, line)));
@@ -690,6 +723,51 @@ internal sealed partial class ChatWindow : IClientActions
         {
             menu.Items.Add(Item("_Delete…", () => Delete(line)));
         }
+
+        AddFromScripts(menu.Items, ActionPlace.Message, new(ChatApp.HomeOf(shown, line), line.RelayedBy.Length > 0 ? line.RelayedBy : line.Sender, line));
+    }
+
+    /// <summary>What scripts and plugins have for this menu.</summary>
+    private void AddFromScripts(ItemCollection items, ActionPlace place, ActionTarget target)
+    {
+        if (target.Conversation is not { } where || _app.Extensions.ActionsFor(place, where) is not { Count: > 0 } actions)
+        {
+            return;
+        }
+
+        items.Add(new Separator());
+        foreach (var action in actions)
+        {
+            items.Add(Item(Plain(action.About), () => action.RunOn!(target)));
+        }
+    }
+
+    /// <summary>One message as the user set it, or all that are selected.</summary>
+    private void CopySelected(ChatLine line)
+    {
+        if (_messages.Several is { Count: > 1 } several)
+        {
+            CopyAll(several);
+        }
+        else
+        {
+            Copy(line);
+        }
+    }
+
+    private void CopyAll(IReadOnlyList<ChatLine> lines) => CopyMany(lines.Select(l => _app.Wording.Copied(l)), lines.Count);
+
+    private void CopyMany(IEnumerable<string> texts, int count) => Clipboards.Copy(_app, string.Join(Environment.NewLine, texts), $"Copied {count} messages");
+
+    private static bool CanDetach(Conversation? where) => where is { Kind: ConversationKind.Channel, IsIn: true, Network.CanDetach: true };
+
+    /// <summary>The bouncer stays in the channel and keeps what is said there.</summary>
+    private async Task DetachAsync(Conversation where)
+    {
+        if (await Commands.TypedAsync(_app, where, "/detach " + where.Name))
+        {
+            Announce($"Detached from {where.Name}. The bouncer stays in it. Joining it brings it back");
+        }
     }
 
     /// <summary>Opens one message by itself, in a box that can be read by letter and word.</summary>
@@ -704,6 +782,7 @@ internal sealed partial class ChatWindow : IClientActions
         }
 
         var network = where.Network;
+        void Run(string command) => _ = Commands.TypedAsync(_app, where, $"/{command}");
         items.Add(Item("_Private chat", () => Go(network.OpenChat(nick), focusesBox: true)));
         items.Add(Item("_Whois", () => _ = network.WhoisAsync(nick)));
         items.Add(Item("_Mention", () =>
@@ -712,6 +791,11 @@ internal sealed partial class ChatWindow : IClientActions
             _box.Focus();
         }));
         items.Add(Item("_Copy nick", () => Clipboards.Copy(_app, nick, "Copied")));
+        if (ToInviteTo(network, [nick]).Count > 0)
+        {
+            items.Add(Item("_Invite to channel…", () => Invite(network, [nick])));
+        }
+
         items.Add(Item("DCC _send…", () => FilesWindow.Send(this, _app, network, nick)));
         var isFriend = network.Config.Friends.Contains(nick, network.Names);
         items.Add(Item("_Friend", () =>
@@ -720,7 +804,7 @@ internal sealed partial class ChatWindow : IClientActions
             Announce(isFriend ? $"{nick} is no longer a friend" : $"{nick} is a friend");
         }, isFriend));
         var isIgnored = network.HasIgnored(nick);
-        items.Add(Item("_Ignore", () =>
+        items.Add(Item("I_gnore", () =>
         {
             network.SetIgnored(nick, !isIgnored);
             Announce(isIgnored ? $"No longer ignoring {nick}" : $"Ignoring {nick}");
@@ -738,7 +822,6 @@ internal sealed partial class ChatWindow : IClientActions
             Announce(isBridge ? $"{nick} is no longer marked as a relay bot" : $"{nick} is marked as a relay bot. Its messages show who wrote them");
         }, isBridge));
 
-        void Run(string command) => _ = Commands.TypedAsync(_app, where, $"/{command}");
         var ask = new MenuItem { Header = "C_TCP" };
         ask.Items.Add(Item("_Ping", () => Run($"ping {nick}")));
         ask.Items.Add(Item("_Version", () => Run($"version {nick}")));
@@ -746,6 +829,7 @@ internal sealed partial class ChatWindow : IClientActions
         items.Add(ask);
         if (where.Kind != ConversationKind.Channel || !where.IsOperator)
         {
+            AddFromScripts(items, ActionPlace.Nick, new(where, nick));
             return;
         }
 
@@ -758,6 +842,69 @@ internal sealed partial class ChatWindow : IClientActions
         power.Items.Add(Item("_Kick…", () => AskReason("Kick", nick, reason => Run($"kick {nick} {reason}"))));
         power.Items.Add(Item("Kick and _ban…", () => AskReason("Kick and ban", nick, reason => Run($"kickban {nick} {reason}"))));
         power.Items.Add(Item("_More…", () => new ChannelWindow(this, where, nick).ShowDialog()));
+        items.Add(power);
+        AddFromScripts(items, ActionPlace.Nick, new(where, nick));
+    }
+
+    /// <summary>The channels that we are in and none of them is.</summary>
+    private static List<Conversation> ToInviteTo(ChatNetwork network, IReadOnlyList<string> nicks) =>
+        [.. network.Conversations.Where(c => c is { Kind: ConversationKind.Channel, IsIn: true } && nicks.All(n => c.FindPerson(n) is null))];
+
+    private void Invite(ChatNetwork network, IReadOnlyList<string> nicks)
+    {
+        var channels = ToInviteTo(network, nicks);
+        if (PickWindow.For(this, $"Invite {Wording.Names([.. nicks])}", "_Channel", [.. channels.Select(c => c.Name)]) is { } picked)
+        {
+            foreach (var nick in nicks)
+            {
+                _ = Commands.TypedAsync(_app, channels[picked], $"/invite {nick} {channels[picked].Name}");
+            }
+        }
+    }
+
+    /// <summary>The menu of the nick list, which is about all that are selected.</summary>
+    private void FillNickMenu(ContextMenu menu)
+    {
+        var nicks = _people.SelectedRows<Person>().Select(p => p.Nick).ToList();
+        if (nicks.Count < 2 || _shown is not { } where)
+        {
+            FillPersonMenu(menu.Items, _shown, nicks.FirstOrDefault());
+            return;
+        }
+
+        var network = where.Network;
+        var items = menu.Items;
+        void Run(string command) => _ = Commands.TypedAsync(_app, where, $"/{command}");
+        void Each(Func<string, string> command) => nicks.ForEach(n => Run(command(n)));
+        items.Add(Item($"_Mention {nicks.Count} nicks", () =>
+        {
+            _box.Insert(string.Join(", ", nicks));
+            _box.Focus();
+        }));
+        items.Add(Item("_Copy nicks", () => Clipboards.Copy(_app, string.Join(", ", nicks), $"Copied {nicks.Count} nicks")));
+        if (ToInviteTo(network, nicks).Count > 0)
+        {
+            items.Add(Item("_Invite to channel…", () => Invite(network, nicks)));
+        }
+
+        items.Add(Item("I_gnore", () =>
+        {
+            nicks.ForEach(n => network.SetIgnored(n, true));
+            Announce($"Ignoring {Wording.Names([.. nicks])}");
+        }));
+        if (!where.IsOperator)
+        {
+            return;
+        }
+
+        var all = string.Join(' ', nicks);
+        var power = new MenuItem { Header = "_Operator" };
+        power.Items.Add(Item("_Op", () => Run($"op {all}")));
+        power.Items.Add(Item("De_op", () => Run($"deop {all}")));
+        power.Items.Add(Item("_Voice", () => Run($"voice {all}")));
+        power.Items.Add(Item("De_voice", () => Run($"devoice {all}")));
+        power.Items.Add(Item("_Kick…", () => AskReason("Kick", $"{nicks.Count} nicks", reason => Each(n => $"kick {n} {reason}"))));
+        power.Items.Add(Item("Kick and _ban…", () => AskReason("Kick and ban", $"{nicks.Count} nicks", reason => Each(n => $"kickban {n} {reason}"))));
         items.Add(power);
     }
 
@@ -824,9 +971,16 @@ internal sealed partial class ChatWindow : IClientActions
                 menu.Items.Add(Item("Leave _but keep open", () => _ = network.LeaveAsync(conversation, staysOpen: true)));
             }
 
+            if (CanDetach(conversation))
+            {
+                menu.Items.Add(Item("Detac_h", () => _ = DetachAsync(conversation)));
+            }
+
             menu.Items.Add(Item(conversation is { Kind: ConversationKind.Channel, IsIn: true } ? "Leave and _close" : "_Close",
                 () => _ = network.CloseAsync(conversation)));
         }
+
+        AddFromScripts(menu.Items, ActionPlace.Conversation, new(conversation));
     }
 
     /// <summary>Asks how long to mute a conversation, and does it.</summary>
@@ -1302,7 +1456,7 @@ internal static class KeyHelp
         yield return ("Message list",
         [
             ("Enter", "Opens the link in a message, or its menu when it has none"), ("Up on the first message", "Loads older messages"),
-            ("Letters", "Go on in the message box"), ("Escape", "Goes to the message box"),
+            ("Shift+Up and Shift+Down", "Select several messages, which Ctrl+C copies"), ("Ctrl+A", "Selects all messages"), ("Letters", "Go on in the message box"), ("Escape", "Goes to the message box"),
         ]);
         yield return ("By number",
         [

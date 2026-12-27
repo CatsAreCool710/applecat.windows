@@ -294,6 +294,14 @@ internal class RowList : ListBox
         set => base.SelectedItem = HolderOf(value);
     }
 
+    /// <summary>Everything that is selected, in the order of the list.</summary>
+    public IReadOnlyList<T> SelectedRows<T>() => SelectionMode == SelectionMode.Single || SelectedItems.Count < 2
+        ? [.. new[] { SelectedItem }.OfType<T>()]
+        : [.. SelectedItems.Cast<object>().ToHashSet() is var chosen ? Items.Cast<object>().Where(chosen.Contains).Select(ValueOf).OfType<T>() : []];
+
+    /// <summary>The row with focus, which with several selected can be another than the first of them.</summary>
+    protected object? FocusedItem => _focused is { } at && Items.Contains(at) ? ValueOf(at) : SelectedItem;
+
     /// <summary>What the list was given.</summary>
     public IEnumerable<T> Rows<T>() => Items.Cast<object>().Select(ValueOf).OfType<T>();
 
@@ -391,11 +399,22 @@ internal class RowList : ListBox
             }
 
             item = HolderOf(item) ?? item;
+            if (SelectedItems.Count > 1)
+            {
+                UnselectAll();
+            }
+
             base.SelectedItem = item;
             ScrollIntoView(item);
             UpdateLayout();
             if (ItemContainerGenerator.ContainerFromItem(item) is Row row)
             {
+                if (SelectionMode != SelectionMode.Single)
+                {
+                    // Selecting on with Shift starts here, and not where the arrow keys last were.
+                    AnchorItem = item;
+                }
+
                 row.Focus();
             }
             else
@@ -451,7 +470,7 @@ internal class RowList : ListBox
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && SelectedItem is { } item)
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && FocusedItem is { } item)
         {
             e.Handled = true;
             Choose(item);
