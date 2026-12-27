@@ -66,7 +66,7 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("Appearance", ("General", Look()), ("Nick list", NickList()));
         _pages.Add("Messages", ("Appearance", List()), ("Timestamps", Times()), ("Highlights and filters", Filters()), ("Channels and private chats", Places()),
             ("Routing", Routes()), ("Copying", Copies()));
-        _pages.Add("Speech", ("What is spoken", Speech()), ("How it is spoken", Spoken()));
+        _pages.Add("Speech", ("What is spoken", Speech()), ("How it is spoken", Spoken()), ("Lists", ReadLists()));
         _pages.Add("Sounds", ("General", SoundsPage()), ("Events", SoundEvents()), ("Theme", Themes()));
         _pages.Add("Notifications", ("Windows notifications", Notifications()), ("Do not disturb", Quiet()));
         _pages.Add("Default messages", ("Messages", Defaults()), ("CTCP replies", Replies()));
@@ -380,6 +380,17 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
+    /// <summary>What a screen reader gets in the message list and nick list, whatever they look like.</summary>
+    private Form ReadLists()
+    {
+        var f = new Form();
+        var reading = _p.ReadFormats;
+        _apply.Add(() => _p.ReadFormats = reading);
+        f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Reading, () => reading, v => reading = v, null));
+        Check(f, "_Read roles first in the nick list, such as op, ann", _p.ReadsRolesFirst, v => _p.ReadsRolesFirst = v);
+        return f;
+    }
+
     private Form Filters()
     {
         var f = new Form();
@@ -483,9 +494,6 @@ internal sealed class SettingsWindow : Dialog
         layout.SelectionChanged += (_, _) => ShowLayout();
         ShowLayout();
         Pick(f, "Roles (op, bot _and so on)", roles, (int)_p.MessageRoles, (p, v) => p.MessageRoles = (RoleStyle)v);
-        var reading = _p.ReadFormats;
-        _apply.Add(() => _p.ReadFormats = reading);
-        f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Reading, () => reading, v => reading = v, null));
         var fonts = Fonts.SystemFontFamilies.Select(s => s.Source).Append(_p.Font).Append(Theme.OwnFont).Where(n => n.Length > 0)
             .Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).Prepend("Default").ToArray();
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
@@ -552,7 +560,6 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Show _nick list", _p.ShowsPeople, v => _p.ShowsPeople = v);
         Percent(f, "Text _size", [50, 75, 90, 100, 110, 125, 150, 175, 200], _p.NickListSize, (p, v) => p.NickListSize = v);
         Choice(f, "Ro_les (op, bot and so on)", ["None", "Signs, @ann", "Words, ann (op)", "Icons"], (int)_p.NickListRoles, v => _p.NickListRoles = (RoleStyle)v);
-        Check(f, "_Read roles first, such as op, ann", _p.ReadsRolesFirst, v => _p.ReadsRolesFirst = v);
         return f;
     }
 

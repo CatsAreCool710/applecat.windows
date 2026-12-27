@@ -102,7 +102,7 @@ internal sealed class FormatsWindow : Dialog
     /// <summary>A button that opens this, and hands on what was chosen.</summary>
     public static Button Button(Window owner, FormatSet set, Func<SpeechFormats> read, Action<SpeechFormats> keep, SpeechFormats? inherited)
     {
-        var button = MakeButton(set == SpeechFormats.List ? "Message fo_rmats…" : set == SpeechFormats.Reading ? "Reading _order…" : "Speech fo_rmats…", () =>
+        var button = MakeButton(set == SpeechFormats.List ? "Message fo_rmats…" : set == SpeechFormats.Reading ? "Message list reading _order…" : "Speech fo_rmats…", () =>
         {
             var window = new FormatsWindow(owner, set, read(), inherited);
             if (window.ShowDialog() == true)
