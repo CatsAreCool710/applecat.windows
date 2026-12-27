@@ -102,7 +102,7 @@ internal sealed class ScriptsWindow : Dialog
     /// <summary>Opening this window is asking for what is new, unless the user wants no such checks.</summary>
     private async Task LookForUpdatesAsync()
     {
-        if (!_app.Preferences.ChecksExtensions)
+        if (_app.Preferences.ExtensionCheck == UpdateCheck.Never)
         {
             return;
         }

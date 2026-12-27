@@ -143,7 +143,7 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     /// <summary>Asks as often as the user wants, and tells once of each version.</summary>
     public async void Tick()
     {
-        if (_isChecking || !CanInstall || !app.IsTimeToCheck(app.Settings.ProgramCheckedAt) || app.Clock.GetUtcNow() < _retryAt)
+        if (_isChecking || !CanInstall || !app.IsTimeToCheck(app.Settings.ProgramCheckedAt, app.Preferences.UpdateCheck) || app.Clock.GetUtcNow() < _retryAt)
         {
             return;
         }

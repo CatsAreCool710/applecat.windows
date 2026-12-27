@@ -4,6 +4,8 @@
 
 AppleCat looks for a new version once a day, or as often as you choose on the Updates page of Settings. It shows what is new, with a heading for each part, and asks before it installs anything. A portable copy updates itself in the same way.
 
+Scripts and plugins have a check of their own there: never, when AppleCat starts, every day or every week. When some of yours have a newer version, you are told which. Update them in Scripts and plugins, or with `/script update` and `/plugin update`.
+
 You can choose stable versions, or development builds, which have the newest changes and are less tested.
 
 ## What others can see

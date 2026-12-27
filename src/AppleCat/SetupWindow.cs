@@ -62,11 +62,12 @@ internal sealed class SetupWindow : Dialog
         });
         Check(f, "Save message _history on this computer", p.KeepsHistory, v => p.KeepsHistory = v);
         Check(f, "_Keep running in the notification area when closed", p.KeepsRunning, v => p.KeepsRunning = v);
-        Check(f, "Check for _updates once a day", p.UpdateCheck != UpdateCheck.Never, v =>
+        var checks = p.UpdateCheck != UpdateCheck.Never;
+        Check(f, "Check for _updates of AppleCat, scripts and plugins once a day", checks, v =>
         {
-            if (v != (p.UpdateCheck != UpdateCheck.Never))
+            if (v != checks)
             {
-                p.UpdateCheck = v ? UpdateCheck.Daily : UpdateCheck.Never;
+                p.UpdateCheck = p.ExtensionCheck = v ? UpdateCheck.Daily : UpdateCheck.Never;
             }
         });
         InWindows(f, "Start with _Windows", Registration.Own.StartsWithWindows, Registration.Own.StartWithWindows);

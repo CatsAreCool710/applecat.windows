@@ -413,10 +413,11 @@ internal sealed class SettingsWindow : Dialog
     private Form Updates()
     {
         var f = new Form();
-        Choice(f, "Check for _updates", ["Never", "When AppleCat starts", "Every day", "Every week"], (int)_p.UpdateCheck, v => _p.UpdateCheck = (UpdateCheck)v);
+        string[] often = ["Never", "When AppleCat starts", "Every day", "Every week"];
+        Choice(f, "Check for AppleCat _updates", often, (int)_p.UpdateCheck, v => _p.UpdateCheck = (UpdateCheck)v);
         Choice(f, "Update AppleCat _to", ["Stable releases", "Development builds, which may have bugs"], _p.TakesDevBuilds ? 1 : 0, v => _p.TakesDevBuilds = v == 1);
-        Check(f, "Check for newer scripts and _plugins too", _p.ChecksExtensions, v => _p.ChecksExtensions = v);
-        Check(f, "_Open the update window when there is a new version", _p.OpensUpdates, v => _p.OpensUpdates = v);
+        Choice(f, "Check for script and _plugin updates", often, (int)_p.ExtensionCheck, v => _p.ExtensionCheck = (UpdateCheck)v);
+        Check(f, "_Open the update window when there is a new AppleCat", _p.OpensUpdates, v => _p.OpensUpdates = v);
         Check(f, "Show _what's new after an update", _p.ShowsWhatIsNew, v => _p.ShowsWhatIsNew = v);
         f.AddNote("Nothing is downloaded or installed before you say so. Check for updates in the Help menu looks at any time.");
         return f;
