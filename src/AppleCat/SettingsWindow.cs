@@ -130,6 +130,10 @@ internal sealed class SettingsWindow : Dialog
                 var names = setting.ChoiceLabels.Length == setting.Choices.Length ? setting.ChoiceLabels : setting.Choices;
                 Choice(form, label, [.. names], setting.Choices.IndexOf(value), v => Keep(v < 0 ? value : setting.Choices[v]));
                 break;
+            case ExtensionSettingKind.Secret:
+                var secret = form.AddPassword(label, value);
+                _apply.Add(() => Keep(secret.Password));
+                break;
             default:
                 var box = form.AddText(label, value, setting.Kind == ExtensionSettingKind.Lines);
                 _checks.Add((box, t => extension.WhyNot(setting, t)));

@@ -113,6 +113,18 @@ internal sealed partial class ChatWindow : IClientActions
         return null;
     }
 
+    async Task<string?> IClientActions.PickFileAsync(string title, IReadOnlyList<string> types)
+    {
+        // Not inside the script that asks, which would count the time until something is chosen.
+        await Dispatcher.Yield();
+        var picker = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = title,
+            Filter = (types.Count > 0 ? $"{string.Join(", ", types)}|{string.Join(';', types.Select(t => "*." + t))}|" : "") + "All files|*.*",
+        };
+        return picker.ShowDialog(this) == true ? picker.FileName : null;
+    }
+
     string? IClientActions.BindCommand(string keys, string? command)
     {
         if (KeyChord.Parse(keys) is not { } chord)
