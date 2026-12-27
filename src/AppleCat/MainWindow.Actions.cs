@@ -244,7 +244,7 @@ internal sealed partial class MainWindow : IClientActions
             return;
         }
 
-        if (Portable.WhyNot(Portable.ProgramFolder, picker.FolderName) is { } problem)
+        if (Portable.WhyNot(Portable.ProgramFolder, _folder, picker.FolderName) is { } problem)
         {
             MessageBox.Show(this, problem + ".", "Create portable copy", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
@@ -886,7 +886,7 @@ internal sealed partial class MainWindow : IClientActions
         var shown = _shown!;
         if (AskWindow.For(this, $"Topic of {shown.Name}", "_Topic", shown.Topic) is { } topic && topic != shown.Topic)
         {
-            _ = shown.Network.SendAsync("TOPIC", shown.Name, topic.Trim());
+            _ = shown.Network.SetTopicAsync(shown.Name, topic.Trim());
         }
     }
 

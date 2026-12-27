@@ -558,7 +558,7 @@ internal sealed class MessageList : RowList
 
     /// <summary>
     /// Goes so many lines on without moving focus, and gives the line that is now selected. From
-    /// nowhere it starts at the newest.
+    /// nowhere, one step is to the newest.
     /// </summary>
     public ChatLine? Step(int by)
     {
@@ -567,7 +567,8 @@ internal sealed class MessageList : RowList
             return null;
         }
 
-        var at = !_isReading || SelectedIndex < 0 ? Items.Count - 1 : Math.Clamp(SelectedIndex + by, 0, Items.Count - 1);
+        var isNowhere = !_isReading || SelectedIndex < 0;
+        var at = isNowhere && Math.Abs(by) == 1 ? Items.Count - 1 : Math.Clamp((isNowhere ? Items.Count - 1 : SelectedIndex) + by, 0, Items.Count - 1);
         var line = (ChatLine)Items[at]!;
         GoTo(line);
         _isFollowing = at == Items.Count - 1;

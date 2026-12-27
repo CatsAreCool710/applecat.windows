@@ -783,10 +783,12 @@ internal sealed partial class MainWindow : Window, IDisposable
             KeepPlace();
             _clock.Stop();
             Hide();
-            Dispose();
 
             // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
             await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+
+            // Last, as a sound device that hangs holds this up.
+            Dispose();
         }
 #pragma warning disable CA1031 // Whatever goes wrong, a program without a window must not stay behind.
         catch (Exception e)

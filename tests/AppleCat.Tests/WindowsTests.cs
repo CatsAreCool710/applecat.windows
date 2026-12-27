@@ -64,10 +64,11 @@ public sealed class WindowsTests : IDisposable
         new SettingsStore(data).Save(new Settings { IsRunning = true, Preferences = new() { SoundVolume = 42 } });
         File.WriteAllText(Path.Combine(data, "errors.log"), "old");
         Assert.Null(Portable.DataBeside(program));
-        Assert.Null(Portable.WhyNot(program, to));
-        Assert.NotNull(Portable.WhyNot(program, Path.Combine(program, "copy")));
-        Assert.NotNull(Portable.WhyNot(program, _folder));
-        Assert.NotNull(Portable.WhyNot(program, data));
+        Assert.Null(Portable.WhyNot(program, data, to));
+        Assert.NotNull(Portable.WhyNot(program, data, Path.Combine(program, "copy")));
+        Assert.NotNull(Portable.WhyNot(program, data, Path.Combine(data, "copy")));
+        Assert.NotNull(Portable.WhyNot(program, data, _folder));
+        Assert.NotNull(Portable.WhyNot(program, data, data));
 
         await using (var history = new HistoryStore(Path.Combine(data, "history.db")))
         {
@@ -86,7 +87,7 @@ public sealed class WindowsTests : IDisposable
             // A newer program goes over it, and what it has of its own stays.
             File.WriteAllText(Path.Combine(copy, "settings.json"), "its own");
             File.WriteAllText(Path.Combine(program, "AppleCat.exe"), "2");
-            Assert.Null(Portable.WhyNot(program, to));
+            Assert.Null(Portable.WhyNot(program, data, to));
             await Portable.MakeAsync(program, to, data, history);
             Assert.Equal("its own", File.ReadAllText(Path.Combine(copy, "settings.json")));
             Assert.Equal("2", File.ReadAllText(Path.Combine(to, "AppleCat.exe")));

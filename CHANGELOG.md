@@ -4,6 +4,19 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ## [0.1.0] Unreleased
 
+### Fixed
+
+- Off-the-Record: when a nick changes hands during a conversation, nothing you type goes there unencrypted any more until you say so. Before, the next message did.
+- Two people's histories and settings are no longer joined when one takes the nick of the other.
+- NickServ only gets your password by itself once a login with it has worked. Until then you are asked to type `/login`.
+- The topic of an encrypted channel is encrypted too.
+- Missed messages: "New messages" starts at the oldest one, and moves on when you read on another device.
+- Highlight words can have spaces and signs with `*`, ignore capitals in every language, and `?` is just a question mark.
+- First message no longer goes to the newest one. Your place comes back even when its line wasn't kept.
+- Text logs for each day are closed when the day is over, and messages with several lines can't look like messages of others.
+- Forgotten history is wiped from the file, not only taken off its lists.
+- A portable copy can't be made inside the data folder, and one that couldn't be finished is started over.
+
 ### Added
 
 - CTCP replies are your own texts: VERSION, TIME, PING, USERINFO, FINGER and any other, for all networks or one, in Settings, with `/set ctcp_version_reply` or with `/ctcpreplies`. An empty one isn't sent. TIME, USERINFO and FINGER are empty until you set them.

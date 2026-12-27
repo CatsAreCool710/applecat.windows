@@ -262,7 +262,9 @@ internal sealed partial class SingleInstance : IDisposable
             {
                 // Closing, or whoever called said nothing.
             }
-            catch (IOException e)
+#pragma warning disable CA1031 // Without this, no second start would reach this window any more.
+            catch (Exception e)
+#pragma warning restore CA1031
             {
                 Log.Write(e);
                 await Task.Delay(1000);

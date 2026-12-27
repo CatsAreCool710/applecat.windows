@@ -87,7 +87,9 @@ internal static partial class Program
             }
             else if (IrcLink.Parse(args[i]) is not null)
             {
+                // Others write links, so nothing after one is an option.
                 link = args[i];
+                break;
             }
         }
 

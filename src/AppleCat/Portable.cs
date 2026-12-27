@@ -43,11 +43,12 @@ internal static class Portable
         Path.Combine(programFolder, DataName) is var data && Directory.Exists(data) ? data : null;
 
     /// <summary>Why a copy can't go into a folder, or null when it can.</summary>
-    public static string? WhyNot(string programFolder, string to)
+    public static string? WhyNot(string programFolder, string dataFolder, string to)
     {
-        var (from, target) = (Whole(programFolder), Whole(to));
-        return target.StartsWith(from, StringComparison.OrdinalIgnoreCase) || from.StartsWith(target, StringComparison.OrdinalIgnoreCase)
-            ? "AppleCat runs from there. Choose another folder"
+        var target = Whole(to);
+        bool Meets(string folder) => target.StartsWith(Whole(folder), StringComparison.OrdinalIgnoreCase) || Whole(folder).StartsWith(target, StringComparison.OrdinalIgnoreCase);
+        return Meets(programFolder) ? "AppleCat runs from there. Choose another folder"
+            : Meets(dataFolder) ? "AppleCat keeps its data there. Choose another folder"
             : Directory.Exists(to) && Directory.EnumerateFileSystemEntries(to).Any() && !File.Exists(Path.Combine(to, "AppleCat.exe"))
             ? "There are other files in that folder. Choose an empty one, or one with a portable AppleCat to update"
             : null;
@@ -59,13 +60,26 @@ internal static class Portable
     /// </summary>
     public static async Task MakeAsync(string programFolder, string to, string? dataFolder, HistoryStore history)
     {
-        var data = Path.Combine(to, DataName);
-        var isNew = !Directory.Exists(data) || !Directory.EnumerateFileSystemEntries(data).Any();
+        // The data gets its name last, so that half of it is never taken for all of it.
+        var finished = Path.Combine(to, DataName);
+        var data = finished + ".new";
+        var isNew = !Directory.Exists(finished) || !Directory.EnumerateFileSystemEntries(finished).Any();
         await Task.Run(() =>
         {
             CopyAll(programFolder, to, name => !name.Equals(DataName, StringComparison.OrdinalIgnoreCase));
+            if (!isNew)
+            {
+                return;
+            }
+
+            if (Directory.Exists(data))
+            {
+                // Left by a copy that couldn't be finished.
+                Directory.Delete(data, recursive: true);
+            }
+
             Directory.CreateDirectory(data);
-            if (isNew && dataFolder is not null)
+            if (dataFolder is not null)
             {
                 CopyAll(dataFolder, data, name => !_notCopied.Any(n => name.StartsWith(n, StringComparison.OrdinalIgnoreCase)));
                 if (File.Exists(Path.Combine(data, "settings.json")))
@@ -81,6 +95,16 @@ internal static class Portable
         if (isNew && dataFolder is not null)
         {
             await history.CopyToAsync(Path.Combine(data, "history.db"));
+        }
+
+        if (isNew)
+        {
+            if (Directory.Exists(finished))
+            {
+                Directory.Delete(finished);
+            }
+
+            Directory.Move(data, finished);
         }
     }
 
