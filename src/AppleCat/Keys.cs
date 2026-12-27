@@ -69,7 +69,7 @@ internal readonly record struct KeyChord(Key Key, ModifierKeys Modifiers)
     /// <summary>1 to 10 for Ctrl+1 to Ctrl+0, which read the newest messages, and 0 for other keys.</summary>
     public int MessageNumber => Modifiers == ModifierKeys.Control ? Array.IndexOf(WindowKeys, Key, 0, 10) + 1 : 0;
 
-    /// <summary>The window that a key goes to, as usual on IRC: Alt with the digits, then the two rows of letters under them.</summary>
+    /// <summary>The window that a key goes to: Alt with the digits, then the two rows of letters under them.</summary>
     public int WindowNumber => Modifiers == ModifierKeys.Alt ? Array.IndexOf(WindowKeys, Key) + 1 : 0;
 
     private static readonly Key[] WindowKeys =

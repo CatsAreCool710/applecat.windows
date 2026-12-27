@@ -19,6 +19,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using AppleCat.Irc.Net;
+using AppleCat.Irc.Protocol;
 using AppleCat.Irc.Session;
 using AppleCat.Core;
 using Microsoft.Win32;
@@ -279,6 +280,7 @@ internal sealed class NetworkEditor : Dialog
 
     private readonly RowList _channels = new("Channels") { Height = 160 };
     private readonly TextBox _commands;
+    private readonly TextBox _userModes;
 
     private readonly TextBox _userName;
     private readonly TextBox _realName;
@@ -360,6 +362,7 @@ internal sealed class NetworkEditor : Dialog
         buttons.Children.Add(MakeButton("_Remove", RemoveChannel));
         channels.Children.Add(buttons);
         _commands = channels.AddText("_Commands to run on connect, one per line", string.Join(Environment.NewLine, config.CommandsOnConnect), hasLines: true);
+        _userModes = channels.AddText("Your _modes, such as +ix", config.UserModes);
         _pages.Add("On connect", channels);
 
         _pages.Add("Alerts", Heard());
@@ -427,6 +430,8 @@ internal sealed class NetworkEditor : Dialog
         _hidden = LevelsWindow.AddField(this, f, "Hidden _levels", c.Hidden);
         Maybe(f, "_Save message history", c.KeepsHistory, _app.Preferences.KeepsHistory, v => c.KeepsHistory = v);
         Maybe(f, "Log to _text files", c.Logs, _app.Preferences.WritesLogs, v => c.Logs = v);
+        var logName = f.AddText("Log file _name pattern (blank for the same as other networks)", c.LogName ?? "");
+        _apply.Add(() => c.LogName = LogStyle.WhyNotName(logName.Text.Trim()) is null ? logName.Text.Trim() : null);
         Maybe(f, "Send t_yping notifications", c.SendsTyping, _app.Preferences.SendsTyping, v => c.SendsTyping = v);
         return f;
     }
@@ -445,7 +450,7 @@ internal sealed class NetworkEditor : Dialog
         Text("_Part message", c.PartMessage, v => c.PartMessage = v);
         Text("_Kick message", c.KickMessage, v => c.KickMessage = v);
         Text("_Away message", c.AwayMessage, v => c.AwayMessage = v);
-        var replies = f.AddText("C_TCP replies, one per line, such as VERSION terminal (a name alone for no reply)",
+        var replies = f.AddText("C_TCP replies, one per line, such as VERSION AppleCat (a name alone for no reply)",
             CtcpText.Write(c.CtcpReplies), hasLines: true);
         _apply.Add(() => c.CtcpReplies = CtcpText.Read(replies.Text));
         return f;
@@ -530,12 +535,12 @@ internal sealed class NetworkEditor : Dialog
 
     private void AddChannel()
     {
-        if (AskWindow.For(this, "Add channel", "_Channel", "#", "_Key (optional)", static c => ChatNetwork.CleanChannel(c) is null ? "Invalid channel name" : null) is not ({ } name, { } key))
+        if (AskWindow.For(this, "Add channel", "_Channel", "#", "_Key (optional)", static c => ServerRules.Default.ReadChannelName(c) is null ? "Invalid channel name" : null) is not ({ } name, { } key))
         {
             return;
         }
 
-        var channel = ChatNetwork.CleanChannel(name)!;
+        var channel = ServerRules.Default.ReadChannelName(name)!;
         var entries = _channels.Items.OfType<Entry>().Where(e => !e.Name.Equals(channel, StringComparison.OrdinalIgnoreCase)).ToList();
         var added = new Entry(channel, key.Length > 0);
         entries.Add(added);
@@ -584,6 +589,7 @@ internal sealed class NetworkEditor : Dialog
         c.Account = _account.Text.Trim();
         c.AnswersNickServ = _answers.IsChecked == true;
         c.CertificateFile = _certificate.Text.Trim();
+        c.UserModes = _userModes.Text.Trim();
         c.CommandsOnConnect = [.. _commands.Text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
         c.RealName = _realName.Text.Trim();
         c.UserName = _userName.Text.Trim();

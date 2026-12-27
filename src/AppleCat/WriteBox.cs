@@ -42,10 +42,14 @@ internal sealed class WriteBox : FieldText
     private int _back;
     private readonly Dictionary<int, string> _changed = [];
     private TypingState _told = TypingState.Done;
+    private readonly Suggestions _suggestions;
 
     public WriteBox(ChatApp app)
     {
         _app = app;
+        _suggestions = new Suggestions(app, this);
+        _suggestions.Clicked += index => Use(index);
+        LostKeyboardFocus += (_, _) => _suggestions.Hide();
         AutomationProperties.SetName(this, "Message");
         AcceptsReturn = true;
         AcceptsTab = false;
@@ -202,6 +206,17 @@ internal sealed class WriteBox : FieldText
         }
 
         _completion = null;
+        var isTyped = e.Changes.Count == 1 && e.Changes.First() is { AddedLength: 1, RemovedLength: 0 };
+        if (isTyped && _app.Preferences.WritesEmoji && _conversation is { } here && !Commands.HasSecret(_app, here, Text)
+            && Emoji.Finish(Text, CaretIndex) is { } finished)
+        {
+            SetText(finished.Text);
+            CaretIndex = finished.Caret;
+            _app.Announcer.Answer(finished.Emoji.Name);
+        }
+
+        _suggestions.Show(_app.Preferences.ShowsSuggestions && _conversation is not null && IsKeyboardFocused && e.Changes.Count == 1
+            ? Completion.Suggest(_conversation, Text, CaretIndex) : null);
         var isCommand = Text.StartsWith('/') && !Text.StartsWith("//", StringComparison.Ordinal);
         Tell(Text.Length == 0 || isCommand ? TypingState.Done : TypingState.Active);
     }
@@ -217,7 +232,12 @@ internal sealed class WriteBox : FieldText
         var keys = Keyboard.Modifiers;
         e.Handled = (e.Key, keys) switch
         {
+            (Key.Enter, ModifierKeys.None) when _suggestions is { IsOpen: true, Chosen: >= 0 and var chosen } => Use(chosen),
             (Key.Enter, ModifierKeys.None) => Send(),
+            (Key.Tab, ModifierKeys.None) when _suggestions.IsOpen => Use(Math.Max(0, _suggestions.Chosen)),
+            (Key.Escape, ModifierKeys.None) => _suggestions.Hide(),
+            (Key.Up, ModifierKeys.None) when _suggestions.IsOpen => _suggestions.Move(-1),
+            (Key.Down, ModifierKeys.None) when _suggestions.IsOpen => _suggestions.Move(1),
             (Key.Tab, ModifierKeys.None) => Complete(1),
             (Key.Tab, ModifierKeys.Shift) => _completion is not null && Complete(-1),
             (Key.Up, ModifierKeys.None) => CaretLine() <= 0 && GoBack(1),
@@ -237,6 +257,7 @@ internal sealed class WriteBox : FieldText
         CaretIndex = text.Length;
         _isSettingText = false;
         _completion = null;
+        _suggestions.Hide();
     }
 
     private bool Send()
@@ -289,7 +310,7 @@ internal sealed class WriteBox : FieldText
         var isDone = false;
         try
         {
-            isDone = await Commands.TypedAsync(_app, conversation, text, replyTo?.MessageId);
+            isDone = await Commands.TypedAsync(_app, conversation, text, replyTo);
         }
         finally
         {
@@ -319,6 +340,22 @@ internal sealed class WriteBox : FieldText
 
     /// <summary>Puts other text here, for a script.</summary>
     public void Put(string text) => SetText(text);
+
+    /// <summary>Puts a suggestion in. Tab goes on to the next from there.</summary>
+    private bool Use(int index)
+    {
+        if (_suggestions.Shown is not { } shown)
+        {
+            return false;
+        }
+
+        shown.Choose(index);
+        SetText(shown.Text);
+        CaretIndex = shown.Caret;
+        _completion = shown;
+        _app.Announcer.Answer(shown.Chosen);
+        return true;
+    }
 
     private bool Complete(int step)
     {

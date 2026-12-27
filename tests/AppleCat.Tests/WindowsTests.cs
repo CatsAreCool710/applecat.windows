@@ -142,7 +142,7 @@ public sealed class WindowsTests : IDisposable
     [InlineData("Ctrl+1", 0, 1)]
     [InlineData("Ctrl+0", 0, 10)]
     [InlineData("Ctrl+Q", 0, 0)]
-    public void Windows_and_messages_have_the_keys_of_terminal(string text, int window, int message)
+    public void Windows_and_messages_have_keys(string text, int window, int message)
     {
         var keys = KeyChord.Parse(text)!.Value;
         Assert.Equal((window, message), (keys.WindowNumber, keys.MessageNumber));

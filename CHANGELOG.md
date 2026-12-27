@@ -19,6 +19,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- Text logs: which conversations share a file, how often a new one starts, and the folders are separate choices, with an example of the result. A name of your own can have `{week}`, `{hour}` and `{weekday}` too, and can be a path anywhere.
+- `/ban`, `/kickban` and the like take `-host`, `-nick`, `-user`, `-domain` or `-account`, several nicks, and `-time 30m`. Someone who isn't there is looked up first. `/unban` also takes a number from `/bans`.
 - Speech is on or off for each conversation, with separate choices for the background and for when another conversation is open. `/ftts` turns speech on or off, `/ftts here` only in this conversation, and `/ftts background` only while AppleCat is in the background. Shift+F5 and Ctrl+F5 do the last two.
 - Speaking incoming messages in the background now does what it says for the current conversation too.
 - "Alerts for" is gone. Speech, sounds and notifications each have a switch, and Mute everything also silences mentions.
@@ -27,9 +29,16 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Suggestions while you type a command, `@nick`, `#channel` or `:emoji`. Up and Down choose, Tab uses one, Escape hides them. The first is spoken when you pause.
+- Emoji by name: `:heart:` turns into ❤️.
+- Replies start with the nick they are for, and can quote the message where the server doesn't support replies. An answer to you counts as a mention.
+- Logs can start a new file at a size, and conversations and networks can have file names of their own. `/log open mentions.log HILIGHT` keeps more logs, for some lines or places only.
+- `/knockout` bans for five minutes, or as long as you say. `/mute` and `/unmute` work on servers with quiets.
+- Ignoring for a time (`-time 1h`), on all networks (`-all`), except for some (`-except`), and only in speech (`/speechignore`).
+- Being marked away after some minutes without keyboard or mouse, and rejoining after a kick, both off unless you turn them on.
+- Commands on connect can be AppleCat's own and your aliases, with `/wait SECONDS` between them. Your modes on a network have a field, and `/umode` shows them.
 - Speech formats: choose the words, the order and where the time goes, such as "ann on #cats: hello" or "ann says hello", for all networks or for one. There are sets to start from.
 - Emoji in speech can be counted or skipped, and links can be read as only their site.
-
 - CTCP replies are your own texts: VERSION, TIME, PING, USERINFO, FINGER and any other, for all networks or one, in Settings, with `/set ctcp_version_reply` or with `/ctcpreplies`. An empty one isn't sent. TIME, USERINFO and FINGER are empty until you set them.
 - Quit, part, kick and away messages, for all networks or one. They, CTCP replies and aliases can have variables, such as `$N` for your nick. `/variables` lists them.
 - The message list remembers the line you were on, also after AppleCat was closed, and AppleCat opens the conversation that was open last. Loading older messages leaves you on the line you were on.
@@ -81,7 +90,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - History on this computer, with search, and older messages from servers that keep them.
 - Windows notifications, light, dark and contrast themes, and text of any size.
 - Commands, commands of your own with `/alias`, and keys that can be changed.
-- Levels, windows of your own and routing, as usual on IRC, with `/window`, `/set` and `/ignore MASK LEVELS -pattern TEXT`.
+- Levels, windows of your own and routing, with `/window`, `/set` and `/ignore MASK LEVELS -pattern TEXT`.
 - Looking after soju's networks with `/bouncer`, talking to it with `/bouncerserv`, and leaving channels open on a bouncer with `/detach`.
 - Lists of bans, quiets and exceptions with `/bans`, `/quiets` and `/exceptions`.
 - Times in the message list, with a choice of format.

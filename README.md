@@ -22,19 +22,21 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 
 - **Networks:** the common ones are in the list from the start. Several at once, with password or certificate login, SOCKS5 and HTTP proxies, ZNC and soju, and reconnecting by itself.
 - **Conversations:** channels and private chats, each with its own unsent text, unread count and notification choice.
-- **Messages:** replies, reactions, deleting, formatting, links, typing notices and tab completion, where the server has them.
-- **Windows and levels:** as usual on IRC. Every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a window of your own can collect the lines of any of them.
+- **Messages:** replies, reactions, deleting, formatting, links and typing notices, where the server has them. Replies can name and quote what they answer for those whose programs don't show it.
+- **Typing:** suggestions for commands, @nicks, #channels and :emoji, and tab completion for nearly everything.
+- **Channel tools:** bans and quiets by nick, host, account or domain, for a time or for good, and ignoring by level, text, channel or time.
+- **Windows and levels:** every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a window of your own can collect the lines of any of them.
 - **Times:** before or after each line, in your own format, on screen and in speech.
 - **Sounds:** 54 events, each with a sound that can be turned off or replaced, and protection against floods.
-- **History and logs:** kept on this computer and searchable, and written to text files with names, times and lines of your choice if you want. AppleCat starts where you left off. Servers and bouncers that keep messages fill in what was missed.
-- **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken, also for each network and conversation. Everything is, except in channels that aren't open. The Windows voice speaks only if you turn it on. Busy channels are summed up.
+- **History and logs:** kept on this computer and searchable, and written to text files if you want: one for each conversation, network or everything, in folders and with names of your choice, starting anew by the hour, day, week, month, year or size. More logs can take only some lines, such as mentions. AppleCat starts where you left off. Servers and bouncers that keep messages fill in what was missed.
+- **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken and in which words and order, also for each network and conversation. Everything is, except in channels that aren't open. The Windows voice speaks only if you turn it on.
 - **Encryption:** FiSH keys for channels and private chats, and Off-the-Record (OTR) for private chats, with proof of who is there. What is said there stays out of files, notifications and scripts unless you choose otherwise.
 - **Files:** sent to servers that take them, by pasting, dropping or from the menu. Or straight to a person and from one (DCC), going on where a broken transfer stopped.
 - **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each conversation.
 - **Scripts and plugins:** in [JavaScript and C#](docs/scripting.md), with commands, settings, menu items and keys of their own.
 - **Look:** light, dark, or the Windows contrast theme, with text of any size, three layouts for messages, and your choice of spacing and colors.
 
-Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+; go to windows 1 to 30, Ctrl+1 to Ctrl+0 say the newest ten messages, and Ctrl+Q goes to the last private chat. `/window`, `/set`, `/ignore` and `/alias` work much as usual on IRC.
+Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+; go to windows 1 to 30, Ctrl+1 to Ctrl+0 say the newest ten messages, and Ctrl+Q goes to the last private chat.
 
 F1 lists the commands and Shift+F1 the keys. Keys can be changed in the settings.
 
@@ -61,7 +63,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, and [CHANGELO
 - [Bouncy Castle](https://www.bouncycastle.org/) for FiSH, and [MimeMapping](https://github.com/zone117x/MimeMapping) for the kinds of files: MIT.
 - [Jint](https://github.com/sebastienros/jint) by Sebastien Ros, for scripts: BSD 2-Clause.
 - [NAudio](https://github.com/naudio/NAudio) by Mark Heath, for playing sounds: MIT.
-- The sounds are from [an Android client](src/AppleCat/Sounds/README.md). Most of those are from sound-collection.
+- The [sounds](src/AppleCat/Sounds/README.md) by Jeremiah Ticket and Storm Dragon: WTFPL, and some GPL 3 or later.
+- [Unicode's names for emoji](src/AppleCat.Core/Data/README.md): Unicode License.
 
 ## License
 

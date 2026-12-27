@@ -21,6 +21,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using AppleCat.Irc.Net;
+using AppleCat.Irc.Protocol;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -58,6 +59,8 @@ internal sealed partial class MainWindow : IClientActions
         a.Run();
         return true;
     }))];
+
+    TimeSpan? IClientActions.IdleTime => Outside.IdleTime();
 
     string IClientActions.Input
     {
@@ -174,7 +177,7 @@ internal sealed partial class MainWindow : IClientActions
         Add("clear", "Clea_r", "", () => _ = Commands.TypedAsync(_app, _shown!, "/clear"), HasShown);
         Add("close", "_Close", "Ctrl+W", () => _ = _shown!.Network.CloseAsync(_shown), () => _shown is { Kind: not ConversationKind.Server });
 
-        Add("reply", "_Reply", "Ctrl+R", () => Reply(_shown!, Message!), () => Message is { IsChat: true, MessageId: not null });
+        Add("reply", "_Reply", "Ctrl+R", () => Reply(_shown!, Message!), () => Message is { IsChat: true });
         Add("react", "R_eact…", "Ctrl+E", () => AskReaction(Message!), () => CanReact(Message));
         Add("copy", "_Copy", "Ctrl+Shift+C", () => Copy(Message!), HasMessage);
         Add("link", "Open _link", "Ctrl+L", OpenLinkOfMessage, HasMessage);
@@ -805,18 +808,10 @@ internal sealed partial class MainWindow : IClientActions
     {
         // Kept, because another conversation can come up while the question is open.
         var network = _shown!.Network;
-        if (AskWindow.For(this, $"Join channel on {network.Title}", "_Channel", "#", "_Key, if it has one") is not ({ } name, { } key))
+        if (AskWindow.For(this, $"Join channel on {network.Title}", "_Channel", "#", "_Key (optional)",
+            c => network.Rules.ReadChannelName(c) is null ? "Invalid channel name" : null) is ({ } name, { } key))
         {
-            return;
-        }
-
-        if (ChatNetwork.CleanChannel(name) is { } channel)
-        {
-            _ = _app.JoinAsync(network, channel, key.Length > 0 ? key : null);
-        }
-        else
-        {
-            Announce("That can't be a channel's name");
+            _ = _app.JoinAsync(network, network.Rules.ReadChannelName(name)!, key.Length > 0 ? key : null);
         }
     }
 

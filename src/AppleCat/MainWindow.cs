@@ -28,6 +28,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using AppleCat.Irc.Net;
+using AppleCat.Irc.Protocol;
 using AppleCat.Core;
 using Microsoft.Win32;
 

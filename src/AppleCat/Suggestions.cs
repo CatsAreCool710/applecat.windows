@@ -1,0 +1,123 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Threading;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>
+/// What can come next, shown above the message box while someone types. The keyboard stays in the
+/// box: arrows choose, Tab or Enter uses the choice, and Escape puts it away. The choice is spoken,
+/// since a screen reader follows the keyboard.
+/// </summary>
+internal sealed class Suggestions
+{
+    private const int Most = 50;
+
+    private readonly ChatApp _app;
+    private readonly Popup _popup;
+    private readonly ListBox _list = new() { Focusable = false, MaxHeight = 220, MinWidth = 260 };
+    private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromMilliseconds(700) };
+
+    public Suggestions(ChatApp app, UIElement box)
+    {
+        _app = app;
+        AutomationProperties.SetName(_list, "Suggestions");
+        _list.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if (ItemsControl.ContainerFromElement(_list, (DependencyObject)e.OriginalSource) is ListBoxItem item)
+            {
+                e.Handled = true;
+                Clicked?.Invoke(_list.ItemContainerGenerator.IndexFromContainer(item));
+            }
+        };
+        _popup = new Popup { PlacementTarget = box, Placement = PlacementMode.Top, StaysOpen = true, Child = new Border { BorderThickness = new Thickness(1), Child = _list } };
+        ((Border)_popup.Child).SetResourceReference(Border.BorderBrushProperty, Theme.Line);
+        _list.SetResourceReference(Control.BackgroundProperty, Theme.Back);
+        _list.SetResourceReference(Control.ForegroundProperty, Theme.Text);
+        Theme.Size(_list);
+        _pause.Tick += (_, _) =>
+        {
+            _pause.Stop();
+            if (IsOpen && Chosen < 0)
+            {
+                _app.Announcer.Hint(Said(0));
+            }
+        };
+    }
+
+    /// <summary>One was clicked.</summary>
+    public event Action<int>? Clicked;
+
+    public Completion? Shown { get; private set; }
+
+    public bool IsOpen => Shown is not null;
+
+    /// <summary>The choice that the arrows went to, or -1 while they weren't used.</summary>
+    public int Chosen => _list.SelectedIndex;
+
+    public void Show(Completion? found)
+    {
+        _pause.Stop();
+        Shown = found;
+        if (found is null)
+        {
+            _popup.IsOpen = false;
+            return;
+        }
+
+        _list.ItemsSource = Enumerable.Range(0, Math.Min(Most, found.Count)).Select(i =>
+            found.About(i) is { Length: > 0 } about ? $"{found.Choices[i]}   {Wording.Shorten(about, 80)}" : found.Choices[i]).ToList();
+        _list.SelectedIndex = -1;
+        _popup.IsOpen = true;
+        if (_app.Preferences.SpeaksSuggestions)
+        {
+            _pause.Start();
+        }
+    }
+
+    public bool Hide()
+    {
+        var wasOpen = IsOpen;
+        Show(null);
+        return wasOpen;
+    }
+
+    /// <summary>Goes to the next choice or the one before, round at the ends.</summary>
+    public bool Move(int step)
+    {
+        if (!IsOpen)
+        {
+            return false;
+        }
+
+        _pause.Stop();
+        var count = _list.Items.Count;
+        _list.SelectedIndex = Chosen < 0 ? step > 0 ? 0 : count - 1 : (Chosen + step + count) % count;
+        _list.ScrollIntoView(_list.SelectedItem);
+        _app.Announcer.Answer(Said(Chosen));
+        return true;
+    }
+
+    private string Said(int index) => $"{Shown!.Spoken(index).TrimStart('/')}, {index + 1} of {_list.Items.Count}";
+}

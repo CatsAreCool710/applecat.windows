@@ -22,10 +22,10 @@ using AppleCat.Core;
 
 namespace AppleCat;
 
-/// <summary>Asks for levels, as they are typed or from a list with a check box for each.</summary>
+/// <summary>Asks for levels, as text or from a list with a check box for each.</summary>
 internal sealed class LevelsWindow : Dialog
 {
-    /// <summary>A field for levels as they are typed, with a button to choose them from a list.</summary>
+    /// <summary>A field for levels as text, with a button to choose them from a list.</summary>
     public static TextBox AddField(Window owner, Form form, string label, Levels value)
     {
         var text = form.AddText(label, LevelText.Write(value));

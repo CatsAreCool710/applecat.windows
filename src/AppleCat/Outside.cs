@@ -35,6 +35,24 @@ internal sealed partial class Outside : IDisposable
     private readonly System.Windows.Forms.NotifyIcon _icon;
     private Conversation? _notifiedAbout;
 
+    /// <summary>How long the keyboard and mouse have not been used, in any program.</summary>
+    public static TimeSpan? IdleTime()
+    {
+        var info = new LastInput { Size = (uint)Marshal.SizeOf<LastInput>() };
+        return GetLastInputInfo(ref info) ? TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - info.Time)) : null;
+    }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetLastInputInfo(ref LastInput info);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInput
+    {
+        public uint Size;
+        public uint Time;
+    }
+
     public Outside(ChatApp app, Window window, Action open, Action exit)
     {
         _app = app;

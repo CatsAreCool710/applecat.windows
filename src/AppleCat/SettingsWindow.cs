@@ -193,10 +193,16 @@ internal sealed class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "_Tab completion", _p.TabCompletes, v => _p.TabCompletes = v);
+        Check(f, "S_uggestions as you type (commands, @nicks, #channels and :emoji)", _p.ShowsSuggestions, v => _p.ShowsSuggestions = v);
+        Check(f, "Speak the first su_ggestion when you pause", _p.SpeaksSuggestions, v => _p.SpeaksSuggestions = v);
+        Check(f, "Turn _names such as :heart: into emoji", _p.WritesEmoji, v => _p.WritesEmoji = v);
+        Check(f, "Start replies with the ni_ck they are for", _p.NamesInReplies, v => _p.NamesInReplies = v);
+        Check(f, "_Quote the message in replies where the server doesn't support them", _p.QuotesReplies, v => _p.QuotesReplies = v);
         Check(f, "_Separate input history for each conversation", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
         Check(f, "Check s_pelling", _p.ChecksSpelling, v => _p.ChecksSpelling = v);
         Check(f, "Send t_yping notifications", _p.SendsTyping, v => _p.SendsTyping = v);
         Choice(f, "_OTR requests", ["Accept from verified nicks, ask about others", "Accept all", "Ignore all"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
+        Check(f, "_Rejoin a channel after being kicked", _p.RejoinsAfterKick, v => _p.RejoinsAfterKick = v);
         Check(f, "_Keep running in the notification area when closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
         return f;
     }
@@ -300,7 +306,7 @@ internal sealed class SettingsWindow : Dialog
         Tick(f, "Show nick prefi_xes, such as @ and +", _p.ShowsNickModes, (p, v) => p.ShowsNickModes = v);
         Tick(f, "Color ni_cks", _p.ColorsNicks, (p, v) => p.ColorsNicks = v);
         Tick(f, "Show f_ormatting (bold, italics, underline)", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
-        Tick(f, "Show _colors", _p.ShowsColors, (p, v) => p.ShowsColors = v);
+        Tick(f, "Show _message colors", _p.ShowsColors, (p, v) => p.ShowsColors = v);
         Tick(f, "Color _events", _p.ColorsEvents, (p, v) => p.ColorsEvents = v);
         Check(f, "Show _nick list", _p.ShowsPeople, v => _p.ShowsPeople = v);
         Percent(f, "Nick l_ist text size", [50, 75, 90, 100, 110, 125, 150, 175, 200], _p.NickListSize, (p, v) => p.NickListSize = v);
@@ -450,6 +456,8 @@ internal sealed class SettingsWindow : Dialog
         Text(f, "_Part message", _p.PartMessage, v => _p.PartMessage = v);
         Text(f, "_Kick message", _p.KickMessage, v => _p.KickMessage = v);
         Text(f, "_Away message", _p.AwayMessage, v => _p.AwayMessage = v);
+        Number(f, "Mark me away after (_minutes without keyboard or mouse, 0 for never)", _p.AutoAwayMinutes, 0, 1440, v => _p.AutoAwayMinutes = v);
+        Check(f, "Also on _bouncers", _p.AutoAwayOnBouncers, v => _p.AutoAwayOnBouncers = v);
         Heading(f, "CTCP replies");
         string[] shown = ["VERSION", "TIME", "USERINFO", "FINGER"];
         foreach (var (name, label) in shown.Zip(["_VERSION reply (blank for none)", "_TIME reply, such as $Z (blank for none)", "_USERINFO reply (blank for none)", "_FINGER reply (blank for none)"]))
@@ -481,19 +489,55 @@ internal sealed class SettingsWindow : Dialog
         Heading(f, "Text logs");
         Check(f, "_Log to text files", _p.WritesLogs, v => _p.WritesLogs = v);
         Folder(f, @"Log _folder (blank for Documents\AppleCat logs)", _p.LogFolder, v => _p.LogFolder = v);
-        var files = Choice(f, "Log f_iles", ["One per conversation", "Monthly", "Daily", "Custom"], (int)_p.LogFiles, v => _p.LogFiles = (LogFiles)Math.Max(0, v));
-        var pattern = Text(f, "File _name pattern, with {network}, {name}, {year}, {month} and {day}", _p.LogPattern,
-            v => _p.LogPattern = LogStyle.WhyNotPattern(v) is null ? v : _p.LogPattern,
-            t => files.SelectedIndex == (int)LogFiles.Pattern ? LogStyle.WhyNotPattern(t) : null);
-        void ShowPattern() => Form.Show(pattern, files.SelectedIndex == (int)LogFiles.Pattern);
-        files.SelectionChanged += (_, _) => ShowPattern();
-        ShowPattern();
+        LogNames(f);
+        Number(f, "Start a new file after (M_B, 0 for no limit)", _p.LogMegabytes, 0, 10000, v => _p.LogMegabytes = v);
         Text(f, "_Timestamp format (blank for none)", _p.LogTime, v => _p.LogTime = v, LogStyle.WhyNotTime);
         LevelsField(f, "Logged le_vels", _p.LogLevels, v => _p.LogLevels = v);
         Check(f, "Log se_rver messages", _p.LogsNetworks, v => _p.LogsNetworks = v);
         Check(f, "Log _color and formatting codes", _p.LogsFormatting, v => _p.LogsFormatting = v);
         Check(f, "Log _markers for open, close and day changes", _p.LogsMarks, v => _p.LogsMarks = v);
+        var extra = f.AddText("More logs, _one per line, such as mentions.log HILIGHT", string.Join(Environment.NewLine, _p.ExtraLogs), hasLines: true);
+        _checks.Add((extra, t => Lines(t).Select(l => ExtraLog.Read(l, out var problem) is null ? $"{l}: {problem}" : null).FirstOrDefault(p => p is not null)));
+        _apply.Add(() => _p.ExtraLogs = Lines(extra.Text));
         return f;
+    }
+
+    /// <summary>How the text logs are split up. The common ways are lists, and any other is a name with words in braces.</summary>
+    private void LogNames(Form f)
+    {
+        var way = LogStyle.WayOf(_p.LogName);
+        var split = f.AddChoice("Separate log f_iles for each", ["Conversation", "Network", "None (everything in one file)", "Custom"], way is null ? 3 : (int)way.Value.Split);
+        var period = f.AddChoice("Start a _new file", ["Never", "Yearly", "Monthly", "Weekly", "Daily", "Hourly"], (int)(way?.Period ?? LogPeriod.Never));
+        var folders = f.AddChoice("Fol_ders", ["One per network", "One per network and conversation", "None"], (int)(way?.Folders ?? LogFolders.Network));
+        var name = f.AddText($"File name _pattern, with {LogStyle.AllWords}", _p.LogName);
+        var example = f.AddText("E_xample", "");
+        example.IsReadOnly = true;
+        bool IsOwn() => split.SelectedIndex == 3;
+        string Name() => IsOwn() ? name.Text.Trim() : LogStyle.NameFor((LogSplit)split.SelectedIndex, (LogPeriod)period.SelectedIndex, (LogFolders)folders.SelectedIndex);
+        void Changed()
+        {
+            Form.Show(period, !IsOwn());
+            Form.Show(folders, !IsOwn() && split.SelectedIndex != (int)LogSplit.None);
+            Form.Show(name, IsOwn());
+            example.Text = LogStyle.WhyNotName(Name()) ?? new LogStyle("", Name()).PathOf("Libera", "#cats", DateTimeOffset.Now);
+        }
+
+        split.SelectionChanged += (_, _) =>
+        {
+            // One's own starts from what was chosen before it.
+            if (IsOwn() && LogStyle.WayOf(name.Text.Trim()) is not null && period.SelectedIndex > 0)
+            {
+                name.Text = LogStyle.NameFor(LogSplit.Conversation, (LogPeriod)period.SelectedIndex, (LogFolders)folders.SelectedIndex);
+            }
+
+            Changed();
+        };
+        period.SelectionChanged += (_, _) => Changed();
+        folders.SelectionChanged += (_, _) => Changed();
+        name.TextChanged += (_, _) => Changed();
+        Changed();
+        _checks.Add((name, t => IsOwn() ? LogStyle.WhyNotName(t.Trim()) : null));
+        _apply.Add(() => _p.LogName = Name());
     }
 
     private Form Files()
