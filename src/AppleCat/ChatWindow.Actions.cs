@@ -45,7 +45,7 @@ internal sealed partial class ChatWindow : IClientActions
     private readonly List<(string Title, string[] Ids)> _menus =
     [
         ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log-in", "bouncer", "", "change-nick", "away", "register", "", "settings", "", "exit"]),
-        ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
+        ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "view-message", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
         ("_View", ["full-screen", "own-window", "new-window", "", "nick-list", "topic-bar", "status-bar", "always-on-top", "", "zoom-in", "zoom-out", "default-zoom"]),
         ("Co_nversation", ["join", "chat", "channels", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "", "mark-read", "mark-all-read", "history", "clear", "",
             "speech-here", "sounds-here", "notifications-here", "mute-here", "mute-for", "pinned", "encryption", "conversation-settings", "", "leave", "close"]),
@@ -301,6 +301,7 @@ internal sealed partial class ChatWindow : IClientActions
 
         Add("reply", "_Reply", "Ctrl+R", () => Reply(_shown!, Message!), () => Message is { IsChat: true });
         Add("react", "R_eact…", "Ctrl+E", () => AskReaction(Message!), () => CanReact(Message));
+        Add("view-message", "_View message", "F4", () => View(Message!), HasMessage);
         Add("copy", "_Copy message", "", () => Copy(Message!), HasMessage);
         Add("copy-link", "Copy lin_k", "Ctrl+Shift+C", () => CopyLink(Message!), HasMessage);
         Add("copy-words", "Copy only what was _said", "", () => CopyText(Message!.ShownPlainText), HasMessage);
@@ -663,6 +664,7 @@ internal sealed partial class ChatWindow : IClientActions
             menu.Items.Add(Item("Open " + Plain(Wording.Shorten(link, 80)), () => OpenTarget(link, line)));
         }
 
+        menu.Items.Add(Item("_View message", () => View(line)));
         menu.Items.Add(Item("_Copy", () => Copy(line)));
         var copies = new MenuItem { Header = "Copy _as" };
         foreach (var (name, text) in _app.Wording.CopiesOf(line))
@@ -692,6 +694,10 @@ internal sealed partial class ChatWindow : IClientActions
             menu.Items.Add(Item("_Delete…", () => Delete(line)));
         }
     }
+
+    /// <summary>Opens one message by itself, in a box that can be read by letter and word.</summary>
+    private void View(ChatLine line) =>
+        TextWindow.ForMessage(this, line, () => Copy(line), LinksOf(line) is { Count: > 0 } links ? () => OpenOneOf(links, line) : null).Show();
 
     private void FillPersonMenu(ItemCollection items, Conversation? where, string? nick)
     {

@@ -630,6 +630,27 @@ internal sealed class TextWindow : Dialog
         }));
     }
 
+    /// <summary>One message, to read by letter, word and line, and to copy a part of.</summary>
+    /// <param name="openLink">Opens its link, or asks which one. Null when it has none.</param>
+    public static TextWindow ForMessage(Window owner, ChatLine line, Action copy, Action? openLink)
+    {
+        var (title, text) = Wording.Viewed(line);
+        List<Button> buttons = [MakeButton("_Copy message", copy)];
+        if (openLink is not null)
+        {
+            buttons.Add(MakeButton("Open _link", openLink));
+        }
+
+        var window = new TextWindow(owner, title, text, false, [.. buttons]);
+        window.Size(640, 360);
+
+        // The title has said who it is from.
+        AutomationProperties.SetName(window._text, "Message");
+        return window;
+    }
+
+    private readonly TextBox _text;
+
     public TextWindow(Window owner, string title, string text, bool startsAtEnd = false, params Button[] buttons)
         : base(owner, title, canResize: true)
     {
@@ -644,6 +665,7 @@ internal sealed class TextWindow : Dialog
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         };
+        _text = box;
         AutomationProperties.SetName(box, title);
         Fill(box, [.. buttons, MakeButton("Close", Close, isCancel: true)]);
         Loaded += (_, _) =>

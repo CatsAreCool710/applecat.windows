@@ -905,6 +905,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
             case WindowRequest.Copy:
                 Clipboards.Copy(_app, text, "Copied " + text);
                 break;
+            case WindowRequest.View:
+                if (RecentMessages.At(conversation, int.Parse(text, System.Globalization.CultureInfo.InvariantCulture)) is { } viewed)
+                {
+                    View(viewed);
+                }
+
+                break;
             case WindowRequest.DebugReport:
                 TextWindow.ForReport(this, _app).Show();
                 break;

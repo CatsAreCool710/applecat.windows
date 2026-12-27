@@ -39,6 +39,8 @@ Ctrl+C in the message list copies the message, in the format that you choose und
 
 Enter on a message opens its link. When there are several, you choose from a list.
 
+F4 opens the selected message by itself, in a box where you can read it by letter, word and line, and select and copy a part of it. Below the message are what it answers, its reactions and when it came. `/view` does the same with the last message.
+
 ## Private chats
 
 `/query nick` opens one, and so does Enter in the nick list. Ctrl+Q goes to the last one.

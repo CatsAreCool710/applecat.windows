@@ -40,6 +40,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+V**: Paste
 - **Ctrl+A**: Select all
 - **Ctrl+F**: Search history
+- **F4**: View message
 - **Ctrl+Shift+T**: Read as text
 - **Ctrl+B**: Bold
 - **Ctrl+Shift+I**: Italic

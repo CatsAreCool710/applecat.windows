@@ -307,6 +307,7 @@ public class DescribedTests
             ("Saved history", new SavedHistoryWindow(null, app)),
             ("Find a setting", new FindSettingWindow(null, [new("Speech", "Speech, What is spoken", new CheckBox())])),
             ("Debug report", TextWindow.ForReport(null!, app)),
+            ("Message", TextWindow.ForMessage(null!, new ChatLine(app.Wording) { Time = DateTimeOffset.Now, Kind = LineKind.Message, Sender = "ann", Text = "See https://example.org" }, () => { }, () => { })),
             ("Edit network with a password", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.Password }, isNew: true)),
             ("Fields", new FieldsWindow(null!, "Fields", "What it is about", new Field("_Name"), new Field("Pass_word", Kind: FieldKind.Password), new Field("_On", "on", FieldKind.Check))),
             ("Ask", new AskWindow(null!, "Ask", "_First", "", "_Second")),
