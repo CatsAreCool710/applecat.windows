@@ -32,6 +32,8 @@ namespace AppleCat;
 /// <summary>A line of a conversation, with its colours, links and reactions.</summary>
 internal sealed class MessageRow(MessageList list) : Row
 {
+    protected override bool IsMarked => Item is ChatLine { IsMention: true };
+
     protected override string? RestingBackground => Item is ChatLine { IsMention: true } ? Theme.Mention : null;
 
     protected override UIElement Draw(object item)
@@ -376,7 +378,8 @@ internal sealed class MessageRow(MessageList list) : Row
         {
             var background = Readable.From(b);
             run.Background = Brush(background);
-            run.Foreground = Brush(front is { } f ? Readable.From(f) : Readable.On(background, Theme.TextBackground));
+            run.Foreground = Brush(front is not { } f ? Readable.On(background, Theme.TextBackground)
+                : f == b ? background : Readable.On(background, Readable.From(f)));
         }
         else if (front is { } f)
         {

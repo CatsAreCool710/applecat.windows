@@ -156,7 +156,7 @@ internal static partial class Program
             && (_told.Text != e.Message || Environment.TickCount64 - _told.At > 30_000))
         {
             _told = (e.Message, Environment.TickCount64);
-            window.Announce($"Something went wrong in AppleCat: {e.Message}");
+            window.Announce($"AppleCat error: {e.Message}");
         }
     }
 

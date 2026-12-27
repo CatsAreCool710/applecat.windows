@@ -67,6 +67,12 @@ internal class Dialog : Window
             row.Children.Add(button);
         }
 
+        if (ResizeMode == ResizeMode.NoResize)
+        {
+            // With large text it can be taller than the screen, and the buttons have to stay in reach.
+            body = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        }
+
         KeyboardNavigation.SetTabIndex(row, 1);
         KeyboardNavigation.SetTabNavigation(row, KeyboardNavigationMode.Local);
         KeyboardNavigation.SetTabIndex(body, 0);
@@ -322,7 +328,7 @@ internal sealed class EncryptionWindow : Dialog
         }
 
         var hasKey = conversation.Network.Fish.Has(conversation.Name);
-        _key = form.AddPassword(hasKey ? "New _FiSH key, which everyone there needs" : "_FiSH key, which everyone there needs", null);
+        _key = form.AddPassword(hasKey ? "New _FiSH key" : "_FiSH key", null);
         var buttons = new List<Button>
         {
             MakeButton(hasKey ? "Change _key" : "Encrypt with _key", () =>
@@ -405,7 +411,7 @@ internal sealed class EncryptionWindow : Dialog
                 }
             });
             var isVerified = otr.KeyOf(nick) is { IsVerified: true };
-            Add(isVerified ? "Key _isn't verified" : "Key _is verified", () => Do(isVerified ? "/otr distrust" : "/otr trust"));
+            Add(isVerified ? "Re_move verification" : "_Mark key as verified", () => Do(isVerified ? "/otr distrust" : "/otr trust"));
         }
 
         form.Children.Add(row);
@@ -449,8 +455,7 @@ internal sealed class TextWindow : Dialog
     public TextWindow(Window owner, string title, string text, bool startsAtEnd = false)
         : base(owner, title, canResize: true)
     {
-        Width = 760;
-        Height = 560;
+        Size(760, 560);
         ShowInTaskbar = true;
         var box = new FieldText
         {
@@ -547,13 +552,12 @@ internal sealed class SearchWindow : Dialog
     public SearchWindow(Window owner, ChatApp app, Conversation conversation, string text)
         : base(owner, "Search history", canResize: true)
     {
-        Width = 760;
-        Height = 620;
+        Size(760, 620);
         _app = app;
         _conversation = conversation;
         var form = new Form();
-        _text = form.AddText("_Words", text);
-        _sender = form.AddText("_From (nick, or empty for everyone)", "");
+        _text = form.AddText("Search _for", text);
+        _sender = form.AddText("_Nick (blank for all)", "");
         var name = conversation.IsTalk ? conversation.Name : null;
         _where = form.AddChoice("_In", name is null ? [conversation.Network.Title, "Everywhere"] : [name, conversation.Network.Title, "Everywhere"], 0);
         _found.Chosen += Open;
@@ -616,23 +620,29 @@ internal sealed class ChannelListWindow : Dialog
     private readonly TextBox _filter;
     private readonly ComboBox _order;
     private readonly RowList _channels = new("Channels") { MinHeight = 200 };
-    private readonly TextBlock _count = new() { Margin = new Thickness(0, 6, 0, 0), Text = "Getting the list" };
+    private readonly TextBlock _count = new() { Margin = new Thickness(0, 6, 0, 0), Text = "Loading channels" };
     private bool _isWaiting = true;
 
-    public ChannelListWindow(Window owner, ChatApp app, ChatNetwork network)
+    public ChannelListWindow(Window owner, ChatApp app, ChatNetwork network, string text = "")
         : base(owner, $"Channels on {network.Title}", canResize: true)
     {
-        Width = 760;
-        Height = 620;
+        Size(760, 620);
         _app = app;
         _network = network;
         var form = new Form();
-        _filter = form.AddText("_Find", "");
-        _order = form.AddChoice("_Order", ["Most users first", "By name"], 0);
-        _filter.TextChanged += (_, _) => Filter();
+        _filter = form.AddText("_Find", text);
+        _order = form.AddChoice("_Sort by", ["Users", "Name"], 0);
+        _filter.TextChanged += (_, _) =>
+        {
+            if (!_isWaiting)
+            {
+                Filter();
+                app.Announcer.Answer(_count.Text);
+            }
+        };
         _order.SelectionChanged += (_, _) => Filter();
         _channels.Chosen += _ => Join();
-        Fill(Stack(form, _channels, _count), MakeButton("_Join", Join), MakeButton("_Get list again", Ask), MakeButton("Close", Close, isCancel: true));
+        Fill(Stack(form, _channels, _count), MakeButton("_Join", Join), MakeButton("_Refresh", Ask), MakeButton("Close", Close, isCancel: true));
         app.ChannelsListed += OnListed;
         Closed += (_, _) => app.ChannelsListed -= OnListed;
         Loaded += (_, _) =>
@@ -645,11 +655,18 @@ internal sealed class ChannelListWindow : Dialog
     private async void Ask()
     {
         _isWaiting = true;
-        _count.Text = "Getting the list";
+        Say("Loading channels");
         if (!await _network.ListChannelsAsync())
         {
-            _count.Text = "Not connected";
+            _isWaiting = false;
+            Say("Not connected");
         }
+    }
+
+    private void Say(string text)
+    {
+        _count.Text = text;
+        _app.Announcer.Answer(text);
     }
 
     private void OnListed(ChatNetwork network)
@@ -688,6 +705,10 @@ internal sealed class ChannelListWindow : Dialog
             _ = _app.JoinAsync(_network, channel.Name);
             Close();
         }
+        else
+        {
+            _app.Announcer.Answer("No channel selected");
+        }
     }
 
     private sealed record Listed(string Name, int People, string Topic)
@@ -703,12 +724,11 @@ internal sealed class RawWindow : Dialog
     private readonly System.Collections.ObjectModel.ObservableCollection<RawText> _lines = [];
 
     public RawWindow(Window owner, ChatApp app)
-        : base(owner, "Raw lines", canResize: true)
+        : base(owner, "Raw log", canResize: true)
     {
-        Width = 860;
-        Height = 560;
+        Size(860, 560);
         ShowInTaskbar = true;
-        var list = new RowList("Raw lines") { ItemsSource = _lines };
+        var list = new RowList("Raw log") { ItemsSource = _lines };
         Fill(list,
             MakeButton("_Copy all", () => Clipboards.Copy(app, string.Join(Environment.NewLine, _lines), "Copied")),
             MakeButton("C_lear", _lines.Clear),

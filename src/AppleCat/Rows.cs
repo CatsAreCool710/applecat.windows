@@ -50,7 +50,8 @@ internal abstract class Row : ListBoxItem
         Template = Frame;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         Padding = new Thickness(6, 2, 6, 2);
-        BorderThickness = new Thickness(0);
+        BorderThickness = new Thickness(4, 0, 0, 0);
+        BorderBrush = System.Windows.Media.Brushes.Transparent;
         SetResourceReference(ForegroundProperty, Theme.Text);
         Background = System.Windows.Media.Brushes.Transparent;
     }
@@ -93,6 +94,9 @@ internal abstract class Row : ListBoxItem
     /// <summary>What to show for an item.</summary>
     protected abstract UIElement Draw(object item);
 
+    /// <summary>It has a bar at its side even when it isn't selected.</summary>
+    protected virtual bool IsMarked => false;
+
     /// <summary>The background when it isn't selected, or null for none.</summary>
     protected virtual string? RestingBackground => null;
 
@@ -123,6 +127,16 @@ internal abstract class Row : ListBoxItem
             Background = System.Windows.Media.Brushes.Transparent;
         }
 
+        // A bar at the side too, because the backgrounds alone are close to each other.
+        if (IsSelected || IsMarked)
+        {
+            SetResourceReference(BorderBrushProperty, IsSelected && Theme.IsContrast ? Theme.SelectedText : IsSelected ? Theme.Accent : Theme.Text);
+        }
+        else
+        {
+            BorderBrush = System.Windows.Media.Brushes.Transparent;
+        }
+
         // Contrast themes have a text colour of their own for what is selected.
         SetResourceReference(ForegroundProperty, IsSelected ? Theme.SelectedText : Theme.Text);
     }
@@ -133,6 +147,8 @@ internal abstract class Row : ListBoxItem
     {
         var border = new FrameworkElementFactory(typeof(Border));
         border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(BackgroundProperty));
+        border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(BorderBrushProperty));
+        border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(BorderThicknessProperty));
         border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(PaddingProperty));
         var content = new FrameworkElementFactory(typeof(ContentPresenter));
         content.SetValue(ContentPresenter.ContentProperty, new TemplateBindingExtension(ContentProperty));

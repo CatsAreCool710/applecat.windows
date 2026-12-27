@@ -125,10 +125,21 @@ internal sealed class SettingsWindow : Dialog
         });
     }
 
-    private void Check(Form form, string label, bool value, Action<bool> keep)
+    private CheckBox Check(Form form, string label, bool value, Action<bool> keep)
     {
         var box = form.AddCheck(label, value);
         _apply.Add(() => keep(box.IsChecked == true));
+        return box;
+    }
+
+    /// <summary>Turns off everything that was added to a page after a check box, while that isn't checked.</summary>
+    private static void Rest(Form form, CheckBox box)
+    {
+        var rest = form.Children.Cast<UIElement>().Skip(form.Children.IndexOf(box) + 1).ToList();
+        void Update() => rest.ForEach(r => r.IsEnabled = box.IsChecked == true);
+        box.Checked += (_, _) => Update();
+        box.Unchecked += (_, _) => Update();
+        Update();
     }
 
     private ComboBox Choice(Form form, string label, string[] choices, int value, Action<int> keep)
@@ -194,12 +205,16 @@ internal sealed class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "_Tab completion", _p.TabCompletes, v => _p.TabCompletes = v);
         Check(f, "S_uggestions as you type (commands, @nicks, #channels and :emoji)", _p.ShowsSuggestions, v => _p.ShowsSuggestions = v);
-        Check(f, "Speak the first su_ggestion when you pause", _p.SpeaksSuggestions, v => _p.SpeaksSuggestions = v);
+        Check(f, "Speak the first suggestion _when you pause", _p.SpeaksSuggestions, v => _p.SpeaksSuggestions = v);
         Check(f, "Turn _names such as :heart: into emoji", _p.WritesEmoji, v => _p.WritesEmoji = v);
         Check(f, "Start replies with the ni_ck they are for", _p.NamesInReplies, v => _p.NamesInReplies = v);
         Check(f, "_Quote the message in replies where the server doesn't support them", _p.QuotesReplies, v => _p.QuotesReplies = v);
         Check(f, "_Separate input history for each conversation", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
         Check(f, "Check s_pelling", _p.ChecksSpelling, v => _p.ChecksSpelling = v);
+        var words = f.AddText("Spelling _dictionary, one word per line", string.Join(Environment.NewLine, _p.SpellingWords), hasLines: true);
+        _apply.Add(() => _p.SpellingWords = Lines(words.Text));
+        var language = f.AddText("Spelling lan_guage, such as en-US (blank for Windows language)", _p.SpellingLanguage);
+        _apply.Add(() => _p.SpellingLanguage = language.Text.Trim());
         Check(f, "Send t_yping notifications", _p.SendsTyping, v => _p.SendsTyping = v);
         Choice(f, "_OTR requests", ["Accept from verified nicks, ask about others", "Accept all", "Ignore all"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
         Check(f, "_Rejoin a channel after being kicked", _p.RejoinsAfterKick, v => _p.RejoinsAfterKick = v);
@@ -246,6 +261,7 @@ internal sealed class SettingsWindow : Dialog
         _apply.Add(() => _p.Filters = Lines(texts.Text));
         LevelsField(f, "Hidden le_vels", _p.HiddenLevels, v => _p.HiddenLevels = v);
         LevelsField(f, "_Unread levels", _p.ActivityLevels, v => _p.ActivityLevels = v);
+        Check(f, "Show hosts in joins, parts and _quits", _p.ShowsHosts, v => _p.ShowsHosts = v);
         Check(f, "Hide _joins, parts, quits and nick changes from inactive nicks", _p.HidesIdleTraffic, v => _p.HidesIdleTraffic = v);
         Number(f, "Inactive after (_minutes)", _p.IdleMinutes, 1, 1440, v => _p.IdleMinutes = v);
         Check(f, "Show message of the _day (MOTD)", _p.ShowsMessageOfTheDay, v => _p.ShowsMessageOfTheDay = v);
@@ -323,23 +339,27 @@ internal sealed class SettingsWindow : Dialog
 
     private Form Notifications()
     {
-        var f = new Form();
-        Check(f, "Show Windows _notifications", _p.ShowsNotifications, v => _p.ShowsNotifications = v);
+        var page = new Form();
+        var f = page;
+        var shows = Check(f, "Show Windows _notifications", _p.ShowsNotifications, v => _p.ShowsNotifications = v);
         Check(f, "When you are _kicked", _p.NotifiesKicks, v => _p.NotifiesKicks = v);
         Check(f, "When a _connection is lost", _p.NotifiesConnection, v => _p.NotifiesConnection = v);
         Check(f, "When fri_ends come online", _p.NotifiesFriends, v => _p.NotifiesFriends = v);
         Check(f, "_Reactions to your messages", _p.NotifiesReactions, v => _p.NotifiesReactions = v);
         Check(f, "Pop up even if a _screen reader has read the message", _p.PopsUpSpoken, v => _p.PopsUpSpoken = v);
         Check(f, "Sho_w encrypted message text in notifications", _p.NotifiesEncrypted, v => _p.NotifiesEncrypted = v);
+        Rest(f, shows);
         Check(f, "_Flash the taskbar button", _p.FlashesTaskbar, v => _p.FlashesTaskbar = v);
         Number(f, "Repeat the sound until read, every (_minutes, 0 for never)", _p.RemindMinutes, 0, 1440, v => _p.RemindMinutes = v);
-        Heading(f, "Do not disturb");
+        f = new Form { Margin = new Thickness(0) };
+        page.Children.Add(new GroupBox { Header = new GroupTitle { Text = "Do not disturb" }, Content = f, Padding = new Thickness(8) });
+        AutomationProperties.SetName((GroupBox)page.Children[^1], "Do not disturb");
         Check(f, "Set me _away during Do not disturb", _p.QuietIsAway, v => _p.QuietIsAway = v);
         Check(f, "_Block Windows notifications during Do not disturb", _p.QuietStopsNotifications, v => _p.QuietStopsNotifications = v);
         Check(f, "Allow _private messages during Do not disturb", _p.QuietAllowsPrivate, v => _p.QuietAllowsPrivate = v);
         var nicks = f.AddText("Nicks allowed during _Do not disturb, one per line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
         _apply.Add(() => _p.QuietAllowed = Lines(nicks.Text));
-        return f;
+        return page;
     }
 
     private Form SoundsPage()
@@ -706,11 +726,18 @@ internal sealed class KeysWindow : Dialog
     private KeysWindow(Window owner, string what)
         : base(owner, $"Shortcut for {what}")
     {
-        var text = new Label { Content = "Press the new shortcut, or Escape to cancel", Focusable = true, Padding = new Thickness(16) };
-        AutomationProperties.SetName(text, "Press the new shortcut, or Escape to cancel");
-        Fill(text);
+        var text = new Label { Content = "Press the new shortcut", Focusable = true, Padding = new Thickness(16) };
+        AutomationProperties.SetName(text, "Press the new shortcut");
+        var cancel = MakeButton("Cancel", () => { }, isCancel: true);
+        Fill(text, cancel);
         PreviewKeyDown += (_, e) =>
         {
+            // Tab goes to the button, and there the keys are the button's.
+            if (cancel.IsKeyboardFocused || e is { Key: Key.Tab } && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift)
+            {
+                return;
+            }
+
             e.Handled = true;
             if (KeyChord.From(e) is not { } keys)
             {

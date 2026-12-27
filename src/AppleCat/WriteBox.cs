@@ -106,6 +106,60 @@ internal sealed class WriteBox : FieldText
         CaretIndex = start + text.Length;
     }
 
+    /// <summary>Puts a formatting code at the caret, or around what is selected.</summary>
+    public void Format(char code, string name, string value = "")
+    {
+        var (start, selected) = (SelectionStart, SelectedText);
+        if (selected.Length > 0)
+        {
+            // A color ends with its code alone, and the others with the same code again.
+            SelectedText = code + value + selected + code;
+            CaretIndex = start + selected.Length + value.Length + 2;
+        }
+        else
+        {
+            SelectedText = code + value;
+            CaretIndex = start + 1 + value.Length;
+        }
+
+        Focus();
+        _app.Announcer.Answer(name);
+    }
+
+    public void CheckSpelling(Preferences preferences, string file)
+    {
+        SpellCheck.IsEnabled = preferences.ChecksSpelling;
+        try
+        {
+            Language = System.Windows.Markup.XmlLanguage.GetLanguage(preferences.SpellingLanguage.Length > 0
+                ? preferences.SpellingLanguage : System.Globalization.CultureInfo.CurrentUICulture.IetfLanguageTag);
+        }
+        catch (ArgumentException)
+        {
+            _app.Announcer.Answer($"There is no spelling language {preferences.SpellingLanguage}");
+        }
+
+        var words = string.Join("\r\n", preferences.SpellingWords);
+        if (words == _words)
+        {
+            return;
+        }
+
+        _words = words;
+        try
+        {
+            SpellCheck.CustomDictionaries.Clear();
+            System.IO.File.WriteAllText(file, words, System.Text.Encoding.Unicode);
+            SpellCheck.CustomDictionaries.Add(new Uri(file));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            Log.Write(e);
+        }
+    }
+
+    private string _words = "";
+
     /// <summary>Puts text at the caret as it is, but apart from the words around it.</summary>
     public void AddText(string text)
     {
@@ -188,7 +242,7 @@ internal sealed class WriteBox : FieldText
 
         if (!conversation.Network.CanUpload)
         {
-            _app.Announcer.Answer(conversation.Network.IsConnected ? "This server doesn't take files" : "Not connected");
+            _app.Announcer.Answer(conversation.Network.IsConnected ? "This server doesn't support file uploads" : "Not connected");
             return false;
         }
 
@@ -357,6 +411,9 @@ internal sealed class WriteBox : FieldText
         return true;
     }
 
+    /// <summary>What was typed, and where, when Tab last found nothing.</summary>
+    private (string Text, int Caret)? _noMatchAt;
+
     private bool Complete(int step)
     {
         if (!_app.Preferences.TabCompletes || _conversation is null || SelectionLength > 0)
@@ -377,9 +434,18 @@ internal sealed class WriteBox : FieldText
 
         if (known is null)
         {
-            // With nothing else to choose, Tab does what it always does.
+            // Nothing to finish. After a word that is said once, and the next Tab goes on as it always does.
             _completion = null;
-            return false;
+            var here = (Text, CaretIndex);
+            if (step < 0 || CaretIndex == 0 || char.IsWhiteSpace(Text[CaretIndex - 1]) || _noMatchAt == here)
+            {
+                _noMatchAt = null;
+                return false;
+            }
+
+            _noMatchAt = here;
+            _app.Announcer.Answer("No match");
+            return true;
         }
 
         known.Move(step);

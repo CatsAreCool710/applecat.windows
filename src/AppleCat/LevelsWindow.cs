@@ -48,7 +48,7 @@ internal sealed class LevelsWindow : Dialog
 
     private readonly TextBox? _name;
     private readonly TextBox _text;
-    private readonly List<(CheckBox Box, Levels Level)> _boxes = [];
+    private readonly RowList _list = new("Levels to choose") { Height = 300 };
     private Levels _levels;
     private bool _isFilling;
 
@@ -59,28 +59,10 @@ internal sealed class LevelsWindow : Dialog
         var form = new Form();
         _name = asksName ? form.AddText("_Name", "") : null;
         _text = form.AddText("_Levels", LevelText.Write(levels));
-        var list = new Form();
-        foreach (var level in LevelText.Each)
-        {
-            var box = list.AddCheck($"{LevelText.About(level)} ({LevelText.Name(level)})", (levels & level) != 0);
-
-            // Not Click, which doesn't come when a screen reader or voice control changes the box.
-            void Change()
-            {
-                if (!_isFilling)
-                {
-                    _levels = box.IsChecked == true ? _levels | level : _levels & ~level;
-                    _isFilling = true;
-                    _text.Text = LevelText.Write(_levels);
-                    _isFilling = false;
-                }
-            }
-
-            box.Checked += (_, _) => Change();
-            box.Unchecked += (_, _) => Change();
-            _boxes.Add((box, level));
-        }
-
+        form.Add("L_evels to choose", _list);
+        Fill(0);
+        _list.Toggled += _ => Turn();
+        _list.Chosen += _ => Turn();
         _text.TextChanged += (_, _) =>
         {
             var typed = Levels.None;
@@ -88,11 +70,10 @@ internal sealed class LevelsWindow : Dialog
             {
                 _levels = typed;
                 _isFilling = true;
-                _boxes.ForEach(b => b.Box.IsChecked = (typed & b.Level) != 0);
+                Fill(_list.SelectedIndex);
                 _isFilling = false;
             }
         };
-        form.Children.Add(new ScrollViewer { Content = list, MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
         Fill(form, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
         Loaded += (_, _) =>
         {
@@ -100,6 +81,30 @@ internal sealed class LevelsWindow : Dialog
             first.Focus();
             first.SelectAll();
         };
+    }
+
+    private void Fill(int at)
+    {
+        _list.ItemsSource = LevelText.Each.Select(l => new Entry(l, (_levels & l) != 0)).ToList();
+        _list.SelectedIndex = Math.Max(0, at);
+    }
+
+    private void Turn()
+    {
+        if (_list.SelectedItem is Entry entry)
+        {
+            _levels = entry.IsOn ? _levels & ~entry.Level : _levels | entry.Level;
+            _isFilling = true;
+            _text.Text = LevelText.Write(_levels);
+            _isFilling = false;
+            Fill(_list.SelectedIndex);
+            _list.FocusRow();
+        }
+    }
+
+    private sealed record Entry(Levels Level, bool IsOn)
+    {
+        public override string ToString() => $"{LevelText.About(Level)} ({LevelText.Name(Level)}), {(IsOn ? "on" : "off")}";
     }
 
     /// <summary>The levels, or null when it was cancelled.</summary>

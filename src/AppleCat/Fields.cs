@@ -105,6 +105,12 @@ internal sealed class FieldChoice : ComboBox
     }
 }
 
+internal sealed class GroupTitle : TextBlock
+{
+    protected override AutomationPeer? OnCreateAutomationPeer() => null;
+}
+
+/// <summary>A label whose text is read once, as the name of its field.</summary>
 internal sealed class FieldLabel : Label
 {
     public FieldLabel() => SetResourceReference(StyleProperty, typeof(Label));

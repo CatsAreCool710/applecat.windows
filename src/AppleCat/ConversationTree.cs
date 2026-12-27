@@ -31,14 +31,19 @@ namespace AppleCat;
 internal sealed class ConversationNode : TreeViewItem
 {
     private readonly TextBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _count = new() { Margin = new Thickness(6, 0, 0, 0), FontWeight = FontWeights.Bold };
+    private readonly TextBlock _count = new() { Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.Bold };
+
+    /// <summary>An outline around the name alone. The usual one would go around everything below it too.</summary>
+    private readonly Border _frame = new() { BorderThickness = new Thickness(2), BorderBrush = System.Windows.Media.Brushes.Transparent, Padding = new Thickness(2, 0, 2, 0) };
 
     public ConversationNode(Conversation conversation)
     {
         Conversation = conversation;
         SetResourceReference(StyleProperty, typeof(TreeViewItem));
         IsExpanded = true;
-        Header = new StackPanel { Orientation = Orientation.Horizontal, Children = { _name, _count } };
+        // The count goes first, so that no name is too long for it.
+        _frame.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _name } };
+        Header = _frame;
         conversation.PropertyChanged += OnChanged;
         if (conversation.Kind != ConversationKind.Window)
         {
@@ -49,6 +54,21 @@ internal sealed class ConversationNode : TreeViewItem
     }
 
     public Conversation Conversation { get; }
+
+    protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnGotKeyboardFocus(e);
+        if (e.NewFocus == this)
+        {
+            _frame.SetResourceReference(Border.BorderBrushProperty, Theme.Text);
+        }
+    }
+
+    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnLostKeyboardFocus(e);
+        _frame.BorderBrush = System.Windows.Media.Brushes.Transparent;
+    }
 
     public void Release()
     {
@@ -73,7 +93,8 @@ internal sealed class ConversationNode : TreeViewItem
         AutomationProperties.SetName(this, c.Spoken);
         _name.Text = c.Kind == ConversationKind.Server
             ? c.Network.Title + (c.Network.IsConnected ? "" : $" ({Wording.State(c.Network.State).ToLowerInvariant()})")
-            : c.Name + (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not in it)" : c.IsOnline == false ? " (offline)" : "") + (c.Encryption is { Length: > 0 } encryption ? $" ({encryption})" : "");
+            : c.Name + (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not joined)" : c.IsOnline == false ? " (offline)" : "") + (c.Encryption is { Length: > 0 } encryption ? $" ({encryption})" : "");
+        _name.ToolTip = _name.Text;
         _name.FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal;
         _count.Text = c.Unread == 0 ? "" : c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}";
     }

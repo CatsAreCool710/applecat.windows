@@ -416,6 +416,8 @@ internal sealed class NetworkEditor : Dialog
         _apply.Add(() => c.MutesSounds = sounds.IsChecked != true);
         var notifications = f.AddCheck("Windows no_tifications", !c.MutesNotifications);
         _apply.Add(() => c.MutesNotifications = notifications.IsChecked != true);
+        var friends = f.AddText("_Friends, one nick per line", string.Join(Environment.NewLine, c.Friends), hasLines: true);
+        _apply.Add(() => c.Friends = SettingsWindow.Lines(friends.Text));
         var words = f.AddText("Extra _highlight words, one per line (* is a wildcard)", string.Join(Environment.NewLine, c.MentionWords), hasLines: true);
         _apply.Add(() => c.MentionWords = SettingsWindow.Lines(words.Text));
         return f;

@@ -39,7 +39,7 @@ internal sealed class ScriptsWindow : Dialog
         _app = app;
         var form = new Form();
         form.Add("_Scripts and plugins", _list);
-        _about = form.AddText("_About it", "", hasLines: true);
+        _about = form.AddText("_Details", "", hasLines: true);
         _about.IsReadOnly = true;
         _about.IsReadOnlyCaretVisible = true;
         _about.AcceptsReturn = false;
@@ -91,7 +91,7 @@ internal sealed class ScriptsWindow : Dialog
         _load.IsEnabled = row is not null;
         _load.Content = row?.IsLoaded == true ? "Un_load" : "_Load";
         _reload.IsEnabled = row?.IsLoaded == true;
-        _about.Text = row is null ? "There are none in their folders yet" : _app.Extensions.Describe(row.Name, row.IsPlugin);
+        _about.Text = row is null ? "No scripts or plugins" : _app.Extensions.Describe(row.Name, row.IsPlugin);
     }
 
     private void Toggle()

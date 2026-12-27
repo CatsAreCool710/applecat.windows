@@ -29,6 +29,17 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Channel modes and bans have a window, in the Conversation menu: turn modes on and off, set the key and limit, and add or remove bans, exceptions and mutes.
+- Bold, italic, underline, color and plain text while you type, in the Message menu.
+- Shortcuts can run commands: `/bind Ctrl+F2 /away lunch`.
+- New commands: `/url`, `/markread`, `/wii`, `/describe`, `/onotice`, `/anick` and `/aaway`. `/whois` takes a server or a second nick, `/list` takes a text to look for, and `/friend` shows who is online.
+- Spelling in the language of Windows or one you choose, with a dictionary of your own.
+- Hosts in joins, parts and quits, if you turn that on.
+- A Go menu for moving between conversations and panes. File transfers are in the Conversation menu.
+- F6 stops at the topic too. Tab says when there is nothing to finish, and leaves the message box when you press it again.
+- The message list says where new messages start and which are mentions, and marks both with a bar.
+- Dialogs scroll when large text makes them taller than the screen, and more windows follow the text size.
+- Clearer wording in menus, settings, commands and messages.
 - Windows notifications have a Reply box, Mark as read and Mute for 1 hour, one for each conversation, and go away once you read it there. They no longer pop up for what a screen reader has just read, unless you want that.
 - Notifications for kicks, and if you turn them on for lost connections, friends, reactions to your messages and every message in a conversation.
 - The sound for a mention or private message can come again every few minutes until you read it.

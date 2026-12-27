@@ -326,7 +326,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         }
 
         WindowState = place.IsMaximized ? WindowState.Maximized : WindowState.Normal;
-        _treeColumn.Width = new GridLength(Math.Clamp(place.ConversationsWidth, 80, 1000));
+        _treeColumn.Width = new GridLength(_app.Preferences.TreeWidth);
     }
 
     /// <summary>Notes where the window is, for the next time.</summary>
@@ -339,10 +339,10 @@ internal sealed partial class MainWindow : Window, IDisposable
         }
 
         place.IsMaximized = WindowState == WindowState.Maximized || (WindowState == WindowState.Minimized && place.IsMaximized);
-        place.ConversationsWidth = _treeColumn.ActualWidth > 0 ? _treeColumn.ActualWidth : place.ConversationsWidth;
+        _app.Preferences.TreeWidth = _treeColumn.ActualWidth > 0 ? (int)_treeColumn.ActualWidth : _app.Preferences.TreeWidth;
         if (_people.IsVisible && _peopleColumn.ActualWidth > 0)
         {
-            place.PeopleWidth = _peopleColumn.ActualWidth;
+            _app.Preferences.NickListWidth = (int)_peopleColumn.ActualWidth;
         }
     }
 
@@ -355,10 +355,11 @@ internal sealed partial class MainWindow : Window, IDisposable
             person.Reword();
         }
 
-        _box.SpellCheck.IsEnabled = p.ChecksSpelling;
+        _box.CheckSpelling(p, System.IO.Path.Combine(_folder, "words.lex"));
         _keys = new KeyMap(_actions, p.Keys);
         BuildMenus();
         Theme.Use(p);
+        _treeColumn.Width = new GridLength(p.TreeWidth);
         ShowPeople();
         ShowTopic();
         ShowState();
@@ -442,7 +443,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         var wasShown = _people.Visibility == Visibility.Visible;
         if (wasShown && !isShown && _peopleColumn.ActualWidth > 0)
         {
-            _app.Settings.Window.PeopleWidth = _peopleColumn.ActualWidth;
+            _app.Preferences.NickListWidth = (int)_peopleColumn.ActualWidth;
         }
 
         if (isShown != wasShown || _peopleColumn.Width.IsStar)
@@ -450,7 +451,7 @@ internal sealed partial class MainWindow : Window, IDisposable
             Show(_people, isShown);
             _peopleSplitter.Visibility = _people.Visibility;
             _peopleColumn.MinWidth = isShown ? 60 : 0;
-            _peopleColumn.Width = isShown ? new GridLength(Math.Clamp(_app.Settings.Window.PeopleWidth, 60, 1000)) : new GridLength(0);
+            _peopleColumn.Width = isShown ? new GridLength(_app.Preferences.NickListWidth) : new GridLength(0);
         }
     }
 
@@ -535,15 +536,22 @@ internal sealed partial class MainWindow : Window, IDisposable
     {
         var areas = new List<(FrameworkElement Area, Action Focus)>
         {
-            (_tree, _tree.FocusSelected), (_messages, _messages.FocusRow), (_box, () => _box.Focus()),
+            (_tree, _tree.FocusSelected),
         };
+        if (_topic.IsVisible)
+        {
+            areas.Add((_topic, () => _topic.Focus()));
+        }
+
+        areas.Add((_messages, _messages.FocusRow));
+        areas.Add((_box, () => _box.Focus()));
         if (_people.IsVisible)
         {
             areas.Add((_people, _people.FocusRow));
         }
 
         var at = areas.FindIndex(a => a.Area.IsKeyboardFocusWithin);
-        areas[at < 0 ? 2 : (at + step + areas.Count) % areas.Count].Focus();
+        areas[at < 0 ? areas.FindIndex(a => a.Area == _box) : (at + step + areas.Count) % areas.Count].Focus();
     }
 
     private void OnKeys(KeyEventArgs e, bool hasAlt)
@@ -579,7 +587,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         {
             e.Handled = true;
             var line = _shown?.Lines.Where(l => l.Kind != LineKind.Day).Reverse().ElementAtOrDefault(back - 1);
-            _app.Announcer.Answer(line?.Listed ?? "No message", line);
+            _app.Announcer.Answer(line?.ToString() ?? "No message", line);
         }
         else if (keys is { Key: Key.Escape, Modifiers: ModifierKeys.None })
         {
@@ -605,6 +613,11 @@ internal sealed partial class MainWindow : Window, IDisposable
                 Announce($"{action.Name}: not available");
             }
         }
+        else if (_shown is not null && _app.Preferences.CommandKeys.TryGetValue(keys.ToString(), out var command))
+        {
+            e.Handled = true;
+            _ = Commands.TypedAsync(_app, _shown, command);
+        }
     }
 
     // ---- Other windows.
@@ -623,7 +636,13 @@ internal sealed partial class MainWindow : Window, IDisposable
                 ShowSearch(conversation, text);
                 break;
             case WindowRequest.ChannelList:
-                new ChannelListWindow(this, _app, conversation.Network).Show();
+                new ChannelListWindow(this, _app, conversation.Network, text).Show();
+                break;
+            case WindowRequest.Browse:
+                Outside.Browse(_app, text);
+                break;
+            case WindowRequest.Copy:
+                Clipboards.Copy(_app, text, "Copied " + text);
                 break;
         }
     }
@@ -755,6 +774,7 @@ internal sealed partial class MainWindow : Window, IDisposable
                 }
 
                 Hide();
+                Announce("AppleCat is still running");
             });
         }
         else
