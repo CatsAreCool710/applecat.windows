@@ -18,6 +18,7 @@
 using System.Collections.Immutable;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -44,12 +45,26 @@ internal sealed class FoundWindow : Dialog
         (_app, _here, _isLinks) = (app, here, isLinks);
         var form = new Form();
         _filter = form.AddText("_Filter", "");
+
+        // How many are left is told once typing pauses, because the list isn't where focus is.
+        var pause = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        pause.Tick += (_, _) =>
+        {
+            pause.Stop();
+            if (!_list!.IsKeyboardFocusWithin)
+            {
+                // Whoever went on to the list hears its rows instead.
+                _app.Announcer.Answer(Count);
+            }
+        };
+        Closed += (_, _) => pause.Stop();
         if (isLinks && here?.IsTalk == true)
         {
             _where = form.AddChoice("_In", [here.Title, "Everywhere"], 0);
             _where.SelectionChanged += async (_, _) =>
             {
                 await LoadAsync();
+                pause.Stop();
                 _app.Announcer.Answer(Count);
             };
         }
@@ -57,7 +72,12 @@ internal sealed class FoundWindow : Dialog
         _list = new RowList(Title) { MinHeight = 200 };
         _list.Chosen += _ => Use(isOpened: _isLinks);
         _list.ContextMenu = ChatWindow.MakeContextMenu(_list, FillMenu);
-        _filter.TextChanged += (_, _) => Refresh();
+        _filter.TextChanged += (_, _) =>
+        {
+            Refresh();
+            pause.Stop();
+            pause.Start();
+        };
         Button[] buttons = isLinks
             ? [MakeButton("_Open link", () => Use(isOpened: true)), MakeButton("_Go to message", () => Use(isOpened: false)), MakeButton("_Copy link", Copy), MakeButton("Close", Close, isCancel: true)]
             : [MakeButton("_Go to message", () => Use(isOpened: false)), MakeButton("_Copy message", Copy), MakeButton("Close", Close, isCancel: true)];

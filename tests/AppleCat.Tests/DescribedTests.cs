@@ -410,7 +410,57 @@ public class DescribedTests
             dialog.Close();
         }
 
+        wrong.AddRange(LookAtFiltering(app, channel));
         Directory.Delete(data, recursive: true);
+    }
+
+    /// <summary>Mentions and links say how many are left, once for what was typed without a pause.</summary>
+    private static IEnumerable<string> LookAtFiltering(ChatApp app, Conversation channel)
+    {
+        channel.Add(new ChatLine(app.Wording) { Kind = LineKind.Message, Sender = "ann", Text = "me: see https://example.org/cats", Time = DateTimeOffset.UtcNow, IsMention = true });
+        channel.Add(new ChatLine(app.Wording) { Kind = LineKind.Message, Sender = "bob", Text = "me: see https://example.org/dogs", Time = DateTimeOffset.UtcNow, IsMention = true });
+        List<string> said = [];
+        app.Announcer.Answered += said.Add;
+        void Wait(Func<bool> isDone, double seconds)
+        {
+            for (var waited = System.Diagnostics.Stopwatch.StartNew(); !isDone() && waited.Elapsed < TimeSpan.FromSeconds(seconds);)
+            {
+                Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(5), DispatcherPriority.ApplicationIdle);
+            }
+        }
+
+        foreach (var (isLinks, one, none) in new[] { (false, "1 mention", "0 mentions"), (true, "1 link", "0 links") })
+        {
+            var making = FoundWindow.MakeAsync(null, app, channel, isLinks);
+            Wait(() => making.IsCompleted, 20);
+            var window = making.GetAwaiter().GetResult();
+            var filter = LogicalTree(window).OfType<TextBox>().First();
+            foreach (var (typed, wanted) in new[] { (new[] { "d", "do", "dogs" }, one), (["dogsx"], none) })
+            {
+                said.Clear();
+                foreach (var text in typed)
+                {
+                    filter.Text = text;
+                }
+
+                Wait(() => said.Count > 0, 5);
+                if (!said.SequenceEqual([wanted]))
+                {
+                    yield return $"Filtering {window.Title} by {typed[^1]} says \"{string.Join(", ", said)}\", not \"{wanted}\"";
+                }
+            }
+
+            said.Clear();
+            filter.Text = "";
+            window.Close();
+            Wait(() => false, 1);
+            if (said.Count > 0)
+            {
+                yield return $"{window.Title} says \"{string.Join(", ", said)}\" after it was closed";
+            }
+        }
+
+        app.Announcer.Answered -= said.Add;
     }
 
     /// <summary>Every setting can be found by its name, and a plugin's presets fill in its text.</summary>

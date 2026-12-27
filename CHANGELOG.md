@@ -87,6 +87,7 @@ The first version.
 
 ### Fixed
 
+- **Mentions and links:** Filter says how many are left once you stop typing.
 - **Scripts use your proxy:** what a script gets from the web goes through the network's proxy, so sites don't see the address that you hide.
 - **Commands** always leave the message box when you press Enter, also when they don't exist. Up brings them back.
 - **Certificates:** the question about one that can't be trusted can't be answered by accident while you type.
