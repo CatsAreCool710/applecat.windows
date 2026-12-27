@@ -14,7 +14,7 @@ Register account, in the AppleCat menu, makes an account on the network you are 
 
 ## Encryption on the way
 
-AppleCat connects with TLS unless you turn that off for a network. If a server's certificate isn't right, AppleCat doesn't connect, and tells you why.
+AppleCat connects with TLS unless you turn that off for a network. If a server's certificate has expired, is for another server or isn't signed by anyone your computer trusts, AppleCat doesn't connect. It tells you why, and asks whether to trust that one certificate. You can also enter its fingerprint yourself, under Connection, Server in the network's settings, or with `/certificate trust FINGERPRINT`. AppleCat then accepts that certificate and no other.
 
 ## Several networks
 
@@ -27,6 +27,8 @@ A bouncer stays connected while your computer is off, and keeps what you miss.
 1. In Networks (Ctrl+N), choose Add bouncer.
 2. Choose soju or ZNC, and fill in its address and your login there. It doesn't need to have any networks yet.
 3. Once AppleCat is connected, the Bouncer window opens with the networks it has. New network adds one to the bouncer, and to AppleCat too unless you turn that off. Add to AppleCat and Add all bring in those it already has.
+
+If the bouncer can't connect to a network because its certificate has expired or isn't signed, edit that network in the Bouncer window and fill in the fingerprint of the certificate to trust, or type `/bouncer trust NAME FINGERPRINT`. Get the fingerprint from the people who run the network.
 
 Each of its networks is then one of your networks here. What you change about the bouncer itself is under Bouncer in the AppleCat menu.
 

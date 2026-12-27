@@ -29,7 +29,7 @@ internal sealed class FindSettingWindow : Dialog
     private readonly Button _go;
     private readonly IReadOnlyList<FoundField> _all;
 
-    internal FindSettingWindow(Window? owner, IReadOnlyList<FoundField> all)
+    internal FindSettingWindow(Window? owner, IReadOnlyList<FoundField> all, Action<string>? say = null)
         : base(owner, "Find a setting")
     {
         _all = all;
@@ -38,7 +38,21 @@ internal sealed class FindSettingWindow : Dialog
         form.Add("_Settings", _list);
         _go = MakeButton("_Go to setting", () => DialogResult = true, isDefault: true);
         Fill(form, _go, MakeButton("Cancel", () => { }, isCancel: true));
-        _text.TextChanged += (_, _) => Refresh();
+
+        // What was found is told once typing pauses, because the list isn't where focus is.
+        var pause = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        pause.Tick += (_, _) =>
+        {
+            pause.Stop();
+            say?.Invoke(_list.Items.Count == 0 ? "Nothing found" : $"{_list.SelectedItem}{(_list.Items.Count > 1 ? $", and {_list.Items.Count - 1} more" : "")}");
+        };
+        Closed += (_, _) => pause.Stop();
+        _text.TextChanged += (_, _) =>
+        {
+            Refresh();
+            pause.Stop();
+            pause.Start();
+        };
         _text.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Down && _list.Items.Count > 0)
@@ -67,9 +81,9 @@ internal sealed class FindSettingWindow : Dialog
         _go.IsEnabled = _list.Items.Count > 0;
     }
 
-    public static FoundField? For(Window owner, IReadOnlyList<FoundField> all)
+    public static FoundField? For(Window owner, IReadOnlyList<FoundField> all, Action<string> say)
     {
-        var window = new FindSettingWindow(owner, all);
+        var window = new FindSettingWindow(owner, all, say);
         return window.ShowDialog() == true ? window._list.SelectedItem as FoundField : null;
     }
 }

@@ -344,7 +344,8 @@ internal sealed class NetworkEditor : Dialog
     private readonly TextBox _proxyUser;
     private readonly PasswordBox _proxyPassword;
     private readonly TextBox _encoding;
-    private readonly CheckBox? _forgetsCertificate;
+    private readonly TextBox _trusted;
+    private readonly string _trustedBefore;
 
     internal NetworkEditor(Window owner, ChatApp app, NetworkConfig config, bool isNew)
         : base(owner, isNew ? "Add network" : $"Edit {config}", canResize: true)
@@ -360,6 +361,8 @@ internal sealed class NetworkEditor : Dialog
         _port = server.AddText("_Port", config.Port.ToString(CultureInfo.InvariantCulture));
         _usesTls = server.AddCheck("_Encrypt connection (TLS)", config.UseTls);
         _serverPassword = server.AddPassword("Server pass_word (if required)", Secret(Secrets.Server(config.Id)));
+        _trustedBefore = string.Join(' ', config.AcceptedCertificates);
+        _trusted = server.AddText("_Trust the certificate with this fingerprint (blank to need a valid one)", _trustedBefore);
         _connects = server.AddCheck("Auto-_connect at startup", config.ConnectAtStart);
         Check(server, "_Reconnect after losing the connection", config.Reconnects, v => config.Reconnects = v);
         _others = server.AddText("_Other servers, one per line, such as irc2.example.org 6697", string.Join(Environment.NewLine, config.OtherServers), hasLines: true);
@@ -380,11 +383,6 @@ internal sealed class NetworkEditor : Dialog
         Check(advanced, "_Write in that encoding too", config.SendsOldEncoding, v => config.SendsOldEncoding = v);
         var unwanted = advanced.AddText("IRCv3 e_xtensions not to use, separated by spaces", string.Join(' ', config.UnwantedCapabilities));
         _apply.Add(() => config.UnwantedCapabilities = [.. unwanted.Text.Split((char[])[' ', ','], StringSplitOptions.RemoveEmptyEntries)]);
-        if (config.AcceptedCertificates.Count > 0)
-        {
-            _forgetsCertificate = advanced.AddCheck("_Forget accepted certificates", false);
-        }
-
         // Not Click, which doesn't come when a screen reader or voice control changes the box.
         _usesProxy.Checked += (_, _) => ShowProxy();
         _usesProxy.Unchecked += (_, _) => ShowProxy();
@@ -670,7 +668,7 @@ internal sealed class NetworkEditor : Dialog
             return;
         }
 
-        if (NetworkEdits.Change(network, config, window.SecretsTyped(), window._forgetsCertificate?.IsChecked == true) && MessageBox.Show(
+        if (NetworkEdits.Change(network, config, window.SecretsTyped(), window._trusted.Text.Trim() != window._trustedBefore ? config.AcceptedCertificates : null) && MessageBox.Show(
             owner, "Reconnect now to use the changes?", network.Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             _ = Reconnect(network);
@@ -840,6 +838,19 @@ internal sealed class NetworkEditor : Dialog
             _pages.GoTo(where);
             Refuse(problem.Text + ".", where);
             return;
+        }
+
+        // What is there already isn't looked at again, so that nothing old keeps the window open.
+        if (_trusted.Text.Trim() != _trustedBefore)
+        {
+            if (OwnCertificate.ReadFingerprints(_trusted.Text) is not { } trusted)
+            {
+                _pages.GoTo(_trusted);
+                Refuse(OwnCertificate.NoFingerprint + ".", _trusted);
+                return;
+            }
+
+            c.AcceptedCertificates = trusted;
         }
 
         var hidden = Levels.None;

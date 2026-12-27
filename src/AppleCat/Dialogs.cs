@@ -31,6 +31,10 @@ internal class Dialog : Window
     public Dialog(Window? owner, string title, bool canResize = false)
     {
         Title = title;
+
+        // Of a window that says it is a dialog, screen readers read every label at once when it opens.
+        // This way they read its title and what has focus.
+        AutomationProperties.SetIsDialog(this, false);
         UseLayoutRounding = true;
         ShowInTaskbar = false;
         if (owner is { IsLoaded: true })

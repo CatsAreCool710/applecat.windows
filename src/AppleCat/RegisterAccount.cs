@@ -36,10 +36,10 @@ internal static class RegisterAccount
         var title = $"Register an account on {network.Title}";
         if (!isByServer)
         {
-            if (FieldsWindow.For(owner, title, $"NickServ registers an account for your nick, {network.Nick}. AppleCat logs in to it from then on.", email, password) is [var to, var secret]
-                && await network.AskNickServForAccountAsync(to, secret))
+            if (FieldsWindow.For(owner, title, $"NickServ registers an account for your nick, {network.Nick}. AppleCat logs in to it from then on.", email, password) is [var to, var secret])
             {
-                network.App.Announcer.Answer("Sent. NickServ answers with a notice, which says what to do next");
+                network.App.Announcer.Answer(await network.AskNickServForAccountAsync(to, secret)
+                    ? "Sent. NickServ answers with a notice, which says what to do next" : "There is no connection");
             }
 
             return;

@@ -955,8 +955,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 var answer = MessageBox.Show(
                     Front,
                     $"The certificate of {network.Title} can't be trusted: {certificate.Problems}\n\n"
-                    + $"Someone could be listening in, or the server made its own certificate. It says it is for {certificate.Subject}.\n\n"
-                    + $"SHA-256 fingerprint: {certificate.Fingerprint}\n\nTrust this certificate from now on?",
+                    + $"Someone could be listening in. Trust it only if you know that it is right.\n\n"
+                    + $"It says it is for {certificate.Subject}.\n\nSHA-256 fingerprint: {certificate.Fingerprint}\n\nTrust this one certificate from now on?",
                     $"Certificate of {network.Title}", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
                 if (answer == MessageBoxResult.Yes)
                 {

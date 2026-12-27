@@ -260,6 +260,11 @@ public class DescribedTests
         ];
         foreach (var (name, dialog) in all)
         {
+            if (AutomationProperties.GetIsDialog(dialog) || dialog.ReadLocalValue(AutomationProperties.IsDialogProperty) == DependencyProperty.UnsetValue)
+            {
+                wrong.Add($"{name} says that it is a dialog, so screen readers read all of it when it opens");
+            }
+
             // WPF tells nothing about what has no window, so it gets one that can't be shown.
             var content = (FrameworkElement)dialog.Content;
             dialog.Content = null;

@@ -296,10 +296,20 @@ internal sealed class BouncerWindow : Dialog
             new Field("Ni_ck", Now("nickname")) { WhyNot = Quotable },
             new Field("_Username", Now("username")) { WhyNot = Quotable },
             new Field("_Real name", Now("realname")) { WhyNot = Quotable },
-            new Field("New server pass_word (blank to keep it)", Kind: FieldKind.Password) { WhyNot = Quotable })
-            is not [var newName, var host, var port, var tls, var newNick, var username, var realname, var password])
+            new Field("New server pass_word (blank to keep it)", Kind: FieldKind.Password) { WhyNot = Quotable },
+            new Field("Trust the certificate with this _fingerprint (blank to change nothing)")
+            {
+                WhyNot = f => f.Length == 0 || OwnCertificate.ReadFingerprint(f) is not null ? null : OwnCertificate.NoFingerprint,
+            })
+            is not [var newName, var host, var port, var tls, var newNick, var username, var realname, var password, var trusted])
         {
             return;
+        }
+
+        if (OwnCertificate.ReadFingerprint(trusted) is { } fingerprint)
+        {
+            // First, while the network still has the name that it had.
+            _ = _network.TellBouncerAsync(SojuCommands.TrustCertificate(its.Name, fingerprint));
         }
 
         var changes = new[]

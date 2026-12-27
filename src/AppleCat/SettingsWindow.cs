@@ -105,7 +105,7 @@ internal sealed class SettingsWindow : Dialog
 
     private void FindSetting()
     {
-        if (FindSettingWindow.For(this, [.. _pages.Fields()]) is { } found)
+        if (FindSettingWindow.For(this, [.. _pages.Fields()], _say) is { } found)
         {
             _pages.GoTo(found.Field);
             if (found.Field is RowList list)
@@ -549,7 +549,7 @@ internal sealed class SettingsWindow : Dialog
         Choice(f, "Show _invites in", routes, (int)_p.InvitesGo, v => _p.InvitesGo = (RoutePlace)v);
         Choice(f, "Show _wallops in", routes, (int)_p.WallopsGo, v => _p.WallopsGo = (RoutePlace)v);
         Check(f, "Show message of the _day (MOTD)", _p.ShowsMessageOfTheDay, v => _p.ShowsMessageOfTheDay = v);
-        Check(f, "Prefer windows by _level over the channel or private chat", _p.ChecksLevelFirst, v => _p.ChecksLevelFirst = v);
+        Check(f, "Put messages in a window that collects their _level, not in their own channel or chat", _p.ChecksLevelFirst, v => _p.ChecksLevelFirst = v);
         LevelsField(f, "Default window level_s", _p.DefaultLevels, v => _p.DefaultLevels = v);
         return f;
     }
