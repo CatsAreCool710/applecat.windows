@@ -697,6 +697,11 @@ internal sealed partial class ChatWindow : IClientActions
             menu.Items.Add(Item("Open " + Plain(Wording.Shorten(link, 80)), () => OpenTarget(link, line)));
         }
 
+        if (LinkPreviews.LinkIn(line) is not null && line.Preview is null)
+        {
+            menu.Items.Add(Item("Look up the link's _title", () => _ = LookUpTitleAsync(ChatApp.HomeOf(shown, line), line)));
+        }
+
         menu.Items.Add(Item("_View message", () => View(line)));
         menu.Items.Add(Item("_Copy", () => Copy(line)));
         var copies = new MenuItem { Header = "Copy _as" };
@@ -744,6 +749,8 @@ internal sealed partial class ChatWindow : IClientActions
             items.Add(Item(Plain(action.About), () => action.RunOn!(target)));
         }
     }
+
+    private async Task LookUpTitleAsync(Conversation home, ChatLine line) => Announce(await _app.LinkPreviews.AskAsync(home, line));
 
     /// <summary>One message as the user set it, or all that are selected.</summary>
     private void CopySelected(ChatLine line)

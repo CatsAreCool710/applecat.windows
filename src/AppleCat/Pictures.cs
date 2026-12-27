@@ -1,0 +1,68 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>Reads the pictures of links, small, since they come from anywhere.</summary>
+internal static class Pictures
+{
+    /// <summary>What a harmless file could otherwise unfold to.</summary>
+    private const long MostPixels = 40_000_000;
+
+    private static readonly ConditionalWeakTable<LinkPreview, StrongBox<ImageSource?>> Known = [];
+
+    /// <summary>The picture, or null when there is none or Windows can't read it.</summary>
+    public static ImageSource? Read(LinkPreview preview, int width) => preview.Image.IsEmpty ? null
+        : Known.GetValue(preview, p => new(Decode(p.Image, width))).Value;
+
+    internal static ImageSource? Decode(ReadOnlyMemory<byte> file, int width)
+    {
+        try
+        {
+            using var stream = new MemoryStream(file.ToArray());
+            var first = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
+            if ((long)first.PixelWidth * first.PixelHeight is 0 or > MostPixels)
+            {
+                return null;
+            }
+
+            // Twice as many as are shown, for screens with a high resolution.
+            var pixels = Math.Min(first.PixelWidth, width * 2);
+            stream.Position = 0;
+            var picture = new BitmapImage();
+            picture.BeginInit();
+            picture.CacheOption = BitmapCacheOption.OnLoad;
+            picture.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+            picture.DecodePixelWidth = pixels;
+            picture.StreamSource = stream;
+            picture.EndInit();
+            picture.Freeze();
+            return picture;
+        }
+        catch (Exception e) when (e is NotSupportedException or FileFormatException or IOException or ArgumentException or InvalidOperationException or OverflowException or COMException)
+        {
+            return null;
+        }
+    }
+}

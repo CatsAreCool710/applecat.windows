@@ -42,6 +42,23 @@ public sealed class WindowsTests : IDisposable
     }
 
     [Fact]
+    public void Pictures_of_links_are_read_small_or_not_at_all()
+    {
+        var pixels = System.Windows.Media.Imaging.BitmapSource.Create(1600, 800, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, new byte[1600 * 800], 1600);
+        using var file = new MemoryStream();
+        new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(pixels) } }.Save(file);
+        var whole = file.ToArray();
+        Assert.Equal((640, 320), Pictures.Decode(whole, 320) is System.Windows.Media.Imaging.BitmapSource picture ? (picture.PixelWidth, picture.PixelHeight) : default);
+        Assert.Null(Pictures.Decode("<svg/>"u8.ToArray(), 320));
+        Assert.Null(Pictures.Decode(new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2 }, 320));
+
+        // A small file that says it is 60,000 wide and high.
+        whole[16] = whole[17] = whole[20] = whole[21] = 0;
+        whole[18] = whole[22] = 0xEA;
+        Assert.Null(Pictures.Decode(whole, 320));
+    }
+
+    [Fact]
     public void Every_license_comes_along() =>
         Assert.All(AboutWindow.Parts, p => Assert.NotNull(AboutWindow.TextOf(p)));
 

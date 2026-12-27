@@ -37,6 +37,7 @@ internal sealed class AboutWindow : Dialog
         new("AppleCat", "Copyright © 2026 Jeremiah Ticket", "GPL-3.0"),
         new(".NET, with WPF", "Copyright © .NET Foundation and Contributors", "MIT"),
         new("Acornima", "Copyright © Adam Simon", "BSD-3-Clause"),
+        new("AngleSharp", "Copyright © 2013-2027 AngleSharp", "MIT"),
         new("Atkinson Hyperlegible font", "Copyright © 2020 Braille Institute of America, Inc.", "OFL-1.1"),
         new("BouncyCastle.Cryptography", "Copyright © 2000-2026 Legion of the Bouncy Castle Inc.", "MIT"),
         new("CommunityToolkit.Mvvm", "Copyright © .NET Foundation and Contributors", "MIT"),

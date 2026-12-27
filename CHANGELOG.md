@@ -15,6 +15,8 @@ The first version.
 - **Selecting several:** messages to copy at once, and nicks to mention, invite, ignore, op or kick together.
 - **Long texts** can go out as a file with one link, or joined into one line, in place of many messages.
 - **Networks** can be moved up and down in the list. `/server` with an address connects right away.
+- **Link titles:** a message's menu can look up what its link goes to, and Messages in Settings can do it for all new links, with pictures if you like.
+- **Server notices** for IRCops can be sorted by kind, each into a window of its own, or hidden.
 - **Timers** in the Tools menu run a command after a time, once or again and again.
 - **Conversation menu:** Ask for an invite, and Look up someone, also who had a nick before.
 - **Server's own lists** of who is silenced, and who may write to you, beside the people you ignore.

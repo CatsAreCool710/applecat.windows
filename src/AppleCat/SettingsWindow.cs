@@ -528,6 +528,9 @@ internal sealed class SettingsWindow : Dialog
         LevelsField(f, "Hidden le_vels", _p.HiddenLevels, v => _p.HiddenLevels = v);
         LevelsField(f, "_Unread levels", _p.ActivityLevels, v => _p.ActivityLevels = v);
         Check(f, "Hide _joins, parts, quits and nick changes from inactive nicks", _p.HidesIdleTraffic, v => _p.HidesIdleTraffic = v);
+        Check(f, "Look up the titles of lin_ks in new messages", _p.ShowsLinkTitles, v => _p.ShowsLinkTitles = v);
+        Check(f, "Show the pictures of links, t_oo", _p.ShowsLinkPictures, v => _p.ShowsLinkPictures = v);
+        f.AddNote("The sites of the links see your address, or that of your proxy. Without this, you can still look up one link from the menu of its message.");
         Check(f, "Combine netspli_ts into one line", _p.FoldsNetsplits, v => _p.FoldsNetsplits = v);
         Number(f, "Inactive after (_minutes)", _p.IdleMinutes, 1, 1440, v => _p.IdleMinutes = v);
         return f;

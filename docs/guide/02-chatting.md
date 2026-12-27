@@ -41,6 +41,8 @@ Shift+Up and Shift+Down in the message list select several messages, and Ctrl+A 
 
 Enter on a message opens its link. When there are several, you choose from a list.
 
+A message's menu can look up the title of its link, and so does `/title`. Under Messages in Settings, AppleCat can look up all new links, and show their pictures small under the message. That is off at first, because the sites see your address, or that of your proxy. Links in encrypted messages are never looked up by themselves.
+
 Links in the Go menu has every link that was sent here, or everywhere. Enter opens one, and Go to message shows what was said about it.
 
 ## Long texts

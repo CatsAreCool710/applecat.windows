@@ -38,6 +38,7 @@ internal sealed class OperatorWindow : Dialog
         pages.Add("Server bans", Bans());
         pages.Add("Channels", Channels(where));
         pages.Add("Announcements", Announcements());
+        pages.Add("Server notices", Notices());
         pages.Add("Server", Server());
         Fill(pages, MakeButton("Close", Close, isCancel: true));
         Loaded += (_, _) => pages.FocusName();
@@ -221,6 +222,27 @@ internal sealed class OperatorWindow : Dialog
                 Refuse("Type a message.", text);
             }
         })));
+        return f;
+    }
+
+    /// <summary>Where each kind of notice goes. What is chosen counts at once.</summary>
+    private Form Notices()
+    {
+        var f = new Form();
+        f.AddNote("What the server tells its operators can be sorted. A kind can have a window of its own, or be hidden.");
+        const string Keys = "unksofrhlt";
+        foreach (var (at, kind) in ServerNotices.Kinds.Index())
+        {
+            var name = ServerNotices.NameOf(kind);
+            var letter = name.IndexOf(Keys[at], StringComparison.OrdinalIgnoreCase);
+            var choice = f.AddChoice(name.Insert(Math.Max(0, letter), "_"), ["Server window", "A window of its own", "Hidden"], (int)_app.Preferences.NoticePlaces.GetValueOrDefault(kind));
+            choice.SelectionChanged += (_, _) =>
+            {
+                _app.Preferences.NoticePlaces[kind] = (NoticePlace)Math.Max(0, choice.SelectedIndex);
+                _app.SaveSoon();
+            };
+        }
+
         return f;
     }
 

@@ -87,10 +87,28 @@ internal sealed class MessageRow(MessageList list) : Row
             whole.Children.Add(part);
         }
 
-        if (!line.Reactions.IsEmpty)
+        if (!line.Reactions.IsEmpty || line.Preview is not null)
         {
-            Dock(Part(
-                string.Join("   ", line.Reactions.Select(r => $"{r.Text} {Wording.Names(r.Nicks)}")), Theme.Dim, new Thickness(16, 1, 0, 1)), System.Windows.Controls.Dock.Bottom);
+            var under = new StackPanel { Margin = new Thickness(16, 1, 0, 1) };
+            if (line is { Preview: { } preview, IsDeleted: false })
+            {
+                if (preview.Title.Length > 0)
+                {
+                    under.Children.Add(Part(preview.Site.Length > 0 && !preview.Title.Contains(preview.Site, StringComparison.CurrentCultureIgnoreCase) ? $"{preview.Title} · {preview.Site}" : preview.Title, Theme.Dim, default));
+                }
+
+                if (Pictures.Read(preview, 320) is { } picture)
+                {
+                    under.Children.Add(new Image { Source = picture, MaxWidth = 320, MaxHeight = 180, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 2) });
+                }
+            }
+
+            if (!line.Reactions.IsEmpty)
+            {
+                under.Children.Add(Part(string.Join("   ", line.Reactions.Select(r => $"{r.Text} {Wording.Names(r.Nicks)}")), Theme.Dim, default));
+            }
+
+            Dock(under, System.Windows.Controls.Dock.Bottom);
         }
 
         var time = isCustom ? null : Time(line, preferences);
