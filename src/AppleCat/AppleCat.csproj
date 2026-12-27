@@ -25,6 +25,7 @@
     <Resource Include="AppleCat.ico" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="NAudio.Wasapi" />
+    <PackageReference Include="Velopack" />
     <ProjectReference Include="../AppleCat.Core/AppleCat.Core.csproj" />
     <InternalsVisibleTo Include="AppleCat.Tests" />
   </ItemGroup>

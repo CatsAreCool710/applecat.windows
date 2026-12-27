@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
 using AppleCat.Core;
@@ -23,20 +24,27 @@ namespace AppleCat;
 
 /// <summary>
 /// Starts AppleCat. It can be given an irc: link to open, and <c>--data FOLDER</c> to keep its
-/// settings and history somewhere else. A folder named Data beside the program does the same.
+/// settings and history somewhere else. A <see cref="Portable"/> copy has them beside it.
 /// </summary>
-internal static class Program
+internal static partial class Program
 {
     [STAThread]
     private static int Main(string[] args)
     {
+        // The installer starts the program to let it finish installing or removing. Then this doesn't return.
+        Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
         var (folder, link) = Read(args);
         try
         {
             Directory.CreateDirectory(folder);
             Log.Path = Path.Combine(folder, "errors.log");
-            AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write(e.ExceptionObject.ToString() ?? "");
-            TaskScheduler.UnobservedTaskException += (_, e) => Log.Write(e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash(e.ExceptionObject);
+            TaskScheduler.UnobservedTaskException += (_, e) =>
+            {
+                e.SetObserved();
+                Log.Write(e.Exception);
+                Application.Current?.Dispatcher.BeginInvoke(() => Tell(e.Exception.GetBaseException()));
+            };
             using var instance = SingleInstance.Start(folder, link ?? "");
             if (instance is null)
             {
@@ -68,9 +76,8 @@ internal static class Program
 
     internal static (string Folder, string? Link) Read(string[] args)
     {
-        var beside = Path.Combine(AppContext.BaseDirectory, "Data");
-        var folder = Directory.Exists(beside) ? beside
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AppleCat");
+        var folder = Portable.DataBeside(Portable.ProgramFolder)
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AppleCat");
         string? link = null;
         for (var i = 0; i < args.Length; i++)
         {
@@ -100,6 +107,10 @@ internal static class Program
             Pause = static async () => await Dispatcher.Yield(DispatcherPriority.Background),
         };
         chat.Failed += Log.Write;
+        _chat = chat;
+
+        // Windows starts it again after a crash, or after a restart for updates.
+        _ = Native.RegisterApplicationRestart(string.Join(' ', Environment.GetCommandLineArgs().Skip(1).Select(a => $"\"{a}\"")), 0);
         FilesWindow.Prepare(chat.Files);
         chat.PreferencesChanged += () => speech.UseWindowsVoice(settings.Preferences.UsesWindowsVoice);
         speech.UseWindowsVoice(settings.Preferences.UsesWindowsVoice);
@@ -110,13 +121,47 @@ internal static class Program
         Application.Current.Exit += (_, _) => speech.Dispose();
         Application.Current.SessionEnding += (_, _) =>
         {
-            window.KeepPlace();
-            chat.SaveNow();
+            window.EndWithWindows();
         };
         window.Exiting += instance.StopListening;
         _ = instance.ListenAsync(text => window.Called(text));
         window.Show();
-        window.Begin(store.Problem, link);
+        window.Begin(store.Problem, store.IsOlder, link);
+    }
+
+    private static ChatApp? _chat;
+    private static (string Text, long At) _told;
+
+    /// <summary>Nothing can stop AppleCat from ending now, so what was said goes to the disk first.</summary>
+    private static void Crash(object what)
+    {
+        Log.Write(what.ToString() ?? "");
+        try
+        {
+            _chat?.Rescue(TimeSpan.FromSeconds(3));
+        }
+        catch (Exception e)
+        {
+            Log.Write(e);
+        }
+    }
+
+    /// <summary>Says a mistake that was got over. The same one again and again is said only now and then.</summary>
+    private static void Tell(Exception e)
+    {
+        if (Application.Current?.MainWindow is MainWindow { IsLoaded: true } window
+            && (_told.Text != e.Message || Environment.TickCount64 - _told.At > 30_000))
+        {
+            _told = (e.Message, Environment.TickCount64);
+            window.Announce($"Something went wrong in AppleCat: {e.Message}");
+        }
+    }
+
+    private static partial class Native
+    {
+        [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static partial int RegisterApplicationRestart(string arguments, int flags);
     }
 
     private static void OnMistake(object sender, DispatcherUnhandledExceptionEventArgs e)
@@ -124,9 +169,9 @@ internal static class Program
         // Something small going wrong shouldn't cost the user their conversations.
         Log.Write(e.Exception);
         e.Handled = true;
-        if (Application.Current.MainWindow is MainWindow { IsLoaded: true } window)
+        if (Application.Current.MainWindow is MainWindow { IsLoaded: true })
         {
-            window.Announce($"Something went wrong in AppleCat: {e.Exception.Message}");
+            Tell(e.Exception);
         }
         else
         {

@@ -17,11 +17,14 @@
 
 using System.ComponentModel;
 using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using AppleCat.Irc.Net;
@@ -45,17 +48,18 @@ internal sealed partial class MainWindow : Window, IDisposable
     private readonly DockPanel _whole = new();
     private readonly Menu _menu = new();
     private readonly ConversationTree _tree;
-    private readonly TextBox _topic = new();
+    private readonly TextBox _topic = new FieldText();
     private readonly MessageList _messages = new();
     private readonly TextBlock _typing = new() { Margin = new Thickness(8, 2, 8, 0) };
     private readonly DockPanel _replyBar = new() { Margin = new Thickness(8, 2, 8, 0) };
     private readonly TextBlock _replyText = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly WriteBox _box;
-    private readonly RowList _people = new("People");
+    private readonly RowList _people = new("Nick list");
     private readonly GridSplitter _peopleSplitter;
     private readonly ColumnDefinition _treeColumn = new() { MinWidth = 80 };
     private readonly ColumnDefinition _peopleColumn = new();
     private readonly TextBlock _status = new();
+    private readonly StatusBar _bar = new();
 
     private Conversation? _shown;
     private ChatNetwork? _shownNetwork;
@@ -166,14 +170,14 @@ internal sealed partial class MainWindow : Window, IDisposable
     public event Action? Exiting;
 
     /// <summary>Called once the window is up.</summary>
-    public async void Begin(string? problem, string? link)
+    public async void Begin(string? problem, bool isOlder, string? link)
     {
         _box.Focus();
         _clock.Start();
         if (problem is not null)
         {
             MessageBox.Show(
-                this, $"Your settings couldn't be read, so AppleCat starts with the usual ones. A copy of the old file is in {_folder}.\n\n{problem}",
+                this, $"Your settings couldn't be read, so AppleCat starts with {(isOlder ? "the ones saved before" : "the defaults")}. A copy of the file is in {_folder}.\n\n{problem}",
                 "AppleCat", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
@@ -219,8 +223,8 @@ internal sealed partial class MainWindow : Window, IDisposable
         KeyboardNavigation.SetTabNavigation(_menu, KeyboardNavigationMode.None);
         DockPanel.SetDock(_menu, Dock.Top);
         _whole.Children.Add(_menu);
-        var bar = new StatusBar { Items = { new StatusBarItem { Content = _status } } };
-        DockPanel.SetDock(bar, Dock.Bottom);
+        _bar.Items.Add(new StatusBarItem { Content = _status });
+        AutomationProperties.SetName(_bar, "Status");
 
         _topic.IsReadOnly = true;
         _topic.IsReadOnlyCaretVisible = true;
@@ -230,7 +234,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         _topic.Margin = new Thickness(4);
         AutomationProperties.SetName(_topic, "Topic");
 
-        var cancel = new Button { Content = "Cancel reply", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(8, 0, 0, 0) };
+        var cancel = new FieldButton { Content = "Cancel reply", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(8, 0, 0, 0) };
         cancel.Click += (_, _) => CancelReply();
         DockPanel.SetDock(cancel, Dock.Right);
         _replyBar.Children.Add(cancel);
@@ -273,9 +277,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         Column(_peopleSplitter, new ColumnDefinition { Width = GridLength.Auto });
         Column(_people, _peopleColumn);
 
-        // The status bar is docked before what fills the rest, but nothing in it takes focus.
-        _whole.Children.Add(bar);
-        _whole.Children.Add(grid);
+        _whole.Children.Add(Dialog.Stack(null, grid, _bar));
     }
 
     private static GridSplitter MakeSplitter() => new()
@@ -334,7 +336,10 @@ internal sealed partial class MainWindow : Window, IDisposable
         BuildMenus();
         Theme.Use(p);
         ShowPeople();
+        ShowTopic();
         ShowState();
+        _bar.Visibility = p.ShowsStatusBar ? Visibility.Visible : Visibility.Collapsed;
+        _people.LayoutTransform = p.NickListSize == 100 ? Transform.Identity : new ScaleTransform(p.NickListSize / 100.0, p.NickListSize / 100.0);
     }
 
     private void OnThemeChanged()
@@ -439,7 +444,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     private void ShowTopic()
     {
         _topic.Text = Irc.Text.FormattedText.Strip(_shown?.Topic ?? "");
-        Show(_topic, _topic.Text.Length > 0);
+        Show(_topic, _app.Preferences.ShowsTopic && _topic.Text.Length > 0);
     }
 
     private void ShowTyping()
@@ -735,13 +740,42 @@ internal sealed partial class MainWindow : Window, IDisposable
         }
     }
 
-    private async Task ExitAsync()
-    {
-        if (_isExiting)
-        {
-            return;
-        }
+    private Task? _exit;
 
+    private Task ExitAsync() => _exit ??= LeaveAsync();
+
+    /// <summary>
+    /// Windows is shutting down or signing out. It ends every program that isn't done within
+    /// seconds, so this comes back only when everything is on the disk.
+    /// </summary>
+    public void EndWithWindows()
+    {
+        var window = new WindowInteropHelper(this).Handle;
+        Native.ShutdownBlockReasonCreate(window, "Saving your messages and settings");
+        _app.LeavingLimit = TimeSpan.FromSeconds(2);
+        var frame = new DispatcherFrame();
+        ExitAsync().ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+        var limit = new DispatcherTimer(TimeSpan.FromSeconds(4), DispatcherPriority.Send, (_, _) => frame.Continue = false, Dispatcher);
+        Dispatcher.PushFrame(frame);
+        limit.Stop();
+        Native.ShutdownBlockReasonDestroy(window);
+    }
+
+    private static partial class Native
+    {
+        [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static partial bool ShutdownBlockReasonCreate(nint window, string reason);
+
+        [LibraryImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static partial bool ShutdownBlockReasonDestroy(nint window);
+    }
+
+    private async Task LeaveAsync()
+    {
         _isExiting = true;
         try
         {

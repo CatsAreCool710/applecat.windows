@@ -6,6 +6,15 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- The message list remembers the line you were on, also after AppleCat was closed, and AppleCat opens the conversation that was open last. Loading older messages leaves you on the line you were on.
+- History and logging: names and folders for text logs with `{network}`, `{name}`, `{year}`, `{month}` and `{day}`, the time before each line, which lines go in, and marks for opening, closing and new days.
+- Networks have settings of their own for speech, notifications, sounds, highlight words, filters, history, logs and more. Channels have highlight words too: `/hilight -network` and `/hilight -channel`. A `*` or `?` in one stands for anything.
+- A conversation is spoken with its network when that isn't the one you are in. Each network can have a spoken name.
+- Chat layout: messages in one line, in columns or under the nick, with your choice of spacing, line height, what is around nicks, and colors. The time can have a color and marks of its own, or show only when it changes.
+- Joins, parts and quits of those who haven't said anything lately can be hidden.
+- A portable copy keeps its settings and history beside the program. Create portable copy in the AppleCat menu makes one.
+- After a crash or a damaged file, AppleCat says so and goes on with what could be saved. When Windows shuts down, it saves first.
+- Screen readers get whole shortcuts, such as Alt+M, in every dialog. The server password is on the same page as the server.
 - Files go straight to people and come from them (DCC): `/dcc send NICK FILE`, `/dcc get`, or File transfers in the Message menu. A broken transfer goes on where it stopped. Nothing is taken without your yes, except from accounts in `trusted_senders`. Windows is told that received files came from someone else.
 - `/login` logs in without connecting again. AppleCat also logs in again when NickServ asks, but only the NickServ it saw first on that connection.
 - Servers without SASL can log you in through NickServ, with the password kept with the others.

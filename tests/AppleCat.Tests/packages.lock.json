@@ -193,7 +193,8 @@
         "dependencies": {
           "AppleCat.Core": "[0.1.0, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "NAudio.Wasapi": "[3.4.0, )"
+          "NAudio.Wasapi": "[3.4.0, )",
+          "Velopack": "[1.2.161, )"
         }
       },
       "applecat.irc": {
@@ -262,6 +263,12 @@
         "dependencies": {
           "NAudio.Core": "3.4.0"
         }
+      },
+      "Velopack": {
+        "type": "CentralTransitive",
+        "requested": "[1.2.161, )",
+        "resolved": "1.2.161",
+        "contentHash": "OpHNacIumnkhaaX3ZlQ/TCR4YPOJvud2/PAOoWb6o+mIrLwIVA275I5wAgt4q/1O2VrJeDwR1qFQyqzG4lUArg=="
       }
     },
     "net11.0-windows7.0/win-x64": {

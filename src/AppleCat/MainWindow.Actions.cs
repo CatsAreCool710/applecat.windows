@@ -33,13 +33,13 @@ internal sealed partial class MainWindow : IClientActions
     private readonly List<AppAction> _actions = [];
     private readonly List<(string Title, string[] Ids)> _menus =
     [
-        ("Apple_Cat", ["networks", "connect", "disconnect", "log-in", "bouncer-networks", "", "settings", "do-not-disturb", "", "raw", "", "exit"]),
+        ("Apple_Cat", ["networks", "connect", "disconnect", "log-in", "bouncer-networks", "", "settings", "do-not-disturb", "", "portable-copy", "raw", "", "exit"]),
         ("Co_nversation", ["join", "chat", "channels", "new-window", "", "go-to", "next", "previous", "last-window", "last-query", "activity", "", "topic", "change-topic",
             "history", "search", "read-as-text", "clear", "", "notices", "sounds-here", "notifications-here", "pinned", "encryption", "conversation-settings", "", "close"]),
         ("_Message", ["reply", "react", "copy", "link", "delete", "send-file", "send-to-person", "files", "", "message-up", "message-down", "message-first", "message-last"]),
-        ("_View", ["next-area", "previous-area", "messages", "", "people", "speech", "speech-here", "repeat", "status", "", "larger", "smaller", "usual-size"]),
+        ("_View", ["next-area", "previous-area", "messages", "", "nick-list", "topic-bar", "status-bar", "", "speech", "speech-here", "repeat", "status", "", "larger", "smaller", "default-size"]),
         ("_Scripts", ["scripts"]),
-        ("_Help", ["commands", "keys", "about"]),
+        ("_Help", ["commands", "shortcuts", "about"]),
     ];
 
     private KeyMap _keys = new([], []);
@@ -78,7 +78,7 @@ internal sealed partial class MainWindow : IClientActions
         }
         else if (KeyChord.Parse(keys) is not { } chord)
         {
-            return $"{keys} isn't a key. Type it as in Ctrl+Shift+A or F9";
+            return $"{keys} isn't a shortcut. Type it as in Ctrl+Shift+A or F9";
         }
         else if (!chord.IsUsable)
         {
@@ -120,6 +120,7 @@ internal sealed partial class MainWindow : IClientActions
             Announce(_app.Quiet.Text);
         }, isOn: () => _app.Quiet.IsOn);
         Add("raw", "_Raw lines", "", ShowRaw);
+        Add("portable-copy", "Create porta_ble copy…", "", () => _ = MakePortableAsync());
         Add("exit", "E_xit", "", () => _ = ExitAsync());
 
         Add("join", "_Join channel…", "Ctrl+J", Join, HasShown);
@@ -185,7 +186,7 @@ internal sealed partial class MainWindow : IClientActions
 
         Add("next-area", "_Next area", "F6", () => MoveArea(1));
         Add("previous-area", "_Previous area", "Shift+F6", () => MoveArea(-1));
-        Add("send-to-person", "Send file t_o person…", "", () => FilesWindow.Send(this, _app, _shown!.Network, _shown.Name),
+        Add("send-to-person", "Send file t_o nick…", "", () => FilesWindow.Send(this, _app, _shown!.Network, _shown.Name),
             () => _shown is { Kind: ConversationKind.Chat, Network.IsConnected: true });
         Add("files", "File _transfers…", "Ctrl+Shift+F", () => new FilesWindow(this, _app).ShowDialog());
         Add("send-file", "Send f_ile…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanUpload == true);
@@ -195,16 +196,18 @@ internal sealed partial class MainWindow : IClientActions
             Announce(_shown.IsPinned ? "Pinned" : "Not pinned");
         }, () => _shown?.IsTalk == true, () => _shown?.IsPinned == true);
         Add("messages", "_Messages", "Ctrl+M", _messages.FocusRow);
-        Add("people", "People l_ist", "Ctrl+Shift+P", () => Toggle("People list", p => p.ShowsPeople = !p.ShowsPeople),
+        Add("nick-list", "Nick l_ist", "Ctrl+Shift+P", () => Toggle("Nick list", p => p.ShowsPeople = !p.ShowsPeople),
             isOn: () => _app.Preferences.ShowsPeople);
+        Add("topic-bar", "Topic _bar", "", () => Toggle("Topic bar", p => p.ShowsTopic = !p.ShowsTopic), isOn: () => _app.Preferences.ShowsTopic);
+        Add("status-bar", "Stat_us bar", "", () => Toggle("Status bar", p => p.ShowsStatusBar = !p.ShowsStatusBar), isOn: () => _app.Preferences.ShowsStatusBar);
         Add("speech", "_Speech", "Ctrl+Shift+S", () => Toggle("Speech", p => p.Speaks = !p.Speaks), isOn: () => _app.Preferences.Speaks);
         Add("speech-here", "Speech in t_his conversation", "Shift+F5", () =>
         {
             _shown!.Speech = _shown.Speech switch
             {
-                SpeechChoice.Usual => SpeechChoice.On,
+                SpeechChoice.Default => SpeechChoice.On,
                 SpeechChoice.On => SpeechChoice.Off,
-                _ => SpeechChoice.Usual,
+                _ => SpeechChoice.Default,
             };
             Announce(_shown.SpeechText);
         }, HasShown, () => _shown is { Speech: not SpeechChoice.Off });
@@ -223,14 +226,51 @@ internal sealed partial class MainWindow : IClientActions
         Add("status", "Say s_tatus", "Ctrl+I", () => Announce(_shown is null ? "Not connected" : $"{_shown.Spoken}. {State(_shown.Network)}"));
         Add("larger", "_Larger text", "Ctrl++", () => Scale(_app.Preferences.TextScale + 0.1));
         Add("smaller", "Sm_aller text", "Ctrl+-", () => Scale(_app.Preferences.TextScale - 0.1));
-        Add("usual-size", "_Usual text size", "", () => Scale(1));
+        Add("default-size", "_Default text size", "", () => Scale(1));
 
         Add("scripts", "_Scripts and plugins…", "", () => new ScriptsWindow(this, _app).ShowDialog());
 
         Add("commands", "_Commands", "F1", ShowCommands);
-        Add("keys", "_Keys", "Shift+F1", ShowKeys);
+        Add("shortcuts", "_Keyboard shortcuts", "Shift+F1", ShowKeys);
         Add("about", "_About AppleCat", "", () => MessageBox.Show(
-            this, $"AppleCat {ChatApp.Version}\n\nSettings and history are in {_folder}.", "About AppleCat", MessageBoxButton.OK, MessageBoxImage.Information));
+            this, $"AppleCat {ChatApp.Version}\n\n{(Portable.IsPortable ? "This is a portable copy. " : "")}Settings and history are in {_folder}.", "About AppleCat", MessageBoxButton.OK, MessageBoxImage.Information));
+    }
+
+    private async Task MakePortableAsync()
+    {
+        var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Folder for the portable copy" };
+        if (picker.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        if (Portable.WhyNot(Portable.ProgramFolder, picker.FolderName) is { } problem)
+        {
+            MessageBox.Show(this, problem + ".", "Create portable copy", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var takesData = MessageBox.Show(
+            this,
+            "Copy your settings, history and saved passwords too?\n\nSaved passwords only work for your Windows user on this computer. Anywhere else, AppleCat asks you to type them again. A portable copy that is already there keeps its own.",
+            "Create portable copy", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        if (takesData == MessageBoxResult.Cancel)
+        {
+            return;
+        }
+
+        Announce("Copying");
+        try
+        {
+            _app.SaveNow();
+            await Portable.MakeAsync(Portable.ProgramFolder, picker.FolderName, takesData == MessageBoxResult.Yes ? _folder : null, _app.History);
+            Announce("Portable copy created in " + picker.FolderName + (Portable.HasRuntime ? "" : ". It needs .NET 11 on the computer it runs on"));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write(e);
+            MessageBox.Show(this, "The copy couldn't be finished: " + e.Message, "Create portable copy", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     /// <summary>Puts what scripts and plugins can do in the menus, with its keys.</summary>
@@ -550,7 +590,7 @@ internal sealed partial class MainWindow : IClientActions
         menu.Items.Clear();
         foreach (var (title, choice) in new[]
         {
-            ("_While it is open", SpeechChoice.Usual), ("_Always, also in the background", SpeechChoice.On), ("_Never, except mentions", SpeechChoice.Off),
+            ("_While it is open", SpeechChoice.Default), ("_Always, also in the background", SpeechChoice.On), ("_Never, except mentions", SpeechChoice.Off),
         })
         {
             menu.Items.Add(Item(title, () => conversation.Speech = choice, conversation.Speech == choice));
@@ -562,7 +602,7 @@ internal sealed partial class MainWindow : IClientActions
         menu.Items.Clear();
         foreach (var (title, level) in new[]
         {
-            ("As in the _settings", NoticeLevel.Usual), ("_Everything", NoticeLevel.Everything),
+            ("As in the _settings", NoticeLevel.Default), ("_Everything", NoticeLevel.Everything),
             ("_Mentions only", NoticeLevel.Mentions), ("_Nothing", NoticeLevel.Nothing),
         })
         {
@@ -666,12 +706,14 @@ internal sealed partial class MainWindow : IClientActions
         _isLoadingOlder = true;
         try
         {
-            var first = shown.Lines.FirstOrDefault();
+            var at = _messages.Selected;
+            var stays = shown.StayingAt(at ?? shown.Lines.FirstOrDefault());
             var before = shown.Lines.Count;
             await Commands.LoadOlderAsync(_app, shown, says: isAsked);
             if (shown == _shown)
             {
-                _messages.StayAt(_messages.IsKeyboardFocusWithin ? _messages.Selected ?? first : first, shown.Lines.Count - before);
+                // Whoever moved on in the meantime stays where they are now.
+                _messages.StayAt(_messages.Selected is { } now && now != at ? now : stays, shown.Lines.Count - before);
             }
         }
         finally
@@ -944,7 +986,7 @@ internal sealed partial class MainWindow : IClientActions
             "Escape: Cancel a reply, or go to the message box",
             "Up on the first message: Older messages",
         ];
-        ShowText("Keys", string.Join(Environment.NewLine, _actions
+        ShowText("Keyboard shortcuts", string.Join(Environment.NewLine, _actions
             .Where(a => _keys.KeysOf(a) is not null).Select(a => $"{_keys.KeysOf(a)}: {a.Name}").Concat(others)));
     }
 }

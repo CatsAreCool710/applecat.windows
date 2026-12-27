@@ -52,7 +52,7 @@ internal sealed class LevelsWindow : Dialog
     private Levels _levels;
     private bool _isFilling;
 
-    private LevelsWindow(Window owner, string title, Levels levels, bool asksName)
+    internal LevelsWindow(Window owner, string title, Levels levels, bool asksName)
         : base(owner, title)
     {
         _levels = levels;

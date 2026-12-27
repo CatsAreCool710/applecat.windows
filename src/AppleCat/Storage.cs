@@ -142,7 +142,12 @@ internal sealed class WindowsSecretStore : ISecretStore
             }
 
             var newer = _path + ".new";
-            File.WriteAllText(newer, JsonSerializer.Serialize(_secrets));
+            using (var file = new FileStream(newer, FileMode.Create, FileAccess.Write))
+            {
+                JsonSerializer.Serialize(file, _secrets);
+                file.Flush(flushToDisk: true);
+            }
+
             File.Move(newer, _path, overwrite: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)

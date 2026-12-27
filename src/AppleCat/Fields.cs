@@ -1,0 +1,118 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+
+namespace AppleCat;
+
+/// <summary>
+/// The controls that windows are made of, as WPF has them, but described better to screen readers.
+/// WPF gives them only the letter of an access key, so that "Alt+N" is read as "N", and it gives
+/// them the text of a button, box or label a second time, with the underscore in it.
+/// </summary>
+internal static class Fields
+{
+    /// <summary>
+    /// The keys for a letter, as people say them. OK and Cancel have none: WPF gives the characters
+    /// of Enter and Escape for them, which can't be read.
+    /// </summary>
+    public static string Keys(string? letter) => letter is [var one] && !char.IsControl(one) ? "Alt+" + char.ToUpperInvariant(one) : "";
+
+    /// <summary>
+    /// The same for a control that can't have a description of its own. WPF passes on what is set
+    /// here only as a shortcut key. As an access key it gives nothing at all, not even the letter.
+    /// </summary>
+    public static void SetKeys(Control control, string label)
+    {
+        if (label.IndexOf('_', StringComparison.Ordinal) is >= 0 and var at && at + 1 < label.Length)
+        {
+            var keys = Keys(label[(at + 1)..(at + 2)]);
+            AutomationProperties.SetAccessKey(control, keys);
+            AutomationProperties.SetAcceleratorKey(control, keys);
+        }
+    }
+}
+
+internal sealed class FieldButton : Button
+{
+    public FieldButton() => SetResourceReference(StyleProperty, typeof(Button));
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(Button owner) : ButtonAutomationPeer(owner)
+    {
+        protected override string GetAccessKeyCore() => Fields.Keys(base.GetAccessKeyCore());
+
+        protected override List<AutomationPeer>? GetChildrenCore() => null;
+    }
+}
+
+internal sealed class FieldCheckBox : CheckBox
+{
+    public FieldCheckBox() => SetResourceReference(StyleProperty, typeof(CheckBox));
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(CheckBox owner) : CheckBoxAutomationPeer(owner)
+    {
+        protected override string GetAccessKeyCore() => Fields.Keys(base.GetAccessKeyCore());
+
+        protected override List<AutomationPeer>? GetChildrenCore() => null;
+    }
+}
+
+internal class FieldText : TextBox
+{
+    public FieldText() => SetResourceReference(StyleProperty, typeof(TextBox));
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(TextBox owner) : TextBoxAutomationPeer(owner)
+    {
+        protected override string GetAccessKeyCore() => Fields.Keys(base.GetAccessKeyCore());
+
+        /// <summary>All that is in it is the theme's button to clear it, which has no name and is for the mouse.</summary>
+        protected override List<AutomationPeer>? GetChildrenCore() => null;
+    }
+}
+
+internal sealed class FieldChoice : ComboBox
+{
+    public FieldChoice() => SetResourceReference(StyleProperty, typeof(ComboBox));
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(ComboBox owner) : ComboBoxAutomationPeer(owner)
+    {
+        protected override string GetAccessKeyCore() => Fields.Keys(base.GetAccessKeyCore());
+    }
+}
+
+internal sealed class FieldLabel : Label
+{
+    public FieldLabel() => SetResourceReference(StyleProperty, typeof(Label));
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(Label owner) : LabelAutomationPeer(owner)
+    {
+        protected override List<AutomationPeer>? GetChildrenCore() => null;
+    }
+}

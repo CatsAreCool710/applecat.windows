@@ -33,7 +33,7 @@ internal sealed class NetworksWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly RowList _list = new("Networks") { MinHeight = 260, MinWidth = 460 };
-    private readonly CheckBox _atStart = new() { Content = "Connect at _start", Margin = new Thickness(0, 4, 0, 0) };
+    private readonly CheckBox _atStart = new FieldCheckBox { Content = "Connect at _start", Margin = new Thickness(0, 4, 0, 0) };
 
     public NetworksWindow(Window owner, ChatApp app)
         : base(owner, "Networks")
@@ -56,10 +56,10 @@ internal sealed class NetworksWindow : Dialog
         Side("_Edit…", Edit);
         Side("_Remove…", Remove);
         side.Children.Add(_atStart);
-        var body = new DockPanel();
-        DockPanel.SetDock(side, Dock.Right);
-        body.Children.Add(side);
+        var body = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
+        Grid.SetColumn(side, 1);
         body.Children.Add(_list);
+        body.Children.Add(side);
         System.Windows.Input.KeyboardNavigation.SetTabIndex(_list, 0);
         System.Windows.Input.KeyboardNavigation.SetTabIndex(side, 1);
         System.Windows.Input.KeyboardNavigation.SetTabNavigation(side, System.Windows.Input.KeyboardNavigationMode.Local);
@@ -223,7 +223,7 @@ internal sealed class NetworkEditor : Dialog
     private readonly ChatApp _app;
     private readonly NetworkConfig _config;
     private readonly Dictionary<string, string> _newKeys = [];
-    private readonly Pages _pages = new("Parts");
+    private readonly Pages _pages = new("Pages");
 
     private readonly TextBox _name;
     private readonly TextBox _host;
@@ -263,7 +263,7 @@ internal sealed class NetworkEditor : Dialog
     private readonly TextBox _encoding;
     private readonly CheckBox? _forgetsCertificate;
 
-    private NetworkEditor(Window owner, ChatApp app, NetworkConfig config, bool isNew)
+    internal NetworkEditor(Window owner, ChatApp app, NetworkConfig config, bool isNew)
         : base(owner, isNew ? "Add network" : $"Edit {config}", canResize: true)
     {
         Size(760, 600);
@@ -272,11 +272,12 @@ internal sealed class NetworkEditor : Dialog
         string? Secret(string name) => app.Secrets.Find(name);
 
         var connection = new Form();
-        _name = connection.AddText("Na_me", config.Name);
+        _name = connection.AddText("_Name", config.Name);
         _host = connection.AddText("_Server address", config.Host);
         _port = connection.AddText("_Port", config.Port.ToString(CultureInfo.InvariantCulture));
+        _serverPassword = connection.AddPassword("Server pass_word, which few servers have", Secret(Secrets.Server(config.Id)));
         _usesTls = connection.AddCheck("_Encrypt the connection", config.UseTls);
-        _nick = connection.AddText("_Nick", config.Nick.Length > 0 ? config.Nick : app.UsualNick);
+        _nick = connection.AddText("N_ick", config.Nick.Length > 0 ? config.Nick : app.UsualNick);
         _otherNicks = connection.AddText("_Other nicks to try, with spaces between", string.Join(' ', config.OtherNicks));
         _connects = connection.AddCheck("_Connect when AppleCat starts", config.ConnectAtStart);
         _pages.Add("Connection", connection);
@@ -292,7 +293,7 @@ internal sealed class NetworkEditor : Dialog
         _account = login.AddText("_Account, if it isn't your nick", config.Account);
         _password = login.AddPassword("Pass_word", Secret(Secrets.Account(config.Id)));
         _certificate = login.AddText("Certificate _file", config.CertificateFile);
-        _browse = login.Add("Choose a certificate", MakeButton("B_rowse…", Browse));
+        _browse = login.Add("Browse for a certificate", MakeButton("B_rowse…", Browse));
         ((StackPanel)_browse.Tag).Children.RemoveAt(0);
         _browse.HorizontalAlignment = HorizontalAlignment.Left;
         _browse.Margin = new Thickness(0);
@@ -315,10 +316,12 @@ internal sealed class NetworkEditor : Dialog
         _commands = channels.AddText("_Commands to send after connecting, one on each line", string.Join(Environment.NewLine, config.CommandsOnConnect), hasLines: true);
         _pages.Add("Channels", channels);
 
+        _pages.Add("Speech and alerts", Heard());
+        _pages.Add("Messages", Said());
+
         var more = new Form();
         _realName = more.AddText("_Real name, or anything else to show there", config.RealName);
         _userName = more.AddText("_User name", config.UserName);
-        _serverPassword = more.AddPassword("Server _password, which few servers have", Secret(Secrets.Server(config.Id)));
         _usesProxy = more.AddCheck("Connect through a pro_xy", config.UseProxy);
         _proxyKind = more.AddChoice("Proxy _kind", ["SOCKS5, also for Tor", "HTTP"], (int)config.ProxyKind);
         _proxyHost = more.AddText("Proxy _address", config.ProxyHost);
@@ -338,6 +341,52 @@ internal sealed class NetworkEditor : Dialog
         ShowProxy();
         Fill(_pages, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
         Loaded += (_, _) => _name.Focus();
+    }
+
+    private readonly List<Action> _apply = [];
+    private TextBox? _hidden;
+
+    private void Choice(Form form, string label, string[] choices, int value, Action<int> keep)
+    {
+        var box = form.AddChoice(label, choices, value);
+        _apply.Add(() => keep(Math.Max(0, box.SelectedIndex)));
+    }
+
+    /// <summary>One that is as in the settings for everything until it is set here.</summary>
+    private void Maybe(Form form, string label, bool? value, Action<bool?> keep) =>
+        Choice(form, label, ["As in the settings", "Yes", "No"], value switch { true => 1, false => 2, _ => 0 }, v => keep(v switch { 1 => true, 2 => false, _ => null }));
+
+    /// <summary>What is heard from this network, where it differs from the others.</summary>
+    private Form Heard()
+    {
+        var (f, c) = (new Form(), _config);
+        var name = f.AddText("_Name in speech, if not the network's own", c.SpokenName);
+        _apply.Add(() => c.SpokenName = name.Text.Trim());
+        Choice(f, "_Speech", ["While a conversation is open", "Always, also in the background", "Never, except mentions"], (int)c.Speech, v => c.Speech = (SpeechChoice)v);
+        NoticeLevel[] levels = [NoticeLevel.Default, NoticeLevel.Everything, NoticeLevel.Mentions, NoticeLevel.Nothing];
+        Choice(f, "_Which messages", ["As in the settings", "Everything", "Mentions only", "Nothing"], Array.IndexOf(levels, c.Notices), v => c.Notices = levels[v]);
+        var sounds = f.AddCheck("S_ounds", !c.MutesSounds);
+        _apply.Add(() => c.MutesSounds = sounds.IsChecked != true);
+        var notifications = f.AddCheck("Windows no_tifications", !c.MutesNotifications);
+        _apply.Add(() => c.MutesNotifications = notifications.IsChecked != true);
+        var words = f.AddText("_Highlight words here, besides those in the settings, one on each line", string.Join(Environment.NewLine, c.MentionWords), hasLines: true);
+        _apply.Add(() => c.MentionWords = SettingsWindow.Lines(words.Text));
+        return f;
+    }
+
+    /// <summary>What is done with this network's messages, where it differs from the others.</summary>
+    private Form Said()
+    {
+        var (f, c) = (new Form(), _config);
+        var texts = f.AddText("Hide messages with these _texts, one on each line", string.Join(Environment.NewLine, c.Filters), hasLines: true);
+        _apply.Add(() => c.Filters = SettingsWindow.Lines(texts.Text));
+        _hidden = LevelsWindow.AddField(this, f, "Lines that _aren't shown", c.Hidden);
+        Maybe(f, "_Keep messages on this computer", c.KeepsHistory, v => c.KeepsHistory = v);
+        Maybe(f, "_Write conversations to text files", c.Logs, v => c.Logs = v);
+        Maybe(f, "Tell others when you are t_yping", c.SendsTyping, v => c.SendsTyping = v);
+        var quit = f.AddText("_Message when you leave, if not the one in the settings", c.QuitMessage);
+        _apply.Add(() => c.QuitMessage = quit.Text.Trim());
+        return f;
     }
 
     /// <summary>Asks for a new network, and gives it when there is one. It isn't connected to yet.</summary>
@@ -498,6 +547,7 @@ internal sealed class NetworkEditor : Dialog
             Refuse(text, where);
         }
 
+        var hidden = Levels.None;
         if (_host.Text.Trim().Length == 0 || HasSpace(_host.Text))
         {
             Wrong("Type the server's address, such as irc.libera.chat.", _host);
@@ -530,9 +580,16 @@ internal sealed class NetworkEditor : Dialog
         {
             Wrong("The proxy's port is a number from 1 to 65535.", _proxyPort);
         }
+        else if (LevelText.Change(_hidden!.Text, ref hidden) is not null)
+        {
+            _pages.GoTo(_hidden);
+            LevelsWindow.Check(this, _hidden, out _);
+        }
         else
         {
             var c = _config;
+            c.Hidden = hidden;
+            _apply.ForEach(a => a());
             c.Name = _name.Text.Trim();
             c.Host = _host.Text.Trim();
             c.Port = port;

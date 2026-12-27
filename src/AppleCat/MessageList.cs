@@ -38,25 +38,42 @@ internal sealed class MessageRow(MessageList list) : Row
     {
         var line = (ChatLine)item;
         var preferences = list.Preferences;
-        Padding = new Thickness(8, preferences.IsCompact ? 0 : 3, 8, preferences.IsCompact ? 0 : 3);
+        var isGrouped = preferences.Layout == MessageLayout.Grouped && line.Kind is LineKind.Message or LineKind.Notice;
+        var space = preferences.Spacing switch { MessageSpacing.Tight => 0, MessageSpacing.Relaxed => 7, _ => 3 };
+        Padding = new Thickness(8, isGrouped && line.IsContinued ? 0 : space, 8, space);
         var body = new TextBlock { TextWrapping = TextWrapping.Wrap };
         if (preferences.Font.Length > 0)
         {
             body.FontFamily = new FontFamily(preferences.Font + ", Segoe UI");
         }
 
+        if (preferences.LineHeight > 100)
+        {
+            body.LineHeight = list.FontSize * body.FontFamily.LineSpacing * preferences.LineHeight / 100;
+        }
+
+        var nick = new TextBlock { TextWrapping = TextWrapping.Wrap, FontFamily = body.FontFamily };
         if (line.IsChat)
         {
-            DrawChat(body, line, preferences);
+            DrawChat(body, line, preferences, isGrouped || preferences.Layout == MessageLayout.Columns ? nick : body);
         }
         else
         {
-            DrawEvent(body, line);
+            DrawEvent(body, line, preferences);
         }
 
-        var time = preferences.ShownTime == TimePlace.None || line.ShownTime is not { Length: > 0 } shownTime ? null
-            : Part(shownTime, Theme.Dim, new Thickness(preferences.ShownTime == TimePlace.After ? 8 : 0, 0, preferences.ShownTime == TimePlace.Before ? 8 : 0, 0));
         var whole = new DockPanel { LastChildFill = true };
+        if (preferences.HasBoldText)
+        {
+            TextElement.SetFontWeight(whole, FontWeights.Bold);
+        }
+
+        void Dock(UIElement part, Dock side)
+        {
+            DockPanel.SetDock(part, side);
+            whole.Children.Add(part);
+        }
+
         if (line.IsFirstUnread)
         {
             var mark = Part("New messages", Theme.AccentText, new Thickness(0, 2, 0, 2));
@@ -64,33 +81,69 @@ internal sealed class MessageRow(MessageList list) : Row
             mark.HorizontalAlignment = HorizontalAlignment.Left;
             mark.SetResourceReference(TextBlock.BackgroundProperty, Theme.Accent);
             mark.SetResourceReference(TextBlock.ForegroundProperty, Theme.AccentText);
-            DockPanel.SetDock(mark, Dock.Top);
-            whole.Children.Add(mark);
+            Dock(mark, System.Windows.Controls.Dock.Top);
         }
 
         if (!line.Reactions.IsEmpty)
         {
-            var reactions = Part(
-                string.Join("   ", line.Reactions.Select(r => $"{r.Text} {Wording.Names(r.Nicks)}")), Theme.Dim, new Thickness(16, 1, 0, 1));
-            DockPanel.SetDock(reactions, Dock.Bottom);
-            whole.Children.Add(reactions);
+            Dock(Part(
+                string.Join("   ", line.Reactions.Select(r => $"{r.Text} {Wording.Names(r.Nicks)}")), Theme.Dim, new Thickness(16, 1, 0, 1)), System.Windows.Controls.Dock.Bottom);
         }
 
-        if (time is not null)
+        var time = Time(line, preferences);
+        if (isGrouped)
         {
-            DockPanel.SetDock(time, preferences.ShownTime == TimePlace.After ? Dock.Right : Dock.Left);
-            whole.Children.Add(time);
+            if (!line.IsContinued)
+            {
+                var head = new StackPanel { Orientation = Orientation.Horizontal, Children = { nick } };
+                if (time is not null)
+                {
+                    time.Margin = new Thickness(preferences.ShownTime == TimePlace.After ? 8 : 0, 0, 8, 0);
+                    head.Children.Insert(preferences.ShownTime == TimePlace.After ? 1 : 0, time);
+                }
+
+                Dock(head, System.Windows.Controls.Dock.Top);
+            }
+        }
+        else if (time is not null)
+        {
+            Dock(time, preferences.ShownTime == TimePlace.After ? System.Windows.Controls.Dock.Right : System.Windows.Controls.Dock.Left);
         }
 
         if (line.From.Length > 0)
         {
-            var from = Part(line.From, Theme.Dim, new Thickness(0, 0, 8, 0));
-            DockPanel.SetDock(from, Dock.Left);
-            whole.Children.Add(from);
+            Dock(Part(line.From, Theme.Dim, new Thickness(0, 0, 8, 0)), System.Windows.Controls.Dock.Left);
+        }
+
+        if (preferences.Layout == MessageLayout.Columns)
+        {
+            // Events have the column too, or their text would start further left.
+            nick.Width = 130;
+            nick.TextAlignment = TextAlignment.Right;
+            nick.Margin = new Thickness(0, 0, 10, 0);
+            Dock(nick, System.Windows.Controls.Dock.Left);
         }
 
         whole.Children.Add(body);
         return whole;
+    }
+
+    private static TextBlock? Time(ChatLine line, Preferences preferences)
+    {
+        if (preferences.ShownTime == TimePlace.None || line.ShownTime is not { Length: > 0 } text)
+        {
+            return null;
+        }
+
+        var isAfter = preferences.ShownTime == TimePlace.After;
+        var time = Part(
+            preferences.TimeBrackets switch { Brackets.Square => $"[{text}]", Brackets.Round => $"({text})", Brackets.Angle => $"<{text}>", _ => text },
+            preferences.TimeColor switch { TimeColor.Text => Theme.Text, TimeColor.Accent => Theme.LinkText, _ => Theme.Dim },
+            new Thickness(isAfter ? 8 : 0, 0, isAfter ? 0 : 8, 0));
+
+        // It still takes its room, so that the lines stay in line.
+        time.Visibility = preferences.ShowsTimeOnce && line.HasTimeOfPrevious ? Visibility.Hidden : Visibility.Visible;
+        return time;
     }
 
     private static TextBlock Part(string text, string color, Thickness margin)
@@ -100,10 +153,13 @@ internal sealed class MessageRow(MessageList list) : Row
         return part;
     }
 
-    private static void DrawEvent(TextBlock body, ChatLine line)
+    private static void DrawEvent(TextBlock body, ChatLine line, Preferences preferences)
     {
         body.Text = line.PlainText;
-        Tint(body, line.Kind == LineKind.Error ? Theme.Error : Theme.Dim);
+        Tint(body, line.Kind == LineKind.Error ? Theme.Error
+            : !preferences.ColorsEvents ? Theme.Dim
+            : (line.Level & Levels.Joins) != 0 ? Theme.Came
+            : (line.Level & (Levels.Parts | Levels.Quits | Levels.Kicks)) != 0 ? Theme.Went : Theme.Dim);
         if (line.Kind == LineKind.Day)
         {
             body.TextAlignment = TextAlignment.Center;
@@ -116,8 +172,10 @@ internal sealed class MessageRow(MessageList list) : Row
         }
     }
 
-    private void DrawChat(TextBlock body, ChatLine line, Preferences preferences)
+    /// <summary>Who says it goes in <paramref name="head"/>, which is the body itself when all is in one line.</summary>
+    private void DrawChat(TextBlock body, ChatLine line, Preferences preferences, TextBlock head)
     {
+        var isApart = head != body;
         var inlines = body.Inlines;
         if (line.RepliesTo is { } original)
         {
@@ -125,47 +183,64 @@ internal sealed class MessageRow(MessageList list) : Row
             inlines.Add(new LineBreak());
         }
 
-        var nick = new Run(line.Sender) { FontWeight = FontWeights.SemiBold };
+        var nick = new Run((preferences.ShowsNickModes ? line.SenderStatus : "") + line.Sender) { FontWeight = FontWeights.SemiBold };
         if (preferences.ColorsNicks && !Theme.IsContrast)
         {
             nick.Foreground = Brush(Readable.ForNick(line.Sender, Theme.TextBackground));
         }
 
-        void AddBridge()
+        void AddBridge(InlineCollection to)
         {
             if (line.RelayedBy.Length > 0)
             {
-                inlines.Add(Colored($" (via {line.RelayedBy})", Theme.Dim));
+                to.Add(Colored($" (via {line.RelayedBy})", Theme.Dim));
             }
         }
 
         if (line.Kind == LineKind.Action)
         {
-            inlines.Add("• ");
+            if (isApart)
+            {
+                head.Inlines.Add("•");
+            }
+            else
+            {
+                inlines.Add("• ");
+            }
+
             inlines.Add(nick);
-            AddBridge();
+            AddBridge(inlines);
             inlines.Add(" ");
         }
         else
         {
+            var to = head.Inlines;
+            var (before, after) = preferences.NickMarks switch
+            {
+                NickMarks.Angle => ("<", ">"),
+                NickMarks.Square => ("[", "]"),
+                NickMarks.Colon when !isApart => ("", ":"),
+                _ => ("", ""),
+            };
             if (line.Kind == LineKind.Notice)
             {
-                inlines.Add(Colored("Notice from ", Theme.Dim));
+                to.Add(Colored("Notice from ", Theme.Dim));
             }
 
-            inlines.Add(nick);
-            AddBridge();
+            to.Add(before);
+            to.Add(nick);
+            AddBridge(to);
             if (line.OnlyFor.Length > 0 || line.IsPrivateInChannel)
             {
-                inlines.Add(Colored(line.OnlyFor.Length > 0 ? $" (to {line.OnlyFor} only)" : " (to you only)", Theme.Dim));
+                to.Add(Colored(line.OnlyFor.Length > 0 ? $" (to {line.OnlyFor} only)" : " (to you only)", Theme.Dim));
             }
 
             if (line.IsNotEncrypted)
             {
-                inlines.Add(Colored(" (not encrypted)", Theme.Dim));
+                to.Add(Colored(" (not encrypted)", Theme.Dim));
             }
 
-            inlines.Add(": ");
+            to.Add(after + (isApart ? "" : " "));
         }
 
         if (line.IsDeleted)
@@ -215,6 +290,11 @@ internal sealed class MessageRow(MessageList list) : Row
                 if (preferences.ShowsFormatting)
                 {
                     Dress(run, span.Style);
+                }
+
+                if (preferences.ShowsColors && !Theme.IsContrast)
+                {
+                    Color(run, span.Style);
                 }
 
                 if (isInside)
@@ -275,12 +355,10 @@ internal sealed class MessageRow(MessageList list) : Row
 
             run.TextDecorations = decorations;
         }
+    }
 
-        if (Theme.IsContrast)
-        {
-            return;
-        }
-
+    private static void Color(Run run, TextStyle style)
+    {
         var (front, back) = style.Reversed ? (style.Background, style.Foreground) : (style.Foreground, style.Background);
         if (style.Reversed && front is null && back is null)
         {
@@ -340,10 +418,18 @@ internal sealed class MessageRow(MessageList list) : Row
 /// </summary>
 internal sealed class MessageList : RowList
 {
-    private readonly Dictionary<Conversation, ChatLine> _places = [];
+    /// <summary>Those that were left while reading further up.</summary>
+    private readonly HashSet<Conversation> _above = [];
     private Conversation? _conversation;
     private ScrollViewer? _scroller;
     private bool _isFollowing = true;
+
+    /// <summary>
+    /// The selected line is one that the user went to, and so what commands are about. Otherwise it
+    /// is only where they were, and commands are about the newest.
+    /// </summary>
+    private bool _isReading;
+    private bool _isShowing;
     private bool _isScrollWaiting;
 
     public MessageList()
@@ -353,7 +439,11 @@ internal sealed class MessageList : RowList
         TextSearch.SetTextPath(this, nameof(ChatLine.Searched));
         IsKeyboardFocusWithinChanged += (_, _) =>
         {
-            if (!IsKeyboardFocusWithin)
+            if (IsKeyboardFocusWithin)
+            {
+                _isReading = true;
+            }
+            else
             {
                 Dispatcher.BeginInvoke(DispatcherPriority.Input, OnFocusGone);
             }
@@ -371,12 +461,24 @@ internal sealed class MessageList : RowList
     /// <summary>The user went past the top. True when they used the keyboard.</summary>
     public event Action<bool>? OlderWanted;
 
-    public ChatLine? Selected => SelectedItem as ChatLine;
+    public ChatLine? Selected => _isReading ? SelectedItem as ChatLine : null;
 
     /// <summary>Someone reads further up, so the oldest lines have to stay.</summary>
     public bool IsReadingAbove => _conversation is not null && (!_isFollowing || (IsKeyboardFocusWithin && SelectedIndex < Items.Count - 1));
 
-    protected override object? RowToFocus => SelectedItem ?? (Items.Count > 0 ? Items[^1] : null);
+    protected override object? RowToFocus
+    {
+        get
+        {
+            var newest = Items.Count > 0 ? Items[^1] : null;
+            if (Preferences.ListStartsAtNewest && !_isReading)
+            {
+                return newest;
+            }
+
+            return SelectedItem ?? (_conversation?.Place is { } place && Items.Contains(place) ? place : newest);
+        }
+    }
 
     public void Open(string target, ChatLine line) => LinkOpened?.Invoke(target, line);
 
@@ -385,15 +487,20 @@ internal sealed class MessageList : RowList
         if (_conversation is { } old)
         {
             old.Lines.CollectionChanged -= OnLinesChanged;
-            _places.Remove(old);
-            if (Selected is { } line && SelectedIndex < Items.Count - 1)
+            _above.Remove(old);
+            if (Selected is not null && SelectedIndex < Items.Count - 1)
             {
-                _places[old] = line;
+                _above.Add(old);
             }
         }
 
         _conversation = conversation;
+        _isReading = false;
+        _isShowing = true;
         ItemsSource = conversation?.Lines;
+        var place = conversation?.Place;
+        SelectedItem = place;
+        _isShowing = false;
         if (conversation is null)
         {
             return;
@@ -401,10 +508,10 @@ internal sealed class MessageList : RowList
 
         ShowName();
         conversation.Lines.CollectionChanged += OnLinesChanged;
-        if (_places.Remove(conversation, out var place) && conversation.Lines.Contains(place))
+        if (_above.Remove(conversation) && place is not null)
         {
+            _isReading = true;
             _isFollowing = false;
-            SelectedItem = place;
             ScrollIntoView(place);
         }
         else
@@ -413,17 +520,26 @@ internal sealed class MessageList : RowList
         }
     }
 
+    protected override void OnSelectionChanged(SelectionChangedEventArgs e)
+    {
+        base.OnSelectionChanged(e);
+        if (!_isShowing && _conversation is not null && SelectedItem is ChatLine line)
+        {
+            _conversation.Place = line;
+        }
+    }
+
     /// <summary>Names the list after its conversation.</summary>
     public void ShowName() => AutomationProperties.SetName(this, $"{_conversation?.Title} messages");
 
     /// <summary>A conversation was closed, so its place needn't be kept.</summary>
-    public void Forget(Conversation conversation) => _places.Remove(conversation);
+    public void Forget(Conversation conversation) => _above.Remove(conversation);
 
-    /// <summary>Goes to the newest line and follows new ones again.</summary>
+    /// <summary>Shows the newest line and follows new ones again. The selected line stays selected.</summary>
     public void GoToEnd()
     {
         _isFollowing = true;
-        SelectedItem = null;
+        _isReading = false;
         ScrollToEnd();
     }
 
@@ -431,6 +547,7 @@ internal sealed class MessageList : RowList
     public void GoTo(ChatLine line)
     {
         _isFollowing = false;
+        _isReading = true;
         SelectedItem = line;
         ScrollIntoView(line);
         if (IsKeyboardFocusWithin)
@@ -450,7 +567,7 @@ internal sealed class MessageList : RowList
             return null;
         }
 
-        var at = SelectedIndex < 0 ? Items.Count - 1 : Math.Clamp(SelectedIndex + by, 0, Items.Count - 1);
+        var at = !_isReading || SelectedIndex < 0 ? Items.Count - 1 : Math.Clamp(SelectedIndex + by, 0, Items.Count - 1);
         var line = (ChatLine)Items[at]!;
         GoTo(line);
         _isFollowing = at == Items.Count - 1;
@@ -465,11 +582,7 @@ internal sealed class MessageList : RowList
             return;
         }
 
-        if (IsKeyboardFocusWithin)
-        {
-            FocusRow(line);
-        }
-        else
+        if (!KeepAt(line))
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => _scroller?.ScrollToVerticalOffset(added));
         }
@@ -508,13 +621,20 @@ internal sealed class MessageList : RowList
         if (!e.Handled && SelectedIndex <= 0 && Keyboard.Modifiers == ModifierKeys.None && e.Key is Key.Up or Key.PageUp)
         {
             e.Handled = true;
+            if (SelectedIndex < 0 && RowToFocus is { } start)
+            {
+                // Nothing is selected, which isn't the same as being at the top.
+                FocusRow(start);
+                return;
+            }
+
             OlderWanted?.Invoke(true);
         }
     }
 
     /// <summary>
-    /// Focus went to another part of the window. Whoever was at the newest line comes back to what
-    /// is newest then; whoever was further up comes back to where they were.
+    /// Focus went to another part of the window. The line stays selected, to come back to. Commands
+    /// go on being about it only if it isn't the newest.
     /// </summary>
     private void OnFocusGone()
     {
@@ -526,7 +646,7 @@ internal sealed class MessageList : RowList
 
         if (SelectedIndex == Items.Count - 1)
         {
-            SelectedItem = null;
+            _isReading = false;
         }
 
         if (_isFollowing)

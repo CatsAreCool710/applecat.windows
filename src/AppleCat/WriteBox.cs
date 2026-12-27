@@ -29,7 +29,7 @@ namespace AppleCat;
 /// Where messages are written. Enter sends and Shift+Enter starts a new line. Up and Down go
 /// through what was sent before, from the first and last line. Each conversation keeps its own text.
 /// </summary>
-internal sealed class WriteBox : TextBox
+internal sealed class WriteBox : FieldText
 {
     /// <summary>More lines than this are asked about first: they were most likely pasted by mistake.</summary>
     private const int ManyLines = 10;
@@ -47,7 +47,6 @@ internal sealed class WriteBox : TextBox
     {
         _app = app;
         AutomationProperties.SetName(this, "Message");
-        SetResourceReference(StyleProperty, typeof(TextBox));
         AcceptsReturn = true;
         AcceptsTab = false;
         TextWrapping = TextWrapping.Wrap;

@@ -26,7 +26,7 @@ namespace AppleCat;
 /// <summary>A window with fields and buttons, all named, sized and coloured the same way.</summary>
 internal class Dialog : Window
 {
-    private readonly DockPanel _whole = new() { Margin = new Thickness(12) };
+    private readonly Border _whole = new() { Margin = new Thickness(12) };
 
     public Dialog(Window? owner, string title, bool canResize = false)
     {
@@ -67,8 +67,6 @@ internal class Dialog : Window
             row.Children.Add(button);
         }
 
-        // Added after the body, so that Tab gets to them last.
-        DockPanel.SetDock(row, Dock.Bottom);
         KeyboardNavigation.SetTabIndex(row, 1);
         KeyboardNavigation.SetTabNavigation(row, KeyboardNavigationMode.Local);
         KeyboardNavigation.SetTabIndex(body, 0);
@@ -78,13 +76,29 @@ internal class Dialog : Window
             KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Local);
         }
 
-        _whole.Children.Add(row);
-        _whole.Children.Add(body);
+        _whole.Child = Stack(null, body, row);
+    }
+
+    /// <summary>
+    /// Things under each other, the middle one taking what is left. Unlike with a DockPanel, their
+    /// order for screen readers is the one on screen.
+    /// </summary>
+    internal static Grid Stack(UIElement? top, UIElement middle, UIElement bottom)
+    {
+        var grid = new Grid();
+        foreach (var part in new[] { top, middle, bottom }.OfType<UIElement>())
+        {
+            Grid.SetRow(part, grid.RowDefinitions.Count);
+            grid.RowDefinitions.Add(new RowDefinition { Height = part == middle ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            grid.Children.Add(part);
+        }
+
+        return grid;
     }
 
     protected static Button MakeButton(string title, Action click, bool isDefault = false, bool isCancel = false)
     {
-        var button = new Button
+        var button = new FieldButton
         {
             Content = title,
             IsDefault = isDefault,
@@ -120,7 +134,12 @@ internal sealed class Form : StackPanel
     {
         var name = label.Replace("_", "", StringComparison.Ordinal);
         AutomationProperties.SetName(control, name);
-        var text = new Label { Content = label + ":", Target = control, Padding = new Thickness(0, 0, 0, 2) };
+        if (control is PasswordBox)
+        {
+            Fields.SetKeys(control, label);
+        }
+
+        var text = new FieldLabel { Content = label + ":", Target = control, Padding = new Thickness(0, 0, 0, 2) };
         var both = new StackPanel { Margin = new Thickness(0, 0, 0, 8), Children = { text, control } };
         control.Tag = both;
         Children.Add(both);
@@ -129,7 +148,7 @@ internal sealed class Form : StackPanel
 
     public TextBox AddText(string label, string value, bool hasLines = false)
     {
-        var box = new TextBox { Text = value };
+        var box = new FieldText { Text = value };
         if (hasLines)
         {
             box.AcceptsReturn = true;
@@ -146,14 +165,14 @@ internal sealed class Form : StackPanel
 
     public ComboBox AddChoice(string label, IEnumerable<string> choices, int selected)
     {
-        var box = new ComboBox { ItemsSource = choices.ToList() };
+        var box = new FieldChoice { ItemsSource = choices.ToList() };
         box.SelectedIndex = selected;
         return Add(label, box);
     }
 
     public CheckBox AddCheck(string label, bool value)
     {
-        var box = new CheckBox { Content = label, IsChecked = value, Margin = new Thickness(0, 0, 0, 6) };
+        var box = new FieldCheckBox { Content = label, IsChecked = value, Margin = new Thickness(0, 0, 0, 6) };
         box.Tag = box;
         Children.Add(box);
         return box;
@@ -199,6 +218,10 @@ internal sealed class Pages : DockPanel
         }
     }
 
+    public int Count => _forms.Count;
+
+    public void Select(int page) => _names.SelectedIndex = page;
+
     /// <summary>Puts focus on the name of the page that is shown.</summary>
     public void FocusName() => _names.FocusRow();
 
@@ -243,7 +266,7 @@ internal sealed class AskWindow : Dialog
     private readonly TextBox _first;
     private readonly TextBox? _second;
 
-    private AskWindow(Window owner, string title, string label, string value, string? secondLabel)
+    internal AskWindow(Window owner, string title, string label, string value, string? secondLabel)
         : base(owner, title)
     {
         var form = new Form();
@@ -273,7 +296,7 @@ internal sealed class EncryptionWindow : Dialog
     private readonly PasswordBox _key;
     private string? _command;
 
-    private EncryptionWindow(Window owner, Conversation conversation)
+    internal EncryptionWindow(Window owner, Conversation conversation)
         : base(owner, $"Encryption of {conversation.Name}")
     {
         var form = new Form();
@@ -414,7 +437,7 @@ internal sealed class TextWindow : Dialog
         Width = 760;
         Height = 560;
         ShowInTaskbar = true;
-        var box = new TextBox
+        var box = new FieldText
         {
             Text = text,
             IsReadOnly = true,
@@ -519,13 +542,7 @@ internal sealed class SearchWindow : Dialog
         var name = conversation.IsTalk ? conversation.Name : null;
         _where = form.AddChoice("_In", name is null ? [conversation.Network.Title, "Everywhere"] : [name, conversation.Network.Title, "Everywhere"], 0);
         _found.Chosen += Open;
-        var body = new DockPanel();
-        DockPanel.SetDock(form, Dock.Top);
-        DockPanel.SetDock(_count, Dock.Bottom);
-        body.Children.Add(form);
-        body.Children.Add(_count);
-        body.Children.Add(_found);
-        Fill(body, MakeButton("Search", Search, isDefault: true), MakeButton("Close", Close, isCancel: true));
+        Fill(Stack(form, _found, _count), MakeButton("Search", Search, isDefault: true), MakeButton("Close", Close, isCancel: true));
         Loaded += (_, _) =>
         {
             _text.Focus();
@@ -596,17 +613,11 @@ internal sealed class ChannelListWindow : Dialog
         _network = network;
         var form = new Form();
         _filter = form.AddText("_Find", "");
-        _order = form.AddChoice("_Order", ["Most people first", "By name"], 0);
+        _order = form.AddChoice("_Order", ["Most users first", "By name"], 0);
         _filter.TextChanged += (_, _) => Filter();
         _order.SelectionChanged += (_, _) => Filter();
         _channels.Chosen += _ => Join();
-        var body = new DockPanel();
-        DockPanel.SetDock(form, Dock.Top);
-        DockPanel.SetDock(_count, Dock.Bottom);
-        body.Children.Add(form);
-        body.Children.Add(_count);
-        body.Children.Add(_channels);
-        Fill(body, MakeButton("_Join", Join), MakeButton("_Get list again", Ask), MakeButton("Close", Close, isCancel: true));
+        Fill(Stack(form, _channels, _count), MakeButton("_Join", Join), MakeButton("_Get list again", Ask), MakeButton("Close", Close, isCancel: true));
         app.ChannelsListed += OnListed;
         Closed += (_, _) => app.ChannelsListed -= OnListed;
         Loaded += (_, _) =>
@@ -666,7 +677,7 @@ internal sealed class ChannelListWindow : Dialog
 
     private sealed record Listed(string Name, int People, string Topic)
     {
-        public override string ToString() => $"{Name}, {Wording.Count(People, "person", "people")}{(Topic.Length > 0 ? ": " + Topic : "")}";
+        public override string ToString() => $"{Name}, {Wording.Count(People, "user", "users")}{(Topic.Length > 0 ? ": " + Topic : "")}";
     }
 }
 

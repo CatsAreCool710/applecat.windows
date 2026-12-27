@@ -82,11 +82,18 @@ internal sealed class ConversationWindow : Dialog
     private Form Alerts()
     {
         var (f, c) = (new Form(), _conversation);
-        Choice(f, "_Speech", ["While it is open", "Always, also in the background", "Never, except mentions"], (int)c.Speech, v => c.Speech = (SpeechChoice)v);
+        Choice(f, "_Speech", [c.Kind != ConversationKind.Window && c.Network.Config.Speech != SpeechChoice.Default ? $"As set for {c.Network.Title}" : "While it is open", "Always, also in the background", "Never, except mentions"], (int)c.Speech, v => c.Speech = (SpeechChoice)v);
         Muted(f, "S_ounds", c.SoundsMutedUntil, v => c.SoundsMutedUntil = v);
         Muted(f, "_Notifications", c.NotificationsMutedUntil, v => c.NotificationsMutedUntil = v);
-        NoticeLevel[] levels = [NoticeLevel.Usual, NoticeLevel.Everything, NoticeLevel.Mentions, NoticeLevel.Nothing];
-        Choice(f, "_Which messages", ["As in the settings", "Everything", "Mentions only", "Nothing"], Array.IndexOf(levels, c.Notices), v => c.Notices = levels[v]);
+        NoticeLevel[] levels = [NoticeLevel.Default, NoticeLevel.Everything, NoticeLevel.Mentions, NoticeLevel.Nothing];
+        Choice(f, "_Which messages", [c.Kind != ConversationKind.Window && c.Network.Config.Notices != NoticeLevel.Default ? $"As set for {c.Network.Title}" : "As in the settings", "Everything", "Mentions only", "Nothing"], Array.IndexOf(levels, c.Notices), v => c.Notices = levels[v]);
+        if (c.Kind == ConversationKind.Channel)
+        {
+            var words = f.AddText("_Highlight words here, besides those of the network and the settings, one on each line",
+                string.Join(Environment.NewLine, c.MentionWords), hasLines: true);
+            _apply.Add(() => c.MentionWords = SettingsWindow.Lines(words.Text));
+        }
+
         return f;
     }
 
@@ -111,7 +118,7 @@ internal sealed class ConversationWindow : Dialog
         foreach (var (name, label) in new[] { ("history", "_Keep its messages on this computer"), ("log", "_Write it to a text file") })
         {
             var setting = Options.Here.First(s => s.Name == name);
-            string[] choices = ["usual", "on", "off"];
+            string[] choices = ["default", "on", "off"];
             Choice(f, label, ["As in the settings", "Yes", "No"], Array.IndexOf(choices, setting.Read(c)), v => setting.Write(c, choices[v]));
         }
 

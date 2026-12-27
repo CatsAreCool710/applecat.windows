@@ -32,7 +32,7 @@ internal sealed class SettingsWindow : Dialog
     private readonly Preferences _p;
     private readonly IReadOnlyList<AppAction> _actions;
     private readonly Dictionary<string, string> _keys;
-    private readonly RowList _keyList = new("Keys") { Height = 320 };
+    private readonly RowList _keyList = new("Keyboard shortcuts") { Height = 320 };
 
     private readonly RowList _soundList = new("Sounds") { Height = 260 };
     private readonly Dictionary<SoundEvent, bool> _switches;
@@ -41,7 +41,11 @@ internal sealed class SettingsWindow : Dialog
     private readonly List<(TextBox Text, Action<Levels> Keep)> _levels = [];
     private readonly List<(TextBox Text, string Name, int Least, int Most, Action<int> Keep)> _numbers = [];
     private readonly Pages _pages = new("Settings");
+    private readonly Preferences _floods = new();
     private ComboBox? _volume;
+    private ComboBox? _logFiles;
+    private TextBox? _logPattern;
+    private TextBox? _logTime;
 
     public SettingsWindow(
         Window owner, Preferences preferences, IReadOnlyList<AppAction> actions, Action<SoundEvent, IReadOnlyDictionary<SoundEvent, string>, int> play)
@@ -52,6 +56,7 @@ internal sealed class SettingsWindow : Dialog
         _switches = new(preferences.SoundSwitches);
         _files = new(preferences.SoundFiles);
         _p = preferences;
+        FloodWindow.Copy(preferences, _floods);
         _actions = actions;
         _keys = new Dictionary<string, string>(preferences.Keys);
         _pages.Add("Speech", Speech());
@@ -59,17 +64,84 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("Times", Times());
         _pages.Add("Windows", Windows());
         _pages.Add("Appearance", Look());
-        _pages.Add("Alerts", Alerts());
-        _pages.Add("Do not disturb", Quiet());
-        _pages.Add("Filters", Hidden());
+        _pages.Add("Chat layout", Layout());
+        _pages.Add("Notifications", Notifications());
         _pages.Add("Sounds", SoundsPage());
-        _pages.Add("Sound floods", Floods());
         _pages.Add("Writing", Writing());
-        _pages.Add("History", History());
+        _pages.Add("History and logging", History());
         _pages.Add("Files", Files());
-        _pages.Add("Keys", KeysPage());
+        _pages.Add("Keyboard shortcuts", KeysPage());
         Fill(_pages, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
         Loaded += (_, _) => _pages.FocusName();
+        ShowPreview();
+    }
+
+    // ---- What the preview shows at once. It has preferences of its own until OK.
+
+    private readonly List<Action<Preferences>> _looks = [];
+    private readonly MessageList _preview = new() { Height = 220, IsHitTestVisible = false, Focusable = false, IsTabStop = false };
+
+    private void ShowPreview()
+    {
+        var preferences = new Settings { Preferences = _p }.Copy().Preferences;
+        _looks.ForEach(l => l(preferences));
+        _preview.Preferences = preferences;
+        _preview.ItemsSource = SampleLines.For(preferences);
+    }
+
+    private void Keep(Action<Preferences> look)
+    {
+        _looks.Add(look);
+        _apply.Add(() => look(_p));
+    }
+
+    private ComboBox Pick(Form form, string label, string[] choices, int value, Action<Preferences, int> keep)
+    {
+        var box = form.AddChoice(label, choices, value);
+        Keep(p => keep(p, Math.Max(0, box.SelectedIndex)));
+        box.SelectionChanged += (_, _) => ShowPreview();
+        return box;
+    }
+
+    private void Tick(Form form, string label, bool value, Action<Preferences, bool> keep)
+    {
+        var box = form.AddCheck(label, value);
+        Keep(p => keep(p, box.IsChecked == true));
+
+        // Not Click, which doesn't come when a screen reader or voice control changes the box.
+        box.Checked += (_, _) => ShowPreview();
+        box.Unchecked += (_, _) => ShowPreview();
+    }
+
+    private void Percent(Form form, string label, int[] choices, int value, Action<Preferences, int> keep)
+    {
+        var at = Array.IndexOf(choices, choices.MinBy(c => Math.Abs(c - value)));
+        Pick(form, label, [.. choices.Select(c => (c / 100.0).ToString("P0", CultureInfo.CurrentCulture))], at, (p, v) =>
+        {
+            // One set with a command can lie between these. Leave it unless another was chosen.
+            if (v != at)
+            {
+                keep(p, choices[v]);
+            }
+        });
+    }
+
+    private Form Layout()
+    {
+        var f = new Form();
+        Pick(f, "_Layout", ["Nick and message in one line", "Nicks in a column", "Nick above the messages"], (int)_p.Layout, (p, v) => p.Layout = (MessageLayout)v);
+        Pick(f, "_Space between messages", ["Tight", "Normal", "Relaxed"], (int)_p.Spacing, (p, v) => p.Spacing = (MessageSpacing)v);
+        Percent(f, "Line _height", [100, 115, 125, 150, 175, 200, 250], _p.LineHeight, (p, v) => p.LineHeight = v);
+        Pick(f, "_Around nicks", ["ann: hello", "<ann> hello", "[ann] hello", "ann hello"], (int)_p.NickMarks, (p, v) => p.NickMarks = (NickMarks)v);
+        Tick(f, "Nick status, such as @ for _operators", _p.ShowsNickModes, (p, v) => p.ShowsNickModes = v);
+        Tick(f, "Colored _nicks", _p.ColorsNicks, (p, v) => p.ColorsNicks = v);
+        Tick(f, "_Bold, italics and other formatting", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
+        Tick(f, "_Colors in messages", _p.ShowsColors, (p, v) => p.ShowsColors = v);
+        Tick(f, "Colored _joins, parts and quits", _p.ColorsEvents, (p, v) => p.ColorsEvents = v);
+        KeyboardNavigation.SetTabNavigation(_preview, KeyboardNavigationMode.None);
+        AutomationProperties.SetName(_preview, "Preview");
+        f.Children.Add(_preview);
+        return f;
     }
 
     private void Check(Form form, string label, bool value, Action<bool> keep)
@@ -83,6 +155,13 @@ internal sealed class SettingsWindow : Dialog
         var box = form.AddChoice(label, choices, value);
         _apply.Add(() => keep(box.SelectedIndex));
         return box;
+    }
+
+    private static void Heading(Form form, string text)
+    {
+        var heading = new TextBlock { Text = text, FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6) };
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+        form.Children.Add(heading);
     }
 
     private void LevelsField(Form form, string label, Levels value, Action<Levels> keep) =>
@@ -104,9 +183,10 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Yo_ur own messages, once sent", _p.SpeaksOwnMessages, v => _p.SpeaksOwnMessages = v);
         Check(f, "Connecting and _losing the connection", _p.SpeaksConnection, v => _p.SpeaksConnection = v);
         Check(f, "F_riends coming and going", _p.SpeaksFriends, v => _p.SpeaksFriends = v);
-        Check(f, "The to_pic when you join a channel", _p.SpeaksTopicOnJoin, v => _p.SpeaksTopicOnJoin = v);
+        Check(f, "The topic when you _join a channel", _p.SpeaksTopicOnJoin, v => _p.SpeaksTopicOnJoin = v);
         Check(f, "Someone starting to _type", _p.SpeaksTyping, v => _p.SpeaksTyping = v);
         Check(f, "Use Windows' own _voice when no screen reader is running", _p.UsesWindowsVoice, v => _p.UsesWindowsVoice = v);
+        Choice(f, "Say the _network with a conversation", ["When it is on another network", "Always", "Never"], (int)_p.SpeaksNetwork, v => _p.SpeaksNetwork = (SpokenNetwork)v);
         Check(f, "Channel names as _words, without signs", _p.SpeaksPlainNames, v => _p.SpeaksPlainNames = v);
         LevelsField(f, "Lines that are spok_en in the open conversation", _p.SpokenLevels, v => _p.SpokenLevels = v);
         return f;
@@ -116,8 +196,14 @@ internal sealed class SettingsWindow : Dialog
     {
         var f = new Form();
         Choice(f, "_Order of a spoken message", ["Nick first", "Text first"], _p.TextComesFirst ? 1 : 0, v => _p.TextComesFirst = v == 1);
+        var texts = f.AddText("Hide messages with these _texts, one on each line. With a * in it, a text is what the whole message is like",
+            string.Join(Environment.NewLine, _p.Filters), hasLines: true);
+        _apply.Add(() => _p.Filters = Lines(texts.Text));
         LevelsField(f, "Lines that aren't s_hown", _p.HiddenLevels, v => _p.HiddenLevels = v);
         LevelsField(f, "Lines that count as _unread", _p.ActivityLevels, v => _p.ActivityLevels = v);
+        Choice(f, "Coming _back to the message list goes to", ["The line you were at", "The newest line"], _p.ListStartsAtNewest ? 1 : 0, v => _p.ListStartsAtNewest = v == 1);
+        Check(f, "Hide _joins, parts and quits of those who haven't said anything lately", _p.HidesIdleTraffic, v => _p.HidesIdleTraffic = v);
+        Number(f, "How many m_inutes back that looks", _p.IdleMinutes, 1, 1440, v => _p.IdleMinutes = v);
         Check(f, "Show the server's _message of the day", _p.ShowsMessageOfTheDay, v => _p.ShowsMessageOfTheDay = v);
         return f;
     }
@@ -128,7 +214,10 @@ internal sealed class SettingsWindow : Dialog
         string[] places = ["Not at all", "Before the message", "After the message"];
         Choice(f, "Time in the message _list, when read", places, (int)_p.ListTime, v => _p.ListTime = (TimePlace)v);
         Choice(f, "Time of new messages, when _spoken", places, (int)_p.SpokenTime, v => _p.SpokenTime = (TimePlace)v);
-        Choice(f, "Time on sc_reen", places, (int)_p.ShownTime, v => _p.ShownTime = (TimePlace)v);
+        Pick(f, "Time on sc_reen", places, (int)_p.ShownTime, (p, v) => p.ShownTime = (TimePlace)v);
+        Pick(f, "_Around the time on screen", ["Nothing", "[Square brackets]", "(Round brackets)", "<Angle brackets>"], (int)_p.TimeBrackets, (p, v) => p.TimeBrackets = (Brackets)v);
+        Pick(f, "_Color of the time", ["Dim", "Same as text", "Same as links"], (int)_p.TimeColor, (p, v) => p.TimeColor = (TimeColor)v);
+        Tick(f, "On screen _only when it changes", _p.ShowsTimeOnce, (p, v) => p.ShowsTimeOnce = v);
         var now = DateTimeOffset.Now;
         string Sample(TimeFormat format) => Wording.Time(now, format, false, "");
         var format = Choice(f, "_Format", ["As in Windows, " + Sample(TimeFormat.System), "24 hours, " + Sample(TimeFormat.Hours24),
@@ -173,44 +262,31 @@ internal sealed class SettingsWindow : Dialog
                 _p.TextScale = sizes[v];
             }
         });
-        var fonts = Fonts.SystemFontFamilies.Select(s => s.Source).Order(StringComparer.CurrentCultureIgnoreCase).Prepend("Usual").ToArray();
-        Choice(f, "_Font of messages", fonts, Math.Max(0, Array.IndexOf(fonts, _p.Font)), v => _p.Font = v <= 0 ? "" : fonts[v]);
-        Check(f, "_Compact messages", _p.IsCompact, v => _p.IsCompact = v);
-        Check(f, "C_olored nicks", _p.ColorsNicks, v => _p.ColorsNicks = v);
-        Check(f, "Bold, colors and other fo_rmatting", _p.ShowsFormatting, v => _p.ShowsFormatting = v);
-        Check(f, "List of _people", _p.ShowsPeople, v => _p.ShowsPeople = v);
+        var fonts = Fonts.SystemFontFamilies.Select(s => s.Source).Order(StringComparer.CurrentCultureIgnoreCase).Prepend("Default").ToArray();
+        Pick(f, "_Font of messages", fonts, Math.Max(0, Array.IndexOf(fonts, _p.Font)), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
+        Tick(f, "_Bold text in messages", _p.HasBoldText, (p, v) => p.HasBoldText = v);
+        Check(f, "_Nick list", _p.ShowsPeople, v => _p.ShowsPeople = v);
+        Percent(f, "Nick list text si_ze", [50, 75, 90, 100, 110, 125, 150, 175, 200], _p.NickListSize, (p, v) => p.NickListSize = v);
+        Check(f, "To_pic bar", _p.ShowsTopic, v => _p.ShowsTopic = v);
+        Check(f, "Stat_us bar", _p.ShowsStatusBar, v => _p.ShowsStatusBar = v);
         return f;
     }
 
-    private Form Alerts()
+    private Form Notifications()
     {
         var f = new Form();
-        var words = f.AddText("_Words that count as a mention, one on each line", string.Join(Environment.NewLine, _p.MentionWords), hasLines: true);
+        var words = f.AddText("_Highlight words, which count as mentions, one on each line. *help* is in helpful too", string.Join(Environment.NewLine, _p.MentionWords), hasLines: true);
         _apply.Add(() => _p.MentionWords = Lines(words.Text));
         Check(f, "Windows _notifications", _p.ShowsNotifications, v => _p.ShowsNotifications = v);
         Check(f, "Notifications show what _encrypted messages say", _p.NotifiesEncrypted, v => _p.NotifiesEncrypted = v);
         Check(f, "_Flash the taskbar button", _p.FlashesTaskbar, v => _p.FlashesTaskbar = v);
         Check(f, "_Keep running in the notification area when the window is closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
-        return f;
-    }
-
-    private Form Quiet()
-    {
-        var f = new Form();
+        Heading(f, "Do not disturb");
         Check(f, "Mark me _away while it is on", _p.QuietIsAway, v => _p.QuietIsAway = v);
         Check(f, "_Stop Windows notifications during Do not disturb", _p.QuietStopsNotifications, v => _p.QuietStopsNotifications = v);
         Check(f, "Let _private messages through", _p.QuietAllowsPrivate, v => _p.QuietAllowsPrivate = v);
-        var nicks = f.AddText("_Nicks that get through, one on each line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
+        var nicks = f.AddText("Ni_cks that get through, one on each line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
         _apply.Add(() => _p.QuietAllowed = Lines(nicks.Text));
-        return f;
-    }
-
-    private Form Hidden()
-    {
-        var f = new Form();
-        var texts = f.AddText("_Hide messages with these texts, one on each line. With a * in it, a text is what the whole message is like",
-            string.Join(Environment.NewLine, _p.Filters), hasLines: true);
-        _apply.Add(() => _p.Filters = Lines(texts.Text));
         return f;
     }
 
@@ -225,6 +301,12 @@ internal sealed class SettingsWindow : Dialog
         Choice(f, "Messages and events sound _from", ["The open conversation", "The open conversation, even in the background", "Every conversation"],
             (int)_p.SoundsFrom, v => _p.SoundsFrom = (SoundPlace)v);
         Check(f, "While another program is in fr_ont", _p.PlaysSoundsInBackground, v => _p.PlaysSoundsInBackground = v);
+        Check(f, "Limit floods of so_unds", _p.LimitsSounds, v => _p.LimitsSounds = v);
+        var floods = MakeButton("Flood settin_gs…", () => FloodWindow.For(this, _floods));
+        floods.HorizontalAlignment = HorizontalAlignment.Left;
+        floods.Margin = new Thickness(0, 0, 0, 8);
+        f.Children.Add(floods);
+        _apply.Add(() => FloodWindow.Copy(_floods, _p));
         f.Add("_Each sound", _soundList);
         _soundList.Chosen += _ => TurnSound();
         FillSounds(0);
@@ -233,8 +315,8 @@ internal sealed class SettingsWindow : Dialog
         turn.Margin = new Thickness(0);
         buttons.Children.Add(turn);
         buttons.Children.Add(MakeButton("_Hear", () => WithSound(s => _play(s, _files, volumes[Math.Max(0, _volume.SelectedIndex)]))));
-        buttons.Children.Add(MakeButton("Your o_wn file…", ChooseSound));
-        buttons.Children.Add(MakeButton("_Usual sound", () => WithSound(s =>
+        buttons.Children.Add(MakeButton("_Choose sound file…", ChooseSound));
+        buttons.Children.Add(MakeButton("Reset to _default", () => WithSound(s =>
         {
             _files.Remove(s);
             RefillSounds();
@@ -247,23 +329,6 @@ internal sealed class SettingsWindow : Dialog
             _p.SoundSwitches = _switches;
             _p.SoundFiles = _files;
         });
-        return f;
-    }
-
-    private Form Floods()
-    {
-        var f = new Form();
-        Check(f, "_Limit floods of sounds", _p.LimitsSounds, v => _p.LimitsSounds = v);
-        Number(f, "_Milliseconds between sounds", _p.SoundGap, 0, 5000, v => _p.SoundGap = v);
-        Number(f, "Milliseconds between mentions and _private messages", _p.AlertGap, 0, 5000, v => _p.AlertGap = v);
-        Check(f, "_Always play important ones, such as being kicked or a failed login", _p.AlwaysPlaysImportant, v => _p.AlwaysPlaysImportant = v);
-        Check(f, "Go _quiet when many mentions and private messages come at once", _p.QuietsFloods, v => _p.QuietsFloods = v);
-        Number(f, "_How many before going quiet", _p.FloodCount, 1, 100, v => _p.FloodCount = v);
-        Number(f, "Counted within how many _seconds", _p.FloodSeconds, 1, 600, v => _p.FloodSeconds = v);
-        Number(f, "Seconds without any before sounds come _back", _p.FloodLull, 1, 600, v => _p.FloodLull = v);
-        Choice(f, "Mentions and private messages you miss_ed", ["One sound for all of them", "No sound", "A sound for each"],
-            (int)_p.CatchUpSound, v => _p.CatchUpSound = (CatchUpSound)v);
-        Number(f, "Minutes old before one c_ounts as missed", _p.MissedMinutes, 1, 60, v => _p.MissedMinutes = v);
         return f;
     }
 
@@ -346,7 +411,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Check _spelling", _p.ChecksSpelling, v => _p.ChecksSpelling = v);
         Check(f, "Tell others when you are t_yping", _p.SendsTyping, v => _p.SendsTyping = v);
         Check(f, "Tell others which _program you use, when they ask", _p.AnswersVersion, v => _p.AnswersVersion = v);
-        Choice(f, "_Off-the-Record with others", ["Answer verified people, and tell me about others", "Answer everyone", "Answer no one"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
+        Choice(f, "_Off-the-Record with others", ["Answer verified nicks, and tell me about others", "Answer everyone", "Answer no one"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
         var quit = f.AddText("_Message when you leave", _p.QuitMessage);
         _apply.Add(() => _p.QuitMessage = quit.Text.Trim());
         return f;
@@ -364,14 +429,23 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "_Write conversations to text files", _p.WritesLogs, v => _p.WritesLogs = v);
         var folder = f.AddText("_Folder for them, or empty for AppleCat logs in Documents", _p.LogFolder);
         _apply.Add(() => _p.LogFolder = Path.IsPathFullyQualified(folder.Text.Trim()) ? folder.Text.Trim() : "");
-        Choice(f, "_Text files", ["One for each conversation", "One for each month", "One for each day"], (int)_p.LogFiles, v => _p.LogFiles = (LogFiles)Math.Max(0, v));
+        _logFiles = Choice(f, "_Text files", ["One for each conversation", "One for each month", "One for each day", "Names of my own"], (int)_p.LogFiles, v => _p.LogFiles = (LogFiles)Math.Max(0, v));
+        _logPattern = f.AddText("File _names, with {network}, {name}, {year}, {month} and {day}", _p.LogPattern);
+        void ShowPattern() => Form.Show(_logPattern, _logFiles.SelectedIndex == (int)LogFiles.Pattern);
+        _logFiles.SelectionChanged += (_, _) => ShowPattern();
+        ShowPattern();
+        _logTime = f.AddText("T_ime before each line, or empty for none", _p.LogTime);
+        LevelsField(f, "_Lines that go in the files", _p.LogLevels, v => _p.LogLevels = v);
+        Check(f, "What the netwo_rk itself says too", _p.LogsNetworks, v => _p.LogsNetworks = v);
+        Check(f, "Keep _colors and other formatting", _p.LogsFormatting, v => _p.LogsFormatting = v);
+        Check(f, "_Mark where a log opens, closes and starts a new day", _p.LogsMarks, v => _p.LogsMarks = v);
         return f;
     }
 
     private Form Files()
     {
         var f = new Form();
-        var folder = f.AddText("_Folder for files from people, or empty for Downloads", _p.FileFolder);
+        var folder = f.AddText("_Folder for received files, or empty for Downloads", _p.FileFolder);
         _apply.Add(() => _p.FileFolder = Path.IsPathFullyQualified(folder.Text.Trim()) ? folder.Text.Trim() : "");
         Choice(f, "When you _send a file", ["Decide by this computer's address", "They connect to this computer", "This computer connects to them"], (int)_p.FileWay, v => _p.FileWay = (FileWay)Math.Max(0, v));
         var ports = f.AddText("_Ports to listen on, such as 5000-5010, or empty for any", _p.FilePorts);
@@ -384,14 +458,14 @@ internal sealed class SettingsWindow : Dialog
     private Form KeysPage()
     {
         var f = new Form();
-        f.Add("_Keys", _keyList);
+        f.Add("_Keyboard shortcuts", _keyList);
         _keyList.Chosen += _ => ChangeKeys();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        var change = MakeButton("_Change…", ChangeKeys);
+        var change = MakeButton("_Change shortcut…", ChangeKeys);
         change.Margin = new Thickness(0);
         buttons.Children.Add(change);
-        buttons.Children.Add(MakeButton("_No keys", () => SetKeys("")));
-        buttons.Children.Add(MakeButton("_Usual keys", () => SetKeys(null)));
+        buttons.Children.Add(MakeButton("_Remove shortcut", () => SetKeys("")));
+        buttons.Children.Add(MakeButton("Reset to _default", () => SetKeys(null)));
         f.Children.Add(buttons);
         FillKeys(0);
         _apply.Add(() => _p.Keys = _keys);
@@ -401,7 +475,7 @@ internal sealed class SettingsWindow : Dialog
     private void FillKeys(int selected)
     {
         var map = new KeyMap(_actions, _keys);
-        _keyList.ItemsSource = _actions.Select(a => new KeyEntry(a, map.KeysOf(a)?.ToString() ?? "no keys")).ToList();
+        _keyList.ItemsSource = _actions.Select(a => new KeyEntry(a, map.KeysOf(a)?.ToString() ?? "no shortcut")).ToList();
         _keyList.SelectedIndex = selected;
     }
 
@@ -414,7 +488,7 @@ internal sealed class SettingsWindow : Dialog
 
         if (new KeyMap(_actions, _keys).Find(keys) is { } other && other != entry.Action)
         {
-            if (MessageBox.Show(this, $"{keys} is for {other.Name}. Use it for {entry.Action.Name} instead?", "Keys",
+            if (MessageBox.Show(this, $"{keys} is the shortcut for {other.Name}. Use it for {entry.Action.Name} instead?", "Keyboard shortcuts",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -475,8 +549,39 @@ internal sealed class SettingsWindow : Dialog
             _apply.Add(() => keep(number));
         }
 
+        if (_logFiles!.SelectedIndex == (int)LogFiles.Pattern && !IsGood(_logPattern!, LogStyle.WhyNotPattern(_logPattern!.Text.Trim())))
+        {
+            return;
+        }
+
+        if (!IsGood(_logTime!, LogStyle.WhyNotTime(_logTime!.Text.Trim())))
+        {
+            return;
+        }
+
+        if (LogStyle.WhyNotPattern(_logPattern!.Text.Trim()) is null)
+        {
+            _p.LogPattern = _logPattern.Text.Trim();
+        }
+
+        _p.LogTime = _logTime.Text.Trim();
         _apply.ForEach(a => a());
         DialogResult = true;
+    }
+
+    /// <summary>Says what is wrong with a field, if anything is, and goes to it.</summary>
+    private bool IsGood(TextBox field, string? problem)
+    {
+        if (problem is null)
+        {
+            return true;
+        }
+
+        _pages.GoTo(field);
+        MessageBox.Show(this, problem + ".", "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+        field.Focus();
+        field.SelectAll();
+        return false;
     }
 
     internal static List<string> Lines(string text) =>
@@ -488,16 +593,80 @@ internal sealed class SettingsWindow : Dialog
     }
 }
 
+/// <summary>How many sounds are too many. Changes go into the settings that are being edited.</summary>
+internal sealed class FloodWindow : Dialog
+{
+    private readonly List<Action> _apply = [];
+    private readonly List<(TextBox Text, string Name, int Least, int Most, Action<int> Keep)> _numbers = [];
+
+    internal FloodWindow(Window owner, Preferences p)
+        : base(owner, "Flood settings")
+    {
+        var f = new Form();
+        void Check(string label, bool value, Action<bool> keep)
+        {
+            var box = f.AddCheck(label, value);
+            _apply.Add(() => keep(box.IsChecked == true));
+        }
+
+        void Number(string label, int value, int least, int most, Action<int> keep) => _numbers.Add((
+            f.AddText(label, value.ToString(CultureInfo.CurrentCulture)), label.Replace("_", "", StringComparison.Ordinal), least, most, keep));
+
+        Number("_Milliseconds between sounds", p.SoundGap, 0, 5000, v => p.SoundGap = v);
+        Number("Milliseconds between mentions and _private messages", p.AlertGap, 0, 5000, v => p.AlertGap = v);
+        Check("_Always play important ones, such as being kicked or a failed login", p.AlwaysPlaysImportant, v => p.AlwaysPlaysImportant = v);
+        Check("Go _quiet when many mentions and private messages come at once", p.QuietsFloods, v => p.QuietsFloods = v);
+        Number("_How many before going quiet", p.FloodCount, 1, 100, v => p.FloodCount = v);
+        Number("Counted within how many _seconds", p.FloodSeconds, 1, 600, v => p.FloodSeconds = v);
+        Number("Seconds without any before sounds come _back", p.FloodLull, 1, 600, v => p.FloodLull = v);
+        var missed = f.AddChoice("Mentions and private messages you miss_ed", ["One sound for all of them", "No sound", "A sound for each"], (int)p.CatchUpSound);
+        _apply.Add(() => p.CatchUpSound = (CatchUpSound)Math.Max(0, missed.SelectedIndex));
+        Number("Minutes old before one c_ounts as missed", p.MissedMinutes, 1, 60, v => p.MissedMinutes = v);
+        Fill(f, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Loaded += (_, _) => _numbers[0].Text.Focus();
+    }
+
+    public static void For(Window owner, Preferences preferences) => new FloodWindow(owner, preferences).ShowDialog();
+
+    public static void Copy(Preferences from, Preferences to)
+    {
+        (to.SoundGap, to.AlertGap, to.AlwaysPlaysImportant) = (from.SoundGap, from.AlertGap, from.AlwaysPlaysImportant);
+        (to.QuietsFloods, to.FloodCount, to.FloodSeconds, to.FloodLull) = (from.QuietsFloods, from.FloodCount, from.FloodSeconds, from.FloodLull);
+        (to.CatchUpSound, to.MissedMinutes) = (from.CatchUpSound, from.MissedMinutes);
+    }
+
+    private void Accept()
+    {
+        var values = new List<Action>();
+        foreach (var (text, name, least, most, keep) in _numbers)
+        {
+            if (!int.TryParse(text.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var number) || number < least || number > most)
+            {
+                MessageBox.Show(this, $"{name}: a number from {least} to {most}.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                text.Focus();
+                text.SelectAll();
+                return;
+            }
+
+            values.Add(() => keep(number));
+        }
+
+        values.ForEach(v => v());
+        _apply.ForEach(a => a());
+        DialogResult = true;
+    }
+}
+
 /// <summary>Waits for new keys to be pressed.</summary>
 internal sealed class KeysWindow : Dialog
 {
     private KeyChord? _keys;
 
     private KeysWindow(Window owner, string what)
-        : base(owner, $"Keys for {what}")
+        : base(owner, $"Shortcut for {what}")
     {
-        var text = new Label { Content = "Press the new keys, or Escape to cancel", Focusable = true, Padding = new Thickness(16) };
-        AutomationProperties.SetName(text, "Press the new keys, or Escape to cancel");
+        var text = new Label { Content = "Press the new shortcut, or Escape to cancel", Focusable = true, Padding = new Thickness(16) };
+        AutomationProperties.SetName(text, "Press the new shortcut, or Escape to cancel");
         Fill(text);
         PreviewKeyDown += (_, e) =>
         {

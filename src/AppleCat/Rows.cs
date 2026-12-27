@@ -19,6 +19,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -31,6 +32,14 @@ namespace AppleCat;
 /// </summary>
 internal abstract class Row : ListBoxItem
 {
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(Row owner) : ListBoxItemWrapperAutomationPeer(owner)
+    {
+        /// <summary>Its text is its name already.</summary>
+        protected override List<AutomationPeer>? GetChildrenCore() => null;
+    }
+
     private static readonly ControlTemplate Frame = MakeFrame();
 
     protected Row()
@@ -215,6 +224,8 @@ internal class RowList : ListBox
         }
     }
 
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
     protected override DependencyObject GetContainerForItemOverride() => _makeRow();
 
     protected override bool IsItemItsOwnContainerOverride(object item) => item is Row;
@@ -285,16 +296,51 @@ internal class RowList : ListBox
 
         var index = e.OldStartingIndex;
         _focused = null;
+        _isFocusOwed = true;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (!IsVisible || Window.GetWindow(this) is not { IsActive: true })
+            var instead = _instead;
+            (_isFocusOwed, _instead) = (false, null);
+            if (!IsVisible || Window.GetWindow(this) is not { IsActive: true }
+                || (instead is null && Keyboard.FocusedElement is Row { Item: { } now } && Items.Contains(now)))
             {
+                return;
+            }
+
+            if (instead is not null && Items.Contains(instead))
+            {
+                FocusRow(instead);
                 return;
             }
 
             // Someone whose place in the order changed was only taken out for a moment.
             FocusRow(Items.Contains(gone) ? gone : index >= 0 && Items.Count > 0 ? Items[Math.Min(index, Items.Count - 1)] : RowToFocus);
         });
+    }
+
+    private bool _isFocusOwed;
+    private object? _instead;
+
+    /// <summary>
+    /// Keeps the user at an item after others came or went, if they are in the list. That is also
+    /// so when the row they were at has just gone, and focus with it.
+    /// </summary>
+    protected bool KeepAt(object item)
+    {
+        if (_isFocusOwed)
+        {
+            _instead = item;
+        }
+        else if (IsKeyboardFocusWithin)
+        {
+            FocusRow(item);
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>The row that part of the screen belongs to.</summary>
@@ -320,8 +366,15 @@ internal class RowList : ListBox
         }
 
         var wanted = RowToFocus;
-        if (wanted is null || (e.NewFocus is Row row && ReferenceEquals(row.Item, wanted)))
+        if (wanted is null)
         {
+            return;
+        }
+
+        if (e.NewFocus is Row row && ReferenceEquals(row.Item, wanted))
+        {
+            // Before it has focus, or a screen reader says that it isn't selected.
+            SelectedItem = wanted;
             return;
         }
 
@@ -331,4 +384,9 @@ internal class RowList : ListBox
 
     private bool IsAncestorOfAny(DependencyObject element) =>
         ReferenceEquals(element, this) || (element is System.Windows.Media.Visual visual && IsAncestorOf(visual));
+
+    private sealed class Peer(RowList owner) : ListBoxAutomationPeer(owner)
+    {
+        protected override string GetAccessKeyCore() => Fields.Keys(base.GetAccessKeyCore());
+    }
 }

@@ -40,6 +40,8 @@ internal static class Theme
     public const string LinkText = "AppleCat.LinkText";
     public const string Mention = "AppleCat.Mention";
     public const string Error = "AppleCat.Error";
+    public const string Came = "AppleCat.Came";
+    public const string Went = "AppleCat.Went";
     private const string Focus = "AppleCat.Focus";
 
     private static Preferences _preferences = new();
@@ -112,6 +114,8 @@ internal static class Theme
             Set(LinkText, SystemColors.HotTrackColor);
             Set(Mention, SystemColors.WindowColor);
             Set(Error, SystemColors.WindowTextColor);
+            Set(Came, SystemColors.WindowTextColor);
+            Set(Went, SystemColors.WindowTextColor);
         }
         else
         {
@@ -128,6 +132,8 @@ internal static class Theme
             Set(LinkText, c.Link);
             Set(Mention, c.Mention);
             Set(Error, c.Error);
+            Set(Came, c.Came);
+            Set(Went, c.Went);
         }
 
         resources[Focus] = FocusStyle();
@@ -167,13 +173,15 @@ internal static class Theme
 
 /// <summary>The colours of one theme.</summary>
 internal sealed record Palette(
-    Color Back, Color Text, Color Dim, Color Selected, Color Line, Color Accent, Color AccentText, Color Link, Color Mention, Color Error)
+    Color Back, Color Text, Color Dim, Color Selected, Color Line, Color Accent, Color AccentText, Color Link, Color Mention, Color Error,
+    Color Came, Color Went)
 {
-    public static Palette Light { get; } = Of(0xFFFFFF, 0x1A1A1A, 0x595959, 0xCCE4F7, 0xC8C8C8, 0x0B5CAD, 0xFFFFFF, 0x0B5CAD, 0xFFF3C4, 0xB3121D);
+    public static Palette Light { get; } = Of(0xFFFFFF, 0x1A1A1A, 0x595959, 0xCCE4F7, 0xC8C8C8, 0x0B5CAD, 0xFFFFFF, 0x0B5CAD, 0xFFF3C4, 0xB3121D, 0x1B6E2B, 0x8A3B00);
 
-    public static Palette Dark { get; } = Of(0x1E1E1E, 0xF2F2F2, 0xCACACA, 0x264F78, 0x4A4A4A, 0x6CB8FF, 0x101010, 0x8CC8FF, 0x4A3F12, 0xFFB4B4);
+    public static Palette Dark { get; } = Of(0x1E1E1E, 0xF2F2F2, 0xCACACA, 0x264F78, 0x4A4A4A, 0x6CB8FF, 0x101010, 0x8CC8FF, 0x4A3F12, 0xFFB4B4, 0x9BE7A5, 0xFFC08A);
 
     private static Palette Of(params int[] c) => new(
         Readable.Rgb(c[0]), Readable.Rgb(c[1]), Readable.Rgb(c[2]), Readable.Rgb(c[3]), Readable.Rgb(c[4]),
-        Readable.Rgb(c[5]), Readable.Rgb(c[6]), Readable.Rgb(c[7]), Readable.Rgb(c[8]), Readable.Rgb(c[9]));
+        Readable.Rgb(c[5]), Readable.Rgb(c[6]), Readable.Rgb(c[7]), Readable.Rgb(c[8]), Readable.Rgb(c[9]),
+        Readable.Rgb(c[10]), Readable.Rgb(c[11]));
 }

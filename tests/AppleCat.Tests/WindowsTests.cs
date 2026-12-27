@@ -53,6 +53,46 @@ public sealed class WindowsTests : IDisposable
         Assert.True(File.Exists(path + ".broken"));
     }
 
+    [Fact]
+    public async Task A_portable_copy_has_its_data_beside_it_and_keeps_it()
+    {
+        var (program, data, to) = (Path.Combine(_folder, "program"), Path.Combine(_folder, "profile"), Path.Combine(_folder, "stick"));
+        Directory.CreateDirectory(Path.Combine(program, "Sounds"));
+        Directory.CreateDirectory(data);
+        File.WriteAllText(Path.Combine(program, "AppleCat.exe"), "1");
+        File.WriteAllText(Path.Combine(program, "Sounds", "a.wav"), "a");
+        new SettingsStore(data).Save(new Settings { IsRunning = true, Preferences = new() { SoundVolume = 42 } });
+        File.WriteAllText(Path.Combine(data, "errors.log"), "old");
+        Assert.Null(Portable.DataBeside(program));
+        Assert.Null(Portable.WhyNot(program, to));
+        Assert.NotNull(Portable.WhyNot(program, Path.Combine(program, "copy")));
+        Assert.NotNull(Portable.WhyNot(program, _folder));
+        Assert.NotNull(Portable.WhyNot(program, data));
+
+        await using (var history = new HistoryStore(Path.Combine(data, "history.db")))
+        {
+            history.Add("n", "#a", new StoredLine(DateTimeOffset.UnixEpoch, LineKind.Message, "ann", "hello"));
+            await Portable.MakeAsync(program, to, data, history);
+            var copy = Portable.DataBeside(to)!;
+            Assert.Equal(["history.db", "settings.json"], Directory.GetFiles(copy).Select(f => Path.GetFileName(f)!).Where(f => !f.EndsWith(".old", StringComparison.Ordinal)).Order());
+            var settings = new SettingsStore(copy).Load();
+            Assert.Equal((false, 42), (settings.IsRunning, settings.Preferences.SoundVolume));
+            Assert.True(File.Exists(Path.Combine(to, "Sounds", "a.wav")));
+            await using (var there = new HistoryStore(Path.Combine(copy, "history.db")))
+            {
+                Assert.Equal("hello", Assert.Single(await there.SearchAsync("hello")).Line.Text);
+            }
+
+            // A newer program goes over it, and what it has of its own stays.
+            File.WriteAllText(Path.Combine(copy, "settings.json"), "its own");
+            File.WriteAllText(Path.Combine(program, "AppleCat.exe"), "2");
+            Assert.Null(Portable.WhyNot(program, to));
+            await Portable.MakeAsync(program, to, data, history);
+            Assert.Equal("its own", File.ReadAllText(Path.Combine(copy, "settings.json")));
+            Assert.Equal("2", File.ReadAllText(Path.Combine(to, "AppleCat.exe")));
+        }
+    }
+
     [Theory]
     [InlineData("Ctrl+Shift+A", Key.A, ModifierKeys.Control | ModifierKeys.Shift)]
     [InlineData("Ctrl++", Key.OemPlus, ModifierKeys.Control)]
