@@ -542,6 +542,8 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "Show hosts in joins, parts and _quits", "show_hosts");
         Own(f, "_Ban by default", "ban_type", ChannelWindow.BanKinds);
         Own(f, "_Open a private chat when you use /msg", "autocreate_own_query");
+        Own(f, "Mark me back when I _send a message", "back_on_message");
+        Own(f, "Answer private messages while I'm _away, once for each person", "away_answer");
         Maybe(f, "Send t_yping notifications", _config.SendsTyping, _app.Preferences.SendsTyping, v => _config.SendsTyping = v);
         return f;
     }

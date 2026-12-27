@@ -49,4 +49,11 @@ F4 opens the selected message by itself, in a box where you can read it by lette
 
 `/away Lunch` tells others that you are away, and `/back` that you are here. The nick list says for how long someone has been away, and `/awaylist` lists them with their reasons.
 
-`/away -time 30m Lunch`, or `/awayfor 30m Lunch`, sets you away for half an hour. In Settings, Default messages, Away, AppleCat can also mark you away when you haven't used the computer for a while or have locked it, and tell your channels when you go and come back.
+`/away -time 30m Lunch`, or `/awayfor 30m Lunch`, sets you away for half an hour. In Settings, Default messages, Away, AppleCat can also mark you away when you haven't used the computer for a while or have locked it.
+
+The same page has two more, which are off at first:
+
+- **Mark me back when I send a message:** messages and actions that you send yourself count. Notices, messages to services such as NickServ, and what scripts say don't.
+- **Answer private messages while I'm away:** each person who writes to you gets one answer, such as "I'm away: Lunch", until you are back. Bots, services, people you ignore and encrypted OTR chats get none. The server tells people that you are away too, but not every program shows that.
+
+A channel can be told when you use `/away` and when you are back. Many channels don't welcome that, so none is told until you choose it, with `/awaytell` in the channel or in its settings (Alt+Enter), Channel and messages. `/awaytell list` lists the ones you chose.

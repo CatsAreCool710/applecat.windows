@@ -1213,11 +1213,12 @@ internal sealed class SettingsWindow : Dialog
         Number(f, "Mark me away after (_minutes without keyboard or mouse, 0 for never)", _p.AutoAwayMinutes, 0, 1440, v => _p.AutoAwayMinutes = v);
         Check(f, "Mark me away while the computer is _locked", _p.IsAwayWhenLocked, v => _p.IsAwayWhenLocked = v);
         Check(f, "Do _both on bouncers too", _p.AutoAwayOnBouncers, v => _p.AutoAwayOnBouncers = v);
-        Check(f, "End a_way when you send a message", _p.ReturnsOnWriting, v => _p.ReturnsOnWriting = v);
-        Check(f, "_Tell my channels when I use /away", _p.TellsChannelsAway, v => _p.TellsChannelsAway = v);
-        Text(f, "What they are told when I _go away", _p.AwayNews, v => _p.AwayNews = v);
-        Text(f, "What they are told when I come bac_k", _p.BackNews, v => _p.BackNews = v);
-        Text(f, "_Never tell these channels", string.Join(' ', _p.AwayNotToldIn), v => _p.AwayNotToldIn = [.. v.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)]);
+        Check(f, "Mark me back when I _send a message", _p.ReturnsOnWriting, v => _p.ReturnsOnWriting = v);
+        Check(f, "Answer _private messages while I'm away, once for each person", _p.AnswersWhenAway, v => _p.AnswersWhenAway = v);
+        Text(f, "Ans_wer", _p.AwayAnswer, v => _p.AwayAnswer = v);
+        Text(f, "What chosen channels are told when I _go away", _p.AwayNews, v => _p.AwayNews = v);
+        Text(f, "What chosen channels are told when I come bac_k", _p.BackNews, v => _p.BackNews = v);
+        f.AddNote("No channel is told until you choose it: in its settings (Alt+Enter), or with /awaytell there.");
         AddVariables(f);
         return f;
     }

@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Away:** sending a message can mark you back, and people who write to you privately can get one answer each while you are away.
 - **Command output,** such as that of `/help` and `/names`, is read with its timestamps, as it stands in the list. Speech settings can skip them.
 - **Status bar:** shows what screen readers are told, such as why a command didn't work.
 - **Drafts:** what you typed and didn't send is still there after AppleCat was closed.
@@ -17,7 +18,7 @@ The first version.
 - **Conversation settings** have a page for each script and plugin that has something to set for one channel or private chat.
 - **Message viewer:** F4 opens the selected message by itself, to read by letter and word and to copy a part.
 - **Lists** that change while you are in them keep your place. Space on a sound event says only what changed.
-- **Away:** for a time with `/away -time 30m`, while the computer is locked, and told to your channels if you like. People going away and coming back have sounds.
+- **Away:** for a time with `/away -time 30m`, while the computer is locked, and told to the channels that you choose with `/awaytell`. People going away and coming back have sounds.
 - **Certificates:** expired and unsigned ones are refused, with the reason. You can trust one by its fingerprint, here and on soju or ZNC.
 - **Accounts:** Register account in the AppleCat menu makes one on the network, and logs in to it from then on.
 - **Ignored, friends and relay bots:** one window for all of them, with levels and times for who is ignored.

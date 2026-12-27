@@ -408,13 +408,6 @@ public class DescribedTests
     /// <summary>Goes through the tabs with the arrow keys, there and back.</summary>
     private static IEnumerable<string> ArrowsMiss(Tabs tabs, PresentationSource source)
     {
-        // Arrows with Ctrl or the like are something else, and whoever works on this computer may be holding one down.
-        for (var i = 0; Keyboard.Modifiers != ModifierKeys.None && i < 500; i++)
-        {
-            Thread.Sleep(20);
-            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
-        }
-
         foreach (var (key, step) in new[] { (Key.Right, 1), (Key.Left, -1), (Key.Down, 1), (Key.Up, -1) })
         {
             tabs.SelectedIndex = step > 0 ? 0 : tabs.Items.Count - 1;
@@ -424,6 +417,13 @@ public class DescribedTests
                 if (tabs.SelectedIndex != expected)
                 {
                     yield return $"{key} went to tab {tabs.SelectedIndex} instead of {expected}";
+                }
+
+                // Arrows with Ctrl or the like are something else, and whoever works on this computer may be holding one down.
+                for (var wait = 0; Keyboard.Modifiers != ModifierKeys.None && wait < 500; wait++)
+                {
+                    Thread.Sleep(20);
+                    Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
                 }
 
                 ((TabItem)tabs.SelectedItem).RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });

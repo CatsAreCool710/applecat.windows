@@ -101,6 +101,7 @@ internal sealed class ConversationWindow : Dialog
         if (c.Kind == ConversationKind.Channel)
         {
             Check(f, "_Join on connect", c.JoinsOnConnect, v => c.JoinsOnConnect = v);
+            Check(f, "_Tell this channel when I go away with /away, and when I'm back", c.TellsAway, v => c.TellsAway = v);
             var texts = f.AddText("Message _filters, one per line (* is a wildcard, mentions still show)",
                 string.Join(Environment.NewLine, c.Filters), hasLines: true);
             _apply.Add(() => c.Filters = SettingsWindow.Lines(texts.Text));
