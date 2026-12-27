@@ -6,6 +6,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- CTCP replies are your own texts: VERSION, TIME, PING, USERINFO, FINGER and any other, for all networks or one, in Settings, with `/set ctcp_version_reply` or with `/ctcpreplies`. An empty one isn't sent. TIME, USERINFO and FINGER are empty until you set them.
+- Quit, part, kick and away messages, for all networks or one. They, CTCP replies and aliases can have variables, such as `$N` for your nick. `/variables` lists them.
 - The message list remembers the line you were on, also after AppleCat was closed, and AppleCat opens the conversation that was open last. Loading older messages leaves you on the line you were on.
 - History and logging: names and folders for text logs with `{network}`, `{name}`, `{year}`, `{month}` and `{day}`, the time before each line, which lines go in, and marks for opening, closing and new days.
 - Networks have settings of their own for speech, notifications, sounds, highlight words, filters, history, logs and more. Channels have highlight words too: `/hilight -network` and `/hilight -channel`. A `*` or `?` in one stands for anything.

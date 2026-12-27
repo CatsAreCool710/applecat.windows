@@ -318,6 +318,7 @@ internal sealed class NetworkEditor : Dialog
 
         _pages.Add("Speech and alerts", Heard());
         _pages.Add("Messages", Said());
+        _pages.Add("Default messages and CTCP", Replies());
 
         var more = new Form();
         _realName = more.AddText("_Real name, or anything else to show there", config.RealName);
@@ -384,8 +385,26 @@ internal sealed class NetworkEditor : Dialog
         Maybe(f, "_Keep messages on this computer", c.KeepsHistory, v => c.KeepsHistory = v);
         Maybe(f, "_Write conversations to text files", c.Logs, v => c.Logs = v);
         Maybe(f, "Tell others when you are t_yping", c.SendsTyping, v => c.SendsTyping = v);
-        var quit = f.AddText("_Message when you leave, if not the one in the settings", c.QuitMessage);
-        _apply.Add(() => c.QuitMessage = quit.Text.Trim());
+        return f;
+    }
+
+    /// <summary>What others there get to see without the user typing it. What is empty is as in the settings.</summary>
+    private Form Replies()
+    {
+        var (f, c) = (new Form(), _config);
+        void Text(string label, string value, Action<string> keep)
+        {
+            var box = f.AddText(label + ", or empty for the one in Settings", value);
+            _apply.Add(() => keep(box.Text.Trim()));
+        }
+
+        Text("_Quit message", c.QuitMessage, v => c.QuitMessage = v);
+        Text("_Part message", c.PartMessage, v => c.PartMessage = v);
+        Text("_Kick message", c.KickMessage, v => c.KickMessage = v);
+        Text("_Away message", c.AwayMessage, v => c.AwayMessage = v);
+        var replies = f.AddText("C_TCP replies, one on each line, such as VERSION terminal. A name alone gets no reply, and the rest are as in Settings",
+            CtcpText.Write(c.CtcpReplies), hasLines: true);
+        _apply.Add(() => c.CtcpReplies = CtcpText.Read(replies.Text));
         return f;
     }
 

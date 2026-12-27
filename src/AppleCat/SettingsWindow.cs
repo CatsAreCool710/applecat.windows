@@ -68,6 +68,7 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("Notifications", Notifications());
         _pages.Add("Sounds", SoundsPage());
         _pages.Add("Writing", Writing());
+        _pages.Add("Default messages and CTCP", Replies());
         _pages.Add("History and logging", History());
         _pages.Add("Files", Files());
         _pages.Add("Keyboard shortcuts", KeysPage());
@@ -410,10 +411,33 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "_Up and Down go through what you sent in that conversation only", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
         Check(f, "Check _spelling", _p.ChecksSpelling, v => _p.ChecksSpelling = v);
         Check(f, "Tell others when you are t_yping", _p.SendsTyping, v => _p.SendsTyping = v);
-        Check(f, "Tell others which _program you use, when they ask", _p.AnswersVersion, v => _p.AnswersVersion = v);
         Choice(f, "_Off-the-Record with others", ["Answer verified nicks, and tell me about others", "Answer everyone", "Answer no one"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
-        var quit = f.AddText("_Message when you leave", _p.QuitMessage);
-        _apply.Add(() => _p.QuitMessage = quit.Text.Trim());
+        return f;
+    }
+
+    private Form Replies()
+    {
+        var f = new Form();
+        void Text(string label, string value, Action<string> keep)
+        {
+            var box = f.AddText(label, value);
+            _apply.Add(() => keep(box.Text.Trim()));
+        }
+
+        Text("_Quit message", _p.QuitMessage, v => _p.QuitMessage = v);
+        Text("_Part message", _p.PartMessage, v => _p.PartMessage = v);
+        Text("_Kick message", _p.KickMessage, v => _p.KickMessage = v);
+        Text("_Away message", _p.AwayMessage, v => _p.AwayMessage = v);
+        Heading(f, "CTCP replies");
+        string[] shown = ["VERSION", "TIME", "USERINFO", "FINGER"];
+        foreach (var (name, label) in shown.Zip(["_VERSION reply, or empty for none", "_TIME reply, such as $Z, or empty for none", "_USERINFO reply, or empty for none", "_FINGER reply, or empty for none"]))
+        {
+            Text(label, _p.CtcpReplies.GetValueOrDefault(name) ?? "", v => _p.CtcpReplies = _p.CtcpReplies.SetItem(name, v));
+        }
+
+        var others = f.AddText("_Other CTCP replies, one on each line, such as SOURCE example.org", CtcpText.Write(_p.CtcpReplies.RemoveRange(shown)), hasLines: true);
+        _apply.Add(() => _p.CtcpReplies = CtcpText.Read(others.Text).SetItems(_p.CtcpReplies.Where(r => shown.Contains(r.Key))));
+        f.AddText("Va_riables for all of these", string.Join(Environment.NewLine, Variables.All.Select(v => $"${v.Name}: {v.About}")), hasLines: true).IsReadOnly = true;
         return f;
     }
 
