@@ -38,12 +38,14 @@ jobs:
       - id: version
         run: |
           version=$(scripts/version.sh)
+          same=0
           before=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+          # Only the answer 1 says that nothing changed. One that fails says nothing.
+          [ -z "$before" ] || scripts/changed.sh "$before" || same=$?
           if [ "$version" = "${version%-dev.*}" ]; then
             # After it, X.Y.Z-dev.N would be older than what people have.
             echo "$version has its date, so this is the release, or comes after it. Start the next version first."
-          elif [ -n "$before" ] && [ "$GITHUB_EVENT_NAME" = push ] \
-            && ! scripts/changed.sh "$before"; then
+          elif [ "$same" = 1 ] && [ "$GITHUB_EVENT_NAME" = push ]; then
             echo "The program is the same as $before."
           elif git rev-parse --quiet --verify "refs/tags/v$version" >/dev/null; then
             echo "$version is there already."

@@ -48,6 +48,12 @@ jobs:
           submodules: recursive
           persist-credentials: false
       - run: shellcheck scripts/*.sh scripts/site/*.sh .githooks/*
+      - name: Scripts may be run
+        run: |
+          if git ls-files -s '*.sh' .githooks | grep -v '^100755'; then
+            echo 'Use git update-index --chmod=+x on these.'
+            exit 1
+          fi
       - run: python3 scripts/release.py check
       - name: actionlint
         run: >
