@@ -58,6 +58,7 @@ internal sealed class NetworksWindow : Dialog
         Side("_Disconnect", () => With(async n => await n.DisconnectAsync()));
         Side("_Add…", Add);
         Side("Add _bouncer…", AddBouncer);
+        Side("_Import…", () => _ = ImportAsync());
         Side("_Edit…", Edit);
         Side("_Remove…", Remove);
         Side("Move _up", () => Move(-1));
@@ -191,6 +192,23 @@ internal sealed class NetworksWindow : Dialog
         _atStart.IsChecked = isWanted;
         _app.SaveSoon();
         Refill(network);
+    }
+
+    private async Task ImportAsync()
+    {
+        var added = await ImportWindow.ForAsync(this, _app);
+        foreach (var network in added)
+        {
+            // One of the well-known ones may have become it, which is watched already.
+            network.PropertyChanged -= OnNetworkChanged;
+            network.PropertyChanged += OnNetworkChanged;
+        }
+
+        if (added.Count > 0)
+        {
+            Refill(added[0]);
+            _list.FocusRow();
+        }
     }
 
     private void Add()

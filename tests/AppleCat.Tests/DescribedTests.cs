@@ -294,6 +294,7 @@ public class DescribedTests
             ("Get scripts and plugins", new CatalogWindow(null, app)),
             ("Update", new UpdateWindow(null, app, new Updater(app, "0.1.0"), new("0.2.0", false, "## New\n- **More**", new("https://example.org/"), new("https://example.org/a"), 5, ""), _ => { }, () => Task.CompletedTask)),
             ("Install", new InstallWindow(null, app, Package())),
+            ("Import networks", new ImportWindow(null, app, Importing.Read("N=Example\nI=ann\nP=secret\nL=6\nF=4\nS=irc.example.org/6697\nJ=#cats\n\nN=Other\nS=irc.other.example\n"))),
             ("Levels", new LevelsWindow(null!, "Levels", Levels.All, asksName: true)),
             ("Go to", new GoToWindow(null!, app)),
             ("Search", new SearchWindow(null!, app, channel, "")),

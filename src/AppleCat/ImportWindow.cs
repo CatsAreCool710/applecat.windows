@@ -1,0 +1,142 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.IO;
+using System.Windows;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>Chooses which networks to take over from another program's settings.</summary>
+internal sealed class ImportWindow : Dialog
+{
+    private readonly ChatApp _app;
+    private readonly RowList _list = new("Networks to import") { Height = 300, MinWidth = 520 };
+    private readonly IReadOnlyList<ImportedNetwork> _found;
+    private readonly HashSet<ImportedNetwork> _chosen;
+
+    internal ImportWindow(Window? owner, ChatApp app, IReadOnlyList<ImportedNetwork> found)
+        : base(owner, "Import networks")
+    {
+        _app = app;
+
+        // The user's own first, as many programs come with a long list.
+        _found = [.. found.Where(n => Importing.Known(app, n) is null).OrderByDescending(n => n.IsOwn)];
+        _chosen = [.. _found.Where(n => n.IsOwn)];
+        var form = new Form();
+        form.Add("Networks to _import", _list);
+        Refill();
+        _list.Toggled += _ => Turn();
+        _list.Chosen += _ => Turn();
+        var buttons = new System.Windows.Controls.WrapPanel();
+        var turn = MakeButton("_Turn on or off", Turn);
+        turn.Margin = new Thickness(0);
+        buttons.Children.Add(turn);
+        buttons.Children.Add(MakeButton("_All on", () => TurnAll(true)));
+        buttons.Children.Add(MakeButton("All _off", () => TurnAll(false)));
+        form.Children.Add(buttons);
+        if (found.Count > _found.Count)
+        {
+            form.AddNote($"{Wording.Count(found.Count - _found.Count, "network is", "networks are")} in your list already.");
+        }
+
+        Fill(form, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Loaded += (_, _) => _list.FocusRow();
+    }
+
+    /// <summary>Asks for files and what to take from them. The networks that were added, or none.</summary>
+    public static async Task<IReadOnlyList<ChatNetwork>> ForAsync(Window owner, ChatApp app)
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog { Title = "Settings file of another IRC program", Filter = "All files|*.*", Multiselect = true };
+        if (picker.ShowDialog(owner) != true)
+        {
+            return [];
+        }
+
+        string? problem = null;
+        IReadOnlyList<ImportedNetwork> found = [];
+        try
+        {
+            found = await Importing.ReadAsync(picker.FileNames);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            problem = e.Message;
+        }
+
+        if (!owner.IsVisible)
+        {
+            return [];
+        }
+
+        problem ??= found.Count == 0 ? "There are no networks in that file that AppleCat can read."
+            : found.All(n => Importing.Known(app, n) is not null) ? "All of its networks are in your list already." : null;
+        if (problem is not null)
+        {
+            MessageBox.Show(owner, problem, "Import networks", MessageBoxButton.OK, MessageBoxImage.Information);
+            return [];
+        }
+
+        var window = new ImportWindow(owner, app, found);
+        return window.ShowDialog() == true ? window.Added : [];
+    }
+
+    internal IReadOnlyList<ChatNetwork> Added { get; private set; } = [];
+
+    internal void Accept()
+    {
+        List<ImportedNetwork> wanted = [.. _found.Where(_chosen.Contains)];
+        if (wanted.Count == 0)
+        {
+            MessageBox.Show(this, "Turn on the networks to import.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            _list.FocusRow();
+            return;
+        }
+
+        Added = [.. wanted.Select(n => Importing.Add(_app, n))];
+        _app.Announcer.Answer(Importing.Told(wanted));
+        DialogResult = true;
+    }
+
+    private void Refill() => _list.Refill([.. _found.Select(n => new Entry(n, _chosen.Contains(n)))], e => e.Network);
+
+    private void Turn()
+    {
+        if (_list.SelectedItem is Entry entry)
+        {
+            if (!_chosen.Remove(entry.Network))
+            {
+                _chosen.Add(entry.Network);
+            }
+
+            Refill();
+        }
+    }
+
+    private void TurnAll(bool isOn)
+    {
+        _chosen.Clear();
+        _chosen.UnionWith(isOn ? _found : []);
+        Refill();
+        _app.Announcer.Answer(isOn ? "All on" : "All off");
+    }
+
+    private sealed record Entry(ImportedNetwork Network, bool IsOn)
+    {
+        public override string ToString() => $"{Network}, {(IsOn ? "on" : "off")}";
+    }
+}

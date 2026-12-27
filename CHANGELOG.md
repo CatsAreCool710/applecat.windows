@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Import**, in Networks, brings your networks over from the settings file of another IRC program or a phone's backup.
 - **Direct chats:** DCC chat, in the menu of a nick, talks straight to someone without the server. Chats and files over DCC can be encrypted.
 - **Jump to latest** and **Jump to first unread** are buttons over the messages, in every conversation. They show only when you are far enough up, or when the first unread message is out of sight. Tab reaches them after the messages.
 - **Mentions and links** have a window each in the Go menu, from every conversation. Enter goes to a mention, or opens a link.

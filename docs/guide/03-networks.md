@@ -4,6 +4,12 @@
 
 Each network has its own nick, login, channels to join, and commands to run on connecting. It can also have its own speech, sounds, logs and highlight words. What you leave as it is follows the settings for everything.
 
+## Importing your networks
+
+Import, in Networks (Ctrl+N), reads the settings files of common IRC programs and a phone's backup. Choose the file, then turn the networks that you want on or off with Space. Those you changed something in are on already.
+
+Nicks, logins, channels and passwords come along if the file has them. Commands to run on connecting don't. Nothing connects by itself until you turn that on. In the chat, `/import FILE` does the same.
+
 ## Logging in
 
 - **Password (SASL)** is the usual way. AppleCat logs in before it joins anything.
