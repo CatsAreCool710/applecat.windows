@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Sounds for what you do:** giving or taking op and voice, banning, lifting a ban, changing the topic, inviting someone and changing your nick each have a sound of their own.
 - **Fake links:** AppleCat asks before it opens a link that may go somewhere else than it seems, such as one with lookalike letters, and says where it really goes. Copying one tells you too.
 - **Number keys do more:** Ctrl and a number three times copies the link in that message. Ctrl+Shift and a number copies it in another format, goes to it, or opens its link. Settings has what each press does.
 - **Show picture** opens the picture of a link in a window, to copy, save or see in full size. Pictures under messages no longer need the titles of links.
@@ -86,6 +87,7 @@ The first version.
 
 ### Fixed
 
+- **Scripts use your proxy:** what a script gets from the web goes through the network's proxy, so sites don't see the address that you hide.
 - **Commands** always leave the message box when you press Enter, also when they don't exist. Up brings them back.
 - **Certificates:** the question about one that can't be trusted can't be answered by accident while you type.
 - **Passwords:** a password that NickServ refused doesn't replace the one that works. Passwords in key commands are protected like the others.
