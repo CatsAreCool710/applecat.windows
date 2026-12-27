@@ -15,7 +15,6 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -24,30 +23,23 @@ using AppleCat.Core;
 namespace AppleCat;
 
 /// <summary>Tells what is new in a version of AppleCat, and gets and installs it if the user wants that.</summary>
-internal sealed partial class UpdateWindow : Dialog
+internal sealed class UpdateWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly Updater _updater;
     private readonly Release _release;
     private readonly Func<string, Task> _install;
-    private readonly ProgressBar _progress = new() { Height = 16, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
+    private readonly ProgressBar _progress = new() { Height = 16, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Button _update;
     private readonly CancellationToken _stop;
 
     /// <param name="install">Is given the installer once it is there, and ends AppleCat.</param>
     public UpdateWindow(Window? owner, ChatApp app, Updater updater, Release release, Func<string, Task> install)
-        : base(owner, "Update AppleCat")
+        : base(owner, "Update AppleCat", canResize: true)
     {
         (_app, _updater, _release, _install) = (app, updater, release, install);
-        var form = new Form();
-        var note = form.AddNote($"AppleCat {release.Version} is available{(release.IsDev ? ", a development build that may have bugs" : "")}. You have {updater.Version}."
-            + (Updater.CanInstall ? "" : "\n\nThis copy wasn't installed and isn't a portable one, so it can't update itself.")
-            + $"\n\n{Plain(release.Notes)}".TrimEnd());
-        note.MaxLines = 20;
-        note.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-        AutomationProperties.SetName(note, "What is new");
+        Size(720, 600);
         AutomationProperties.SetName(_progress, "Download");
-        form.Children.Add(_progress);
         _update = MakeButton("_Update and restart", Update, isDefault: true);
         _update.IsEnabled = Updater.CanInstall;
         var skip = MakeButton("_Skip this version", () =>
@@ -57,9 +49,11 @@ internal sealed partial class UpdateWindow : Dialog
             app.Announcer.Answer($"You won't be told of {release.Version} again. Check for updates still has it");
             Close();
         });
-        Fill(form, _update, MakeButton("Show with _headings", () => HelpWindow.Show(this, $"What's new in AppleCat {release.Version}", HelpPage.OfMarkdown(release.Notes), l => Browse(new Uri(l)))),
-            skip, MakeButton("Open _web page", () => Browse(release.Page)), MakeButton("Later", Close, isCancel: true));
-        Loaded += (_, _) => note.Focus();
+        Button[] buttons = [_update, skip, MakeButton("Open _web page", () => Browse(release.Page)), MakeButton("Later", Close, isCancel: true)];
+        var about = $"You have {updater.Version}." + (release.IsDev ? " This is a development build, which may have bugs." : "")
+            + (Updater.CanInstall ? "" : " This copy wasn't installed and isn't a portable one, so it can't update itself.");
+        var page = PageView.For(this, $"AppleCat {release.Version} is available", HelpPage.OfMarkdown($"{about}\n\n{release.Notes}"), l => Browse(new Uri(l)), buttons);
+        Fill(Stack(null, page, _progress), buttons);
         var source = new CancellationTokenSource();
         _stop = source.Token;
         Closed += (_, _) =>
@@ -100,21 +94,4 @@ internal sealed partial class UpdateWindow : Dialog
     {
         using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true });
     }
-
-    /// <summary>Release notes without the signs of Markdown, which would only be in the way when read.</summary>
-    internal static string Plain(string notes)
-    {
-        var text = Links().Replace(notes.ReplaceLineEndings("\n"), "$1");
-        text = Headings().Replace(text, "");
-        return Signs().Replace(text, "").Trim();
-    }
-
-    [GeneratedRegex(@"\[([^\[\]]*)\]\([^()\s]*\)")]
-    private static partial Regex Links();
-
-    [GeneratedRegex("^#+ +", RegexOptions.Multiline)]
-    private static partial Regex Headings();
-
-    [GeneratedRegex(@"\*\*|`")]
-    private static partial Regex Signs();
 }

@@ -2,7 +2,7 @@
 
 ## Updates
 
-AppleCat looks for a new version once a day, unless you turn that off under General in Settings. It shows what is new and asks before it installs anything. A portable copy updates itself in the same way.
+AppleCat looks for a new version once a day, or as often as you choose on the Updates page of Settings. It shows what is new, with a heading for each part, and asks before it installs anything. A portable copy updates itself in the same way.
 
 You can choose stable versions, or development builds, which have the newest changes and are less tested.
 

@@ -137,6 +137,53 @@ public class DescribedTests
         }
     }
 
+    /// <summary>Tab goes from the last link of a help page to its Close button, and doesn't stay in the page.</summary>
+    private static IEnumerable<string> LookAtHelp()
+    {
+        foreach (var (links, body) in new[] { (0, "<h2>Keys</h2><p>None</p>"), (2, "<p><a href=\"https://a.example/\">A</a> <a href=\"https://b.example/\">B</a></p>") })
+        {
+            var window = new HelpWindow(null, "Help", body, _ => { });
+            var all = LogicalTree(window).ToList();
+            var page = all.OfType<WebBrowser>().Single();
+            if (all.OfType<Button>().SingleOrDefault() is not { IsCancel: true, Content: "Close" })
+            {
+                yield return "Help has no Close button";
+            }
+
+            var content = (FrameworkElement)window.Content;
+            window.Content = null;
+            var isRead = false;
+            page.LoadCompleted += (_, _) => isRead = true;
+            using var source = new HwndSource(new HwndSourceParameters("Help", 640, 1000) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = content };
+            for (var waited = System.Diagnostics.Stopwatch.StartNew(); !isRead && waited.Elapsed < TimeSpan.FromSeconds(20);)
+            {
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => Thread.Sleep(5), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+
+            if (!isRead)
+            {
+                yield return "Help didn't show its page";
+                continue;
+            }
+
+            List<(bool Next, bool Back)> told = [(PageView.IsLastStop(page.Document, isBack: false), PageView.IsLastStop(page.Document, isBack: true))];
+            for (var i = 0; i < links; i++)
+            {
+                var link = PageView.Ask(PageView.Ask(page.Document, "getElementsByTagName", "a"), "item", i)!;
+                link.GetType().InvokeMember("setActive", System.Reflection.BindingFlags.InvokeMethod, null, link, null, CultureInfo.InvariantCulture);
+                told.Add((PageView.IsLastStop(page.Document, isBack: false), PageView.IsLastStop(page.Document, isBack: true)));
+            }
+
+            (bool, bool)[] wanted = links == 0 ? [(true, true)] : [(false, true), (false, true), (true, false)];
+            if (!told.SequenceEqual(wanted))
+            {
+                yield return $"Help with {links} links leaves the page at {string.Join(", ", told)}";
+            }
+
+            window.Close();
+        }
+    }
+
     private static IEnumerable<object> LogicalTree(object from) =>
         from is DependencyObject parent ? LogicalTreeHelper.GetChildren(parent).Cast<object>().SelectMany(LogicalTree).Prepend(from) : [from];
 
@@ -151,6 +198,7 @@ public class DescribedTests
         wrong.AddRange(LookAtPictures());
         wrong.AddRange(LookAtKeys());
         wrong.AddRange(LookAtPresets());
+        wrong.AddRange(LookAtHelp());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, UseProxy = true, AcceptedCertificates = ["x"] };
         var data = Directory.CreateTempSubdirectory("applecat-test-").FullName;

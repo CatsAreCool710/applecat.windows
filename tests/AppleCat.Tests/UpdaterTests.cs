@@ -82,10 +82,6 @@ public sealed class UpdaterTests
     public void The_installer_is_told_where_and_how(bool isPortable, bool startsAgain, string expected) =>
         Assert.Equal(expected, Updater.Arguments(@"C:\My Programs\AppleCat", isPortable, startsAgain));
 
-    [Fact]
-    public void Notes_are_read_without_their_signs() =>
-        Assert.Equal("Added\n\n- More of it, see here", UpdateWindow.Plain("### Added\r\n\r\n- **More** of `it`, see [here](https://example.org/a_b)\r\n"));
-
     /// <summary>GitHub, without the web.</summary>
     private sealed class Answers(string text) : HttpMessageHandler
     {
