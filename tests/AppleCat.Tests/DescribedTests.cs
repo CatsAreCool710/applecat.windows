@@ -322,6 +322,13 @@ public class DescribedTests
             if (name == "Settings")
             {
                 wrong.AddRange(LookAtFinding(pages!));
+
+                // A script's own page lists what the script adds, and the others list everything.
+                var lists = pages!.Fields().Select(f => FormOf(f.Field)).Distinct().SelectMany(Under).OfType<TextBox>().Where(b => b.IsReadOnly && b.Text.StartsWith('$') && b.Text.Contains(": ")).Select(b => b.Text).ToList();
+                if (lists.Count(l => l == "$mood: how it is") != 1 || lists.Count < 4 || lists.Any(l => l != "$mood: how it is" && !(l.Contains("$J: ") && l.Contains("$mood: "))))
+                {
+                    wrong.Add("The variables listed are not those that apply: " + string.Join(" / ", lists.Select(l => $"{l.Split('\n').Length} from {l.Split('\n')[0].Trim()} to {l.Split('\n')[^1].Trim()}")));
+                }
             }
 
             if (pages is not null)
@@ -481,6 +488,8 @@ public class DescribedTests
             }
         }
     }
+
+    private static DependencyObject FormOf(DependencyObject field) => field is Form ? field : FormOf(LogicalTreeHelper.GetParent(field));
 
     private static IEnumerable<DependencyObject> Under(DependencyObject parent) =>
         LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().SelectMany(c => Under(c).Prepend(c));
