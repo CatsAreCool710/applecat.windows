@@ -59,7 +59,8 @@ cp LICENSE README.md artifacts/app/
 
 # The help file. Its compiler answers 1 when all is well.
 # shellcheck disable=SC2086
-dotnet run --project applecat.core/tools/AppleCat.Site --configuration Release ${jobs:+-maxcpucount:$jobs} -- \
+dotnet build applecat.core/tools/AppleCat.Site --configuration Release $quiet
+dotnet run --project applecat.core/tools/AppleCat.Site --configuration Release --no-build -- \
     help docs/guide applecat.core/docs/scripting.md artifacts/help "$version"
 (cd artifacts/help && "$hhc" AppleCat.hhp >hhc.log || true)
 [ -s artifacts/help/AppleCat.chm ] || { cat artifacts/help/hhc.log >&2; exit 1; }
