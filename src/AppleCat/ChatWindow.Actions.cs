@@ -664,19 +664,15 @@ internal sealed partial class ChatWindow : IClientActions
 
         menu.Items.Add(Item("_Copy", () => Copy(line)));
         var copies = new MenuItem { Header = "Copy _as" };
-        foreach (var (name, format) in Wording.CopyFormats)
+        foreach (var (name, text) in _app.Wording.CopiesOf(line))
         {
-            copies.Items.Add(Item(Plain(name), () => CopyText(_app.Wording.Copied(line, format))));
-        }
-
-        if (line.IsChat && line.Sender.Length > 0)
-        {
-            copies.Items.Add(Item("Only the _nick", () => CopyText(line.Sender)));
+            // With the text itself, so that it is clear what each one copies.
+            copies.Items.Add(Item(Plain($"{name}, {Wording.Shorten(text, 80)}"), () => CopyText(text)));
         }
 
         if (LinksOf(line) is { Count: > 0 } links)
         {
-            copies.Items.Add(Item(links.Count == 1 ? "Only the _link" : "One of the _links…", () => CopyLink(line)));
+            copies.Items.Add(Item(links.Count == 1 ? Plain("Only the link, " + Wording.Shorten(links[0], 80)) : "One of the links…", () => CopyLink(line)));
         }
 
         menu.Items.Add(copies);

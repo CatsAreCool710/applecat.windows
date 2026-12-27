@@ -730,7 +730,7 @@ internal sealed class SettingsWindow : Dialog
         var f = new Form();
         var ways = Wording.CopyFormats;
         var own = ways.Select(w => w.Format).ToList().IndexOf(_p.CopyFormat.Length == 0 ? ways[0].Format : _p.CopyFormat);
-        var copies = f.AddChoice("Copy _messages as", [.. ways.Select(w => w.Name), "Custom"], own < 0 ? ways.Length : own);
+        var copies = f.AddChoice("Copy _messages as", [.. ways.Select(w => $"{w.Name}, {w.Example}"), "Custom"], own < 0 ? ways.Length : own);
         var copied = f.AddText("C_ustom copy format, such as {nick}: {message}", _p.CopyFormat.Length == 0 ? ways[0].Format : _p.CopyFormat);
         bool IsOwn() => copies.SelectedIndex == ways.Length;
         void ShowCopied() => Form.Show(copied, IsOwn());
