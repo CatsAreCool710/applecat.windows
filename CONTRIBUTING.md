@@ -56,7 +56,7 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 `CHANGELOG.md` is where every version's notes come from: the page of the release, what AppleCat shows before it updates, and What's new. `scripts/release.py check` says whether it is in order.
 
 1. On `dev`: `python scripts/release.py X.Y.Z` dates the newest section and commits it.
-2. `git switch main && git merge --no-ff dev && git push`. GitHub builds the installer and the portable copy, and publishes them as `vX.Y.Z`.
+2. `git switch main && git merge --no-ff dev && git push`. GitHub builds the installer and the portable copy, and publishes them as `vX.Y.Z`. For 0.1.0, also set the plugins and scripts in `.github/workflows/site.yml` back to `main`.
 3. `git switch dev && git merge main`, then `python scripts/release.py next X.Y.Z` with the version after it.
 
 Every push to `dev` that changes the program, and not only documents or tests, makes a development build, `X.Y.Z-dev.N`, for those who chose them. X.Y.Z is the version that is being worked on, and N the number of commits, so each number is one commit. `scripts/version.sh` tells it, and `scripts/pack.sh` uses the same one here.

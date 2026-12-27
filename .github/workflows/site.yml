@@ -43,15 +43,16 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Until 0.1.0 is released, the newest ones are on dev.
           repository: CatsAreCool710/applecat-plugins
-          ref: main
+          ref: dev
           path: plugins
           submodules: recursive
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: CatsAreCool710/applecat-scripts
-          ref: main
+          ref: dev
           path: scripts
           submodules: recursive
           persist-credentials: false
