@@ -27,7 +27,7 @@ using AppleCat.Irc.Protocol;
 namespace AppleCat;
 
 /// <summary>Everything that can be done, with its keys, and the menus made from it.</summary>
-internal sealed partial class MainWindow : IClientActions
+internal sealed partial class ChatWindow : IClientActions
 {
     private static readonly string[] UsualReactions = ["👍", "❤️", "😂", "🎉", "😮", "😢", "👎"];
 
@@ -45,7 +45,7 @@ internal sealed partial class MainWindow : IClientActions
             "history", "search", "read-as-text", "clear", "", "speech-here", "sounds-here", "notifications-here", "mute-here", "pinned", "encryption", "conversation-settings", "", "close"]),
         ("_Go", ["go-to", "next", "previous", "last-window", "last-query", "activity", "", "messages", "next-area", "previous-area"]),
         ("_Message", ["reply", "react", "copy", "link", "delete", "", "message-up", "message-down", "message-first", "message-last", "", "bold", "italic", "underline", "color", "plain"]),
-        ("_View", ["nick-list", "topic-bar", "status-bar", "", "speech", "speech-background", "repeat", "status", "", "larger", "smaller", "default-size"]),
+        ("_View", ["full-screen", "own-window", "", "nick-list", "topic-bar", "status-bar", "", "speech", "speech-background", "repeat", "status", "", "larger", "smaller", "default-size"]),
         ("_Scripts", ["scripts"]),
         ("_Help", ["commands", "shortcuts", "about"]),
     ];
@@ -159,9 +159,9 @@ internal sealed partial class MainWindow : IClientActions
             _app.Quiet.Toggle();
             Announce(_app.Quiet.Text);
         }, isOn: () => _app.Quiet.IsOn);
-        Add("raw", "_Raw log", "", ShowRaw);
+        Add("raw", "_Raw log", "", Main.ShowRaw);
         Add("portable-copy", "Create _portable copy…", "", () => _ = MakePortableAsync());
-        Add("exit", "E_xit", "", () => _ = ExitAsync());
+        Add("exit", "E_xit", "", () => _ = Main.ExitAsync());
 
         Add("join", "_Join channel…", "Ctrl+J", Join, HasShown);
         Add("chat", "_Private chat…", "Ctrl+P", OpenChat, HasShown);
@@ -248,6 +248,12 @@ internal sealed partial class MainWindow : IClientActions
             Announce(_shown.IsPinned ? "Pinned" : "Not pinned");
         }, () => _shown?.IsTalk == true, () => _shown?.IsPinned == true);
         Add("messages", "_Messages", "Ctrl+M", _messages.FocusRow);
+        Add("full-screen", "_Full screen", "F11", () =>
+        {
+            SetFullScreen(!_isFullScreen);
+            Announce("Full screen " + (_isFullScreen ? "on" : "off"));
+        }, isOn: () => _isFullScreen);
+        Add("own-window", "Own _window", "Ctrl+Shift+W", () => Main.ToggleOwnWindow(_shown!), HasShown, () => _main is not null);
         Add("nick-list", "Nick l_ist", "Ctrl+Shift+P", () => Toggle("Nick list", p => p.ShowsPeople = !p.ShowsPeople),
             isOn: () => _app.Preferences.ShowsPeople);
         Add("topic-bar", "Topic _bar", "", () => Toggle("Topic bar", p => p.ShowsTopic = !p.ShowsTopic), isOn: () => _app.Preferences.ShowsTopic);
@@ -382,7 +388,10 @@ internal sealed partial class MainWindow : IClientActions
 
         _messages.ContextMenu ??= MakeContextMenu(_messages, m => FillMessageMenu(m, _messages.Selected));
         _people.ContextMenu ??= MakeContextMenu(_people, m => FillPersonMenu(m.Items, _shown, (_people.SelectedItem as Person)?.Nick));
-        _tree.ContextMenu ??= MakeContextMenu(_tree, m => FillConversationMenu(m, _tree.Selected));
+        if (_tree is { } tree)
+        {
+            tree.ContextMenu ??= MakeContextMenu(tree, m => FillConversationMenu(m, tree.Selected));
+        }
     }
 
     private static ContextMenu MakeContextMenu(FrameworkElement on, Action<ContextMenu> fill)
@@ -578,6 +587,7 @@ internal sealed partial class MainWindow : IClientActions
             }
         }
 
+        menu.Items.Add(Item("Ow_n window", () => Main.ToggleOwnWindow(conversation), _app.HasOwnWindow(conversation)));
         menu.Items.Add(Item("Spea_k", () => Told(() => conversation.Speaks = !conversation.Speaks, () => conversation.SpeechText), conversation.Speaks));
         var areSoundsOff = conversation.SoundsMutedUntil is not null;
         menu.Items.Add(Item("Mute so_unds", () => Told(
@@ -901,7 +911,7 @@ internal sealed partial class MainWindow : IClientActions
 
     private void ChangeSettings()
     {
-        if (new SettingsWindow(this, _app.Preferences, _actions, _outside.Play, Announce).ShowDialog() == true)
+        if (new SettingsWindow(this, _app.Preferences, _actions, Main._outside!.Play, Announce).ShowDialog() == true)
         {
             _app.ApplyPreferences();
         }
@@ -951,7 +961,7 @@ internal sealed partial class MainWindow : IClientActions
             "Alt+1 to Alt+0: Windows 1 to 10",
             "Alt+Q to Alt+P: Windows 11 to 20",
             "Alt+A to Alt+;: Windows 21 to 30",
-            "Ctrl+1 to Ctrl+0: Say one of the last ten messages, starting with the newest",
+            "Ctrl+1 to Ctrl+0: Say one of the last ten messages, starting with the newest. Twice copies it",
             "Escape: Cancel a reply, or go to the message box",
             "Up on the first message: Load older messages",
         ];

@@ -179,6 +179,47 @@ public sealed class WindowsTests : IDisposable
 
     public static TheoryData<bool> Themes => [false, true];
 
+    [Fact]
+    public void A_window_comes_back_to_where_it_was_on_any_screen()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                foreach (var screen in System.Windows.Forms.Screen.AllScreens)
+                {
+                    // It has a handle, but is never shown.
+                    var place = new WindowPlace { Left = screen.WorkingArea.Left + 60, Top = screen.WorkingArea.Top + 50, Width = 640, Height = 480 };
+                    var window = new System.Windows.Window();
+                    new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+                    Placement.Put(window, place);
+                    var now = new WindowPlace();
+                    Placement.Keep(window, now);
+                    Assert.Equal((place.Left, place.Top, place.Width, place.Height), (now.Left, now.Top, now.Width, now.Height));
+
+                    // Without a place it stays where Windows put it.
+                    Placement.Put(window, new WindowPlace());
+                    var still = new WindowPlace();
+                    Placement.Keep(window, still);
+                    Assert.Equal((now.Left, now.Width), (still.Left, still.Width));
+                    Assert.False(window.IsVisible);
+                    window.Close();
+                }
+            }
+#pragma warning disable CA1031 // It is thrown again below, on the thread of the test.
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                failure = e;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+    }
+
     [Theory]
     [MemberData(nameof(Themes))]
     public void Everything_can_be_read_on_every_background(bool isDark)

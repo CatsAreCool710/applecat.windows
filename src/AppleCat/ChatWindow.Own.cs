@@ -1,0 +1,339 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Threading;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>
+/// Conversations with a window of their own, and full screen. Such a window can be on another
+/// screen, and does everything the main one does, except for having the list of conversations.
+/// The one that the user is at decides what the open conversation is.
+/// </summary>
+internal sealed partial class ChatWindow
+{
+    /// <summary>The main window, for one that isn't it.</summary>
+    private readonly ChatWindow? _main;
+
+    /// <summary>Those that the main window has made.</summary>
+    private readonly List<ChatWindow> _own = [];
+    private readonly WindowPlace _place;
+    private bool _isFullScreen;
+    private bool _isMaximized;
+    private bool _isChangingState;
+    private bool _isRestored;
+    private bool _isRestoring;
+
+    private ChatWindow Main => _main ?? this;
+
+    /// <summary>The window that the open conversation is in.</summary>
+    private ChatWindow Front => Main.OwnWindowOf(_app.Current) ?? Main;
+
+    private IEnumerable<ChatWindow> All => Main._own.Prepend(Main);
+
+    /// <summary>A window came to the front.</summary>
+    public event Action<ChatWindow>? CameForward;
+
+    private ChatWindow? OwnWindowOf(Conversation? conversation) => conversation is null ? null : _own.Find(w => w._shown == conversation);
+
+    /// <summary>The user is in this window now, and so at its conversation.</summary>
+    private void OnFront()
+    {
+        if (_isRestoring)
+        {
+            // It is only being opened again, and goes back behind the others.
+            return;
+        }
+
+        if (_shown is not null)
+        {
+            _app.Current = _shown;
+        }
+
+        // After that, or the conversation of another window would count as read.
+        _app.IsActive = true;
+        _app.Client = this;
+        Measure();
+        Main.CameForward?.Invoke(this);
+        Main.AskAboutCertificates();
+    }
+
+    /// <summary>The open conversation changed. The window that has it shows it, and comes to the front if another is there.</summary>
+    private void FollowCurrent()
+    {
+        var next = _app.Current;
+        var its = OwnWindowOf(next) ?? this;
+        if (its == this && next != _shown)
+        {
+            ShowConversation(next);
+        }
+
+        if (_app.IsActive && !its.IsActive && All.Any(w => w.IsActive))
+        {
+            its.ComeBack();
+            its._box.Focus();
+        }
+    }
+
+    /// <summary>Opens a conversation in a window of its own, or puts it back among the others.</summary>
+    private void ToggleOwnWindow(Conversation conversation)
+    {
+        if (OwnWindowOf(conversation) is { } window)
+        {
+            window.Close();
+            return;
+        }
+
+        var place = _app.GiveOwnWindow(conversation);
+        Open(conversation, place, isAsked: true);
+    }
+
+    /// <summary>Those that had a window of their own the last time have one again, without coming to the front.</summary>
+    private void OpenAgain(Conversation conversation)
+    {
+        if (!_isExiting && _app.HasOwnWindow(conversation) && OwnWindowOf(conversation) is null && _app.Conversations.Contains(conversation))
+        {
+            Open(conversation, _app.GiveOwnWindow(conversation), isAsked: false);
+        }
+    }
+
+    private void Open(Conversation conversation, WindowPlace place, bool isAsked)
+    {
+        if (_shown == conversation)
+        {
+            // It lets go first, which keeps what was being written.
+            ShowConversation(Another(conversation), isQuiet: true);
+        }
+
+        var window = new ChatWindow(_app, _folder, this, conversation, place) { ShowActivated = isAsked };
+        _own.Add(window);
+        window.Show();
+        if (isAsked)
+        {
+            window._box.Focus();
+        }
+        else if (_app.Current == conversation)
+        {
+            // The user is still at the main window.
+            _app.Current = _shown;
+        }
+    }
+
+    /// <summary>What the main window shows when a conversation leaves it.</summary>
+    private Conversation? Another(Conversation than)
+    {
+        bool IsHere(Conversation? c) => c is not null && c != than && !_app.HasOwnWindow(c) && _app.Conversations.Contains(c);
+        return IsHere(_app.Previous) ? _app.Previous : IsHere(than.Network.Server) ? than.Network.Server : _app.Conversations.FirstOrDefault(IsHere);
+    }
+
+    /// <summary>Conversations came or went. Once for all of them, as moving one is both.</summary>
+    private void OnConversationsChanged() => Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+    {
+        if (_isExiting)
+        {
+            return;
+        }
+
+        var all = _app.Conversations.ToList();
+        foreach (var window in _own.Where(w => w._shown is { } its && !all.Contains(its)).ToList())
+        {
+            window.Close();
+        }
+
+        if (_shown is not null && !all.Contains(_shown))
+        {
+            ShowConversation(OwnWindowOf(_app.Current) is null ? _app.Current : Another(_shown));
+        }
+
+        all.ForEach(OpenAgain);
+    });
+
+    /// <summary>A window of a conversation closes. Unless AppleCat ends, the conversation goes back to the main one.</summary>
+    private void OnOwnClosed()
+    {
+        _app.PreferencesChanged -= UsePreferences;
+        _app.Extensions.Changed -= UseExtensions;
+        _app.Sounded -= OnSounded;
+        Theme.Changed -= OnThemeChanged;
+        _clock.Stop();
+        if (Main._isExiting)
+        {
+            return;
+        }
+
+        // Letting go of it keeps what was being written.
+        var its = _shown!;
+        ShowConversation(null, isQuiet: true);
+        Main._own.Remove(this);
+        _app.TakeOwnWindow(_place);
+        if (_app.Client == this)
+        {
+            _app.Client = Main;
+        }
+
+        if (_app.Conversations.Contains(its))
+        {
+            Main.ShowConversation(its);
+            _app.Current = its;
+            if (_app.IsActive)
+            {
+                Main.ComeBack();
+            }
+        }
+    }
+
+    // ---- Where it is.
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        Placement.Put(this, _place);
+    }
+
+    /// <summary>Once it is shown: one that is maximized can't be shown without taking focus.</summary>
+    private void Restore()
+    {
+        if (_isRestored)
+        {
+            return;
+        }
+
+        _isRestored = true;
+        _isMaximized = _place.IsMaximized;
+        var before = All.FirstOrDefault(w => w.IsActive);
+        _isRestoring = !ShowActivated;
+        if (_place.IsFullScreen)
+        {
+            SetFullScreen(true);
+        }
+        else if (_isMaximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+
+        if (_isRestoring && before is not null && !before.IsActive)
+        {
+            // Windows brings a window to the front when it is maximized.
+            before.Activate();
+        }
+
+        _isRestoring = false;
+    }
+
+    /// <summary>The whole of the screen that the window is on, without a title and over the taskbar.</summary>
+    private void SetFullScreen(bool isFull)
+    {
+        _isChangingState = true;
+        _isFullScreen = isFull;
+
+        // From normal, or Windows leaves room for the taskbar.
+        WindowState = WindowState.Normal;
+        WindowStyle = isFull ? WindowStyle.None : WindowStyle.SingleBorderWindow;
+        ResizeMode = isFull ? ResizeMode.NoResize : ResizeMode.CanResize;
+        if (isFull || _isMaximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+
+        _isChangingState = false;
+    }
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        if (!_isChangingState && !_isFullScreen && WindowState != WindowState.Minimized)
+        {
+            _isMaximized = WindowState == WindowState.Maximized;
+        }
+    }
+
+    /// <summary>Shows the window and brings it to the front.</summary>
+    private void ComeBack()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = _isFullScreen || _isMaximized ? WindowState.Maximized : WindowState.Normal;
+        }
+
+        Activate();
+    }
+
+    /// <summary>Notes where the windows are, for the next time.</summary>
+    public void KeepPlaces()
+    {
+        foreach (var window in All)
+        {
+            window.KeepPlace();
+        }
+    }
+
+    private void KeepPlace()
+    {
+        Placement.Keep(this, _place);
+        (_place.IsMaximized, _place.IsFullScreen) = (_isMaximized, _isFullScreen);
+        if (_main is null && _treeColumn.ActualWidth > 0)
+        {
+            _app.Preferences.TreeWidth = (int)_treeColumn.ActualWidth;
+        }
+
+        if (_people.IsVisible && _peopleColumn.ActualWidth > 0)
+        {
+            _app.Preferences.NickListWidth = (int)_peopleColumn.ActualWidth;
+        }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (Main._isExiting)
+        {
+            return;
+        }
+
+        KeepPlaces();
+        _app.SaveSoon();
+        if (_main is not null)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        if (_app.Preferences.KeepsRunning)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                foreach (var window in OwnedWindows.OfType<Window>().ToList())
+                {
+                    window.Close();
+                }
+
+                Hide();
+                _app.IsActive &= _own.Any(w => w.IsActive);
+                Announce(_own.Count > 0 ? "Main window closed" : "AppleCat is still running");
+            });
+        }
+        else
+        {
+            // Once this is over: a window can't be hidden while it is closing.
+            Dispatcher.BeginInvoke(() => _ = ExitAsync());
+        }
+    }
+}

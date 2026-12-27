@@ -118,8 +118,9 @@ internal static partial class Program
         chat.PreferencesChanged += () => speech.UseWindowsVoice(settings.Preferences.UsesWindowsVoice);
         speech.UseWindowsVoice(settings.Preferences.UsesWindowsVoice);
         Theme.Start(settings.Preferences);
-        var window = new MainWindow(chat, folder);
+        var window = new ChatWindow(chat, folder);
         speech.Source = window;
+        window.CameForward += front => speech.Source = front;
         Application.Current.MainWindow = window;
         Application.Current.Exit += (_, _) => speech.Dispose();
         Application.Current.SessionEnding += (_, _) =>
@@ -152,7 +153,7 @@ internal static partial class Program
     /// <summary>Says a mistake that was got over. The same one again and again is said only now and then.</summary>
     private static void Tell(Exception e)
     {
-        if (Application.Current?.MainWindow is MainWindow { IsLoaded: true } window
+        if (Application.Current?.MainWindow is ChatWindow { IsLoaded: true } window
             && (_told.Text != e.Message || Environment.TickCount64 - _told.At > 30_000))
         {
             _told = (e.Message, Environment.TickCount64);
@@ -172,7 +173,7 @@ internal static partial class Program
         // Something small going wrong shouldn't cost the user their conversations.
         ErrorLog.Write(e.Exception);
         e.Handled = true;
-        if (Application.Current.MainWindow is MainWindow { IsLoaded: true })
+        if (Application.Current.MainWindow is ChatWindow { IsLoaded: true })
         {
             Tell(e.Exception);
         }

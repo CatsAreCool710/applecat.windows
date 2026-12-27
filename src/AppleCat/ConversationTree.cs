@@ -133,13 +133,6 @@ internal sealed class ConversationTree : TreeView
 
         app.Networks.CollectionChanged += OnNetworksChanged;
         app.Windows.CollectionChanged += OnWindowsChanged;
-        app.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ChatApp.Current))
-            {
-                SelectCurrent();
-            }
-        };
         IsKeyboardFocusWithinChanged += (_, _) =>
         {
             if (!IsKeyboardFocusWithin)
@@ -148,6 +141,20 @@ internal sealed class ConversationTree : TreeView
             }
         };
         Loaded += (_, _) => SelectCurrent();
+    }
+
+    /// <summary>Conversations were added or removed.</summary>
+    public event Action? Changed;
+
+    /// <summary>The conversation that is in the window with the tree.</summary>
+    public Conversation? Shown
+    {
+        get;
+        set
+        {
+            field = value;
+            SelectCurrent();
+        }
     }
 
     /// <summary>A conversation was chosen, with Enter or a click.</summary>
@@ -230,7 +237,7 @@ internal sealed class ConversationTree : TreeView
     private void SelectCurrent()
     {
         // Whoever moves through the tree keeps their place in it.
-        if (!IsKeyboardFocusWithin && _app.Current is { } current && _nodes.TryGetValue(current, out var node))
+        if (!IsKeyboardFocusWithin && Shown is { } current && _nodes.TryGetValue(current, out var node))
         {
             node.IsSelected = true;
             node.BringIntoView();
@@ -344,20 +351,25 @@ internal sealed class ConversationTree : TreeView
             // The network itself is the first, but isn't among its own children.
             var made = Make(conversation);
             top.Items.Insert(all.IndexOf(conversation) - 1, made);
-            if (e.Action == NotifyCollectionChangedAction.Move && top.IsKeyboardFocusWithin && _app.Current == conversation)
+            if (e.Action == NotifyCollectionChangedAction.Move && top.IsKeyboardFocusWithin && Shown == conversation)
             {
                 made.Focus();
             }
         }
     }
 
-    private ConversationNode Make(Conversation conversation) => _nodes[conversation] = new ConversationNode(conversation);
+    private ConversationNode Make(Conversation conversation)
+    {
+        Changed?.Invoke();
+        return _nodes[conversation] = new ConversationNode(conversation);
+    }
 
     private void Forget(Conversation conversation)
     {
         if (_nodes.Remove(conversation, out var node))
         {
             node.Release();
+            Changed?.Invoke();
         }
     }
 }

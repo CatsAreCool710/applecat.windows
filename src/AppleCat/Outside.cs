@@ -151,11 +151,12 @@ internal sealed partial class Outside : IDisposable
 
     private void Open(Conversation? where)
     {
-        _open();
         if (where is not null && _app.Conversations.Contains(where))
         {
             _app.Current = where;
         }
+
+        _open();
     }
 
     private void Chosen(Alert? alert, string what, string text)

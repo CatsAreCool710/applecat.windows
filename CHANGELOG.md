@@ -30,6 +30,9 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 ### Added
 
 - A Message list page in the settings: a layout of your own with formats, colors for each part, dividers, shading, the width of the nick column, and roles such as op and bot as signs, words or icons, there and in the nick list.
+- A conversation can have its own window, on another screen if you like: Own window in the View menu, or Ctrl+Shift+W. It does everything the main window does. Closing it puts the conversation back.
+- Full screen with F11, for each window.
+- Every window comes back where it was, on the same screen, also with screens of different scales.
 - Icons for joins, parts and other events, for encrypted messages, and in the list of conversations.
 - `/names` lists nicks in columns, with a summary at the end. `/names -count` gives only the summary, and `-ops`, `-halfops`, `-voices` and `-normal` only those nicks.
 - Ctrl+1 to Ctrl+0 pressed twice copies that message, and so does `/copy`. What is copied of a message is up to you, in the settings.
