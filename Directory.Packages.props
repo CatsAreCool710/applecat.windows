@@ -8,8 +8,6 @@
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <!-- 22.0.0 on NuGet isn't newer: 3.4.0 is the latest that belongs with NAudio.Core. -->
     <PackageVersion Include="NAudio.Wasapi" Version="3.4.0" />
-    <!-- The same version as vpk in .config/dotnet-tools.json. -->
-    <PackageVersion Include="Velopack" Version="1.2.161" />
     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
   </ItemGroup>
 </Project>

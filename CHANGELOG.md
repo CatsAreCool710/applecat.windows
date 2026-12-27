@@ -19,6 +19,8 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Changed
 
+- The menus are laid out anew: AppleCat, Edit, View, Conversation, Go, Speech, Tools and Help. What was in the Message menu is in the menu of each message.
+- Settings have fewer pages, with tabs. Everything about messages, timestamps too, is on one page.
 - Text logs: which conversations share a file, how often a new one starts, and the folders are separate choices, with an example of the result. A name of your own can have `{week}`, `{hour}` and `{weekday}` too, and can be a path anywhere.
 - `/ban`, `/kickban` and the like take `-host`, `-nick`, `-user`, `-domain` or `-account`, several nicks, and `-time 30m`. Someone who isn't there is looked up first. `/unban` also takes a number from `/bans`.
 - Speech is on or off for each conversation, with separate choices for the background and for when another conversation is open. `/ftts` turns speech on or off, `/ftts here` only in this conversation, and `/ftts background` only while AppleCat is in the background. Shift+F5 and Ctrl+F5 do the last two.
@@ -29,7 +31,22 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
-- A Message list page in the settings: a layout of your own with formats, colors for each part, dividers, shading, the width of the nick column, and roles such as op and bot as signs, words or icons, there and in the nick list.
+- An installer, and a portable copy to download.
+- A first start that asks for your nick and the most common settings. Setup in the Help menu opens it again.
+- About AppleCat, with the licenses of everything in it.
+- A Bouncer window for soju and ZNC (Ctrl+Shift+B), Channel tools (Ctrl+Shift+M) and IRCop tools.
+- The role of who wrote a message is read with it, and how messages read is separate from how they look.
+- The lag is in the status bar. Ctrl+Shift+G says it.
+- `irc:` and `ircs:` links and `.applecat` packages open in AppleCat. The installer sets that up, and asks whether AppleCat starts with Windows. The settings have all three, and show what Windows really does.
+- Back up and restore settings, scripts and history, in the Tools menu.
+- Scripts and plugins come in packages: Enter on an `.applecat` file in File Explorer shows its version, author, license and what it does, and asks before installing it. Install and Remove are also under Scripts and plugins.
+- Scripts and plugins have their settings on pages of their own in the settings window, once they are loaded.
+- Enter on a message opens its link, or lists them when there are several. Without one it opens the menu, as before.
+- Login by certificate, by key and with any SASL method, and many more settings for each network.
+- Sound presets and themes, and a skin tone for emoji.
+- Whether writing to someone opens a private chat, whether unused ones close, and a question before pasting many lines or exiting.
+- `/set -clear`, `-default` and `-section`.
+- A Messages page in the settings: a layout of your own with formats, colors for each part, dividers, shading, the width of the nick column, and roles such as op and bot as signs, words or icons, there and in the nick list.
 - A conversation can have its own window, on another screen if you like: Own window in the View menu, or Ctrl+Shift+W. It does everything the main window does. Closing it puts the conversation back.
 - Full screen with F11, for each window.
 - Every window comes back where it was, on the same screen, also with screens of different scales.
@@ -37,12 +54,12 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - `/names` lists nicks in columns, with a summary at the end. `/names -count` gives only the summary, and `-ops`, `-halfops`, `-voices` and `-normal` only those nicks.
 - Ctrl+1 to Ctrl+0 pressed twice copies that message, and so does `/copy`. What is copied of a message is up to you, in the settings.
 - Channel modes and bans have a window, in the Conversation menu: turn modes on and off, set the key and limit, and add or remove bans, exceptions and mutes.
-- Bold, italic, underline, color and plain text while you type, in the Message menu.
+- Bold, italic, underline, color and plain text while you type, in the Edit menu.
 - Shortcuts can run commands: `/bind Ctrl+F2 /away lunch`.
 - New commands: `/url`, `/markread`, `/wii`, `/describe`, `/onotice`, `/anick` and `/aaway`. `/whois` takes a server or a second nick, `/list` takes a text to look for, and `/friend` shows who is online.
 - Spelling in the language of Windows or one you choose, with a dictionary of your own.
 - Hosts in joins, parts and quits, if you turn that on.
-- A Go menu for moving between conversations and panes. File transfers are in the Conversation menu.
+- A Go menu for moving between conversations and panes. File transfers are in the Tools menu.
 - F6 stops at the topic too. Tab says when there is nothing to finish, and leaves the message box when you press it again.
 - The message list says where new messages start and which are mentions, and marks both with a bar.
 - Dialogs scroll when large text makes them taller than the screen, and more windows follow the text size.
@@ -71,10 +88,10 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - A conversation is spoken with its network when that isn't the one you are in. Each network can have a spoken name.
 - Chat layout: messages in one line, in columns or under the nick, with your choice of spacing, line height, what is around nicks, and colors. The time can have a color and marks of its own, or show only when it changes.
 - Joins, parts and quits of those who haven't said anything lately can be hidden.
-- A portable copy keeps its settings and history beside the program. Create portable copy in the AppleCat menu makes one.
+- A portable copy keeps its settings and history beside the program. Create portable copy in the Tools menu makes one.
 - After a crash or a damaged file, AppleCat says so and goes on with what could be saved. When Windows shuts down, it saves first.
 - Screen readers get whole shortcuts, such as Alt+M, in every dialog. The server password is on the same page as the server.
-- Files go straight to people and come from them (DCC): `/dcc send NICK FILE`, `/dcc get`, or File transfers in the Message menu. A broken transfer goes on where it stopped. Nothing is taken without your yes, except from accounts in `trusted_senders`. Windows is told that received files came from someone else.
+- Files go straight to people and come from them (DCC): `/dcc send NICK FILE`, `/dcc get`, or File transfers in the Tools menu. A broken transfer goes on where it stopped. Nothing is taken without your yes, except from accounts in `trusted_senders`. Windows is told that received files came from someone else.
 - `/login` logs in without connecting again. AppleCat also logs in again when NickServ asks, but only the NickServ it saw first on that connection.
 - Servers without SASL can log you in through NickServ, with the password kept with the others.
 - After connecting, one line says how many messages you missed.
@@ -84,7 +101,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Speech, sounds and notifications can be turned off or on for each conversation, for a while or for good. Alt+Enter opens all of a conversation's settings.
 - The Up key goes back to what you sent in that conversation.
 - Joining a channel says who is there, the topic and who set it.
-- Settings and the network editor have a list of pages at the side instead of tabs.
+- Settings and the network editor have a list of pages at the side. Pages with a lot in them have tabs.
 - Missed messages are complete: when the connection breaks while they come in, AppleCat goes on from there the next time, and a line says so when there were too many to get. The same words said twice show twice.
 - What you hadn't read still counts as unread after AppleCat was closed.
 - After sleep, or when the network changes, AppleCat checks its connections at once.
@@ -92,7 +109,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - You are told when messages or passwords can't be saved or read.
 - Encrypted messages are never kept in a file for one conversation alone. Only "Keep messages of encrypted conversations too" allows it.
 - A license: the GNU General Public License, version 3 or later.
-- Messages from bridges to other chats show who said them and through which bridge. Servers with relaymsg say so by themselves. For other bridges, choose Bridge to another chat in the bot's menu, or type `/bridge NICK`.
+- Messages from bridges to other chats show who said them and through which bridge. Servers with relaymsg say so by themselves. For other bridges, choose Mark as relay bot in the bot's menu, or type `/bridge NICK`.
 - Off-the-Record (OTR) in private chats: `/otr init` starts it or agrees to it, `/otr finish` ends it, and `/otr trust`, `/otr auth` and `/otr authq` make sure who is there. Encryption in the Conversation menu has all of it too. Nothing goes out as plain text while it starts, or after the other side ends it, and it goes along when somebody changes nick.
 - Encrypted channels and private chats with FiSH: `/setkey`, `/delkey`, `/keys`, or Encryption in the Conversation menu. What is said there stays out of files, notifications and scripts unless you choose otherwise.
 - Scripts in JavaScript and plugins in C#, which can change or stop everything that happens and add commands, settings, menu items and keys. See `docs/scripting.md`.

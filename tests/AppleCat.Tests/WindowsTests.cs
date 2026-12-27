@@ -30,6 +30,10 @@ public sealed class WindowsTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
+    public void Every_license_comes_along() =>
+        Assert.All(AboutWindow.Parts, p => Assert.NotNull(AboutWindow.TextOf(p)));
+
+    [Fact]
     public void Passwords_come_back_and_cannot_be_read_in_the_file()
     {
         new WindowsSecretStore(_folder).Keep("account:1", "correct horse ü");
@@ -264,6 +268,80 @@ public sealed class WindowsTests : IDisposable
         var (folder, link) = Program.Read(["--data", _folder, "irc://irc.example.org/cats"]);
         Assert.Equal((_folder, "irc://irc.example.org/cats"), (folder, link));
         Assert.Null(Program.Read(["https://example.org", "--data"]).Link);
+        var package = Path.Combine(_folder, "a cat.applecat");
+        Assert.Null(Program.Read([package]).Link);
+        File.WriteAllText(package, "");
+        Assert.Equal(package, Program.Read([package]).Link);
+    }
+
+    [Fact]
+    public void Windows_can_open_links_with_AppleCat_and_start_it()
+    {
+        // A key of our own, so that nothing of the user's is touched.
+        var name = @"Software\AppleCat tests " + Guid.NewGuid().ToString("N");
+        using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(name);
+        try
+        {
+            string? Command(string scheme)
+            {
+                using var open = key.OpenSubKey($@"Software\Classes\{scheme}\shell\open\command");
+                return open?.GetValue("") as string;
+            }
+
+            void Set(string path, string value, object data)
+            {
+                using var open = key.CreateSubKey(path);
+                open.SetValue(value, data);
+            }
+
+            var ours = new Registration(key, @"C:\Our cat\AppleCat.exe");
+            var other = new Registration(key, @"D:\Copy\AppleCat.exe");
+            Assert.False(ours.OpensLinks || ours.StartsWithWindows);
+            ours.OpenLinks(true);
+            Assert.True(ours.OpensLinks);
+            Assert.False(other.OpensLinks);
+            Assert.Equal("\"C:\\Our cat\\AppleCat.exe\" \"%1\"", Command("ircs"));
+
+            // Another program that the user chose in Windows comes first, and its links aren't ours to take away.
+            Set(@"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\irc\UserChoice", "ProgId", "Other.irc");
+            Assert.True(ours.IsOtherChosen);
+            Assert.False(ours.OpensLinks);
+            Set(@"Software\Classes\irc\shell\open\command", "", "other.exe %1");
+            other.OpenLinks(false);
+            Assert.NotNull(Command("ircs"));
+            ours.OpenLinks(false);
+            Assert.Equal(("other.exe %1", null), (Command("irc"), Command("ircs")));
+
+            Assert.False(ours.OpensPackages);
+            ours.OpenPackages(true);
+            Assert.True(ours.OpensPackages);
+            other.OpenPackages(false);
+            Assert.True(ours.OpensPackages);
+            ours.OpenPackages(false);
+            Assert.False(ours.OpensPackages);
+            using (var classes = key.OpenSubKey(@"Software\Classes"))
+            {
+                Assert.DoesNotContain(classes!.GetSubKeyNames(), n => n.Contains("applecat", StringComparison.OrdinalIgnoreCase));
+            }
+
+            ours.StartWithWindows(true);
+            Assert.True(ours.StartsWithWindows);
+
+            // Switched off in Task Manager.
+            const string Switches = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+            Set(Switches, "AppleCat", new byte[] { 3, 0, 0, 0 });
+            Assert.False(ours.StartsWithWindows);
+            ours.StartWithWindows(true);
+            Assert.True(ours.StartsWithWindows);
+            other.StartWithWindows(false);
+            Assert.True(ours.StartsWithWindows);
+            ours.StartWithWindows(false);
+            Assert.False(ours.StartsWithWindows);
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(name);
+        }
     }
 
     [Fact]

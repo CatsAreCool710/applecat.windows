@@ -88,6 +88,14 @@ internal sealed partial class Speech : ISpeaker, IDisposable
         }
     }
 
+    public void Silence()
+    {
+        if (_hasTolk)
+        {
+            Tolk_Silence();
+        }
+    }
+
     private bool IsNarratorRunning()
     {
         // Looking through all programs takes a moment, too long for each of many lines.
@@ -125,6 +133,11 @@ internal sealed partial class Speech : ISpeaker, IDisposable
     [LibraryImport("Tolk.dll")]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     private static partial nint Tolk_DetectScreenReader();
+
+    [LibraryImport("Tolk.dll")]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    [return: MarshalAs(UnmanagedType.I1)]
+    private static partial bool Tolk_Silence();
 
     [LibraryImport("Tolk.dll", StringMarshalling = StringMarshalling.Utf16)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]

@@ -108,7 +108,7 @@ internal sealed partial class ChatWindow
     /// <summary>Those that had a window of their own the last time have one again, without coming to the front.</summary>
     private void OpenAgain(Conversation conversation)
     {
-        if (!_isExiting && _app.HasOwnWindow(conversation) && OwnWindowOf(conversation) is null && _app.Conversations.Contains(conversation))
+        if (!_isExiting && _isRestored && _app.HasOwnWindow(conversation) && OwnWindowOf(conversation) is null && _app.Conversations.Contains(conversation))
         {
             Open(conversation, _app.GiveOwnWindow(conversation), isAsked: false);
         }
@@ -210,8 +210,9 @@ internal sealed partial class ChatWindow
     /// <summary>Once it is shown: one that is maximized can't be shown without taking focus.</summary>
     private void Restore()
     {
-        if (_isRestored)
+        if (_isRestored || WindowState == WindowState.Minimized)
         {
+            // Started by Windows. The rest waits until the user comes.
             return;
         }
 
@@ -235,6 +236,27 @@ internal sealed partial class ChatWindow
         }
 
         _isRestoring = false;
+        if (_main is null)
+        {
+            OnConversationsChanged();
+        }
+    }
+
+    /// <summary>Shows the main window. Quietly, it is only on the taskbar, or in the notification area when it can stay there.</summary>
+    public void ShowFirst(bool isQuiet)
+    {
+        if (!isQuiet)
+        {
+            Show();
+            return;
+        }
+
+        (ShowActivated, WindowState) = (false, WindowState.Minimized);
+        Show();
+        if (_app.Preferences.KeepsRunning)
+        {
+            Hide();
+        }
     }
 
     /// <summary>The whole of the screen that the window is on, without a title and over the taskbar.</summary>
@@ -258,6 +280,13 @@ internal sealed partial class ChatWindow
     protected override void OnStateChanged(EventArgs e)
     {
         base.OnStateChanged(e);
+        if (!_isRestored && IsLoaded && !_isChangingState && WindowState != WindowState.Minimized)
+        {
+            ShowActivated = true;
+            Restore();
+            return;
+        }
+
         if (!_isChangingState && !_isFullScreen && WindowState != WindowState.Minimized)
         {
             _isMaximized = WindowState == WindowState.Maximized;
@@ -287,6 +316,11 @@ internal sealed partial class ChatWindow
 
     private void KeepPlace()
     {
+        if (!_isRestored)
+        {
+            return;
+        }
+
         Placement.Keep(this, _place);
         (_place.IsMaximized, _place.IsFullScreen) = (_isMaximized, _isFullScreen);
         if (_main is null && _treeColumn.ActualWidth > 0)
@@ -297,6 +331,16 @@ internal sealed partial class ChatWindow
         if (_people.IsVisible && _peopleColumn.ActualWidth > 0)
         {
             _app.Preferences.NickListWidth = (int)_peopleColumn.ActualWidth;
+        }
+    }
+
+    /// <summary>Exits, unless the user wants to be asked and says no.</summary>
+    private async Task AskToExitAsync()
+    {
+        if (!_app.Preferences.AsksBeforeExit || !_app.Networks.Any(n => n.IsConnected)
+            || MessageBox.Show(this, "You are still connected. Exit AppleCat?", "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        {
+            await ExitAsync();
         }
     }
 
@@ -333,7 +377,7 @@ internal sealed partial class ChatWindow
         else
         {
             // Once this is over: a window can't be hidden while it is closing.
-            Dispatcher.BeginInvoke(() => _ = ExitAsync());
+            Dispatcher.BeginInvoke(() => _ = AskToExitAsync());
         }
     }
 }

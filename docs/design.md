@@ -59,7 +59,7 @@ NVDA drops an app's notifications while another program has the keyboard, so men
 
 ## Libraries
 
-Cryptography is never written here: .NET does TLS and SCRAM, Bouncy Castle the ciphers of FiSH, and libotr all of Off-the-Record. SQLite keeps the history, Windows Data Protection the passwords, Jint runs JavaScript, and Velopack makes the installer.
+Cryptography is never written here: .NET does TLS and SCRAM, Bouncy Castle the ciphers of FiSH, and libotr all of Off-the-Record. SQLite keeps the history, Windows Data Protection the passwords, Jint runs JavaScript, and NSIS makes the installer.
 
 ## Packaging
 

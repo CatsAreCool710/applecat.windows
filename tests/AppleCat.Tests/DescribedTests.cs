@@ -76,7 +76,16 @@ public class DescribedTests
         wrong.AddRange(LookAtPictures());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, UseProxy = true, AcceptedCertificates = ["x"] };
-        var app = new TestApp(config).App;
+        var data = Directory.CreateTempSubdirectory("applecat-test-").FullName;
+        var app = new TestApp(config, folder: data).App;
+        Directory.CreateDirectory(app.Extensions.ScriptFolder);
+        File.WriteAllText(Path.Combine(app.Extensions.ScriptFolder, "Example.js"), """
+            applecat.setting("format", { about: "Format of what it says", default: "$song" });
+            applecat.setting("on", { about: "Format it", default: true });
+            applecat.setting("count", { about: "How many", default: 3, least: 1, most: 9 });
+            applecat.setting("look", { about: "Look", default: "a", choices: { a: "First", b: "Second" }, tab: "More" });
+            """);
+        Assert.Null(app.Extensions.Load("Example", isPlugin: false));
         var network = app.Networks[0];
         var channel = network.Open("#my_cats", ConversationKind.Channel);
         var actions = new[] { new AppAction("a", "_Do it", "Ctrl+D", () => { }) };
@@ -87,20 +96,32 @@ public class DescribedTests
             ("Edit network with NickServ", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.NickServ }, isNew: true)),
             ("Edit network with a certificate", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.Certificate }, isNew: true)),
             ("Edit network with soju", new NetworkEditor(null!, app, new NetworkConfig { Bouncer = BouncerKind.Soju }, isNew: true)),
-            ("Settings", new SettingsWindow(null!, app.Preferences, actions, (_, _, _) => { })),
+            ("Settings", new SettingsWindow(null!, app.Preferences, actions, (_, _, _) => { }, extensions: app.Extensions.Loaded)),
             ("Speech formats", new FormatsWindow(null, SpeechFormats.Speech, app.Preferences.SpeechFormats, null)),
             ("Message formats", new FormatsWindow(null, SpeechFormats.List, new(), null)),
+            ("Reading order", new FormatsWindow(null, SpeechFormats.Reading, new(), null)),
             ("Message colors", new ColorsWindow(null, new Dictionary<string, string> { ["op"] = "orange", ["bot"] = "what" })),
             ("Speech formats of a network", new FormatsWindow(null, SpeechFormats.Speech, new(), app.Preferences.SpeechFormats)),
             ("Remove network", new RemoveWindow(null!, "Libera")),
             ("Conversation", new ConversationWindow(null!, channel)),
             ("Encryption", new EncryptionWindow(null!, network.OpenChat("ann"))),
+            ("Back up", new BackupWindow(null)),
+            ("Restore", new RestoreWindow(null, new BackupContents(true, true, true))),
             ("Files", new FilesWindow(null!, app)),
             ("Scripts", new ScriptsWindow(null!, app)),
+            ("Install", new InstallWindow(null, app, Package())),
             ("Levels", new LevelsWindow(null!, "Levels", Levels.All, asksName: true)),
             ("Go to", new GoToWindow(null!, app)),
             ("Search", new SearchWindow(null!, app, channel, "")),
             ("Channel list", new ChannelListWindow(null!, app, network)),
+            ("Channel tools", new ChannelWindow(null!, channel)),
+            ("ZNC", new BouncerWindow(null!, app, network)),
+            ("soju", new BouncerWindow(null!, new TestApp(new NetworkConfig { Bouncer = BouncerKind.Soju }).App is var other ? other : null!, other.Networks[0])),
+            ("IRCop tools", new OperatorWindow(null!, app, channel)),
+            ("Setup", new SetupWindow(null!, app)),
+            ("About", new AboutWindow(null!, "C:\\Data")),
+            ("Edit network with a password", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.Password }, isNew: true)),
+            ("Fields", new FieldsWindow(null!, "Fields", "What it is about", new Field("_Name"), new Field("Pass_word", Kind: FieldKind.Password), new Field("_On", "on", FieldKind.Check))),
             ("Ask", new AskWindow(null!, "Ask", "_First", "", "_Second")),
         ];
         foreach (var (name, dialog) in all)
@@ -112,11 +133,10 @@ public class DescribedTests
             var pages = Under(content).OfType<Pages>().FirstOrDefault();
             for (var page = 0; page < (pages?.Count ?? 1); page++)
             {
-                pages?.Select(page);
+                var where = pages is null ? name : $"{name}, {pages.Select(page)}";
                 content.Measure(new Size(1000, 4000));
                 content.Arrange(new Rect(content.DesiredSize));
                 content.UpdateLayout();
-                var where = pages is null ? name : $"{name}, page {page + 1}";
                 var told = Read(new FrameworkElementAutomationPeer(content), 0).ToList();
                 dump.AppendLine(where);
                 told.ForEach(t => dump.AppendLine(CultureInfo.InvariantCulture, $"{new string(' ', (t.Depth * 2) + 2)}{t.Type}: {t.Name}{(t.Keys.Length > 0 ? ", " + t.Keys : "")}"));
@@ -125,6 +145,8 @@ public class DescribedTests
 
             dialog.Close();
         }
+
+        Directory.Delete(data, recursive: true);
     }
 
     private static IEnumerable<string> Wrong(List<Told> told)
@@ -304,5 +326,20 @@ public class DescribedTests
         Is(null, list.Selected, "commands are about the newest after sending");
         Is("line 30", list.Step(-1)?.Text, "and reading starts at the newest again");
         return wrong;
+    }
+
+    private static AppleCat.Core.Extensions.ExtensionPackage Package()
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-test-").FullName;
+        try
+        {
+            var script = Path.Combine(folder, "hello.js");
+            File.WriteAllText(script, "// Says hello.\n// @version 1.0.0\n// @author Ann\n// @license MIT\nfetch('https://example.org');");
+            return AppleCat.Core.Extensions.ExtensionPackage.OfScript(script);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }

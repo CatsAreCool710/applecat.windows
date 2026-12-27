@@ -90,6 +90,21 @@ internal sealed class Notifications
         }
     }
 
+    /// <summary>Takes away what Windows keeps for our notifications.</summary>
+    public static void Forget()
+    {
+        try
+        {
+            ToastNotificationManagerCompat.Uninstall();
+        }
+#pragma warning disable CA1031 // Windows' own code. Whatever goes wrong there, nothing is lost.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            ErrorLog.Write(e);
+        }
+    }
+
     /// <summary>Takes all away. A portable copy leaves nothing in the registry either.</summary>
     public void End(bool isPortable)
     {
@@ -101,7 +116,7 @@ internal sealed class Notifications
 
         if (isPortable)
         {
-            Try(ToastNotificationManagerCompat.Uninstall);
+            Forget();
         }
     }
 

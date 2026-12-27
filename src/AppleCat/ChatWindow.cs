@@ -100,7 +100,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Loaded += (_, _) => Restore();
         if (main is null)
         {
-            _outside = new Outside(app, this, () => Front.ComeBack(), () => _ = ExitAsync());
+            _outside = new Outside(app, this, () => Front.ComeBack(), () => _ = AskToExitAsync());
             ListenToApp();
         }
         else
@@ -134,7 +134,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
         _messages.LinkOpened += OpenTarget;
         _messages.OlderWanted += isByKeyboard => _ = LoadOlderAsync(isByKeyboard);
-        _messages.Chosen += _ => OpenMenuOn(_messages);
+        _messages.Chosen += _ => ChooseMessage();
         _box.Sent += _messages.GoToEnd;
         _messages.SizeChanged += (_, _) => Measure();
         _people.Chosen += person => Go(_shown!.Network.OpenChat(((Person)person).Nick), focusesBox: true);
@@ -258,10 +258,32 @@ internal sealed partial class ChatWindow : Window, IDisposable
         {
             OpenLink(link);
         }
-        else if (_app.Current is null)
+        else if (!_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0))
+        {
+            SetUp();
+            if (_app.Current is null)
+            {
+                ShowNetworks();
+            }
+        }
+        else if (_app.Current is null && _isRestored)
         {
             ShowNetworks();
         }
+    }
+
+    /// <summary>Asks what matters most at the start. Leaving it out is fine: it is all in the settings too.</summary>
+    private void SetUp()
+    {
+        var window = new SetupWindow(this, _app);
+        _app.Settings.IsSetUp = true;
+        if (window.ShowDialog() == true)
+        {
+            _app.ApplyPreferences();
+            AskWindowsForLinks(window.WantsLinks);
+        }
+
+        _app.SaveSoon();
     }
 
     /// <summary>AppleCat was started again while it was running.</summary>
@@ -272,8 +294,14 @@ internal sealed partial class ChatWindow : Window, IDisposable
             return;
         }
 
+        if (text == SingleInstance.QuitText)
+        {
+            _ = ExitAsync();
+            return;
+        }
+
         Front.ComeBack();
-        if (IrcLink.Parse(text) is not null)
+        if (Program.IsPackage(text) || IrcLink.Parse(text) is not null)
         {
             _ = Dispatcher.BeginInvoke(() => OpenLink(text));
         }

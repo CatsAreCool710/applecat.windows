@@ -28,7 +28,7 @@ internal static class Portable
     private const string DataName = "Data";
 
     /// <summary>What stays behind: the history is copied in its own way, and errors were about here.</summary>
-    private static readonly string[] _notCopied = ["history.db", "errors.log"];
+    private static readonly string[] _notCopied = ["history.db", "errors.log", "restore", Backup.Replaced];
 
     /// <summary>Where the program itself is.</summary>
     public static string ProgramFolder { get; } = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);

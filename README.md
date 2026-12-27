@@ -20,27 +20,31 @@ dotnet run --project src/AppleCat
 
 Settings, history and errors are kept in `%APPDATA%\AppleCat`. To keep them elsewhere, add `-- --data FOLDER`. Passwords are encrypted by Windows, for your user on that computer only.
 
-A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps everything there. Create portable copy, in the AppleCat menu, makes one with your settings and history. Passwords have to be typed again on another computer.
+A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps everything there. Create portable copy, in the Tools menu, makes one with your settings and history. Passwords have to be typed again on another computer.
 
-`scripts/pack.sh` makes an installer and a portable zip, both with .NET in them. It hasn't been tried yet.
+`scripts/pack.sh` makes an installer and a portable zip, both with .NET in them. It needs [NSIS](https://nsis.sourceforge.io) 3. The installer is for the current user and needs no administrator rights. It sets up `irc:` and `ircs:` links and `.applecat` packages, and asks about a desktop shortcut and starting with Windows. All but the shortcut can be changed in the settings.
 
 ## What it does
 
-- **Networks:** the common ones are in the list from the start. Several at once, with password or certificate login, SOCKS5 and HTTP proxies, ZNC and soju, and reconnecting by itself.
+- **Getting started:** the first start asks for your nick, look, speech and sounds, all in one window.
+- **Networks:** the common ones are in the list from the start. Several at once, with password or certificate login, SOCKS5 and HTTP proxies, and reconnecting by itself. Each has its own settings for nearly everything, from encoding and speed of sending to speech, sounds and logs.
+- **Bouncers:** Bouncer, in the AppleCat menu, looks after soju and ZNC: their networks, channels, playback, certificates, modules and users.
 - **Conversations:** channels and private chats, each with its own unsent text, unread count and notification choice.
 - **Messages:** replies, reactions, deleting, formatting, links and typing notices, where the server has them. Replies can name and quote what they answer for those whose programs don't show it.
 - **Typing:** suggestions for commands, @nicks, #channels and :emoji, and tab completion for nearly everything.
 - **Notifications:** from Windows, with a box to reply, Mark as read and Mute for 1 hour. For mentions and private messages, and if you want for kicks, friends, reactions, lost connections or every message in a channel.
-- **Channel tools:** bans and quiets by nick, host, account or domain, for a time or for good, and ignoring by level, text, channel or time.
+- **Channel tools:** bans and quiets by nick, host, account or domain, for a time or for good, all in one window with the topic and modes, and ignoring by level, text, channel or time.
+- **IRCop tools:** logging in as an operator, server bans, moving and disconnecting users, announcements and statistics.
 - **Windows and levels:** every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a window of your own can collect the lines of any of them.
 - **Times:** before or after each line, in your own format, on screen and in speech.
-- **Sounds:** 54 events, each with a sound that can be turned off or replaced, and protection against floods.
+- **Sounds:** 54 events, each with a sound that can be turned off or replaced, protection against floods, presets, and sound themes.
 - **History and logs:** kept on this computer and searchable, and written to text files if you want: one for each conversation, network or everything, in folders and with names of your choice, starting anew by the hour, day, week, month, year or size. More logs can take only some lines, such as mentions. AppleCat starts where you left off. Servers and bouncers that keep messages fill in what was missed.
 - **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken and in which words and order, also for each network and conversation. Everything is, except in channels that aren't open. The Windows voice speaks only if you turn it on.
 - **Encryption:** FiSH keys for channels and private chats, and Off-the-Record (OTR) for private chats, with proof of who is there. What is said there stays out of files, notifications and scripts unless you choose otherwise.
 - **Files:** sent to servers that take them, by pasting, dropping or from the menu. Or straight to a person and from one (DCC), going on where a broken transfer stopped.
 - **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each conversation.
-- **Scripts and plugins:** in [JavaScript and C#](applecat.core/docs/scripting.md), with commands, settings, menu items and keys of their own.
+- **Scripts and plugins:** in [JavaScript and C#](applecat.core/docs/scripting.md), with commands, settings, variables, menu items and keys of their own. They live in the `scripts` and `plugins` folders beside the settings. Packages of them, which end in `.applecat`, open with Enter in File Explorer: AppleCat shows what is in one, who made it and its license, and asks before it installs it. Some are ready in [applecat-plugins](../applecat-plugins), with `/np` and `/sysinfo`, and [applecat-scripts](../applecat-scripts).
+- **Backup:** settings, scripts and history in one file, with passwords only if you protect it with one.
 - **Easier to see and hear:** a font for low vision, thicker focus outlines, full contrast, sound names in the status bar, reminders for what waits, and roles such as op or bot in speech and the nick list.
 - **Look:** light, dark, or the Windows contrast theme, with text of any size, four layouts for messages, one of them your own, and your choice of spacing, icons and colors.
 
@@ -50,7 +54,7 @@ F1 lists the commands and Shift+F1 the keys. Keys can be changed in the settings
 
 A file between people goes over a direct connection, so each of you learns the other's address, and one of you must be able to accept connections. By default they connect to you if your address can be reached from everywhere, and otherwise you to them. Direct chats and encrypted transfers (SDCC) aren't supported.
 
-Not included yet: link previews, and opening `irc:` links from other programs without setting that up yourself.
+Not included yet: link previews, and keys that work while another program is in front.
 
 ## Tests
 

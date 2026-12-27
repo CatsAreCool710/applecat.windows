@@ -32,6 +32,7 @@ internal sealed class ScriptsWindow : Dialog
     private readonly TextBox _about;
     private readonly Button _load;
     private readonly Button _reload;
+    private readonly Button _remove;
 
     public ScriptsWindow(Window owner, ChatApp app)
         : base(owner, "Scripts and plugins")
@@ -48,7 +49,8 @@ internal sealed class ScriptsWindow : Dialog
 
         _load = MakeButton("_Load", Toggle);
         _reload = MakeButton("_Reload", () => Load(Selected!));
-        Fill(form, _load, _reload, MakeButton("Script _folder", () => Open(app.Extensions.ScriptFolder)),
+        _remove = MakeButton("Re_move…", Remove);
+        Fill(form, _load, _reload, MakeButton("_Install…", Install), _remove, MakeButton("Script _folder", () => Open(app.Extensions.ScriptFolder)),
             MakeButton("_Plugin folder", () => Open(app.Extensions.PluginFolder)), MakeButton("Close", Close, isCancel: true));
         _list.SelectionChanged += (_, _) => ShowSelected();
         _list.Chosen += _ => Toggle();
@@ -91,6 +93,7 @@ internal sealed class ScriptsWindow : Dialog
         _load.IsEnabled = row is not null;
         _load.Content = row?.IsLoaded == true ? "Un_load" : "_Load";
         _reload.IsEnabled = row?.IsLoaded == true;
+        _remove.IsEnabled = row is not null;
         _about.Text = row is null ? "No scripts or plugins" : _app.Extensions.Describe(row.Name, row.IsPlugin);
     }
 
@@ -121,6 +124,31 @@ internal sealed class ScriptsWindow : Dialog
         else
         {
             _app.Announcer.Answer(_app.Extensions.Greeting(row.Name));
+        }
+    }
+
+    private void Install()
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog { Title = "Install a script or plugin", Filter = $"AppleCat packages|*{ExtensionPackage.Ending}|All files|*.*" };
+        if (picker.ShowDialog(this) == true)
+        {
+            InstallWindow.Open(this, _app, picker.FileName);
+        }
+    }
+
+    private void Remove()
+    {
+        if (Selected is { } row
+            && MessageBox.Show(this, $"Delete {row.Name} from this computer? Its settings are kept.", "Remove", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        {
+            if (_app.Extensions.Remove(row.Name, row.IsPlugin) is { } problem)
+            {
+                MessageBox.Show(this, problem, row.Name, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            else
+            {
+                _app.Announcer.Answer($"{row.Name} removed");
+            }
         }
     }
 

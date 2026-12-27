@@ -153,6 +153,9 @@ internal sealed record AppAction(string Id, string Title, string UsualKeys, Acti
 {
     public Func<bool> CanRun { get; init; } = () => true;
 
+    /// <summary>Keys that Windows itself has for this, which can't be changed. Menus only show them.</summary>
+    public string Gesture { get; init; } = "";
+
     /// <summary>It comes from a script or plugin.</summary>
     public bool IsAdded { get; init; }
 

@@ -31,8 +31,6 @@ namespace AppleCat;
 /// </summary>
 internal sealed class WriteBox : FieldText
 {
-    /// <summary>More lines than this are asked about first: they were most likely pasted by mistake.</summary>
-    private const int ManyLines = 10;
 
     private readonly ChatApp _app;
     private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromSeconds(5) };
@@ -262,7 +260,7 @@ internal sealed class WriteBox : FieldText
         _completion = null;
         var isTyped = e.Changes.Count == 1 && e.Changes.First() is { AddedLength: 1, RemovedLength: 0 };
         if (isTyped && _app.Preferences.WritesEmoji && _conversation is { } here && !Commands.HasSecret(_app, here, Text)
-            && Emoji.Finish(Text, CaretIndex) is { } finished)
+            && Emoji.Finish(Text, CaretIndex, _app.Preferences.SkinTone) is { } finished)
         {
             SetText(finished.Text);
             CaretIndex = finished.Caret;
@@ -329,7 +327,7 @@ internal sealed class WriteBox : FieldText
         }
 
         var lines = text.TrimEnd().Split('\n').Length;
-        if (lines > ManyLines && MessageBox.Show(
+        if (_app.Preferences.PasteAsksFrom is > 0 and var many && lines >= many && MessageBox.Show(
             Window.GetWindow(this)!, $"Send {lines} lines to {conversation.Name}?", "AppleCat",
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
         {

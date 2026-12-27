@@ -21,12 +21,15 @@ using AppleCat.Core;
 
 namespace AppleCat;
 
-/// <summary>A channel's modes, and its bans and other lists.</summary>
+/// <summary>For running a channel: its topic and modes, its bans and other lists, and what to do about someone.</summary>
 internal sealed class ChannelWindow : Dialog
 {
+    /// <summary>What a ban can go by, in the order of <see cref="Irc.Protocol.BanKind"/>.</summary>
+    internal static readonly string[] BanKinds = ["Host", "Nick", "User and host", "Domain", "Account"];
+
     private static readonly (char Mode, string Label)[] Switches =
     [
-        ('i', "_Invite only"), ('m', "_Moderated (only ops and voiced can talk)"), ('n', "No messages from _outside"), ('t', "Only ops change the _topic"), ('s', "_Secret (not in channel lists)"),
+        ('i', "_Invite only"), ('m', "_Moderated (only ops and voiced can talk)"), ('n', "_No messages from outside"), ('t', "Only ops change the t_opic"), ('s', "_Secret (not in channel lists)"),
     ];
 
     private readonly Conversation _channel;
@@ -37,12 +40,22 @@ internal sealed class ChannelWindow : Dialog
     private readonly List<(char Mode, string Name)> _kinds;
     private readonly RowList _entries = new("Entries") { Height = 180 };
     private readonly Button _remove;
+    private readonly TextBox _topic;
+    private readonly List<Button> _onUsers = [];
 
-    public ChannelWindow(Window owner, Conversation channel)
-        : base(owner, $"Modes and bans of {channel.Name}")
+    public ChannelWindow(Window owner, Conversation channel, string? nick = null)
+        : base(owner, $"Channel tools: {channel.Name}", canResize: true)
     {
+        Size(720, 560);
         _channel = channel;
         var form = new Form();
+        _topic = form.AddText("Topi_c", channel.Topic, hasLines: true);
+        _topic.AcceptsReturn = false;
+        _topic.TextWrapping = TextWrapping.Wrap;
+        var setTopic = MakeButton("Set to_pic", () => _ = channel.Network.SetTopicAsync(channel.Name, _topic.Text.Trim()));
+        setTopic.HorizontalAlignment = HorizontalAlignment.Left;
+        setTopic.Margin = new Thickness(0, 0, 0, 12);
+        form.Children.Add(setTopic);
         foreach (var (mode, label) in Switches)
         {
             _switches[mode] = form.AddCheck(label, false);
@@ -65,18 +78,31 @@ internal sealed class ChannelWindow : Dialog
             }
         }
 
-        _kind = form.AddChoice("_List", _kinds.Select(k => k.Name), 0);
+        var lists = new Form();
+        _kind = lists.AddChoice("_List", _kinds.Select(k => k.Name), 0);
         _kind.SelectionChanged += (_, _) => Load();
-        form.Add("_Entries", _entries);
-        var add = MakeButton("A_dd…", Add);
+        lists.Add("_Entries", _entries);
+        var add = MakeButton("_Add…", Add);
         _remove = MakeButton("_Remove", Remove);
-        Fill(form, add, _remove, MakeButton("Close", Close, isCancel: true));
+        lists.Children.Add(Row(add, _remove));
+
+        var pages = new Pages("Categories");
+        pages.Add("Topic and modes", form);
+        pages.Add("Bans and other lists", lists);
+        pages.Add("Users", Users(nick));
+        Fill(pages, MakeButton("Close", Close, isCancel: true));
         if (!channel.IsOperator)
         {
-            foreach (var control in _switches.Values.Append<UIElement>(_key).Append(_limit).Append(apply).Append(add).Append(_remove))
+            // Anyone may change the topic of a channel without +t.
+            foreach (var control in _switches.Values.Append<UIElement>(_key).Append(_limit).Append(apply).Append(add).Append(_remove).Concat(_onUsers))
             {
                 control.IsEnabled = false;
             }
+        }
+
+        if (nick is not null)
+        {
+            pages.Select(2);
         }
 
         channel.RulesChanged += Refresh;
@@ -86,8 +112,62 @@ internal sealed class ChannelWindow : Dialog
             Refresh();
             _ = channel.Network.AskModesAsync(channel);
             Load();
-            _ = MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
+            pages.FocusName();
         };
+    }
+
+    private static WrapPanel Row(params Button[] buttons)
+    {
+        var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+        foreach (var button in buttons)
+        {
+            button.Margin = new Thickness(0, 0, 8, 4);
+            row.Children.Add(button);
+        }
+
+        return row;
+    }
+
+    /// <summary>What operators do to someone. It all goes through the commands, which say what came of it.</summary>
+    private Form Users(string? who)
+    {
+        var f = new Form();
+        var nick = f.AddText("_Nick or mask", who ?? "");
+        var reason = f.AddText("_Reason (blank for default)", "");
+        var app = _channel.Network.App;
+        var by = f.AddChoice("Ban b_y", BanKinds, (int)app.Preferences.BanType);
+        var time = f.AddText("T_ime, such as 30 for minutes, 2h or 1d (blank for good)", "");
+        string[] kinds = ["-host", "-nick", "-user", "-domain", "-account"];
+        void Do(string command, bool hasOptions, bool hasReason, bool canBeMask = false)
+        {
+            var name = nick.Text.Trim();
+            if (Field.Word(name) is not null || (!canBeMask && name.IndexOfAny(['!', '@', '*']) >= 0))
+            {
+                Refuse(canBeMask ? "Type a nick or a mask, such as *!*@host." : "Type a nick.", nick);
+                return;
+            }
+
+            if (hasOptions && ServerBans.WhyNotTime(time.Text) is { } problem)
+            {
+                Refuse(problem + ".", time);
+                return;
+            }
+
+            var options = hasOptions ? $"{kinds[Math.Max(0, by.SelectedIndex)]} {(time.Text.Trim() is { Length: > 0 } t ? $"-time {t} " : "")}" : "";
+            _ = Commands.TypedAsync(app, _channel, $"/{command} {options}{name}{(hasReason ? " " + reason.Text.Trim() : "")}".TrimEnd());
+        }
+
+        _onUsers.AddRange(
+        [
+            MakeButton("_Kick", () => Do("kick", false, true)), MakeButton("_Ban", () => Do("ban", true, false, canBeMask: true)),
+            MakeButton("Kick _and ban", () => Do("kickban", true, true)), MakeButton("_Mute", () => Do("mute", true, false, canBeMask: true)),
+            MakeButton("_Unban", () => Do("unban", false, false, canBeMask: true)), MakeButton("Unmut_e", () => Do("unmute", false, false, canBeMask: true)),
+            MakeButton("_Op", () => Do("op", false, false)), MakeButton("_Deop", () => Do("deop", false, false)),
+            MakeButton("_Voice", () => Do("voice", false, false)), MakeButton("Devoi_ce", () => Do("devoice", false, false)),
+            MakeButton("Invi_te", () => Do("invite", false, false)),
+        ]);
+        f.Children.Add(Row([.. _onUsers]));
+        return f;
     }
 
     private char Kind => _kinds[Math.Max(0, _kind.SelectedIndex)].Mode;

@@ -1,0 +1,493 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using AppleCat.Core;
+using AppleCat.Irc.Net;
+using AppleCat.Irc.Session;
+
+namespace AppleCat;
+
+/// <summary>Looking after soju or ZNC: its networks, channels, certificates and users.</summary>
+internal sealed class BouncerWindow : Dialog
+{
+    private readonly ChatApp _app;
+    private readonly ChatNetwork _network;
+    private readonly bool _isZnc;
+    private readonly RowList _networks = new("Networks") { Height = 200 };
+    private readonly RowList _answers = new("Answers from the bouncer") { Height = 110 };
+
+    public BouncerWindow(Window owner, ChatApp app, ChatNetwork network)
+        : base(owner, $"{(network.Config.Bouncer == BouncerKind.Znc ? "ZNC" : "soju")}: {network.Title}", canResize: true)
+    {
+        Size(780, 640);
+        (_app, _network, _isZnc) = (app, network, network.Config.Bouncer == BouncerKind.Znc);
+        var pages = new Pages("Categories");
+        pages.Add("Networks", Networks());
+        pages.Add("Channels", Channels());
+        if (_isZnc)
+        {
+            pages.Add("Modules", Modules());
+        }
+
+        pages.Add("Certificates", Certificates());
+        pages.Add("Administration", Administration());
+
+        var said = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        said.Children.Add(new FieldLabel { Content = "A_nswers:", Target = _answers, Padding = new Thickness(0, 0, 0, 2) });
+        said.Children.Add(_answers);
+        Fill(Stack(null, pages, said), MakeButton("Close", Close, isCancel: true));
+
+        network.BouncerChanged += Refresh;
+        network.ServiceSpoke += Hear;
+        Closed += (_, _) =>
+        {
+            network.BouncerChanged -= Refresh;
+            network.ServiceSpoke -= Hear;
+        };
+        Refresh();
+        Loaded += (_, _) =>
+        {
+            pages.FocusName();
+            _ = network.ListBouncerNetworksAsync(isAsked: false);
+        };
+    }
+
+    private sealed record Row(BouncerNetwork Network, bool IsHere)
+    {
+        public override string ToString() => string.Join(", ", new[]
+        {
+            Network.Name, Network.State.Length > 0 ? Network.State : null, Network.Error, IsHere ? "in AppleCat" : null,
+        }.OfType<string>());
+    }
+
+    private Row? Selected => _networks.SelectedItem as Row;
+
+    private void Refresh()
+    {
+        var rows = _network.BouncerNetworks.Values.OrderBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(n => new Row(n, NetworkEdits.FindBouncerNetwork(_app, _network, n) is not null)).ToList();
+        if (rows.SequenceEqual(_networks.Items.OfType<Row>()))
+        {
+            return;
+        }
+
+        var before = Selected?.Network.Id;
+        var hadFocus = _networks.IsKeyboardFocusWithin;
+        _networks.ItemsSource = rows;
+        _networks.SelectedIndex = Math.Max(0, rows.FindIndex(r => r.Network.Id == before));
+        if (hadFocus)
+        {
+            _networks.FocusRow();
+        }
+    }
+
+    private void Hear(string who, string text)
+    {
+        var rows = _answers.Items.OfType<string>().TakeLast(499).Append(text).ToList();
+        var isAtEnd = !_answers.IsKeyboardFocusWithin;
+        var at = _answers.SelectedIndex;
+        _answers.ItemsSource = rows;
+        _answers.SelectedIndex = isAtEnd ? rows.Count - 1 : Math.Min(at, rows.Count - 1);
+        _answers.ScrollIntoView(_answers.SelectedItem);
+        if (!isAtEnd)
+        {
+            _answers.FocusRow();
+        }
+    }
+
+    /// <summary>Does what /bouncer does with this, which says itself what came of it.</summary>
+    private async void Run(string command)
+    {
+        await Commands.TypedAsync(_app, _network.Server, "/bouncer " + command);
+        Refresh();
+    }
+
+    private async void Tell(string command)
+    {
+        await _network.TellBouncerAsync(command);
+        Refresh();
+    }
+
+    private static WrapPanel Buttons(params Button[] buttons)
+    {
+        var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+        foreach (var button in buttons)
+        {
+            button.Margin = new Thickness(0, 0, 8, 4);
+            row.Children.Add(button);
+        }
+
+        return row;
+    }
+
+    // ---- Networks.
+
+    private Form Networks()
+    {
+        var f = new Form();
+        f.Add("Net_works", _networks);
+        _networks.Chosen += _ => Bring();
+        _networks.ContextMenu = new ContextMenu();
+        _networks.ContextMenuOpening += (_, e) => e.Handled = !FillMenu(_networks.ContextMenu);
+        Button more = null!;
+        more = MakeButton("_More…", () =>
+        {
+            var menu = new ContextMenu { PlacementTarget = more, Placement = PlacementMode.Bottom };
+            menu.IsOpen = FillMenu(menu);
+        });
+        f.Children.Add(Buttons(
+            MakeButton("_Add to AppleCat", Bring), MakeButton("Add a_ll", () => Run("import all")), MakeButton("New networ_k…", MakeNetwork),
+            MakeButton("_Edit…", EditNetwork), MakeButton("_Remove…", RemoveNetwork), more));
+        return f;
+    }
+
+    private bool FillMenu(ContextMenu menu)
+    {
+        menu.Items.Clear();
+        if (Selected is not { Network: { Name: var name } its })
+        {
+            _app.Announcer.Answer("No networks");
+            return false;
+        }
+
+        void Add(string title, Action run)
+        {
+            var item = new MenuItem { Header = title };
+            item.Click += (_, _) => run();
+            menu.Items.Add(item);
+        }
+
+        Add("_Connect", () => Run("on " + name));
+        Add("_Disconnect", () => Run("off " + name));
+        Add("_Login…", () =>
+        {
+            if (FieldsWindow.For(this, $"Login of {name}", "The bouncer logs in to the network with this.",
+                new Field("_Account") { WhyNot = Field.Word }, new Field("Pass_word", Kind: FieldKind.Password) { WhyNot = Field.Needed }) is [var account, var password])
+            {
+                Run($"login {name} {account} {password}");
+            }
+        });
+        Add("Log _out", () => Run("logout " + name));
+        Add("Commands on co_nnect…", () =>
+        {
+            if (FieldsWindow.For(this, $"Commands of {name}", "These replace the commands the bouncer has for this network.",
+                new Field("_Commands, one per line", Kind: FieldKind.Lines)) is [var lines])
+            {
+                Run($"commands {name} {string.Join("; ", SettingsWindow.Lines(lines))}");
+            }
+        });
+        if (!_isZnc)
+        {
+            Add("_Away while no client is connected", () => Run($"away {name} on"));
+            Add("Never away by _itself", () => Run($"away {name} off"));
+            Add("_Make a certificate", () => Tell(SojuCommands.MakeCertificate(its.Name)));
+            Add("_Show the certificate's fingerprint", () => Tell(SojuCommands.ShowCertificate(its.Name)));
+        }
+
+        Theme.Size(menu);
+        return true;
+    }
+
+    private void Bring()
+    {
+        if (Selected is not { } row)
+        {
+            _app.Announcer.Answer("No networks");
+        }
+        else if (row.IsHere)
+        {
+            _app.Announcer.Answer($"{row.Network.Name} is already in AppleCat");
+        }
+        else
+        {
+            Run("import " + row.Network.Name);
+        }
+    }
+
+    /// <summary>Values go between quotes, so they can't have any.</summary>
+    private static string? Quotable(string text) => text.Contains('"', StringComparison.Ordinal) ? "Leave out the quotation marks" : null;
+
+    private static string? Port(string text) => ushort.TryParse(text, out var port) && port > 0 ? null : "Type a port from 1 to 65535";
+
+    private void MakeNetwork()
+    {
+        if (FieldsWindow.For(this, "New network on the bouncer", null,
+            new Field("_Name") { WhyNot = n => _isZnc ? Field.Word(n) : Field.Needed(n) ?? Quotable(n) },
+            new Field("Server _address") { WhyNot = a => Field.Word(a) ?? Quotable(a) },
+            new Field("_Port", "6697") { WhyNot = Port },
+            new Field("_Encrypt connection (TLS)", "on", FieldKind.Check),
+            new Field("Ni_ck (blank for the bouncer's)") { WhyNot = Quotable },
+            new Field("_Username (blank for the bouncer's)") { WhyNot = Quotable },
+            new Field("_Real name (blank for the bouncer's)") { WhyNot = Quotable },
+            new Field("Server pass_word (if required)", Kind: FieldKind.Password) { WhyNot = Quotable })
+            is [var name, var host, var port, var tls, var nick, var user, var real, var password])
+        {
+            var values = new[] { ("name", name), ("host", host), ("port", port), ("tls", tls == "on" ? "1" : "0"), ("nickname", nick), ("username", user), ("realname", real), ("pass", password) };
+            Run("add " + string.Join(' ', values.Where(v => v.Item2.Length > 0).Select(v => $"{v.Item1}=\"{v.Item2}\"")));
+        }
+    }
+
+    private void EditNetwork()
+    {
+        if (Selected is not { Network: var its })
+        {
+            _app.Announcer.Answer("No networks");
+            return;
+        }
+
+        string Now(string key) => its.Attributes.GetValueOrDefault(key, "");
+        if (_isZnc)
+        {
+            if (FieldsWindow.For(this, $"Edit {its.Name}", "What is left blank stays as it is.",
+                new Field("Ni_ck"), new Field("_Alternate nick"), new Field("_Username (ident)"), new Field("_Real name"),
+                new Field("Add a _server, such as irc.example.org +6697")) is not [var nick, var other, var user, var real, var server])
+            {
+                return;
+            }
+
+            foreach (var (what, value) in new[] { ("Nick", nick), ("AltNick", other), ("Ident", user), ("RealName", real) }.Where(v => v.Item2.Length > 0))
+            {
+                _ = _network.SendAsync("ZNC", "*controlpanel", $"SetNetwork {what} $me {its.Name} {value}");
+            }
+
+            if (server.Length > 0)
+            {
+                _ = _network.SendAsync("ZNC", "*controlpanel", $"AddServer $me {its.Name} {server}");
+            }
+
+            return;
+        }
+
+        if (FieldsWindow.For(this, $"Edit {its.Name}", null,
+            new Field("_Name", its.Name) { WhyNot = n => Field.Needed(n) ?? Quotable(n) },
+            new Field("Server _address", Now("host")) { WhyNot = a => Field.Word(a) ?? Quotable(a) },
+            new Field("_Port", Now("port") is { Length: > 0 } p ? p : "6697") { WhyNot = Port },
+            new Field("_Encrypt connection (TLS)", Now("tls") == "0" ? "off" : "on", FieldKind.Check),
+            new Field("Ni_ck", Now("nickname")) { WhyNot = Quotable },
+            new Field("_Username", Now("username")) { WhyNot = Quotable },
+            new Field("_Real name", Now("realname")) { WhyNot = Quotable },
+            new Field("New server pass_word (blank to keep it)", Kind: FieldKind.Password) { WhyNot = Quotable })
+            is not [var newName, var host, var port, var tls, var newNick, var username, var realname, var password])
+        {
+            return;
+        }
+
+        var changes = new[]
+            {
+                ("name", newName, its.Name), ("host", host, Now("host")), ("port", port, Now("port")), ("tls", tls == "on" ? "1" : "0", Now("tls") == "0" ? "0" : "1"),
+                ("nickname", newNick, Now("nickname")), ("username", username, Now("username")), ("realname", realname, Now("realname")), ("pass", password, ""),
+            }
+            .Where(v => v.Item2 != v.Item3).Select(v => $"{v.Item1}=\"{v.Item2}\"").ToList();
+        if (changes.Count > 0)
+        {
+            Run($"change {its.Name} {string.Join(' ', changes)}");
+        }
+    }
+
+    private void RemoveNetwork()
+    {
+        if (Selected is not { Network: var its })
+        {
+            _app.Announcer.Answer("No networks");
+            return;
+        }
+
+        if (MessageBox.Show(this, $"Remove {its.Name} from the bouncer? What the bouncer saved for it may be deleted too.", "Remove network",
+            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        var here = NetworkEdits.FindBouncerNetwork(_app, _network, its);
+        Run("remove " + its.Name);
+        if (here is not null && here != _network && RemoveWindow.For(this, here.Title) is { } forgets)
+        {
+            _ = _app.RemoveNetworkAsync(here, forgets);
+        }
+    }
+
+    // ---- The rest.
+
+    private Form Channels()
+    {
+        var f = new Form();
+        var channel = f.AddText("_Channel", _app.Current is { Kind: ConversationKind.Channel } open && open.Network == _network ? open.Name : "");
+        void With(Action<string> act)
+        {
+            if (_network.Rules.ReadChannelName(channel.Text.Trim()) is { } name)
+            {
+                act(name);
+            }
+            else
+            {
+                Refuse("Type a channel, such as #applecat.", channel);
+            }
+        }
+
+        if (_isZnc)
+        {
+            var lines = f.AddText("_Lines ZNC keeps", "500");
+            f.Children.Add(Buttons(
+                MakeButton("_Set", () => With(name =>
+                {
+                    if (int.TryParse(lines.Text.Trim(), out var count) && count >= 0)
+                    {
+                        Tell($"SetBuffer {name} {count}");
+                    }
+                    else
+                    {
+                        Refuse("Type a number of lines.", lines);
+                    }
+                })),
+                MakeButton("Clear the_m", () => With(name => Tell("ClearBuffer " + name))),
+                MakeButton("_Detach", () => With(name => Tell("Detach " + name))),
+                MakeButton("_Attach", () => With(name => Tell("Attach " + name))),
+                MakeButton("S_how channels", () => Tell("ListChans"))));
+            return f;
+        }
+
+        // soju's own words for these are in SojuCommands.Filters, and the first leaves things as they are.
+        string[] filters = ["No change", "soju's default", "Nothing", "Highlights", "All messages"];
+        var relay = f.AddChoice("While detached, _pass on", filters, 0);
+        var reattach = f.AddChoice("_Reattach on", filters, 0);
+        var detach = f.AddChoice("_Stay attached because of", filters, 0);
+        var after = f.AddText("_Detach after being quiet for (such as 2h30m, 0 for never, blank for no change)", "");
+        static string? Of(ComboBox box) => box.SelectedIndex <= 0 ? null : SojuCommands.Filters[box.SelectedIndex - 1];
+        f.Children.Add(Buttons(
+            MakeButton("Appl_y", () => With(name =>
+            {
+                var time = after.Text.Trim();
+                if (time.Length > 0 && SojuCommands.WhyNotTime(time) is { } problem)
+                {
+                    Refuse(problem + ".", after);
+                }
+                else if (SojuCommands.Channel(name, Of(relay), Of(reattach), Of(detach), time.Length > 0 ? time : null) is { } command)
+                {
+                    Tell(command);
+                }
+                else
+                {
+                    _app.Announcer.Answer("Nothing to change");
+                }
+            })),
+            MakeButton("S_how channels", () => Tell("channel status"))));
+        return f;
+    }
+
+    private Form Modules()
+    {
+        var f = new Form();
+        var name = f.AddText("_Module, such as playback", "");
+        var arguments = f.AddText("_Arguments (optional)", "");
+        var scope = f.AddChoice("Load _for", ["This network", "All your networks"], 0);
+        void With(Func<string, string> command)
+        {
+            var module = name.Text.Trim();
+            if (Field.Word(module) is not null)
+            {
+                Refuse("Type a module's name.", name);
+                return;
+            }
+
+            Tell(command($"--type={(scope.SelectedIndex == 1 ? "user" : "network")} {module}"));
+        }
+
+        f.Children.Add(Buttons(
+            MakeButton("_Load", () => With(m => $"LoadMod {m} {arguments.Text.Trim()}".TrimEnd())),
+            MakeButton("_Unload", () => With(m => "UnloadMod " + m)),
+            MakeButton("R_eload", () => With(m => "ReloadMod " + m)),
+            MakeButton("_Show loaded", () => Tell("ListMods")),
+            MakeButton("Show a_vailable", () => Tell("ListAvailMods"))));
+        return f;
+    }
+
+    private Form Certificates()
+    {
+        var f = new Form();
+        f.AddNote("With a certificate, AppleCat can log in to the bouncer without a password. Make one in this network's settings, on the Certificate tab.");
+        f.Children.Add(Buttons(
+            MakeButton("_Use this computer's certificate", () => Run("certificate add")),
+            MakeButton("_Show certificates", () => Run("certificate list")),
+            MakeButton("_Remove…", () =>
+            {
+                var label = _isZnc ? "_Number, as listed" : "_Fingerprint, as listed";
+                if (FieldsWindow.For(this, "Remove certificate", null, new Field(label) { WhyNot = Field.Word }) is [var which])
+                {
+                    Run("certificate remove " + which);
+                }
+            })));
+        return f;
+    }
+
+    private Form Administration()
+    {
+        var f = new Form();
+        List<Button> all =
+        [
+            MakeButton("_Show users", () => Run("users")),
+            MakeButton("_Add user…", () =>
+            {
+                if (FieldsWindow.For(this, "Add user", null, new Field("_Name") { WhyNot = Field.Word }, new Field("Pass_word", Kind: FieldKind.Password) { WhyNot = Field.Word },
+                    new Field("_Administrator", "off", FieldKind.Check)) is [var name, var password, var isAdmin])
+                {
+                    Run($"user add {name} {password}{(isAdmin == "on" ? " admin" : "")}");
+                }
+            }),
+            MakeButton("_Remove user…", () =>
+            {
+                if (FieldsWindow.For(this, "Remove user", "The user's networks and settings on the bouncer are deleted too. This can't be undone.", new Field("_Name") { WhyNot = Field.Word }) is [var name]
+                    && MessageBox.Show(this, $"Delete the user {name}?", "Remove user", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+                {
+                    Run("user remove " + name);
+                }
+            }),
+            MakeButton("Send a noti_ce…", () =>
+            {
+                if (FieldsWindow.For(this, "Notice to all users", null, new Field("_Message") { WhyNot = Field.Needed }) is [var text])
+                {
+                    Run("notice " + text);
+                }
+            }),
+            MakeButton("Sho_w status", () => Run("status")),
+        ];
+        if (_isZnc)
+        {
+            all.AddRange(
+            [
+                MakeButton("Connected c_lients", () => Tell("ListClients")), MakeButton("_Version", () => Tell("Version")), MakeButton("_Uptime", () => Tell("Uptime")),
+                MakeButton("Save ZNC's se_ttings", () => Tell("SaveConfig")),
+            ]);
+        }
+        else
+        {
+            Button OnOff(string title, string word) => MakeButton(title, () =>
+            {
+                if (FieldsWindow.For(this, title.Replace("_", "", StringComparison.Ordinal).TrimEnd('…'), null, new Field("_Name") { WhyNot = Field.Word }) is [var name])
+                {
+                    Run($"user {word} {name}");
+                }
+            });
+            all.InsertRange(3, [OnOff("Turn user o_ff…", "off"), OnOff("Turn user _on…", "on")]);
+        }
+
+        f.Children.Add(Buttons([.. all]));
+        return f;
+    }
+}

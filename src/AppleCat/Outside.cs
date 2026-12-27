@@ -91,7 +91,21 @@ internal sealed partial class Outside : IDisposable
         app.Alerted += OnAlert;
         app.Sounded += OnSound;
         app.PreferencesChanged += ShowIcon;
+        app.PreferencesChanged += ForgetSounds;
         ShowIcon();
+    }
+
+    /// <summary>Where Windows lets the user choose AppleCat for irc: links.</summary>
+    public static void OpenLinkSettings(ChatApp app)
+    {
+        try
+        {
+            using var _ = Process.Start(new ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=AppleCat") { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            app.Announcer.Answer("Windows settings couldn't be opened: " + e.Message);
+        }
     }
 
     /// <summary>Opens a web address in the browser. Nothing else, whatever it says.</summary>
@@ -185,7 +199,12 @@ internal sealed partial class Outside : IDisposable
     /// <summary>Plays a sound as it would be with some choices, whatever the switches say.</summary>
     public void Play(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files, int volume) => _player.Play(sound, files, volume);
 
-    private void OnSound(SoundEvent sound) => Play(sound, _app.Preferences.SoundFiles, _app.Preferences.SoundVolume);
+    private IReadOnlyDictionary<SoundEvent, string>? _soundFiles;
+
+    private void OnSound(SoundEvent sound) =>
+        Play(sound, _soundFiles ??= SoundThemes.FilesOf(_app.DataFolder, _app.Preferences.SoundTheme, _app.Preferences.SoundFiles), _app.Preferences.SoundVolume);
+
+    private void ForgetSounds() => _soundFiles = null;
 
     private void Flash()
     {
@@ -258,6 +277,18 @@ internal sealed partial class SingleInstance : IDisposable
             {
                 throw new IOException("AppleCat is already running, but doesn't answer.");
             }
+        }
+    }
+
+    /// <summary>Asks the one that is running to end, for the installer.</summary>
+    public const string QuitText = "--quit";
+
+    public static void Quit(string folder)
+    {
+        using var instance = new SingleInstance(folder);
+        if (!instance.IsFirst)
+        {
+            instance.Call(QuitText);
         }
     }
 

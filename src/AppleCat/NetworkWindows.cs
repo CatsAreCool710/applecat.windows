@@ -265,10 +265,20 @@ internal sealed class NetworkEditor : Dialog
 
     private readonly ComboBox _login;
     private readonly CheckBox _answers;
+    private readonly ComboBox _method;
+    private readonly CheckBox _optional;
+    private readonly TextBox _service;
+    private readonly TextBox _command;
+    private readonly TextBox _byBouncer;
+    private readonly CheckBox _usesPinned;
+    private readonly CheckBox _sharesMutes;
+    private readonly CheckBox _sharesPins;
+    private readonly TextBox _others;
+    private readonly TextBox _local;
+    private readonly TextBox _delay;
     private readonly TextBox _account;
     private readonly PasswordBox _password;
     private readonly TextBox _certificate;
-    private readonly Button _browse;
     private readonly PasswordBox _certificatePassword;
     private readonly ComboBox _bouncer;
     private readonly TextBox _bouncerUser;
@@ -302,55 +312,86 @@ internal sealed class NetworkEditor : Dialog
         _config = config;
         string? Secret(string name) => app.Secrets.Find(name);
 
-        var connection = new Form();
-        _name = connection.AddText("_Name", config.Name);
-        _host = connection.AddText("Server _address", config.Host);
-        _port = connection.AddText("_Port", config.Port.ToString(CultureInfo.InvariantCulture));
-        _usesTls = connection.AddCheck("_Encrypt connection (TLS)", config.UseTls);
-        _serverPassword = connection.AddPassword("Server pass_word (if required)", Secret(Secrets.Server(config.Id)));
-        _connects = connection.AddCheck("Auto-_connect at startup", config.ConnectAtStart);
-        _usesProxy = connection.AddCheck("Use pro_xy", config.UseProxy);
-        _proxyKind = connection.AddChoice("Proxy _type", ["SOCKS5", "HTTP"], (int)config.ProxyKind);
-        _proxyHost = connection.AddText("Proxy a_ddress", config.ProxyHost);
-        _proxyPort = connection.AddText("Proxy po_rt", config.ProxyPort.ToString(CultureInfo.InvariantCulture));
-        _proxyUser = connection.AddText("Proxy _username", config.ProxyUser);
-        _proxyPassword = connection.AddPassword("Proxy pa_ssword", Secret(Secrets.Proxy(config.Id)));
-        _encoding = connection.AddText("Fallback encodin_g, such as windows-1251", config.OldEncoding);
+        var server = new Form();
+        _name = server.AddText("_Name", config.Name);
+        _host = server.AddText("Server _address", config.Host);
+        _port = server.AddText("_Port", config.Port.ToString(CultureInfo.InvariantCulture));
+        _usesTls = server.AddCheck("_Encrypt connection (TLS)", config.UseTls);
+        _serverPassword = server.AddPassword("Server pass_word (if required)", Secret(Secrets.Server(config.Id)));
+        _connects = server.AddCheck("Auto-_connect at startup", config.ConnectAtStart);
+        Check(server, "_Reconnect after losing the connection", config.Reconnects, v => config.Reconnects = v);
+        _others = server.AddText("_Other servers, one per line, such as irc2.example.org 6697", string.Join(Environment.NewLine, config.OtherServers), hasLines: true);
+
+        var proxy = new Form();
+        _usesProxy = proxy.AddCheck("Use pro_xy", config.UseProxy);
+        _proxyKind = proxy.AddChoice("Proxy _type", ["SOCKS5", "HTTP"], (int)config.ProxyKind);
+        _proxyHost = proxy.AddText("Proxy a_ddress", config.ProxyHost);
+        _proxyPort = proxy.AddText("Proxy po_rt", config.ProxyPort.ToString(CultureInfo.InvariantCulture));
+        _proxyUser = proxy.AddText("Proxy _username", config.ProxyUser);
+        _proxyPassword = proxy.AddPassword("Proxy pa_ssword", Secret(Secrets.Proxy(config.Id)));
+
+        var advanced = new Form();
+        Choice(advanced, "_IP version", ["Automatic", "IPv4 only", "IPv6 only"], (int)config.AddressKind, v => config.AddressKind = (AddressKind)v);
+        _local = advanced.AddText("_Local address (blank for any)", config.LocalAddress);
+        Choice(advanced, "_Sending speed", ["Normal", "Slow", "Fast", "Unlimited (your own server)"], (int)config.Pace, v => config.Pace = (NetworkPace)v);
+        _encoding = advanced.AddText("Fallback encodin_g, such as windows-1251", config.OldEncoding);
+        Check(advanced, "_Write in that encoding too", config.SendsOldEncoding, v => config.SendsOldEncoding = v);
+        var unwanted = advanced.AddText("IRCv3 e_xtensions not to use, separated by spaces", string.Join(' ', config.UnwantedCapabilities));
+        _apply.Add(() => config.UnwantedCapabilities = [.. unwanted.Text.Split((char[])[' ', ','], StringSplitOptions.RemoveEmptyEntries)]);
         if (config.AcceptedCertificates.Count > 0)
         {
-            _forgetsCertificate = connection.AddCheck("_Forget accepted certificates", false);
+            _forgetsCertificate = advanced.AddCheck("_Forget accepted certificates", false);
         }
 
         // Not Click, which doesn't come when a screen reader or voice control changes the box.
         _usesProxy.Checked += (_, _) => ShowProxy();
         _usesProxy.Unchecked += (_, _) => ShowProxy();
-        _pages.Add("Connection", connection);
+        _pages.Add("Connection", ("Server", server), ("Proxy", proxy), ("Advanced", advanced));
+
+        var identity = new Form();
+        _nick = identity.AddText("Ni_ck", config.Nick.Length > 0 ? config.Nick : app.UsualNick);
+        _otherNicks = identity.AddText("_Alternate nicks, separated by spaces", string.Join(' ', config.OtherNicks));
+        _realName = identity.AddText("_Real name", config.RealName);
+        _userName = identity.AddText("_Username (ident)", config.UserName);
+        _userModes = identity.AddText("Your _modes, such as +ix", config.UserModes);
 
         var login = new Form();
-        _nick = login.AddText("Ni_ck", config.Nick.Length > 0 ? config.Nick : app.UsualNick);
-        _otherNicks = login.AddText("_Alternate nicks, separated by spaces", string.Join(' ', config.OtherNicks));
-        _realName = login.AddText("_Real name", config.RealName);
-        _userName = login.AddText("_Username (ident)", config.UserName);
-        _bouncer = login.AddChoice("_Bouncer", ["None", "ZNC", "soju"], (int)config.Bouncer);
-        _bouncerUser = login.AddText("Bouncer us_ername", config.BouncerUser);
-        _bouncerPassword = login.AddPassword("Bouncer passwor_d", Secret(Secrets.Bouncer(config.Id)));
-        _bouncerNetwork = login.AddText("Bouncer _network", config.BouncerNetwork);
-        _playback = login.AddChoice("ZNC _playback", ["Missed messages", "All", "None"], (int)config.Playback);
-        _clearsPlayback = login.AddCheck("Clear _ZNC playback once received (affects your other clients)", config.ClearsPlayback);
-        _login = login.AddChoice("_Login method", ["None", "SASL password", "SASL EXTERNAL (certificate)", "NickServ password"], (int)config.Login);
+        _byBouncer = login.AddNote("Your bouncer logs in to this network. How to log in to the bouncer is on the Bouncer tab.");
+        _login = login.AddChoice("_Login method", ["None", "SASL password", "SASL EXTERNAL (certificate)", "NickServ password", "SASL ECDSA (certificate's key)"], (int)config.Login);
         _account = login.AddText("Account na_me (blank for your nick)", config.Account);
         _password = login.AddPassword("Pass_word", Secret(Secrets.Account(config.Id)));
-        _certificate = login.AddText("Certificate _file", config.CertificateFile);
-        _browse = login.Add("Browse for a certificate", MakeButton("Br_owse…", Browse));
-        ((StackPanel)_browse.Tag).Children.RemoveAt(0);
-        _browse.HorizontalAlignment = HorizontalAlignment.Left;
-        _browse.Margin = new Thickness(0);
-        _certificatePassword = login.AddPassword("Cer_tificate password", Secret(Secrets.Certificate(config.Id)));
-        _device = login.AddText("Client _ID", config.Device);
-        _answers = login.AddCheck("Identify when Nick_Serv asks", config.AnswersNickServ);
+        _method = login.AddChoice("SASL mec_hanism", ["Automatic", "SCRAM-SHA-512", "SCRAM-SHA-256", "PLAIN"], (int)config.SaslMethod);
+        _optional = login.AddCheck("_Stay connected if login fails (others may see your address)", config.ConnectsWithoutLogin);
+        _answers = login.AddCheck("Identify when NickSer_v asks", config.AnswersNickServ);
+        _service = login.AddText("Service _name (blank for NickServ)", config.NickServName);
+        _command = login.AddText("Lo_gin command (blank for IDENTIFY), such as AUTH $account $password", config.NickServCommand);
+
+        var bouncer = new Form();
+        _bouncer = bouncer.AddChoice("_Bouncer", ["None", "ZNC", "soju"], (int)config.Bouncer);
+        _bouncerUser = bouncer.AddText("_Username", config.BouncerUser);
+        _bouncerPassword = bouncer.AddPassword("Pass_word", Secret(Secrets.Bouncer(config.Id)));
+        _bouncerNetwork = bouncer.AddText("_Network on the bouncer", config.BouncerNetwork);
+        _device = bouncer.AddText("Client _ID", config.Device);
+        _playback = bouncer.AddChoice("_Playback", ["Missed messages", "All", "None"], (int)config.Playback);
+        _clearsPlayback = bouncer.AddCheck("_Clear playback once received (affects your other clients)", config.ClearsPlayback);
+        _usesPinned = bouncer.AddCheck("Log in with the _certificate instead of the password", config.UsesBouncerCertificate);
+        _sharesMutes = bouncer.AddCheck("Share _muted conversations with your other clients", config.SharesMutes);
+        _sharesPins = bouncer.AddCheck("Share pinned conversations with your _other clients", config.SharesPins);
+
+        var certificate = new Form();
+        _certificate = certificate.AddText("Certificate _file (blank for none)", config.CertificateFile);
+        _certificatePassword = certificate.AddPassword("Certificate pass_word", Secret(Secrets.Certificate(config.Id)));
+        var files = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        var browse = MakeButton("_Browse…", Browse);
+        browse.Margin = new Thickness(0);
+        files.Children.Add(browse);
+        files.Children.Add(MakeButton("_Make a certificate", MakeCertificate));
+        certificate.Children.Add(files);
+        certificate.AddNote("Your account or bouncer has to know the certificate. After connecting with it, type /certificate add.");
+
         _bouncer.SelectionChanged += (_, _) => ShowLogin();
         _login.SelectionChanged += (_, _) => ShowLogin();
-        _pages.Add("Identity and login", login);
+        _pages.Add("Identity and login", ("Identity", identity), ("Login", login), ("Bouncer", bouncer), ("Certificate", certificate));
 
         var channels = new Form();
         channels.Add("Auto-_join channels", _channels);
@@ -362,12 +403,14 @@ internal sealed class NetworkEditor : Dialog
         buttons.Children.Add(MakeButton("_Remove", RemoveChannel));
         channels.Children.Add(buttons);
         _commands = channels.AddText("_Commands to run on connect, one per line", string.Join(Environment.NewLine, config.CommandsOnConnect), hasLines: true);
-        _userModes = channels.AddText("Your _modes, such as +ix", config.UserModes);
+        _delay = channels.AddText("_Wait before commands and joins (seconds)", config.JoinDelay.ToString(CultureInfo.CurrentCulture));
         _pages.Add("On connect", channels);
 
-        _pages.Add("Alerts", Heard());
-        _pages.Add("Messages", Said());
-        _pages.Add("Default messages and CTCP", Replies());
+        _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels and private chats", Places()), ("Routing", Routes()));
+        _pages.Add("Speech", Heard());
+        _pages.Add("Sounds and notifications", Alerts());
+        _pages.Add("Default messages", ("Messages", Defaults()), ("CTCP replies", Replies()));
+        _pages.Add("History and logs", Logs());
 
         ShowLogin();
         ShowProxy();
@@ -384,7 +427,14 @@ internal sealed class NetworkEditor : Dialog
         _apply.Add(() => keep(Math.Max(0, box.SelectedIndex)));
     }
 
-    /// <summary>One that is as in Settings until it is set here.</summary>
+    private static void Check(List<Action> apply, Form form, string label, bool value, Action<bool> keep)
+    {
+        var box = form.AddCheck(label, value);
+        apply.Add(() => keep(box.IsChecked == true));
+    }
+
+    private void Check(Form form, string label, bool value, Action<bool> keep) => Check(_apply, form, label, value, keep);
+
     /// <summary>One that is as in the settings unless it differs from them here.</summary>
     private void Maybe(Form form, string label, bool? value, bool usual, Action<bool?> keep)
     {
@@ -398,48 +448,133 @@ internal sealed class NetworkEditor : Dialog
         });
     }
 
+    /// <summary>The same for a setting of the program, by the name that commands have for it.</summary>
+    private void Own(Form form, string label, string name, params string[] choices)
+    {
+        var option = Options.Overridable.First(o => o.Name == name);
+        var usual = option.Read(_app.Preferences);
+        var value = _config.Own.GetValueOrDefault(name, usual);
+        Func<string> read;
+        if (choices.Length == 0)
+        {
+            var box = form.AddCheck(label, value == "on");
+            read = () => box.IsChecked == true ? "on" : "off";
+        }
+        else
+        {
+            var box = form.AddChoice(label, choices, option.Choices.IndexOf(value));
+            read = () => option.Choices[Math.Max(0, box.SelectedIndex)];
+        }
+
+        _apply.Add(() =>
+        {
+            var now = read();
+            if (now == value)
+            {
+                return;
+            }
+
+            if (now == usual)
+            {
+                _config.Own.Remove(name);
+            }
+            else
+            {
+                _config.Own[name] = now;
+            }
+        });
+    }
+
+    private Form Filters()
+    {
+        var (f, c) = (new Form(), _config);
+        var words = f.AddText("Extra _highlight words, one per line (* is a wildcard)", string.Join(Environment.NewLine, c.MentionWords), hasLines: true);
+        _apply.Add(() => c.MentionWords = SettingsWindow.Lines(words.Text));
+        var texts = f.AddText("Message _filters, one per line (* is a wildcard)", string.Join(Environment.NewLine, c.Filters), hasLines: true);
+        _apply.Add(() => c.Filters = SettingsWindow.Lines(texts.Text));
+        _hidden = LevelsWindow.AddField(this, f, "Hidden _levels", c.Hidden);
+        return f;
+    }
+
+    private Form Places()
+    {
+        var f = new Form();
+        Own(f, "_Go to a channel when you join it", "focus_joined");
+        Own(f, "_List nicks when you join a channel", "names_on_join");
+        Own(f, "Join channels when _invited", "join_on_invite");
+        Own(f, "_Rejoin a channel after being kicked", "rejoin_after_kick");
+        Own(f, "Show hosts in joins, parts and _quits", "show_hosts");
+        Own(f, "_Ban by default", "ban_type", ChannelWindow.BanKinds);
+        Own(f, "_Open a private chat when you use /msg", "autocreate_own_query");
+        Maybe(f, "Send t_yping notifications", _config.SendsTyping, _app.Preferences.SendsTyping, v => _config.SendsTyping = v);
+        return f;
+    }
+
+    private Form Routes()
+    {
+        var f = new Form();
+        string[] routes = ["Server window", "Server window and current conversation", "All conversations"];
+        Own(f, "Show _errors in", "route_errors", routes);
+        Own(f, "Also show _channel errors in", "route_channel_errors", "None", "Current conversation", "All conversations");
+        Own(f, "Show _invites in", "route_invites", routes);
+        Own(f, "Show _wallops in", "route_wallops", routes);
+        Own(f, "Show message of the _day (MOTD)", "show_motd");
+        return f;
+    }
+
     /// <summary>What is heard from this network, where it differs from the others.</summary>
     private Form Heard()
     {
         var (f, c) = (new Form(), _config);
         var formats = c.SpeechFormats;
+        Check(f, "_Speech", c.Spoken.IsOn ?? true, v => c.Spoken.IsOn = v ? null : false);
+        Check(f, "Don't speak in the _background", c.Spoken.InBackground == false, v => c.Spoken.InBackground = v ? false : null);
+        Own(f, "Messages in the _current conversation", "speech_open");
+        Maybe(f, "Messages in _other channels", c.Spoken.WhenNotOpen, _app.Preferences.SpeaksOtherChannels, v => c.Spoken.WhenNotOpen = v);
+        Own(f, "_Mentions", "speech_mentions");
+        Own(f, "_Private messages", "speech_private");
+        Own(f, "Your o_wn messages", "speech_own");
+        Own(f, "Connec_tion status", "speech_connection");
+        Own(f, "_Friends going online and offline", "speech_friends");
+        Own(f, "Topic when you _join a channel", "speech_topic_on_join");
+        Own(f, "T_yping notifications", "speech_typing");
+        Own(f, "S_ummarize busy channels", "speech_summary");
         var name = f.AddText("Spoken _name (blank for network name)", c.SpokenName);
         _apply.Add(() => c.SpokenName = name.Text.Trim());
-        var speech = f.AddCheck("_Speech", c.Spoken.IsOn ?? true);
-        _apply.Add(() => c.Spoken.IsOn = speech.IsChecked == true ? null : false);
         f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Speech, () => formats, v => formats = v, _app.Preferences.SpeechFormats));
         _apply.Add(() => c.SpeechFormats = formats);
-        var isQuietBehind = f.AddCheck("Don't speak in the _background", c.Spoken.InBackground == false);
-        _apply.Add(() => c.Spoken.InBackground = isQuietBehind.IsChecked == true ? false : null);
-        Maybe(f, "Speak messages in other _channels", c.Spoken.WhenNotOpen, _app.Preferences.SpeaksOtherChannels, v => c.Spoken.WhenNotOpen = v);
-        var sounds = f.AddCheck("S_ounds", !c.MutesSounds);
-        _apply.Add(() => c.MutesSounds = sounds.IsChecked != true);
-        var notifications = f.AddCheck("Windows no_tifications", !c.MutesNotifications);
-        _apply.Add(() => c.MutesNotifications = notifications.IsChecked != true);
-        var friends = f.AddText("_Friends, one nick per line", string.Join(Environment.NewLine, c.Friends), hasLines: true);
-        _apply.Add(() => c.Friends = SettingsWindow.Lines(friends.Text));
-        var words = f.AddText("Extra _highlight words, one per line (* is a wildcard)", string.Join(Environment.NewLine, c.MentionWords), hasLines: true);
-        _apply.Add(() => c.MentionWords = SettingsWindow.Lines(words.Text));
         return f;
     }
 
-    /// <summary>What is done with this network's messages, where it differs from the others.</summary>
-    private Form Said()
+    private Form Alerts()
     {
         var (f, c) = (new Form(), _config);
-        var texts = f.AddText("Message _filters, one per line (* is a wildcard)", string.Join(Environment.NewLine, c.Filters), hasLines: true);
-        _apply.Add(() => c.Filters = SettingsWindow.Lines(texts.Text));
-        _hidden = LevelsWindow.AddField(this, f, "Hidden _levels", c.Hidden);
+        Check(f, "S_ounds", !c.MutesSounds, v => c.MutesSounds = !v);
+        Check(f, "Windows no_tifications", !c.MutesNotifications, v => c.MutesNotifications = !v);
+        Own(f, "When you are _kicked", "notify_kicks");
+        Own(f, "When a _connection is lost", "notify_connection");
+        Own(f, "When fri_ends come online", "notify_friends");
+        Own(f, "_Reactions to your messages", "notify_reactions");
+        Own(f, "Sho_w encrypted message text in notifications", "notify_encrypted");
+        var friends = f.AddText("_Friends, one nick per line", string.Join(Environment.NewLine, c.Friends), hasLines: true);
+        _apply.Add(() => c.Friends = SettingsWindow.Lines(friends.Text));
+        return f;
+    }
+
+    private Form Logs()
+    {
+        var (f, c) = (new Form(), _config);
         Maybe(f, "_Save message history", c.KeepsHistory, _app.Preferences.KeepsHistory, v => c.KeepsHistory = v);
+        Own(f, "Save _encrypted messages", "keep_encrypted");
+        Own(f, "Save _joins, parts, quits and other events", "keep_events");
         Maybe(f, "Log to _text files", c.Logs, _app.Preferences.WritesLogs, v => c.Logs = v);
         var logName = f.AddText("Log file _name pattern (blank for the same as other networks)", c.LogName ?? "");
         _apply.Add(() => c.LogName = LogStyle.WhyNotName(logName.Text.Trim()) is null ? logName.Text.Trim() : null);
-        Maybe(f, "Send t_yping notifications", c.SendsTyping, _app.Preferences.SendsTyping, v => c.SendsTyping = v);
         return f;
     }
 
     /// <summary>What others there get to see without the user typing it. What is empty is as in the settings.</summary>
-    private Form Replies()
+    private Form Defaults()
     {
         var (f, c) = (new Form(), _config);
         void Text(string label, string value, Action<string> keep)
@@ -452,9 +587,14 @@ internal sealed class NetworkEditor : Dialog
         Text("_Part message", c.PartMessage, v => c.PartMessage = v);
         Text("_Kick message", c.KickMessage, v => c.KickMessage = v);
         Text("_Away message", c.AwayMessage, v => c.AwayMessage = v);
-        var replies = f.AddText("C_TCP replies, one per line, such as VERSION AppleCat (a name alone for no reply)",
-            CtcpText.Write(c.CtcpReplies), hasLines: true);
-        _apply.Add(() => c.CtcpReplies = CtcpText.Read(replies.Text));
+        return f;
+    }
+
+    private Form Replies()
+    {
+        var f = new Form();
+        var replies = f.AddText("C_TCP replies, one per line, such as VERSION AppleCat (a name alone for no reply)", CtcpText.Write(_config.CtcpReplies), hasLines: true);
+        _apply.Add(() => _config.CtcpReplies = CtcpText.Read(replies.Text));
         return f;
     }
 
@@ -501,21 +641,19 @@ internal sealed class NetworkEditor : Dialog
     private void ShowLogin()
     {
         var hasBouncer = _bouncer.SelectedIndex > 0;
-        var login = hasBouncer ? 0 : _login.SelectedIndex;
-        Form.Show(_bouncerUser, hasBouncer);
-        Form.Show(_bouncerPassword, hasBouncer);
-        Form.Show(_bouncerNetwork, hasBouncer);
+        var login = hasBouncer ? LoginKind.None : (LoginKind)Math.Max(0, _login.SelectedIndex);
         var isZnc = _bouncer.SelectedIndex == (int)BouncerKind.Znc;
-        Form.Show(_playback, isZnc);
-        Form.Show(_clearsPlayback, isZnc);
-        Form.Show(_login, !hasBouncer);
-        Form.Show(_account, login > 0);
-        Form.Show(_password, login is 1 or 3);
-        Form.Show(_answers, login is 1 or 3);
-        Form.Show(_certificate, login == 2);
-        Form.Show(_browse, login == 2);
-        Form.Show(_certificatePassword, login == 2);
-        Form.Show(_device, hasBouncer || login is 1 or 2);
+        void Shown(bool isShown, params Control[] fields) => Array.ForEach(fields, f => Form.Show(f, isShown));
+        Shown(hasBouncer, _bouncerUser, _bouncerPassword, _bouncerNetwork, _device);
+        Shown(isZnc, _playback, _clearsPlayback);
+        Shown(hasBouncer && !isZnc, _usesPinned, _sharesMutes, _sharesPins);
+        _byBouncer.Visibility = hasBouncer ? Visibility.Visible : Visibility.Collapsed;
+        Shown(!hasBouncer, _login);
+        Shown(login != LoginKind.None, _account);
+        Shown(login is LoginKind.Password or LoginKind.NickServ, _password, _answers);
+        Shown(login == LoginKind.NickServ, _service, _command);
+        Shown(login == LoginKind.Password, _method);
+        Shown(login != LoginKind.NickServ && login != LoginKind.None, _optional);
     }
 
     private void ShowProxy()
@@ -532,6 +670,25 @@ internal sealed class NetworkEditor : Dialog
         if (dialog.ShowDialog(this) == true)
         {
             _certificate.Text = dialog.FileName;
+        }
+    }
+
+    private void MakeCertificate()
+    {
+        if (_certificate.Text.Trim().Length > 0)
+        {
+            Refuse("This network has a certificate already. Clear the field to make another.", _certificate);
+            return;
+        }
+
+        try
+        {
+            (_certificate.Text, _certificatePassword.Password) = OwnCertificate.MakeFor(_app, _config);
+            _app.Announcer.Answer("Certificate made");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            Refuse("The certificate can't be saved: " + e.Message, _certificate);
         }
     }
 
@@ -591,6 +748,23 @@ internal sealed class NetworkEditor : Dialog
         c.Account = _account.Text.Trim();
         c.AnswersNickServ = _answers.IsChecked == true;
         c.CertificateFile = _certificate.Text.Trim();
+        c.SaslMethod = (SaslMethod)_method.SelectedIndex;
+        c.ConnectsWithoutLogin = _optional.IsChecked == true;
+        c.NickServName = _service.Text.Trim();
+        c.NickServCommand = _command.Text.Trim();
+        c.UsesBouncerCertificate = _usesPinned.IsChecked == true;
+        c.SharesMutes = _sharesMutes.IsChecked == true;
+        c.SharesPins = _sharesPins.IsChecked == true;
+        c.OtherServers = SettingsWindow.Lines(_others.Text);
+        c.LocalAddress = _local.Text.Trim();
+        if (!int.TryParse(_delay.Text.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out var delay) || delay > 600)
+        {
+            _pages.GoTo(_delay);
+            Refuse("Type a number of seconds up to 600.", _delay);
+            return;
+        }
+
+        c.JoinDelay = delay;
         c.UserModes = _userModes.Text.Trim();
         c.CommandsOnConnect = [.. _commands.Text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
         c.RealName = _realName.Text.Trim();
@@ -601,7 +775,7 @@ internal sealed class NetworkEditor : Dialog
         c.ProxyPort = c.UseProxy || Port(_proxyPort) > 0 ? Port(_proxyPort) : c.ProxyPort;
         c.ProxyUser = _proxyUser.Text.Trim();
         c.OldEncoding = _encoding.Text.Trim();
-        if (NetworkEdits.WhyNot(c, _password.Password.Length > 0) is { } problem)
+        if (NetworkEdits.WhyNot(c, _password.Password.Length > 0, _app.DataFolder) is { } problem)
         {
             Control where = problem.Field switch
             {
@@ -612,6 +786,10 @@ internal sealed class NetworkEditor : Dialog
                 nameof(c.Nick) => _nick,
                 nameof(c.BouncerUser) => _bouncerUser,
                 nameof(c.CertificateFile) => _certificate,
+                nameof(c.OtherServers) => _others,
+                nameof(c.LocalAddress) => _local,
+                nameof(c.NickServName) => _service,
+                nameof(c.NickServCommand) => _command,
                 _ => _password,
             };
             _pages.GoTo(where);

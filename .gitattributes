@@ -6,6 +6,7 @@
 *.props text
 *.slnx text
 *.sh text
+*.nsi text
 .githooks/* text
 
 *.wav binary

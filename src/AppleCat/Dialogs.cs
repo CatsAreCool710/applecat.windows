@@ -167,6 +167,24 @@ internal sealed class Form : StackPanel
         return Add(label, box);
     }
 
+    /// <summary>Something to know before going on. It has a tab stop, or a screen reader could miss it.</summary>
+    public TextBox AddNote(string text)
+    {
+        var note = new TextBox
+        {
+            Text = text,
+            IsReadOnly = true,
+            TextWrapping = TextWrapping.Wrap,
+            BorderThickness = new Thickness(0),
+            Background = System.Windows.Media.Brushes.Transparent,
+            Width = 420,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        AutomationProperties.SetName(note, "Note");
+        Children.Add(note);
+        return note;
+    }
+
     /// <summary>For a password. Shows that one is saved without showing it.</summary>
     public PasswordBox AddPassword(string label, string? value) => Add(label, new PasswordBox { Password = value ?? "" });
 
@@ -191,14 +209,16 @@ internal sealed class Form : StackPanel
 
 }
 
-/// <summary>Pages of fields, with their names in a list at the side. The selected one is shown.</summary>
+/// <summary>
+/// Pages of fields, with their names in a list at the side. The selected one is shown. A page
+/// about several things has a tab for each.
+/// </summary>
 internal sealed class Pages : DockPanel
 {
-    private readonly List<Form> _forms = [];
-    private readonly List<string> _titles = [];
+    private readonly List<(string Title, FrameworkElement Body, Form[] Forms)> _all = [];
     private readonly RowList _names;
     private readonly TextBlock _title = new() { FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 8, 4) };
-    private readonly ScrollViewer _page = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+    private readonly ContentControl _page = new() { Focusable = false };
 
     public Pages(string name)
     {
@@ -214,20 +234,53 @@ internal sealed class Pages : DockPanel
         PreviewKeyDown += OnKeys;
     }
 
-    public void Add(string title, Form form)
+    public void Add(string title, Form form) => Add(title, Scrolled(form), form);
+
+    /// <summary>A page with a tab for each form.</summary>
+    public void Add(string title, params (string Title, Form Form)[] parts)
     {
-        _titles.Add(title);
-        _forms.Add(form);
+        var tabs = new TabControl { Margin = new Thickness(8, 0, 0, 0) };
+        AutomationProperties.SetName(tabs, title);
+        foreach (var part in parts)
+        {
+            // Only the tab tells its name, not the text on it once more.
+            var tab = new TabItem { Header = new GroupTitle { Text = part.Title }, Content = Scrolled(part.Form) };
+            AutomationProperties.SetName(tab, part.Title);
+            tabs.Items.Add(tab);
+        }
+
+        tabs.SelectedIndex = 0;
+        Add(title, tabs, [.. parts.Select(p => p.Form)]);
+    }
+
+    private void Add(string title, FrameworkElement body, params Form[] forms)
+    {
+        _all.Add((title, body, forms));
         _names.Items.Add(title);
-        if (_forms.Count == 1)
+        if (_all.Count == 1)
         {
             _names.SelectedIndex = 0;
         }
     }
 
-    public int Count => _forms.Count;
+    private static ScrollViewer Scrolled(Form form) => new() { Content = form, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
 
-    public void Select(int page) => _names.SelectedIndex = page;
+    /// <summary>How many forms there are, on all pages.</summary>
+    public int Count => _all.Sum(p => p.Forms.Length);
+
+    /// <summary>Shows one of all the forms, and gives what its page and tab are called.</summary>
+    public string Select(int form)
+    {
+        var page = _all.First(p => (form -= p.Forms.Length) < 0);
+        _names.SelectedIndex = _all.IndexOf(page);
+        if (page.Body is not TabControl tabs)
+        {
+            return page.Title;
+        }
+
+        tabs.SelectedIndex = form + page.Forms.Length;
+        return $"{page.Title}, {AutomationProperties.GetName((TabItem)tabs.SelectedItem)}";
+    }
 
     /// <summary>Puts focus on the name of the page that is shown.</summary>
     public void FocusName() => _names.FocusRow();
@@ -235,7 +288,22 @@ internal sealed class Pages : DockPanel
     /// <summary>Brings up the page that a field is on, so that it can take focus.</summary>
     public void GoTo(Control field)
     {
-        _names.SelectedIndex = Math.Max(0, _forms.FindIndex(f => f.IsAncestorOf(field)));
+        // The page that isn't shown is not in the window, but still knows what is on it.
+        static bool Has(DependencyObject parent, DependencyObject wanted)
+        {
+            for (var at = wanted; at is not null; at = LogicalTreeHelper.GetParent(at))
+            {
+                if (at == parent)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        var forms = _all.SelectMany(p => p.Forms).ToList();
+        Select(Math.Max(0, forms.FindIndex(f => Has(f, field))));
         UpdateLayout();
     }
 
@@ -243,27 +311,45 @@ internal sealed class Pages : DockPanel
     {
         if (_names.SelectedIndex is >= 0 and var at)
         {
-            _title.Text = _titles[at];
-            _page.Content = _forms[at];
-            _page.ScrollToTop();
+            _title.Text = _all[at].Title;
+            _page.Content = _all[at].Body;
         }
     }
 
-    /// <summary>Ctrl+Tab and Ctrl+Page Down go to the next page from anywhere, as they do with tabs.</summary>
+    /// <summary>
+    /// From anywhere, Ctrl+Tab goes to the next tab, and after the last one to the next page.
+    /// Ctrl+Page Down goes to the next page at once.
+    /// </summary>
     private void OnKeys(object sender, KeyEventArgs e)
     {
-        var step = (Keyboard.Modifiers, e.Key) switch
+        var (step, isPage) = (Keyboard.Modifiers, e.Key) switch
         {
-            (ModifierKeys.Control, Key.Tab or Key.PageDown) => 1,
-            (ModifierKeys.Control | ModifierKeys.Shift, Key.Tab) or (ModifierKeys.Control, Key.PageUp) => -1,
-            _ => 0,
+            (ModifierKeys.Control, Key.Tab) => (1, false),
+            (ModifierKeys.Control | ModifierKeys.Shift, Key.Tab) => (-1, false),
+            (ModifierKeys.Control, Key.PageDown) => (1, true),
+            (ModifierKeys.Control, Key.PageUp) => (-1, true),
+            _ => (0, false),
         };
-        if (step != 0)
+        if (step == 0)
         {
-            e.Handled = true;
-            _names.SelectedIndex = (_names.SelectedIndex + step + _forms.Count) % _forms.Count;
-            _names.FocusRow();
+            return;
         }
+
+        e.Handled = true;
+        if (!isPage && _page.Content is TabControl tabs && tabs.SelectedIndex + step >= 0 && tabs.SelectedIndex + step < tabs.Items.Count)
+        {
+            tabs.SelectedIndex += step;
+            ((TabItem)tabs.SelectedItem).Focus();
+            return;
+        }
+
+        _names.SelectedIndex = (_names.SelectedIndex + step + _all.Count) % _all.Count;
+        if (_page.Content is TabControl next)
+        {
+            next.SelectedIndex = step > 0 ? 0 : next.Items.Count - 1;
+        }
+
+        _names.FocusRow();
     }
 }
 

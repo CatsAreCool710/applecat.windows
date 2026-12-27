@@ -1,0 +1,127 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>The version, who made it, and what it is made with, with every license.</summary>
+internal sealed class AboutWindow : Dialog
+{
+    /// <summary>One thing that is in AppleCat. The license's text is in a file of that name in Licenses.</summary>
+    internal sealed record Part(string Name, string By, string License)
+    {
+        public override string ToString() => $"{Name}, {License}";
+    }
+
+    internal static Part[] Parts { get; } =
+    [
+        new("AppleCat", "Copyright © 2026 Jeremiah Ticket", "GPL-3.0"),
+        new(".NET, with WPF and Windows Forms", "Copyright © .NET Foundation and Contributors", "MIT"),
+        new("Acornima", "Copyright © Adam Simon", "BSD-3-Clause"),
+        new("Atkinson Hyperlegible font", "Copyright © 2020 Braille Institute of America, Inc.", "OFL-1.1"),
+        new("BouncyCastle.Cryptography", "Copyright © 2000-2026 Legion of the Bouncy Castle Inc.", "MIT"),
+        new("CommunityToolkit.Mvvm", "Copyright © .NET Foundation and Contributors", "MIT"),
+        new("Emoji names", "Copyright © Unicode, Inc.", "Unicode-3.0"),
+        new("Jint", "Copyright © Sebastien Ros", "BSD-2-Clause"),
+        new("Libgcrypt", "Copyright © Free Software Foundation, Inc. and g10 Code GmbH", "LGPL-2.1"),
+        new("Libgpg-error", "Copyright © g10 Code GmbH", "LGPL-2.1"),
+        new("libotr", "Copyright © Ian Goldberg, David Goulet, Rob Smits, Chris Alexander, Willy Lew, Lisa Du and Nikita Borisov", "LGPL-2.1"),
+        new("Microsoft.Data.Sqlite", "Copyright © Microsoft Corporation", "MIT"),
+        new("Microsoft.Toolkit.Uwp.Notifications", "Copyright © .NET Foundation and Contributors", "MIT"),
+        new("MimeMapping", "Copyright © Matthew Little", "MIT"),
+        new("NAudio", "Copyright © Mark Heath", "MIT"),
+        new("NVDA controller client", "Copyright © NV Access Limited and contributors", "LGPL-2.1"),
+        new("Sounds", "By Jeremiah Ticket and Storm Dragon. Those that aren't under this license are under AppleCat's own.", "WTFPL"),
+        new("SQLitePCLRaw", "Copyright © 2014-2025 SourceGear, LLC. The SQLite library itself is in the public domain.", "Apache-2.0"),
+        new("Tolk", "Copyright © Davy Kager", "LGPL-3.0"),
+    ];
+
+    private readonly RowList _parts = new("Licenses") { Height = 200, ItemsSource = Parts };
+    private readonly string _folder;
+
+    public AboutWindow(Window owner, string folder)
+        : base(owner, "About AppleCat")
+    {
+        _folder = folder;
+        var form = new Form();
+        form.AddNote($"{VersionText()}\n{(Portable.IsPortable ? "Portable copy" : "")}".TrimEnd()
+            + "\n\nAn IRC client for Windows.\nCopyright © 2026 Jeremiah Ticket\n\n"
+            + "AppleCat is free software under the GNU General Public License, version 3 or later. It comes without any warranty.\n\n"
+            + $"Settings and history: {folder}");
+        form.Add("_Made with", _parts);
+        _parts.SelectedIndex = 0;
+        _parts.Chosen += _ => ShowLicense();
+        Fill(form, MakeButton("Show _license", ShowLicense), MakeButton("_Copy version", () => Copy(VersionText())), MakeButton("Open data _folder", OpenFolder),
+            MakeButton("Close", Close, isDefault: false, isCancel: true));
+        Loaded += (_, _) => MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
+    }
+
+    /// <summary>What to tell when something is wrong: the versions of AppleCat, .NET and Windows.</summary>
+    internal static string VersionText()
+    {
+        // After a plus, it has the commit it was made from.
+        var whole = typeof(AboutWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
+        var commit = whole.IndexOf('+', StringComparison.Ordinal) is > 0 and var at ? whole[(at + 1)..] : "";
+        return $"AppleCat {ChatApp.Version}{(commit.Length >= 7 ? $" ({commit[..7]})" : "")}\n{RuntimeInformation.FrameworkDescription}, {RuntimeInformation.OSDescription}";
+    }
+
+    /// <summary>A license's text, or null if its file is gone.</summary>
+    internal static string? TextOf(Part part)
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "Licenses", part.License + ".txt");
+        return File.Exists(file) ? $"{part.Name}\n{part.By}\n\n{File.ReadAllText(file)}" : null;
+    }
+
+    private void ShowLicense()
+    {
+        if (_parts.SelectedItem is not Part part)
+        {
+            return;
+        }
+
+        if (TextOf(part) is { } text)
+        {
+            new TextWindow(this, $"License of {part.Name}", text, false).ShowDialog();
+        }
+        else
+        {
+            MessageBox.Show(this, $"The file Licenses\\{part.License}.txt is missing.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private static void Copy(string text)
+    {
+        try
+        {
+            Clipboard.SetDataObject(text, copy: true);
+        }
+        catch (ExternalException)
+        {
+            // Another program has the clipboard right now.
+        }
+    }
+
+    private void OpenFolder()
+    {
+        using var _ = Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, ArgumentList = { _folder } });
+    }
+}

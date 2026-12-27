@@ -21,7 +21,7 @@ using AppleCat.Core;
 
 namespace AppleCat;
 
-/// <summary>How messages are put together: those that are spoken, for every network or for one, or the lines of the message list.</summary>
+/// <summary>How messages are put together: those that are spoken, for every network or for one, and what the lines of the message list look like and how they read.</summary>
 internal sealed class FormatsWindow : Dialog
 {
     private readonly FormatSet _set;
@@ -34,7 +34,7 @@ internal sealed class FormatsWindow : Dialog
     private bool _isFilling;
 
     internal FormatsWindow(Window? owner, FormatSet set, SpeechFormats formats, SpeechFormats? inherited)
-        : base(owner, set == SpeechFormats.List ? "Message formats" : "Speech formats")
+        : base(owner, set == SpeechFormats.List ? "Message formats" : set == SpeechFormats.Reading ? "Reading order" : "Speech formats")
     {
         (_set, _inherited, _own) = (set, inherited, formats.Copy());
         var f = new Form();
@@ -55,7 +55,7 @@ internal sealed class FormatsWindow : Dialog
         _presets = f.AddChoice("_Preset", names, 0);
         foreach (var format in set.All)
         {
-            var box = f.AddText((set == SpeechFormats.List ? ListLabels : Labels)[format.Name], SpeechFormats.InUse(format, formats, inherited));
+            var box = f.AddText((set == SpeechFormats.Speech ? Labels : ListLabels)[format.Name], SpeechFormats.InUse(format, formats, inherited));
             box.TextChanged += (_, _) => Changed();
             _boxes.Add((format, box));
         }
@@ -102,7 +102,7 @@ internal sealed class FormatsWindow : Dialog
     /// <summary>A button that opens this, and hands on what was chosen.</summary>
     public static Button Button(Window owner, FormatSet set, Func<SpeechFormats> read, Action<SpeechFormats> keep, SpeechFormats? inherited)
     {
-        var button = MakeButton(set == SpeechFormats.List ? "Message fo_rmats…" : "Speech fo_rmats…", () =>
+        var button = MakeButton(set == SpeechFormats.List ? "Message fo_rmats…" : set == SpeechFormats.Reading ? "Reading _order…" : "Speech fo_rmats…", () =>
         {
             var window = new FormatsWindow(owner, set, read(), inherited);
             if (window.ShowDialog() == true)

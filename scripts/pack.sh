@@ -21,10 +21,19 @@
 # Makes what people download, in artifacts/release: an installer, and a zip with
 # a portable copy. Both have .NET in them. Installs and starts nothing.
 #
-# The portable copy is made here and not by Velopack, which marks its own with a
-# text file. Ours is portable because of the Data folder beside the program.
+# The installer needs NSIS 3 (https://nsis.sourceforge.io). MAKENSIS can say
+# where its makensis.exe is.
 set -eu
 cd "$(dirname "$0")/.."
+
+for place in "${MAKENSIS:-}" "$(command -v makensis || true)" \
+    "$HOME/tools/NSIS/makensis.exe" "/c/Program Files (x86)/NSIS/makensis.exe"; do
+    if [ -n "$place" ] && [ -x "$place" ]; then
+        makensis=$place
+        break
+    fi
+done
+[ -n "${makensis:-}" ] || { echo "NSIS isn't installed, or MAKENSIS doesn't say where it is." >&2; exit 1; }
 
 export MSBUILDDISABLENODEREUSE=1
 version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
@@ -40,8 +49,17 @@ mkdir artifacts/portable/AppleCat/Data
 # Windows' own tar makes zip files too, and keeps empty folders.
 "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -a -c -f "artifacts/release/AppleCat-$version-portable.zip" -C artifacts/portable AppleCat
 
-dotnet tool restore
-dotnet vpk pack --packId AppleCat --packTitle AppleCat --packAuthors "Jeremiah Ticket" \
-    --packVersion "$version" --packDir artifacts/app --mainExe AppleCat.exe \
-    --icon src/AppleCat/AppleCat.ico --shortcuts StartMenuRoot --noPortable --outputDir artifacts/release
+# What the installer puts there, so that it and the uninstaller delete that and
+# nothing else: files, then folders from the inside out, which end with a \.
+(
+    cd artifacts/app
+    { find . -type f ! -name files.lst; find . -mindepth 1 -type d | sort -r | sed 's:$:/:'; } \
+        | sed 's:^\./::; s:/:\\:g; s:$:\r:' > ../files.lst
+    mv ../files.lst files.lst
+)
+# Four numbers, without what follows a hyphen.
+numbers=$(printf '%s' "$version" | sed 's/[-+].*//').0
+MSYS2_ARG_CONV_EXCL='*' "$makensis" /V2 "/DVERSION=$version" "/DNUMBER=$numbers" \
+    "/DSOURCE=$(cygpath -w "$PWD/artifacts/app")" "/DOUTFILE=$(cygpath -w "$PWD/artifacts/release")\\AppleCat-$version-setup.exe" \
+    ${APPLECAT_SETUP_NAME:+"/DAPP=$APPLECAT_SETUP_NAME"} "$(cygpath -w packaging/applecat.nsi)"
 ls -l artifacts/release

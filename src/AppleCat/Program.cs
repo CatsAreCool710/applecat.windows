@@ -32,8 +32,12 @@ internal static partial class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        // The installer starts the program to let it finish installing or removing. Then this doesn't return.
-        Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+        if (args is [var only] && Serve(only) is { } result)
+        {
+            return result;
+        }
+
+        var isQuiet = args is [Registration.Quietly, ..];
         var (folder, link) = Read(args);
         try
         {
@@ -58,7 +62,7 @@ internal static partial class Program
             {
                 try
                 {
-                    Start(folder, link, instance);
+                    Start(folder, link, instance, isQuiet);
                 }
                 catch (Exception e)
                 {
@@ -66,12 +70,52 @@ internal static partial class Program
                     app.Shutdown(1);
                 }
             };
-            return app.Run();
+            var code = app.Run();
+            if (StartsAgain && Environment.ProcessPath is { } program)
+            {
+                // It waits until this one is gone.
+                using var _ = System.Diagnostics.Process.Start(program, folder == Read([]).Folder ? [] : ["--data", folder]);
+            }
+
+            return code;
         }
         catch (Exception e)
         {
             Fail(e, folder);
             return 1;
+        }
+    }
+
+    /// <summary>Set to start again after ending.</summary>
+    public static bool StartsAgain { get; set; }
+
+    /// <summary>
+    /// What the installer and uninstaller ask for, without a window. Only when nothing else was
+    /// given: others write links, which come alone too, but never look like this.
+    /// </summary>
+    private static int? Serve(string what)
+    {
+        switch (what)
+        {
+            case SingleInstance.QuitText:
+                SingleInstance.Quit(Read([]).Folder);
+                return 0;
+            case "--open-links":
+                return Registration.Try(() => Registration.Own.OpenLinks(true)) is null ? 0 : 1;
+            case "--open-packages":
+                return Registration.Try(() => Registration.Own.OpenPackages(true)) is null ? 0 : 1;
+            case "--start-with-windows":
+                return Registration.Try(() => Registration.Own.StartWithWindows(true)) is null ? 0 : 1;
+            case "--unregister":
+                Notifications.Forget();
+                return Registration.Try(() =>
+                {
+                    Registration.Own.OpenLinks(false);
+                    Registration.Own.OpenPackages(false);
+                    Registration.Own.StartWithWindows(false);
+                }) is null ? 0 : 1;
+            default:
+                return null;
         }
     }
 
@@ -86,6 +130,11 @@ internal static partial class Program
             {
                 folder = Path.GetFullPath(args[++i]);
             }
+            else if (IsPackage(args[i]))
+            {
+                link = Path.GetFullPath(args[i]);
+                break;
+            }
             else if (IrcLink.Parse(args[i]) is not null)
             {
                 // Others write links, so nothing after one is an option.
@@ -97,8 +146,24 @@ internal static partial class Program
         return (folder, link);
     }
 
-    private static void Start(string folder, string? link, SingleInstance instance)
+    /// <summary>Whether it is a file with a script or plugin to install.</summary>
+    internal static bool IsPackage(string text) =>
+        text.EndsWith(AppleCat.Core.Extensions.ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(text);
+
+    private static void Start(string folder, string? link, SingleInstance instance, bool isQuiet)
     {
+        string? problem = null;
+        try
+        {
+            Backup.Finish(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // What it has done so far stays, and the next start goes on with the rest.
+            ErrorLog.Write(e);
+            problem = "The backup isn't completely restored yet. AppleCat tries again when it next starts. " + e.Message;
+        }
+
         var store = new SettingsStore(folder);
         var settings = store.Load();
         var speech = new Speech();
@@ -129,8 +194,8 @@ internal static partial class Program
         };
         window.Exiting += instance.StopListening;
         _ = instance.ListenAsync(text => window.Called(text));
-        window.Show();
-        window.Begin(store.Problem, store.IsOlder, link);
+        window.ShowFirst(isQuiet);
+        window.Begin(store.Problem ?? problem, store.IsOlder, link);
     }
 
     private static ChatApp? _chat;
