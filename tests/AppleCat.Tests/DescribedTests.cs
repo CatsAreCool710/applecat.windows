@@ -729,6 +729,36 @@ public class DescribedTests
         Is("-1 32", $"{rows[2].GetPositionInSet()} {rows[3].GetPositionInSet()}", "only messages count");
         Is("32", $"{rows[3].GetSizeOfSet()}", "and only they are the number of rows");
         Is("True", $"{rows[2].IsKeyboardFocusable()}", "the arrow keys go there");
+        // The buttons to jump are only there when they lead somewhere.
+        void Jumps(bool isFar, bool isUnreadAway, string what)
+        {
+            list.UpdateLayout();
+            list.CheckPlace();
+            Is((isFar, isUnreadAway), (list.IsFarBack, list.IsUnreadAway), what);
+        }
+
+        cats.ForgetFirstUnread();
+        for (var i = 31; i < 59; i++)
+        {
+            cats.Add(Line(i));
+        }
+
+        list.ScrollIntoView(cats.Lines[^1]);
+        Jumps(false, false, "at the end");
+        list.ScrollIntoView(cats.Lines[^8]);
+        Jumps(false, false, "a little further up");
+        list.GoTo(cats.Lines[1]);
+        Jumps(true, false, "at the top");
+        app.IsActive = false;
+        list.ScrollIntoView(cats.Lines[^1]);
+        cats.CountUnread(cats.Lines[2]);
+        Jumps(false, true, "with something unread out of sight");
+        list.GoTo(cats.FirstUnread!);
+        Jumps(true, false, "there");
+        list.ScrollIntoView(cats.Lines[^1]);
+        Jumps(false, false, "and it was seen");
+        list.GoToEnd();
+
         return wrong;
     }
 

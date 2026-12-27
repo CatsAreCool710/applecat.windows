@@ -97,7 +97,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 
 ## Tools menu
 
-- **Ctrl+Shift+F**: File transfers
+- **Ctrl+Shift+F**: File transfers and direct chats
 
 ## Help menu
 

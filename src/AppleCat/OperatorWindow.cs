@@ -109,7 +109,7 @@ internal sealed class OperatorWindow : Dialog
     private Form Users(Conversation where)
     {
         var f = new Form();
-        var nick = f.AddText("_Nick", where.Kind == ConversationKind.Chat ? where.Name : "");
+        var nick = f.AddText("_Nick", where.Nick);
         var reason = f.AddText("_Reason", "");
         var channel = f.AddText("C_hannel", where.Kind == ConversationKind.Channel ? where.Name : "");
         var newNick = f.AddText("New n_ick", "");

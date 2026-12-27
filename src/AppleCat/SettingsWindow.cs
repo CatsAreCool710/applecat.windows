@@ -1337,6 +1337,7 @@ internal sealed class SettingsWindow : Dialog
     {
         var f = new Form();
         Folder(f, "Download _folder (blank for Downloads)", _p.FileFolder, v => _p.FileFolder = v);
+        Check(f, "_Encrypt DCC files and chats you start", _p.EncryptsDcc, v => _p.EncryptsDcc = v);
         Choice(f, "DCC _send mode", ["Automatic", "Active (they connect to you)", "Passive (you connect to them)"], (int)_p.FileWay, v => _p.FileWay = (FileWay)Math.Max(0, v));
         Text(f, "DCC _ports, such as 5000-5010 (blank for any)", _p.FilePorts, v => _p.FilePorts = v,
             static t => t.Length > 0 && FileTransfers.Ports(t) is null ? "Type ports from 1024 to 65535, such as 5000-5010" : null);

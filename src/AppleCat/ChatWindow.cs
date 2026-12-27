@@ -49,16 +49,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private readonly DockPanel _whole = new();
     private readonly Border _flash = new() { BorderThickness = new Thickness(10), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-    private readonly FieldButton _newest = new()
-    {
-        Content = "Newest messages",
-        Focusable = false,
-        HorizontalAlignment = HorizontalAlignment.Right,
-        VerticalAlignment = VerticalAlignment.Bottom,
-        Margin = new Thickness(0, 0, 24, 8),
-        Padding = new Thickness(10, 3, 10, 3),
-        Visibility = Visibility.Collapsed,
-    };
+    private readonly FieldButton _toUnread = JumpButton("Jump to first unread");
+    private readonly FieldButton _toLatest = JumpButton("Jump to latest");
     private readonly Menu _menu = new();
     private readonly ConversationTree? _tree;
     private readonly TextBox _topic = new FieldText();
@@ -304,7 +296,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private void ShowWaiting()
     {
         var count = _app.Preferences.ShowsWaitingOnTaskbar
-            ? _app.Conversations.Where(c => !c.IsMuted).Sum(c => c.Kind == ConversationKind.Chat ? c.Unread : c.Mentions) : 0;
+            ? _app.Conversations.Where(c => !c.IsMuted).Sum(c => c.IsPrivate ? c.Unread : c.Mentions) : 0;
         if (count == _waiting)
         {
             return;
@@ -380,6 +372,44 @@ internal sealed partial class ChatWindow : Window, IDisposable
         var isWanted = _app.Preferences.ShowsStatusBar;
         Show(_status, isWanted);
         Show(_bar, isWanted || _caption.Text.Length > 0 || _answer.Text.Length > 0);
+    }
+
+    private static FieldButton JumpButton(string text) => new()
+    {
+        Content = text,
+        Margin = new Thickness(8, 0, 0, 0),
+        Padding = new Thickness(10, 3, 10, 3),
+        Visibility = Visibility.Collapsed,
+    };
+
+    /// <summary>The buttons over the messages are only there while they lead somewhere.</summary>
+    private void ShowJumps()
+    {
+        foreach (var (button, isWanted) in new[] { (_toUnread, _messages.IsUnreadAway), (_toLatest, _messages.IsFarBack) })
+        {
+            if (!isWanted && button.IsKeyboardFocusWithin)
+            {
+                // The keyboard would be nowhere.
+                _messages.FocusRow();
+            }
+
+            button.Visibility = isWanted ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>To the newest message: to read it with the keyboard, or on to writing with the mouse.</summary>
+    private void GoToLatest()
+    {
+        var isByKeyboard = InputManager.Current.MostRecentInputDevice is KeyboardDevice;
+        _messages.GoToEnd();
+        if (isByKeyboard && _shown?.Lines.LastOrDefault() is { } newest)
+        {
+            _messages.FocusRow(newest);
+        }
+        else
+        {
+            _box.Focus();
+        }
     }
 
     private void GoToLine(ChatLine line)
@@ -535,10 +565,32 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
 
         Row(_topic);
-        // For the mouse. End does the same, so it isn't in the way of Tab.
-        _newest.Click += (_, _) => _messages.GoToEnd();
-        _messages.FollowingChanged += () => _newest.Visibility = _messages.IsFollowing ? Visibility.Collapsed : Visibility.Visible;
-        Row(new Grid { Children = { _messages, _newest } }, fills: true);
+        _toUnread.Click += (_, _) =>
+        {
+            if (_shown is { FirstUnread: { } first })
+            {
+                GoToLine(first);
+            }
+        };
+        _toLatest.Click += (_, _) => GoToLatest();
+        _messages.PlaceChanged += ShowJumps;
+        Row(
+            new Grid
+            {
+                Children =
+                {
+                    _messages,
+                    new StackPanel
+                    {
+                        Orientation = Orientation.Horizontal,
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        VerticalAlignment = VerticalAlignment.Bottom,
+                        Margin = new Thickness(0, 0, 24, 8),
+                        Children = { _toUnread, _toLatest },
+                    },
+                },
+            },
+            fills: true);
         Row(_typing);
         Row(_replyBar);
         Row(_box);
@@ -763,7 +815,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private void ShowState()
     {
         Title = _shown is null ? "AppleCat"
-            : _shown.IsTalk ? $"{_shown.Name}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
+            : _shown.IsTalk ? $"{_shown.Title}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
         _status.Text = (_shown is null ? "Not connected" : Wording.StateOf(_shown.Network)) + (_app.Quiet.IsOn ? ". " + _app.Quiet.Text : "");
     }
 

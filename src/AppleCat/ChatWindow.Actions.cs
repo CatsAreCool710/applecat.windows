@@ -47,7 +47,7 @@ internal sealed partial class ChatWindow : IClientActions
         ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log-in", "bouncer", "", "change-nick", "away", "register", "", "settings", "", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "find-older", "find-newer", "", "view-message", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
         ("_View", ["full-screen", "own-window", "new-window", "", "nick-list", "topic-bar", "status-bar", "always-on-top", "", "zoom-in", "zoom-out", "default-zoom"]),
-        ("Co_nversation", ["join", "ask-for-invite", "chat", "channels", "look-up", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "", "mark-read", "mark-all-read", "history", "clear", "",
+        ("Co_nversation", ["join", "ask-for-invite", "chat", "channels", "look-up", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "direct-chat", "", "mark-read", "mark-all-read", "history", "clear", "",
             "speech-here", "sounds-here", "notifications-here", "mute-here", "mute-for", "pinned", "encryption", "conversation-settings", "", "leave", "detach-channel", "close"]),
         ("_Go", ["go-to", "next", "previous", "next-network", "previous-network", "last-window", "last-query", "activity", "", "first-unread", "mentions-window", "links-window", "", "messages", "next-area", "previous-area"]),
         ("_Speech", ["speech", "speech-background", "do-not-disturb", "", "repeat", "status", "lag"]),
@@ -320,7 +320,7 @@ internal sealed partial class ChatWindow : IClientActions
             {
                 _ = Commands.DoAsync(_app, shown, command);
             }
-        }, () => _shown is { IsTalk: true });
+        }, () => _shown is { IsTalk: true, Kind: not ConversationKind.Direct });
         Add("history", "Load _older messages", "Ctrl+Shift+O", () => _ = LoadOlderAsync(isAsked: true), HasShown);
         Add("search", "_Search history…", "Ctrl+F", () => ShowSearch(_shown!, ""), HasShown);
         Add("read-as-text", "Read as te_xt", "Ctrl+Shift+T", ReadAsText, HasShown);
@@ -345,9 +345,11 @@ internal sealed partial class ChatWindow : IClientActions
 
         Add("next-area", "Next _pane", "F6", () => MoveArea(1));
         Add("previous-area", "Previous pan_e", "Shift+F6", () => MoveArea(-1));
-        Add("send-to-person", "DCC sen_d…", "", () => FilesWindow.Send(this, _app, _shown!.Network, _shown.Name),
-            () => _shown is { Kind: ConversationKind.Chat, Network.IsConnected: true });
-        Add("files", "File trans_fers…", "Ctrl+Shift+F", () => new FilesWindow(this, _app).ShowDialog());
+        Add("send-to-person", "DCC sen_d…", "", () => FilesWindow.Send(this, _app, _shown!.Network, _shown.Nick),
+            () => _shown is { IsPrivate: true, Network.IsConnected: true });
+        Add("direct-chat", "DCC cha_t", "", () => _ = Commands.DoAsync(_app, _shown!, "/dcc chat " + _shown!.Nick),
+            () => _shown is { IsPrivate: true, Network.IsConnected: true } and not { Kind: ConversationKind.Direct, IsIn: true });
+        Add("files", "File trans_fers and direct chats…", "Ctrl+Shift+F", () => new FilesWindow(this, _app).ShowDialog());
         Add("send-file", "_Upload file…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanUpload == true);
         Add("pinned", "Pi_nned", "", () =>
         {
@@ -791,7 +793,7 @@ internal sealed partial class ChatWindow : IClientActions
             this,
             "Look up someone",
             null,
-            new Field("_Nick", _shown!.IsTalk && _shown.Kind != ConversationKind.Channel ? _shown.Name : "") { WhyNot = Field.Word },
+            new Field("_Nick", _shown!.Nick) { WhyNot = Field.Word },
             new Field("_Look for", "0", FieldKind.Choice) { Choices = ["Who has it now", "Who had it before"] }) is [var nick, var way])
         {
             _ = Commands.TypedAsync(_app, _shown!, $"/{(way == "0" ? "whois" : "whowas")} {nick}");
@@ -836,6 +838,7 @@ internal sealed partial class ChatWindow : IClientActions
         }
 
         items.Add(Item("DCC _send…", () => FilesWindow.Send(this, _app, network, nick)));
+        items.Add(Item("DCC c_hat", () => _ = Commands.DoAsync(_app, _shown?.Network == network ? _shown : network.Server, "/dcc chat " + nick)));
         var isFriend = network.Config.Friends.Contains(nick, network.Names);
         items.Add(Item("_Friend", () =>
         {
@@ -975,9 +978,9 @@ internal sealed partial class ChatWindow : IClientActions
                 menu.Items.Add(Item("Ch_annel tools…", () => new ChannelWindow(this, conversation).ShowDialog()));
             }
 
-            if (conversation.Kind == ConversationKind.Chat)
+            if (conversation.IsPrivate)
             {
-                menu.Items.Add(Item("W_hois", () => _ = network.WhoisAsync(conversation.Name)));
+                menu.Items.Add(Item("W_hois", () => _ = network.WhoisAsync(conversation.Nick)));
             }
         }
 

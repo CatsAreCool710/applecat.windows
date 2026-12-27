@@ -10,6 +10,8 @@ The first version.
 
 ### Added
 
+- **Direct chats:** DCC chat, in the menu of a nick, talks straight to someone without the server. Chats and files over DCC can be encrypted.
+- **Jump to latest** and **Jump to first unread** are buttons over the messages, in every conversation. They show only when you are far enough up, or when the first unread message is out of sight. Tab reaches them after the messages.
 - **Mentions and links** have a window each in the Go menu, from every conversation. Enter goes to a mention, or opens a link.
 - **Finding:** F3 and Shift+F3 go to the next older or newer message with the same words, and Ctrl+Shift+N to the first one you haven't read. Search can ask your bouncer too.
 - **Selecting several:** messages to copy at once, and nicks to mention, invite, ignore, op or kick together.

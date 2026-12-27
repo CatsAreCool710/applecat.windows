@@ -14,7 +14,8 @@ Under Appearance in Settings:
 - **Right-click** a message, conversation or nick for its menu.
 - **Middle-click** a conversation to close it, which leaves a channel.
 - **The back button** goes to the conversation before.
-- **Newest messages** shows while you're scrolled up, and goes back down.
+- **Jump to latest** shows when a screen or more is below you.
+- **Jump to first unread** shows when that message is out of sight and you haven't been there.
 - **Drop files** anywhere on the window to send them.
 - **Point at a time** for the whole date, or at a link for where it goes.
 

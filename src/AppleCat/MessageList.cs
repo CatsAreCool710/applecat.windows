@@ -639,6 +639,9 @@ internal sealed class MessageList : RowList
     private readonly HashSet<Conversation> _above = [];
     private Conversation? _conversation;
     private ScrollViewer? _scroller;
+    private ChatLine? _visited;
+    private bool _isCheckWaiting;
+
     /// <summary>The newest line is in view, or stopped being so.</summary>
     public event Action? FollowingChanged;
 
@@ -655,6 +658,14 @@ internal sealed class MessageList : RowList
         }
     } = true;
 
+    /// <summary><see cref="IsFarBack"/> or <see cref="IsUnreadAway"/> changed.</summary>
+    public event Action? PlaceChanged;
+
+    /// <summary>So far up that a whole screen or more is below, and at least ten lines.</summary>
+    public bool IsFarBack { get; private set; }
+
+    /// <summary>The first unread line is out of sight, and the user hasn't been there yet.</summary>
+    public bool IsUnreadAway { get; private set; }
 
     /// <summary>
     /// The selected line is one that the user went to, and so what commands are about. Otherwise it
@@ -778,6 +789,7 @@ internal sealed class MessageList : RowList
 
         ShowName();
         conversation.Lines.CollectionChanged += OnLinesChanged;
+        CheckPlaceSoon();
         if (_above.Remove(conversation) && place is not null)
         {
             _isReading = true;
@@ -806,6 +818,53 @@ internal sealed class MessageList : RowList
         if (!_isShowing && _conversation is not null && SelectedItem is ChatLine line)
         {
             _conversation.Place = line;
+            CheckPlaceSoon();
+        }
+    }
+
+    /// <summary>Sees how far the user is from the newest and the first unread line, once things are laid out.</summary>
+    private void CheckPlaceSoon()
+    {
+        if (_isCheckWaiting)
+        {
+            return;
+        }
+
+        _isCheckWaiting = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            _isCheckWaiting = false;
+            CheckPlace();
+        });
+    }
+
+    internal void CheckPlace()
+    {
+        var (isFar, isAway) = (false, false);
+        if (_conversation is { } here && _scroller is { ViewportHeight: > 0 } scroller)
+        {
+            var bottom = scroller.VerticalOffset + scroller.ViewportHeight;
+            isFar = Items.Count - bottom >= Math.Max(10, scroller.ViewportHeight);
+            if (here.FirstUnread is { } first && first != _visited && here.Lines.IndexOf(first) is >= 0 and var at)
+            {
+                var isInView = at >= scroller.VerticalOffset && at < bottom;
+
+                // Behind other windows, nobody sees it.
+                if (ReferenceEquals(SelectedItem, first) || (isInView && here.Network.App.IsReading(here)))
+                {
+                    _visited = first;
+                }
+                else
+                {
+                    isAway = !isInView;
+                }
+            }
+        }
+
+        if ((isFar, isAway) != (IsFarBack, IsUnreadAway))
+        {
+            (IsFarBack, IsUnreadAway) = (isFar, isAway);
+            PlaceChanged?.Invoke();
         }
     }
 
@@ -967,6 +1026,7 @@ internal sealed class MessageList : RowList
 
     private void OnLinesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        CheckPlaceSoon();
         if (e.Action == NotifyCollectionChangedAction.Add && IsFollowing && e.NewStartingIndex >= Items.Count - 3 && MayScroll())
         {
             ScrollToEnd();
@@ -998,6 +1058,8 @@ internal sealed class MessageList : RowList
 
     private void OnScrolled(object sender, ScrollChangedEventArgs e)
     {
+        CheckPlaceSoon();
+
         // Lines being added isn't the user moving. How many rows fit changes all the time, as
         // rows differ in height, so that says nothing either.
         if (e.VerticalChange == 0 || e.ExtentHeightChange != 0)

@@ -97,7 +97,7 @@ internal static class Icons
     {
         ConversationKind.Server => "network",
         ConversationKind.Channel => "channel",
-        ConversationKind.Chat => "chat",
+        ConversationKind.Chat or ConversationKind.Direct => "chat",
         _ => "window",
     };
 
