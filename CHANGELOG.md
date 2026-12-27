@@ -106,6 +106,8 @@ The first version.
 
 ### Fixed
 
+- **Short replies to commands**, such as how to use `/whois`, are lines in the message list and are read with their timestamp. "Skip timestamps when reading command output" is for all of them.
+- **Busy channels:** when you have them summarized, answers to your own commands are read in full, and so are errors.
 - **Filters** of Mentions, Links and the lists of plugins say how many are left once you stop typing.
 - **Export:** `/export cats.txt` writes to your own folder, and not beside the program, and says where the file is.
 - **Scripts use your proxy:** what a script gets from the web goes through the network's proxy, so sites don't see the address that you hide.
