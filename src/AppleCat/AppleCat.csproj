@@ -43,4 +43,5 @@
       <ReferenceCopyLocalPaths Remove="@(UnusedAsset)" />
     </ItemGroup>
   </Target>
+  <Import Project="../../applecat.core/src/AppleCat.Core/native/Libotr.targets" />
 </Project>

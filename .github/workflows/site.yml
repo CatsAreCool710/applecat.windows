@@ -64,6 +64,10 @@ jobs:
           KEY: ${{ secrets.SITE_DEPLOY_KEY }}
           HOST: ${{ secrets.SITE_KNOWN_HOSTS }}
         run: |
+          if [ -z "$KEY" ] || [ -z "$HOST" ]; then
+            echo "::error::The secrets SITE_DEPLOY_KEY and SITE_KNOWN_HOSTS aren't both set."
+            exit 1
+          fi
           umask 077
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
           printf '%s\n' "$HOST" > "$RUNNER_TEMP/hosts"

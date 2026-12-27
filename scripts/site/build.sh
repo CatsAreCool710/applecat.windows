@@ -48,3 +48,4 @@ site catalog scripts "$scripts/artifacts/packages" "$output/scripts"
 for page in index.html docs/index.html docs/dev/index.html plugins/index.json scripts/index.json; do
     [ -s "$output/$page" ] || { echo "The site has no $page." >&2; exit 1; }
 done
+site check "$output"
