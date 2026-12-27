@@ -149,6 +149,14 @@ public class DescribedTests
     }
 
     /// <summary>A list as a plugin shows it, with everything that one can have.</summary>
+    private static byte[] SamplePicture()
+    {
+        var pixels = System.Windows.Media.Imaging.BitmapSource.Create(400, 200, 96, 96, System.Windows.Media.PixelFormats.Gray8, null, new byte[400 * 200], 400);
+        using var file = new MemoryStream();
+        new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(pixels) } }.Save(file);
+        return file.ToArray();
+    }
+
     private static ListContent SampleList()
     {
         var list = new ListContent("Files")
@@ -315,6 +323,7 @@ public class DescribedTests
                 new("most", "Most results", "50") { Kind = Core.Extensions.ExtensionSettingKind.Number, Least = 1 },
             ]))),
             ("Yes or no", new QuestionWindow(null, app, new Question("Clear the list?", "Finished ones are removed.", []) { Yes = "Clear" })),
+            ("Picture", PictureWindow.For(null, app, new("Feeding cats", "A gray cat beside a bowl", SamplePicture(), "https://example.org/cats"))!),
             ("Update", new UpdateWindow(null, app, new Updater(app, "0.1.0"), new("0.2.0", false, "## New\n- **More**", new("https://example.org/"), new("https://example.org/a"), 5, ""), _ => { }, () => Task.CompletedTask)),
             ("Install", new InstallWindow(null, app, Package())),
             ("Import networks", new ImportWindow(null, app, Importing.Read("N=Example\nI=ann\nP=secret\nL=6\nF=4\nS=irc.example.org/6697\nJ=#cats\n\nN=Other\nS=irc.other.example\n"))),

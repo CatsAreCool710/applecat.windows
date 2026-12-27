@@ -79,7 +79,7 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
         _pages.Add("Encryption", Encryption());
         _pages.Add("File transfers", Files());
-        _pages.Add("Keyboard shortcuts", KeysPage());
+        _pages.Add("Keyboard shortcuts", ("All shortcuts", KeysPage()), ("Number keys", NumberPage()));
         _pages.Add("Aliases", Aliases());
         foreach (var extension in extensions?.Where(e => e.OwnSettings.Count > 0) ?? [])
         {
@@ -543,8 +543,9 @@ internal sealed class SettingsWindow : Dialog
         LevelsField(f, "_Unread levels", _p.ActivityLevels, v => _p.ActivityLevels = v);
         Check(f, "Hide _joins, parts, quits and nick changes from inactive nicks", _p.HidesIdleTraffic, v => _p.HidesIdleTraffic = v);
         Check(f, "Look up the titles of lin_ks in new messages", _p.ShowsLinkTitles, v => _p.ShowsLinkTitles = v);
-        Check(f, "Show the pictures of links, t_oo", _p.ShowsLinkPictures, v => _p.ShowsLinkPictures = v);
-        f.AddNote("The sites of the links see your address, or that of your proxy. Without this, you can still look up one link from the menu of its message.");
+        Check(f, "Show the pictures of links in new messages, t_oo", _p.ShowsLinkPictures, v => _p.ShowsLinkPictures = v);
+        f.AddNote("The sites of the links see your address, or that of your proxy. Without this, the menu of a message can still look up its link or show its picture.");
+        Check(f, "_Ask before opening links that may be fake", _p.GuardsLinks, v => _p.GuardsLinks = v);
         Check(f, "Combine netspli_ts into one line", _p.FoldsNetsplits, v => _p.FoldsNetsplits = v);
         Number(f, "Inactive after (_minutes)", _p.IdleMinutes, 1, 1440, v => _p.IdleMinutes = v);
         return f;
@@ -771,17 +772,24 @@ internal sealed class SettingsWindow : Dialog
     {
         var f = new Form();
         var ways = Wording.CopyFormats;
-        var own = ways.Select(w => w.Format).ToList().IndexOf(_p.CopyFormat.Length == 0 ? ways[0].Format : _p.CopyFormat);
-        var copies = f.AddChoice("Copy _messages as", [.. ways.Select(w => $"{w.Name}, {w.Example}"), "Custom"], own < 0 ? ways.Length : own);
-        var copied = f.AddText("C_ustom copy format, such as {nick}: {message}", _p.CopyFormat.Length == 0 ? ways[0].Format : _p.CopyFormat);
-        bool IsOwn() => copies.SelectedIndex == ways.Length;
-        void ShowCopied() => Form.Show(copied, IsOwn());
-        copies.SelectionChanged += (_, _) => ShowCopied();
-        ShowCopied();
-        _checks.Add((copied, t => IsOwn() ? SpeechFormats.WhyNot(t) : null));
-        f.AddNote("Ctrl+C in the message list copies like this, and so does pressing Ctrl and a number twice. Ctrl+Shift+C copies a link. "
-                + "The keyboard shortcuts can have more: to copy only what was said, with the time, or the nick.");
-        _apply.Add(() => _p.CopyFormat = IsOwn() ? copied.Text.Trim() : copies.SelectedIndex <= 0 ? "" : ways[copies.SelectedIndex].Format);
+        void Way(string label, string customLabel, string format, int usual, Action<string> keep)
+        {
+            var now = format.Length == 0 ? ways[usual].Format : format;
+            var own = ways.Select(w => w.Format).ToList().IndexOf(now);
+            var copies = f.AddChoice(label, [.. ways.Select(w => $"{w.Name}, {w.Example}"), "Custom"], own < 0 ? ways.Length : own);
+            var copied = f.AddText(customLabel, now);
+            bool IsOwn() => copies.SelectedIndex == ways.Length;
+            void ShowCopied() => Form.Show(copied, IsOwn());
+            copies.SelectionChanged += (_, _) => ShowCopied();
+            ShowCopied();
+            _checks.Add((copied, t => IsOwn() ? SpeechFormats.WhyNot(t) : null));
+            _apply.Add(() => keep(IsOwn() ? copied.Text.Trim() : copies.SelectedIndex < 0 || copies.SelectedIndex == usual ? "" : ways[copies.SelectedIndex].Format));
+        }
+
+        Way("Copy _messages as", "C_ustom copy format, such as {nick}: {message}", _p.CopyFormat, 0, v => _p.CopyFormat = v);
+        Way("The _other format", "Custom other _format, such as {message}", _p.OtherCopyFormat, 1, v => _p.OtherCopyFormat = v);
+        f.AddNote("Ctrl+C in the message list copies the first way, and Ctrl+Shift+C copies a link. Number keys, under Keyboard shortcuts, has which keys use which format. "
+                + "Other shortcuts can copy only what was said, with the time, or the nick.");
         return f;
     }
 
@@ -1420,6 +1428,24 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
+    private Form NumberPage()
+    {
+        var f = new Form();
+        string[] held = ["Alt", "Ctrl", "Alt+Shift", "Ctrl+Shift", "None"];
+        void Does(string label, MessageAction now, Action<MessageAction> keep) => Choice(f, label, [.. MessageActions.Names], (int)now, v => keep((MessageAction)Math.Max(0, v)));
+        Choice(f, "_Go to conversations with a number and", held, (int)_p.ConversationKeys, v => _p.ConversationKeys = (NumberKeys)Math.Max(0, v));
+        Choice(f, "The newest _messages with a number and", held, (int)_p.MessageKeys, v => _p.MessageKeys = (NumberKeys)Math.Max(0, v));
+        Does("P_ressed once", _p.MessageOnce, v => _p.MessageOnce = v);
+        Does("Pressed _twice", _p.MessageTwice, v => _p.MessageTwice = v);
+        Does("Pressed three t_imes", _p.MessageThrice, v => _p.MessageThrice = v);
+        Choice(f, "More with the s_ame messages, a number and", held, (int)_p.OtherMessageKeys, v => _p.OtherMessageKeys = (NumberKeys)Math.Max(0, v));
+        Does("Those pressed _once", _p.OtherMessageOnce, v => _p.OtherMessageOnce = v);
+        Does("Those pressed t_wice", _p.OtherMessageTwice, v => _p.OtherMessageTwice = v);
+        Does("Those pressed t_hree times", _p.OtherMessageThrice, v => _p.OtherMessageThrice = v);
+        f.AddNote("Each press does its own thing at once, so pressing three times does all three. They count together when they come as quickly as a double click, which Windows has a setting for.");
+        return f;
+    }
+
     private Form KeysPage()
     {
         var f = new Form();
@@ -1438,9 +1464,6 @@ internal sealed class SettingsWindow : Dialog
         {
             Children = { change, MakeButton("_Remove shortcut", () => SetKeys("")), reset, command, MakeButton("_New shortcut for a command…", AddCommand) },
         });
-        string[] held = ["Alt", "Ctrl", "Alt+Shift", "Ctrl+Shift", "None"];
-        Choice(f, "_Go to conversations with a number and", held, (int)_p.ConversationKeys, v => _p.ConversationKeys = (NumberKeys)Math.Max(0, v));
-        Choice(f, "Read _messages with a number and", held, (int)_p.MessageKeys, v => _p.MessageKeys = (NumberKeys)Math.Max(0, v));
         FillKeys(_actions.Count > 0 ? _actions[0].Id : "");
         _apply.Add(() =>
         {

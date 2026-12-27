@@ -69,6 +69,7 @@ internal sealed partial class Outside : IDisposable
         _icon.TextChosen += () => Open(_notifiedAbout);
         app.Alerted += OnAlert;
         app.Sounded += OnSound;
+        app.FileSounded += OnFileSound;
         app.PreferencesChanged += ShowIcon;
         app.PreferencesChanged += ForgetSounds;
         ShowIcon();
@@ -87,12 +88,31 @@ internal sealed partial class Outside : IDisposable
         }
     }
 
+    /// <summary>Asks about a link that may be fake. True for all others, and when the user wants it anyway.</summary>
+    public static bool IsTrusted(ChatApp app, string target)
+    {
+        if (app.WarningAbout(target) is not { } warning)
+        {
+            return true;
+        }
+
+        const string title = "Suspicious link";
+        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
+        return (owner is null ? MessageBox.Show(warning.Question, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            : MessageBox.Show(owner, warning.Question, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)) == MessageBoxResult.Yes;
+    }
+
     /// <summary>Opens a web address in the browser. Nothing else, whatever it says.</summary>
     public static void Browse(ChatApp app, string target)
     {
         if (!Links.IsSafe(target))
         {
             app.Announcer.Answer("That link can't be opened");
+            return;
+        }
+
+        if (!IsTrusted(app, target))
+        {
             return;
         }
 
@@ -110,6 +130,7 @@ internal sealed partial class Outside : IDisposable
     {
         _app.Alerted -= OnAlert;
         _app.Sounded -= OnSound;
+        _app.FileSounded -= OnFileSound;
         _icon.Dispose();
         _notifications.End(Portable.DataBeside(Portable.ProgramFolder) is not null);
         _player.Dispose();
@@ -181,6 +202,8 @@ internal sealed partial class Outside : IDisposable
 
     private void OnSound(SoundEvent sound) =>
         Play(sound, _soundFiles ??= SoundThemes.FilesOf(_app.DataFolder, _app.Preferences.SoundTheme, _app.Preferences.SoundFiles), _app.Preferences.SoundVolume);
+
+    private void OnFileSound(string path, string about) => _player.Play(path, _app.Preferences.SoundVolume);
 
     private void ForgetSounds() => _soundFiles = null;
 

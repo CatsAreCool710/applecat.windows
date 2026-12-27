@@ -49,6 +49,7 @@ public sealed class WindowsTests : IDisposable
         new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(pixels) } }.Save(file);
         var whole = file.ToArray();
         Assert.Equal((640, 320), Pictures.Decode(whole, 320) is System.Windows.Media.Imaging.BitmapSource picture ? (picture.PixelWidth, picture.PixelHeight) : default);
+        Assert.Equal(".png", Pictures.EndingOf(whole));
         Assert.Null(Pictures.Decode("<svg/>"u8.ToArray(), 320));
         Assert.Null(Pictures.Decode(new byte[] { 0x89, 0x50, 0x4E, 0x47, 1, 2 }, 320));
 
@@ -175,11 +176,14 @@ public sealed class WindowsTests : IDisposable
     [InlineData("Alt+Z", 0, 0)]
     [InlineData("Ctrl+1", 0, 1)]
     [InlineData("Ctrl+0", 0, 10)]
+    [InlineData("Ctrl+Shift+1", 0, 1)]
+    [InlineData("Ctrl+Shift+0", 0, 10)]
     [InlineData("Ctrl+Q", 0, 0)]
     public void Windows_and_messages_have_keys(string text, int window, int message)
     {
         var keys = KeyChord.Parse(text)!.Value;
         Assert.Equal((window, message), (keys.WindowNumber, keys.MessageNumber));
+        Assert.Equal(text.StartsWith("Ctrl+Shift", StringComparison.Ordinal), keys.IsOther);
     }
 
     [Fact]

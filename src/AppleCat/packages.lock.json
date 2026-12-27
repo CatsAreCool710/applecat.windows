@@ -51,6 +51,11 @@
         "resolved": "1.8.0",
         "contentHash": "FSbvOVANd1gIM1kPUaMnAQra4kxmvy/OVj3tS7ZpijDH5rk8Hs253y7aMpmQwGy8myOXM/a6VMcACu45hzP/OQ=="
       },
+      "Meziantou.Framework.Unicode": {
+        "type": "Transitive",
+        "resolved": "2.0.21",
+        "contentHash": "cswy/Dcg6h2+1CpkKHJl4zvkTkW+kCgw1XyE5uCzFZgkqzUy4KZcjVpqxJTHKLxqhRTJrTE+XMOosvT1aio+Pg=="
+      },
       "Microsoft.Data.Sqlite": {
         "type": "Transitive",
         "resolved": "11.0.1",
@@ -136,6 +141,7 @@
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Jint": "[4.19.0, )",
           "Markdig": "[1.8.0, )",
+          "Meziantou.Framework.Unicode": "[2.0.21, )",
           "Microsoft.Data.Sqlite": "[11.0.1, )",
           "MimeMapping": "[4.0.0, )",
           "NuGet.Versioning": "[8.0.1, )"

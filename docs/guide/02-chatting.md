@@ -33,7 +33,15 @@ Mentions of you in the Go menu has all of them, from every conversation. Enter g
 
 ## Copying
 
-Ctrl+C in the message list copies the message, in the format that you choose under Messages, Copying. Ctrl+Shift+C copies only its link. Ctrl and a number says one of the last ten messages, and copies it when pressed twice.
+Ctrl+C in the message list copies the message, in the format that you choose under Messages, Copying. Ctrl+Shift+C copies only its link.
+
+### By number
+
+Ctrl and a number is for one of the last ten messages, from anywhere in the window. Ctrl+1 reads the newest. Pressed twice quickly it copies the message, and three times its link. Ctrl+Shift and a number copies the message in another format, only what was said at first. Twice goes to it in the message list, and three times opens its link.
+
+What each press does, and which keys these are, is under Keyboard shortcuts, Number keys in Settings. The two formats are under Messages, Copying.
+
+### Several at once
 
 Shift+Up and Shift+Down in the message list select several messages, and Ctrl+A selects all. Ctrl+C then copies them, one on a line.
 
@@ -41,7 +49,13 @@ Shift+Up and Shift+Down in the message list select several messages, and Ctrl+A 
 
 Enter on a message opens its link. When there are several, you choose from a list.
 
-A message's menu can look up the title of its link, and so does `/title`. Under Messages in Settings, AppleCat can look up all new links, and show their pictures small under the message. That is off at first, because the sites see your address, or that of your proxy. Links in encrypted messages are never looked up by themselves.
+A message's menu can look up the title of its link, and so does `/title`. Under Messages in Settings, AppleCat can look up all new links, and show their pictures small under the message, with or without the titles. That is off at first, because the sites see your address, or that of your proxy. Links in encrypted messages are never looked up by themselves.
+
+Show picture in a message's menu, or `/picture`, opens the picture of its link in a window, with what the page says is in it. There you can copy it, save it or see it in full size.
+
+### Links that may be fake
+
+Some links pretend to go to another site. The name can have a letter of another alphabet that looks and sounds like an ordinary one, or a well-known name stands in front of an @, where it means nothing. AppleCat asks before it opens such a link. It says where the link really goes and what is wrong with it, and No is the default. When you copy one, it says the same after "Copied". Ordinary names in other alphabets are left alone. The setting is under Messages, Highlights and filters.
 
 Links in the Go menu has every link that was sent here, or everywhere. Enter opens one, and Go to message shows what was said about it.
 

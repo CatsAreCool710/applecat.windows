@@ -10,6 +10,10 @@ The first version.
 
 ### Added
 
+- **Fake links:** AppleCat asks before it opens a link that may go somewhere else than it seems, such as one with lookalike letters, and says where it really goes. Copying one tells you too.
+- **Number keys do more:** Ctrl and a number three times copies the link in that message. Ctrl+Shift and a number copies it in another format, goes to it, or opens its link. Settings has what each press does.
+- **Show picture** opens the picture of a link in a window, to copy, save or see in full size. Pictures under messages no longer need the titles of links.
+- **Pictures and sounds of scripts and plugins:** they can show a picture in a window or under a line, and play sounds of their own.
 - **Message requests:** private messages from people you don't know can wait until you accept them.
 - **Shortcuts for commands:** put a command, or several, on any keys, also on two keys one after the other. An action can have more than one shortcut.
 - **Many more settings:** what is spoken in the background, which events notify you, every number of the sound flood protection, how large the history gets, what to hold with a number key, whether Enter sends, and more. All of them are in Settings and in `/set`.

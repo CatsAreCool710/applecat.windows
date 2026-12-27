@@ -50,11 +50,13 @@ internal sealed class SoundPlayer : IDisposable
     public static string FileOf(SoundEvent sound) => Path.Combine(AppContext.BaseDirectory, "Sounds", Sounds.Of(sound).File + ".wav");
 
     /// <summary>Plays the user's file for something if there is one, and AppleCat's if not.</summary>
-    public void Play(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files, int volume)
-    {
-        // Ears hear steps of loudness, not of strength. Too many at once: the newest can go.
-        _waiting.TryAdd((files.GetValueOrDefault(sound), FileOf(sound), (float)Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 2)));
-    }
+    public void Play(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files, int volume) => Play(files.GetValueOrDefault(sound), FileOf(sound), volume);
+
+    /// <summary>Plays a file of a script or plugin.</summary>
+    public void Play(string path, int volume) => Play(null, path, volume);
+
+    /// <summary>Ears hear steps of loudness, not of strength. Too many at once: the newest can go.</summary>
+    private void Play(string? own, string usual, int volume) => _waiting.TryAdd((own, usual, (float)Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 2)));
 
     public void Dispose()
     {

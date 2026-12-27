@@ -1038,7 +1038,7 @@ internal static class Clipboards
         try
         {
             Clipboard.SetDataObject(text, copy: true);
-            app.Announcer.Answer(answer);
+            app.Announcer.Answer(answer + app.CopyNotice(text));
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {

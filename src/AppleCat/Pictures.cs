@@ -36,6 +36,13 @@ internal static class Pictures
     public static ImageSource? Read(LinkPreview preview, int width) => preview.Image.IsEmpty ? null
         : Known.GetValue(preview, p => new(Decode(p.Image, width))).Value;
 
+    /// <summary>What the name of a file with this picture ends in.</summary>
+    internal static string EndingOf(ReadOnlyMemory<byte> file)
+    {
+        using var stream = new MemoryStream(file.ToArray());
+        return BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).CodecInfo?.FileExtensions.Split(',')[0].ToLowerInvariant() ?? ".png";
+    }
+
     internal static ImageSource? Decode(ReadOnlyMemory<byte> file, int width)
     {
         try

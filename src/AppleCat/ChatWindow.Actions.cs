@@ -45,7 +45,7 @@ internal sealed partial class ChatWindow : IClientActions
     private readonly List<(string Title, string[] Ids)> _menus =
     [
         ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log-in", "bouncer", "", "change-nick", "away", "register", "", "settings", "", "exit"]),
-        ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "find-older", "find-newer", "", "view-message", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
+        ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "find-older", "find-newer", "", "view-message", "read-as-text", "show-picture", "", "bold", "italic", "underline", "color", "plain"]),
         ("_View", ["full-screen", "own-window", "new-window", "", "nick-list", "topic-bar", "status-bar", "always-on-top", "", "zoom-in", "zoom-out", "default-zoom"]),
         ("Co_nversation", ["join", "ask-for-invite", "chat", "channels", "look-up", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "direct-chat", "", "mark-read", "mark-all-read", "history", "clear", "",
             "speech-here", "sounds-here", "notifications-here", "mute-here", "mute-for", "pinned", "encryption", "conversation-settings", "", "leave", "detach-channel", "close"]),
@@ -156,9 +156,26 @@ internal sealed partial class ChatWindow : IClientActions
         return true;
     }
 
+    bool IClientActions.ShowPicture(ShownPicture picture)
+    {
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            if (PictureWindow.For(this, _app, picture) is { } window)
+            {
+                window.ShowActivated = IsActive;
+                window.Show();
+            }
+            else
+            {
+                Announce("Windows can't show this picture");
+            }
+        });
+        return true;
+    }
+
     bool IClientActions.ShowPage(string title, string markdown)
     {
-        _ = Dispatcher.BeginInvoke(() => new PageWindow(this, title, markdown) { ShowActivated = IsActive }.Show());
+        _ = Dispatcher.BeginInvoke(() => new PageWindow(this, _app, title, markdown) { ShowActivated = IsActive }.Show());
         return true;
     }
 
@@ -402,6 +419,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("view-message", "_View message", "F4", () => View(Message!), HasMessage);
         Add("copy", "_Copy message", "", () => Copy(Message!), HasMessage);
         Add("copy-link", "Copy lin_k", "Ctrl+Shift+C", () => CopyLink(Message!), HasMessage);
+        Add("show-picture", "Show pictu_re", "", () => _ = ShowPictureAsync(Message!), () => Message is { } line && HasPicture(line));
         Add("copy-words", "Copy only what was _said", "", () => CopyText(Message!.ShownPlainText), HasMessage);
         Add("copy-with-time", "Copy with _time and nick", "", () => CopyText(_app.Wording.Copied(Message!, Wording.CopyFormats[^1].Format)), HasMessage);
         Add("copy-nick", "Copy _nick", "", () => CopyText(Message!.Sender), () => Message is { IsChat: true });
@@ -827,6 +845,11 @@ internal sealed partial class ChatWindow : IClientActions
             menu.Items.Add(Item("Look up the link's _title", () => _ = LookUpTitleAsync(ChatApp.HomeOf(shown, line), line)));
         }
 
+        if (HasPicture(line))
+        {
+            menu.Items.Add(Item("Show pictu_re", () => _ = ShowPictureAsync(line)));
+        }
+
         menu.Items.Add(Item("_View message", () => View(line)));
         menu.Items.Add(Item("_Copy", () => Copy(line)));
         var copies = new MenuItem { Header = "Copy _as" };
@@ -872,6 +895,53 @@ internal sealed partial class ChatWindow : IClientActions
         foreach (var action in actions)
         {
             GroupIn(items, action.Group).Add(Item(Plain(action.About), () => action.RunOn!(target), action.IsOn?.Invoke(target)));
+        }
+    }
+
+    /// <summary>There is a picture, or a link that may go to one.</summary>
+    private static bool HasPicture(ChatLine line) => !line.IsDeleted && (line.Preview is { Image.IsEmpty: false } || LinkPreviews.LinkIn(line) is not null);
+
+    private async Task ShowPictureAsync(ChatLine line)
+    {
+        if (_shown is { } shown && await _app.ShowPictureAsync(ChatApp.HomeOf(shown, line), line) is { } problem)
+        {
+            Announce(problem);
+        }
+    }
+
+    /// <summary>What a number key does with a message.</summary>
+    private void Do(MessageAction action, ChatLine line)
+    {
+        switch (action)
+        {
+            case MessageAction.Read:
+                _app.Announcer.Answer(line.ToString(), line);
+                break;
+            case MessageAction.Copy:
+                Copy(line);
+                break;
+            case MessageAction.CopyOther:
+                CopyText(_app.Wording.CopiedOtherwise(line));
+                break;
+            case MessageAction.CopyLink:
+                CopyLink(line);
+                break;
+            case MessageAction.OpenLink:
+                OpenOneOf(LinksOf(line), line);
+                break;
+            case MessageAction.GoTo:
+                _messages.GoTo(line);
+                _messages.FocusRow(line);
+                break;
+            case MessageAction.View:
+                View(line);
+                break;
+            case MessageAction.Reply:
+                Reply(_shown!, line);
+                break;
+            case MessageAction.Picture:
+                _ = ShowPictureAsync(line);
+                break;
         }
     }
 
@@ -1386,7 +1456,10 @@ internal sealed partial class ChatWindow : IClientActions
         }
         else if (IrcLink.Parse(target) is not null)
         {
-            OpenLink(target);
+            if (Outside.IsTrusted(_app, target))
+            {
+                OpenLink(target);
+            }
         }
         else
         {
@@ -1602,20 +1675,20 @@ internal sealed partial class ChatWindow : IClientActions
 
     /// <summary>What every key does, by the menu that it is in.</summary>
     internal IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> KeysByMenu() =>
-        KeyHelp.ByMenu(_actions, _menus, _keys, _app.Preferences.CommandKeys.Select(k => (k.Key, k.Value)), _app.Preferences.SendsOnEnter);
+        KeyHelp.ByMenu(_actions, _menus, _keys, _app.Preferences.CommandKeys.Select(k => (k.Key, k.Value)), _app.Preferences);
 }
 
 /// <summary>What every key does. The guides have the same list.</summary>
 internal static class KeyHelp
 {
     public static IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> ByMenu(
-        IReadOnlyList<AppAction> actions, IReadOnlyList<(string Title, string[] Ids)> menus, KeyMap keys, IEnumerable<(string Keys, string Command)> commands, bool sendsOnEnter = true)
+        IReadOnlyList<AppAction> actions, IReadOnlyList<(string Title, string[] Ids)> menus, KeyMap keys, IEnumerable<(string Keys, string Command)> commands, Preferences preferences)
     {
         string? KeysOf(AppAction action) => action.Gesture.Length > 0 ? action.Gesture : keys.KeysOf(action) is { } own ? KeyText.Shown(own) : null;
         IEnumerable<(string, string)> Entries(IEnumerable<AppAction> some) => some.Where(a => KeysOf(a) is not null).Select(a => (KeysOf(a)!, a.Name));
         yield return ("Message box",
         [
-            (sendsOnEnter ? "Enter" : "Ctrl+Enter", "Sends the message"), (sendsOnEnter ? "Shift+Enter" : "Enter", "New line in the message"), ("Tab", "Finishes a nick, channel, command or :emoji: name"),
+            (preferences.SendsOnEnter ? "Enter" : "Ctrl+Enter", "Sends the message"), (preferences.SendsOnEnter ? "Shift+Enter" : "Enter", "New line in the message"), ("Tab", "Finishes a nick, channel, command or :emoji: name"),
             ("Up and Down", "Messages you sent, from the first and last line"), ("Escape", "Cancels a reply"),
         ]);
         yield return ("Message list",
@@ -1634,9 +1707,14 @@ internal static class KeyHelp
             }
         }
 
-        if (KeyChord.ForMessages != KeyChord.ForWindows && KeyChord.Range(KeyChord.ForMessages) is { } toRead)
+        if (KeyChord.ForMessages != KeyChord.ForWindows && KeyChord.Range(KeyChord.ForMessages) is { } toMessages)
         {
-            numbers.Add((toRead, "Reads one of the last ten messages, the newest first. Twice copies it"));
+            numbers.Add((toMessages, "The last ten messages, the newest first. " + MessageActions.About(preferences, isOther: false)));
+        }
+
+        if (KeyChord.ForOther != KeyChord.ForWindows && KeyChord.ForOther != KeyChord.ForMessages && KeyChord.Range(KeyChord.ForOther) is { } toMore)
+        {
+            numbers.Add((toMore, "The same messages. " + MessageActions.About(preferences, isOther: true)));
         }
 
         if (numbers.Count > 0)

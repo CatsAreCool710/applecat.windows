@@ -42,6 +42,7 @@ internal sealed class AboutWindow : Dialog
         new("BouncyCastle.Cryptography", "Copyright © 2000-2026 Legion of the Bouncy Castle Inc.", "MIT"),
         new("CommunityToolkit.Mvvm", "Copyright © .NET Foundation and Contributors", "MIT"),
         new("Emoji names", "Copyright © Unicode, Inc.", "Unicode-3.0"),
+        new("Meziantou.Framework.Unicode", "Copyright © Gérald Barré", "MIT"),
         new("Jint", "Copyright © Sebastien Ros", "BSD-2-Clause"),
         new("Libgcrypt", "Copyright © Free Software Foundation, Inc. and g10 Code GmbH", "LGPL-2.1"),
         new("Libgpg-error", "Copyright © g10 Code GmbH", "LGPL-2.1"),

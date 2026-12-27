@@ -172,6 +172,7 @@ internal sealed partial class ChatWindow
         _app.Extensions.Changed -= UseExtensions;
         _app.Extensions.StatusChanged -= ShowState;
         _app.Sounded -= OnSounded;
+        _app.FileSounded -= OnFileSounded;
         Theme.Changed -= OnThemeChanged;
         _clock.Stop();
         if (Main._isExiting)

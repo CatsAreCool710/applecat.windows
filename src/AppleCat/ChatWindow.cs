@@ -139,6 +139,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _app.Extensions.Changed += UseExtensions;
         _app.Extensions.StatusChanged += ShowState;
         _app.Sounded += OnSounded;
+        _app.FileSounded += OnFileSounded;
         Theme.Changed += OnThemeChanged;
         _clock.Tick += (_, _) =>
         {
@@ -353,6 +354,15 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (_app.Preferences.ShowsSounds)
         {
             (_caption.Text, _captionAt) = ("♪ " + Sounds.Of(sound).Name, Environment.TickCount64);
+            ShowBar();
+        }
+    }
+
+    private void OnFileSounded(string path, string about)
+    {
+        if (_app.Preferences.ShowsSounds)
+        {
+            (_caption.Text, _captionAt) = ("♪ " + Wording.Shorten(about, 100), Environment.TickCount64);
             ShowBar();
         }
     }
@@ -655,7 +665,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
 
         _box.CheckSpelling(p, System.IO.Path.Combine(_folder, "words.lex"));
-        (KeyChord.ForWindows, KeyChord.ForMessages) = (p.ConversationKeys, p.MessageKeys);
+        (KeyChord.ForWindows, KeyChord.ForMessages, KeyChord.ForOther) = (p.ConversationKeys, p.MessageKeys, p.OtherMessageKeys);
         _keys = new KeyMap(_actions, p.Keys);
         BuildMenus();
         if (_main is null)
@@ -949,20 +959,20 @@ internal sealed partial class ChatWindow : Window, IDisposable
             e.Handled = true;
             if (_shown is null || e.IsRepeat)
             {
-                // A key held down isn't a key pressed twice.
+                // A key held down isn't one that is pressed again.
                 return;
             }
 
             // Windows' own time for a double click, which people who need longer have set.
-            var twice = TimeSpan.FromMilliseconds(Math.Max(500, Outside.DoubleClickTime()));
-            var (line, isCopied) = _recent.Ask(_shown, back, twice);
-            if (isCopied)
+            var quickly = TimeSpan.FromMilliseconds(Math.Max(500, Outside.DoubleClickTime()));
+            var (line, presses) = _recent.Ask(_shown, back, keys.IsOther, quickly);
+            if (line is null)
             {
-                Copy(line!);
+                Announce("No message");
             }
             else
             {
-                _app.Announcer.Answer(line?.ToString() ?? "No message", line);
+                Do(_app.Preferences.ActionFor(keys.IsOther, presses), line);
             }
         }
         else if (keys is { Key: Key.C, Modifiers: ModifierKeys.Control } && _messages.IsKeyboardFocusWithin && _messages.Selected is { } selected)

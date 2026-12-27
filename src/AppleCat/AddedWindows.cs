@@ -15,9 +15,12 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
 
@@ -116,6 +119,100 @@ internal sealed class ListWindow : Dialog
     }
 }
 
+/// <summary>What the number keys can do with a message, in words.</summary>
+internal static class MessageActions
+{
+    public static IReadOnlyList<string> Names { get; } =
+    [
+        "Nothing", "Read it", "Copy it", "Copy it in the other format", "Copy its link", "Open its link", "Go to it in the message list", "View it in a window", "Reply to it", "Show its picture",
+    ];
+
+    private static readonly string[] Presses = ["Once", "Twice", "Three times"];
+
+    /// <summary>"Once: read it. Twice: copy it. Three times: copy its link".</summary>
+    public static string About(Preferences p, bool isOther) => string.Join(". ", Presses
+        .Select((name, i) => (name, Action: p.ActionFor(isOther, i + 1))).Where(a => a.Action != MessageAction.Nothing)
+        .Select(a => $"{a.name}: {char.ToLowerInvariant(Names[(int)a.Action][0])}{Names[(int)a.Action][1..]}"));
+}
+
+/// <summary>A picture, with what is in it as a text to read.</summary>
+internal sealed class PictureWindow : Dialog
+{
+    private PictureWindow(Window? owner, ChatApp app, ShownPicture picture, BitmapSource shown)
+        : base(owner, picture.Title, canResize: true)
+    {
+        ShowInTaskbar = true;
+        var image = new Image { Source = shown, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
+        AutomationProperties.SetName(image, picture.Text.Length > 0 ? picture.Text : "Picture");
+        var place = new ScrollViewer { Content = image, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+        var form = new Form();
+        var about = form.AddNote(picture.Text.Length > 0 ? picture.Text : "Nothing says what is in this picture.");
+        AutomationProperties.SetName(about, "Description");
+        var full = form.AddCheck("_Full size", false);
+        void Resize()
+        {
+            var isFull = full.IsChecked == true;
+            image.Stretch = isFull ? Stretch.None : Stretch.Uniform;
+            place.HorizontalScrollBarVisibility = place.VerticalScrollBarVisibility = isFull ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        }
+
+        full.Checked += (_, _) => Resize();
+        full.Unchecked += (_, _) => Resize();
+        List<Button> buttons =
+        [
+            MakeButton("_Copy picture", () =>
+            {
+                try
+                {
+                    Clipboard.SetImage(shown);
+                    app.Announcer.Answer("Copied");
+                }
+                catch (System.Runtime.InteropServices.ExternalException)
+                {
+                    app.Announcer.Answer("The clipboard is in use. Try again");
+                }
+            }),
+            MakeButton("_Save picture…", () => Save(picture)),
+        ];
+        if (picture.Link is { } link)
+        {
+            buttons.Add(MakeButton("Open _link", () => Outside.Browse(app, link)));
+        }
+
+        var body = new DockPanel();
+        DockPanel.SetDock(form, Dock.Bottom);
+        body.Children.Add(form);
+        body.Children.Add(place);
+        Fill(body, [.. buttons, MakeButton("Close", Close, isCancel: true)]);
+        Size(760, 600);
+        Loaded += (_, _) => about.Focus();
+    }
+
+    /// <summary>The window, or null when Windows can't read the picture.</summary>
+    public static PictureWindow? For(Window? owner, ChatApp app, ShownPicture picture) =>
+        Pictures.Decode(picture.Image, 2560) is BitmapSource shown ? new(owner, app, picture, shown) : null;
+
+    private void Save(ShownPicture picture)
+    {
+        var ending = Pictures.EndingOf(picture.Image);
+        var name = string.Concat(Wording.Shorten(picture.Title, 80).Split(Path.GetInvalidFileNameChars())).Trim(' ', '.', '…');
+        var picker = new Microsoft.Win32.SaveFileDialog { Title = "Save picture", Filter = $"Picture|*{ending}|All files|*.*", FileName = (name.Length > 0 ? name : "Picture") + ending };
+        if (picker.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            File.WriteAllBytes(picker.FileName, picture.Image.ToArray());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Refuse("The picture couldn't be saved: " + e.Message, this);
+        }
+    }
+}
+
 /// <summary>Asks what a script or plugin wants to know.</summary>
 internal sealed class QuestionWindow : Dialog
 {
@@ -175,12 +272,12 @@ internal sealed class QuestionWindow : Dialog
 /// <summary>A page with headings from a script or plugin.</summary>
 internal sealed class PageWindow : Dialog
 {
-    public PageWindow(Window? owner, string title, string markdown)
+    public PageWindow(Window? owner, ChatApp app, string title, string markdown)
         : base(owner, title, canResize: true)
     {
         Size(720, 520);
         ShowInTaskbar = true;
         var close = MakeButton("Close", Close, isCancel: true);
-        Fill(PageView.For(this, title, HelpPage.OfMarkdown(markdown), l => UpdateWindow.Browse(new Uri(l)), close), close);
+        Fill(PageView.For(this, title, HelpPage.OfMarkdown(markdown), l => Outside.Browse(app, l), close), close);
     }
 }

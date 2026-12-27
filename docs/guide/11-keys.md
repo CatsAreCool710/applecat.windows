@@ -24,7 +24,8 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Alt+1 to Alt+0**: Conversations 1 to 10
 - **Alt+Q to Alt+P**: Conversations 11 to 20
 - **Alt+A to Alt+Semicolon**: Conversations 21 to 30
-- **Ctrl+1 to Ctrl+0**: Reads one of the last ten messages, the newest first. Twice copies it
+- **Ctrl+1 to Ctrl+0**: The last ten messages, the newest first. Once: read it. Twice: copy it. Three times: copy its link
+- **Ctrl+Shift+1 to Ctrl+Shift+0**: The same messages. Once: copy it in the other format. Twice: go to it in the message list. Three times: open its link
 
 ## AppleCat menu
 

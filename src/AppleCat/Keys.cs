@@ -69,7 +69,10 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
         || keys.MessageNumber != 0 || keys.WindowNumber != 0;
 
     /// <summary>1 to 10 for the keys, usually Ctrl+1 to Ctrl+0, which read the newest messages, and 0 for other keys.</summary>
-    public int MessageNumber => WindowNumber == 0 && Modifiers == Of(ForMessages) ? Array.IndexOf(WindowKeys, Key, 0, 10) + 1 : 0;
+    public int MessageNumber => WindowNumber == 0 && (Modifiers == Of(ForMessages) || IsOther) ? Array.IndexOf(WindowKeys, Key, 0, 10) + 1 : 0;
+
+    /// <summary>The number is with the other keys, usually Ctrl+Shift, which do more with those messages.</summary>
+    public bool IsOther => Modifiers == Of(ForOther) && Modifiers != Of(ForMessages);
 
     /// <summary>The window that a key goes to, usually Alt with the digits, then the two rows of letters under them.</summary>
     public int WindowNumber => Modifiers == Of(ForWindows)
@@ -79,6 +82,8 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
     public static NumberKeys ForWindows { get; set; } = NumberKeys.Alt;
 
     public static NumberKeys ForMessages { get; set; } = NumberKeys.Ctrl;
+
+    public static NumberKeys ForOther { get; set; } = NumberKeys.CtrlShift;
 
     /// <summary>The first and last of ten, for people to read, or null when there are none.</summary>
     public static string? Range(NumberKeys held) => Of(held) is { } keys
