@@ -38,12 +38,12 @@ internal static partial class Program
         try
         {
             Directory.CreateDirectory(folder);
-            Log.Path = Path.Combine(folder, "errors.log");
+            ErrorLog.Path = Path.Combine(folder, "errors.log");
             AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash(e.ExceptionObject);
             TaskScheduler.UnobservedTaskException += (_, e) =>
             {
                 e.SetObserved();
-                Log.Write(e.Exception);
+                ErrorLog.Write(e.Exception);
                 Application.Current?.Dispatcher.BeginInvoke(() => Tell(e.Exception.GetBaseException()));
             };
             using var instance = SingleInstance.Start(folder, link ?? "");
@@ -109,7 +109,7 @@ internal static partial class Program
             UsualLogFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AppleCat logs"),
             Pause = static async () => await Dispatcher.Yield(DispatcherPriority.Background),
         };
-        chat.Failed += Log.Write;
+        chat.Failed += ErrorLog.Write;
         _chat = chat;
 
         // Windows starts it again after a crash, or after a restart for updates.
@@ -138,14 +138,14 @@ internal static partial class Program
     /// <summary>Nothing can stop AppleCat from ending now, so what was said goes to the disk first.</summary>
     private static void Crash(object what)
     {
-        Log.Write(what.ToString() ?? "");
+        ErrorLog.Write(what.ToString() ?? "");
         try
         {
             _chat?.Rescue(TimeSpan.FromSeconds(3));
         }
         catch (Exception e)
         {
-            Log.Write(e);
+            ErrorLog.Write(e);
         }
     }
 
@@ -170,7 +170,7 @@ internal static partial class Program
     private static void OnMistake(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         // Something small going wrong shouldn't cost the user their conversations.
-        Log.Write(e.Exception);
+        ErrorLog.Write(e.Exception);
         e.Handled = true;
         if (Application.Current.MainWindow is MainWindow { IsLoaded: true })
         {
@@ -178,14 +178,14 @@ internal static partial class Program
         }
         else
         {
-            Fail(e.Exception, Path.GetDirectoryName(Log.Path) ?? "");
+            Fail(e.Exception, Path.GetDirectoryName(ErrorLog.Path) ?? "");
             Application.Current.Shutdown(1);
         }
     }
 
     private static void Fail(Exception e, string folder)
     {
-        Log.Write(e);
+        ErrorLog.Write(e);
         MessageBox.Show(
             $"AppleCat couldn't start: {e.Message}\n\nMore about it is in errors.log in {folder}.",
             "AppleCat", MessageBoxButton.OK, MessageBoxImage.Error);

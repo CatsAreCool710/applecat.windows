@@ -54,7 +54,7 @@ public sealed class WindowsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_portable_copy_has_its_data_beside_it_and_keeps_it()
+    public void A_portable_copy_has_its_data_beside_it_and_keeps_it() => OneThread.Run(async () =>
     {
         var (program, data, to) = (Path.Combine(_folder, "program"), Path.Combine(_folder, "profile"), Path.Combine(_folder, "stick"));
         Directory.CreateDirectory(Path.Combine(program, "Sounds"));
@@ -92,7 +92,7 @@ public sealed class WindowsTests : IDisposable
             Assert.Equal("its own", File.ReadAllText(Path.Combine(copy, "settings.json")));
             Assert.Equal("2", File.ReadAllText(Path.Combine(to, "AppleCat.exe")));
         }
-    }
+    });
 
     [Theory]
     [InlineData("Ctrl+Shift+A", Key.A, ModifierKeys.Control | ModifierKeys.Shift)]
@@ -219,7 +219,7 @@ public sealed class WindowsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_second_AppleCat_waits_for_one_that_is_ending()
+    public void A_second_AppleCat_waits_for_one_that_is_ending() => OneThread.Run(async () =>
     {
         var first = SingleInstance.Start(_folder, "")!;
         _ = first.ListenAsync(_ => Assert.Fail("Nothing may be handed over any more"));
@@ -230,10 +230,10 @@ public sealed class WindowsTests : IDisposable
         first.Dispose();
         using var second = await starting;
         Assert.True(second?.IsFirst);
-    }
+    });
 
     [Fact]
-    public async Task A_second_AppleCat_hands_over_what_it_was_asked()
+    public void A_second_AppleCat_hands_over_what_it_was_asked() => OneThread.Run(async () =>
     {
         using var first = new SingleInstance(_folder);
         using var second = new SingleInstance(_folder);
@@ -249,5 +249,5 @@ public sealed class WindowsTests : IDisposable
         }
 
         Assert.Equal(["irc://irc.example.org/cats", ""], called);
-    }
+    });
 }

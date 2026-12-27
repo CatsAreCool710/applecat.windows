@@ -68,6 +68,8 @@ public class DescribedTests
 
     private static void Look(List<string> wrong, StringBuilder dump)
     {
+        // The thread of the windows, as in the app.
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
         wrong.AddRange(PlaceTests.LookAtList());
         _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });

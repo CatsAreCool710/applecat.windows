@@ -154,7 +154,7 @@ internal sealed class WriteBox : FieldText
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            Log.Write(e);
+            ErrorLog.Write(e);
         }
     }
 

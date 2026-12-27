@@ -138,7 +138,7 @@ internal sealed class Notifications
         if (!_hasFailed)
         {
             _hasFailed = true;
-            Log.Write(e);
+            ErrorLog.Write(e);
         }
     }
 

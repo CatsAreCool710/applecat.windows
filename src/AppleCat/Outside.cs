@@ -279,7 +279,7 @@ internal sealed partial class SingleInstance : IDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Log.Write(e);
+            ErrorLog.Write(e);
             return false;
         }
     }
@@ -315,7 +315,7 @@ internal sealed partial class SingleInstance : IDisposable
             catch (Exception e)
 #pragma warning restore CA1031
             {
-                Log.Write(e);
+                ErrorLog.Write(e);
                 await Task.Delay(1000);
             }
         }

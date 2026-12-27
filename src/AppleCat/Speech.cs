@@ -46,7 +46,7 @@ internal sealed partial class Speech : ISpeaker, IDisposable
         }
         catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
         {
-            Log.Write(e);
+            ErrorLog.Write(e);
         }
     }
 

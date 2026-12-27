@@ -686,14 +686,7 @@ internal sealed class ChannelListWindow : Dialog
             return;
         }
 
-        var wanted = _filter.Text.Trim();
-        var found = _network.Channels
-            .Select(c => new Listed(c.Channel, c.Users, Irc.Text.FormattedText.Strip(c.Topic)))
-            .Where(c => c.Name.Contains(wanted, StringComparison.CurrentCultureIgnoreCase) || c.Topic.Contains(wanted, StringComparison.CurrentCultureIgnoreCase));
-        found = _order.SelectedIndex == 0
-            ? found.OrderByDescending(c => c.People).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
-            : found.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase);
-        var all = found.ToList();
+        var all = _network.FindChannels(_filter.Text, isByName: _order.SelectedIndex != 0).ConvertAll(c => new Listed(c.Channel, c.Users, c.Topic));
         _channels.ItemsSource = all;
         _count.Text = Wording.Count(all.Count, "channel", "channels");
     }

@@ -131,7 +131,7 @@ internal sealed class SoundPlayer : IDisposable
             catch (Exception e)
 #pragma warning restore CA1031
             {
-                Log.Write(e);
+                ErrorLog.Write(e);
                 Release();
             }
         }
@@ -161,7 +161,7 @@ internal sealed class SoundPlayer : IDisposable
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            Log.Write(e);
+            ErrorLog.Write(e);
             return null;
         }
     }
@@ -176,7 +176,7 @@ internal sealed class SoundPlayer : IDisposable
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            Log.Write(e);
+            ErrorLog.Write(e);
         }
 
         _output = null;

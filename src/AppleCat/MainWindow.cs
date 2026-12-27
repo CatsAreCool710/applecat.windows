@@ -490,24 +490,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     {
         Title = _shown is null ? "AppleCat"
             : _shown.IsTalk ? $"{_shown.Name}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
-        _status.Text = (_shown is null ? "Not connected" : State(_shown.Network)) + (_app.Quiet.IsOn ? ". " + _app.Quiet.Text : "");
-    }
-
-    private static string State(ChatNetwork network)
-    {
-        var text = $"{network.Title}: {Wording.State(network.State).ToLowerInvariant()}";
-        if (network.State != ConnectionState.Connected)
-        {
-            return text;
-        }
-
-        text += $" as {network.Nick}";
-        if (network.Account is { Length: > 0 } account)
-        {
-            text += $", logged in to {account}";
-        }
-
-        return network.IsAway ? text + ", away" : text;
+        _status.Text = (_shown is null ? "Not connected" : Wording.StateOf(_shown.Network)) + (_app.Quiet.IsOn ? ". " + _app.Quiet.Text : "");
     }
 
     // ---- Moving around.
@@ -838,7 +821,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            Log.Write(e);
+            ErrorLog.Write(e);
         }
 
         Application.Current.Shutdown();

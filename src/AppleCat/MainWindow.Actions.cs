@@ -277,7 +277,7 @@ internal sealed partial class MainWindow : IClientActions
         }, HasShown, () => _shown?.NotificationsMutedUntil is not null);
         Add("conversation-settings", "Conversation s_ettings…", "Alt+Enter", () => new ConversationWindow(this, _shown!).ShowDialog(), HasShown);
         Add("repeat", "_Repeat last speech", "F12", _app.Announcer.Repeat);
-        Add("status", "Say s_tatus", "Ctrl+I", () => Announce(_shown is null ? "Not connected" : $"{_shown.Spoken}. {State(_shown.Network)}"));
+        Add("status", "Say s_tatus", "Ctrl+I", () => Announce(_shown is null ? "Not connected" : $"{_shown.Spoken}. {Wording.StateOf(_shown.Network)}"));
         Add("larger", "_Larger text", "Ctrl++", () => Scale(_app.Preferences.TextScale + 0.1));
         Add("smaller", "Sm_aller text", "Ctrl+-", () => Scale(_app.Preferences.TextScale - 0.1));
         Add("default-size", "_Default text size", "", () => Scale(1));
@@ -322,7 +322,7 @@ internal sealed partial class MainWindow : IClientActions
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Log.Write(e);
+            ErrorLog.Write(e);
             MessageBox.Show(this, "The copy couldn't be finished: " + e.Message, "Create portable copy", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
