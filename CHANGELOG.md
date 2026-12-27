@@ -14,7 +14,7 @@ The first version.
 - **Bouncers:** a window for soju and ZNC, with their networks, channels, playback, certificates and users. Missed messages are fetched, each once.
 - **Messages:** replies, reactions, deleting, formatting, links and typing notifications, where the server has them. Replies can quote what they answer, for people with older clients.
 - **Message list:** new messages and new days are separators of their own, which screen readers announce as such. New messages moves on when you read elsewhere, and goes when you leave the conversation.
-- **Typing:** screen readers read words as you type them. There are suggestions for commands, @nicks, #channels and :emoji, tab completion, spelling, and a question when a message was all in capitals.
+- **Typing:** screen readers read words as you type them. There are suggestions for commands, @nicks, #channels and :emoji, which say how to choose them, tab completion, spelling, and a question when a message was all in capitals.
 - **Speech:** through NVDA, JAWS and others, or Narrator. You choose what is spoken, in which words and order, and where the network's name and the word mention go. A Windows voice can read when no screen reader is running, with its own speed and volume.
 - **Accessibility:** a page in the settings with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names, and a frame around the window for mentions.
 - **Look:** light, dark or your contrast theme, four message layouts, one of them your own, and your choice of colors, fonts, icons and spacing. Zoom with Ctrl+Plus, Ctrl+Minus or Ctrl and the mouse wheel.

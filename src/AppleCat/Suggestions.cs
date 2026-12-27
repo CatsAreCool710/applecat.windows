@@ -37,6 +37,7 @@ internal sealed class Suggestions
     private readonly ChatApp _app;
     private readonly Popup _popup;
     private readonly ListBox _list = new() { Focusable = false, MaxHeight = 220, MinWidth = 260 };
+    private readonly TextBlock _keys = new() { Margin = new Thickness(6, 4, 6, 4) };
     private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromMilliseconds(700) };
 
     public Suggestions(ChatApp app, UIElement box)
@@ -51,7 +52,13 @@ internal sealed class Suggestions
                 Clicked?.Invoke(_list.ItemContainerGenerator.IndexFromContainer(item));
             }
         };
-        _popup = new Popup { PlacementTarget = box, Placement = PlacementMode.Top, StaysOpen = true, Child = new Border { BorderThickness = new Thickness(1), Child = _list } };
+        var inside = new DockPanel();
+        DockPanel.SetDock(_keys, Dock.Bottom);
+        inside.Children.Add(_keys);
+        inside.Children.Add(_list);
+        _popup = new Popup { PlacementTarget = box, Placement = PlacementMode.Top, StaysOpen = true, Child = new Border { BorderThickness = new Thickness(1), Child = inside } };
+        inside.SetResourceReference(Panel.BackgroundProperty, Theme.Back);
+        _keys.SetResourceReference(TextBlock.ForegroundProperty, Theme.Text);
         ((Border)_popup.Child).SetResourceReference(Border.BorderBrushProperty, Theme.Line);
         _list.SetResourceReference(Control.BackgroundProperty, Theme.Back);
         _list.SetResourceReference(Control.ForegroundProperty, Theme.Text);
@@ -61,7 +68,7 @@ internal sealed class Suggestions
             _pause.Stop();
             if (IsOpen && Chosen < 0)
             {
-                _app.Announcer.Hint(Said(0));
+                _app.Announcer.Hint(Said(0, Keys));
             }
         };
     }
@@ -90,6 +97,7 @@ internal sealed class Suggestions
         _list.ItemsSource = Enumerable.Range(0, Math.Min(Most, found.Count)).Select(i =>
             found.About(i) is { Length: > 0 } about ? $"{found.Choices[i]}   {Wording.Shorten(about, 80)}" : found.Choices[i]).ToList();
         _list.SelectedIndex = -1;
+        ShowKeys();
         _popup.IsOpen = true;
         if (_app.Preferences.SpeaksSuggestions)
         {
@@ -114,11 +122,22 @@ internal sealed class Suggestions
 
         _pause.Stop();
         var count = _list.Items.Count;
+        var isFirst = Chosen < 0;
         _list.SelectedIndex = Chosen < 0 ? step > 0 ? 0 : count - 1 : (Chosen + step + count) % count;
         _list.ScrollIntoView(_list.SelectedItem);
-        _app.Announcer.Answer(Said(Chosen));
+        ShowKeys();
+        _app.Announcer.Answer(Said(Chosen, isFirst ? Keys : ""));
         return true;
     }
 
-    private string Said(int index) => $"{Shown!.Spoken(index).TrimStart('/')}, {index + 1} of {_list.Items.Count}";
+    /// <summary>What to press now, or nothing if that isn't wanted.</summary>
+    private string Keys => _app.Preferences.TellsSuggestionKeys ? Wording.SuggestionKeys(_list.Items.Count, Chosen >= 0, _app.Preferences.EnterTakesSuggestion) : "";
+
+    private void ShowKeys()
+    {
+        _keys.Text = Keys;
+        _keys.Visibility = _keys.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private string Said(int index, string keys) => Wording.Suggestion(Shown!.Spoken(index).TrimStart('/'), index, _list.Items.Count, keys);
 }

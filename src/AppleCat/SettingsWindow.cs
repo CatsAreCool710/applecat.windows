@@ -375,6 +375,8 @@ internal sealed class SettingsWindow : Dialog
         Text(f, "After a completed _nick, such as : or ,", _p.NickSuffix, v => _p.NickSuffix = v, static t => t.Length > 5 ? "Type up to 5 characters" : null);
         Check(f, "S_uggestions as you type (commands, @nicks, #channels and :emoji)", _p.ShowsSuggestions, v => _p.ShowsSuggestions = v);
         Check(f, "Speak the first suggestion _when you pause", _p.SpeaksSuggestions, v => _p.SpeaksSuggestions = v);
+        Check(f, "Say and show which ke_ys choose a suggestion", _p.TellsSuggestionKeys, v => _p.TellsSuggestionKeys = v);
+        Check(f, "Enter uses the _first suggestion", _p.EnterTakesSuggestion, v => _p.EnterTakesSuggestion = v);
         Check(f, "Turn names such as :_heart: into emoji", _p.WritesEmoji, v => _p.WritesEmoji = v);
         Choice(f, "Emoji s_kin tone", [.. Enum.GetValues<SkinTone>().Select(t => t == SkinTone.None ? "None" : $"{SkinTones.NameOf(t)} {SkinTones.Apply("\U0001F44B", t)}")], (int)_p.SkinTone, v => _p.SkinTone = (SkinTone)Math.Max(0, v));
         Check(f, "Start _replies with the nick they are for", _p.NamesInReplies, v => _p.NamesInReplies = v);

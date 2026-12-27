@@ -487,6 +487,19 @@ public class DescribedTests
             Is("0", $"{arrived}", "and never become text");
         }
 
+        // How to choose a suggestion is said, and Enter does what the setting says.
+        using (var window = new HwndSource(new HwndSourceParameters("Box", 300, 100) { ParentWindow = -3, WindowStyle = 0 }))
+        {
+            var suggestions = new Suggestions(app, box);
+            suggestions.Show(Completion.Suggest(dogs, "/awa", 4));
+            Is("True -1", $"{suggestions.IsOpen} {suggestions.Chosen}", "none is chosen by itself");
+            suggestions.Move(1);
+            Is(true, app.Announcer.Last.Contains(" 1 of ", StringComparison.Ordinal) && app.Announcer.Last.EndsWith("Enter to use it", StringComparison.Ordinal), app.Announcer.Last);
+            suggestions.Move(1);
+            Is(false, app.Announcer.Last.Contains("Enter", StringComparison.Ordinal), "the keys are said once");
+            suggestions.Hide();
+        }
+
         // What divides messages is a row to go to, but none of those that count.
         app.Current = app.Networks[0].Server;
         app.Networks[0].Handle(new MessageEvent { Sender = AppleCat.Irc.Protocol.IrcSource.Parse("ann!u@h"), Conversation = "#cats", Kind = MessageKind.Message, Text = "new", Time = new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero) });

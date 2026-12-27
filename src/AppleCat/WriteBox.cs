@@ -296,6 +296,7 @@ internal sealed class WriteBox : FieldText
         e.Handled = (e.Key, keys) switch
         {
             (Key.Enter, ModifierKeys.None) when _suggestions is { IsOpen: true, Chosen: >= 0 and var chosen } => Use(chosen),
+            (Key.Enter, ModifierKeys.None) when _suggestions.IsOpen && _app.Preferences.EnterTakesSuggestion && IsUnfinished() => Use(0),
             (Key.Enter, ModifierKeys.None) => Send(),
             (Key.Tab, ModifierKeys.None) when _suggestions.IsOpen => Use(Math.Max(0, _suggestions.Chosen)),
             (Key.Up, ModifierKeys.None) when _suggestions.IsOpen => _suggestions.Move(-1),
@@ -406,6 +407,18 @@ internal sealed class WriteBox : FieldText
 
     /// <summary>Puts other text here, for a script.</summary>
     public void Put(string text) => SetText(text);
+
+    /// <summary>Whether the first suggestion is more than what is there already. If it isn't, Enter can only mean sending.</summary>
+    private bool IsUnfinished()
+    {
+        if (_suggestions.Shown is not { } shown)
+        {
+            return false;
+        }
+
+        shown.Choose(0);
+        return shown.Text.TrimEnd() != Text.TrimEnd();
+    }
 
     /// <summary>Puts a suggestion in. Tab goes on to the next from there.</summary>
     private bool Use(int index)

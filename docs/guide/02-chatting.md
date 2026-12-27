@@ -4,7 +4,14 @@
 
 Enter sends, and Shift+Enter starts a new line. Text that starts with a / is a command, and all of them are on the [commands](commands) page. Start with // to send a / as text.
 
-Tab finishes what you began: a nick, a channel, a command, one of its options, or an emoji's name such as `:cat`. Press it again for the next one. AppleCat can also suggest these as you type.
+Tab finishes what you began: a nick, a channel, a command, one of its options, or an emoji's name such as `:cat`. Press it again for the next one.
+
+AppleCat also suggests these as you type:
+
+- Tab uses the first suggestion.
+- The Down and Up arrows choose another, and then Enter or Tab uses it.
+- Enter without choosing sends what you typed. To have it use the first suggestion instead, turn on "Enter uses the first suggestion" on the Typing page of Settings.
+- Escape puts the suggestions away.
 
 Up on the first line brings back what you sent before.
 
