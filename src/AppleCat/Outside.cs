@@ -37,6 +37,13 @@ internal sealed partial class Outside : IDisposable
     private readonly Action _open;
     private Conversation? _notifiedAbout;
 
+    /// <summary>The icon in the size that the notification area has on this screen, so that it isn't scaled.</summary>
+    private static System.Drawing.Icon SmallIcon()
+    {
+        using var all = Application.GetResourceStream(new Uri("pack://application:,,,/AppleCat.ico")).Stream;
+        return new System.Drawing.Icon(all, System.Windows.Forms.SystemInformation.SmallIconSize);
+    }
+
     /// <summary>How long the keyboard and mouse have not been used, in any program.</summary>
     public static TimeSpan? IdleTime()
     {
@@ -68,7 +75,7 @@ internal sealed partial class Outside : IDisposable
         {
             Text = "AppleCat",
             ContextMenuStrip = menu,
-            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
+            Icon = SmallIcon(),
         };
         _icon.MouseClick += (_, e) =>
         {

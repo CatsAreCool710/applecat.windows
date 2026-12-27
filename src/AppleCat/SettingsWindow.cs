@@ -62,6 +62,7 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("General", General());
         _pages.Add("Speech", Speech());
         _pages.Add("Messages", Messages());
+        _pages.Add("Message list", List());
         _pages.Add("Timestamps", Times());
         _pages.Add("Appearance", Look());
         _pages.Add("Notifications", Notifications());
@@ -85,6 +86,7 @@ internal sealed class SettingsWindow : Dialog
         var preferences = new Settings { Preferences = _p }.Copy().Preferences;
         _looks.ForEach(l => l(preferences));
         _preview.Preferences = preferences;
+        Theme.PaintChat(_preview.Resources, preferences);
         _preview.ItemsSource = SampleLines.For(preferences);
     }
 
@@ -238,7 +240,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "T_yping notifications", _p.SpeaksTyping, v => _p.SpeaksTyping = v);
         LevelsField(f, "Spoken _levels", _p.SpokenLevels, v => _p.SpokenLevels = v);
         var formats = _p.SpeechFormats;
-        f.Children.Add(FormatsWindow.Button(this, () => formats, v => formats = v, null));
+        f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Speech, () => formats, v => formats = v, null));
         _apply.Add(() => _p.SpeechFormats = formats);
         Choice(f, "_Emoji", ["Read all", "Count repeats", "Skip"], (int)_p.SpokenEmoji, v => _p.SpokenEmoji = (SpokenEmoji)Math.Max(0, v));
         Choice(f, "Lin_ks", ["Whole address", "Site only", "Only \"link\""], (int)_p.SpokenLinks, v => _p.SpokenLinks = (SpokenLinks)Math.Max(0, v));
@@ -297,39 +299,98 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Show s_econds", _p.TimeHasSeconds, v => _p.TimeHasSeconds = v);
         Check(f, "_Use this computer's clock for new messages (if the server's is wrong)", _p.UsesOwnClock, v => _p.UsesOwnClock = v);
         Pick(f, "_Brackets", ["None", "Square brackets", "Parentheses", "Angle brackets"], (int)_p.TimeBrackets, (p, v) => p.TimeBrackets = (Brackets)v);
-        Pick(f, "Timestamp _color", ["Dim", "Same as text", "Same as links"], (int)_p.TimeColor, (p, v) => p.TimeColor = (TimeColor)v);
         Tick(f, "Show on screen only when the time c_hanges", _p.ShowsTimeOnce, (p, v) => p.ShowsTimeOnce = v);
         Check(f, "Show _day changes", _p.ShowsDays, v => _p.ShowsDays = v);
         LevelsField(f, "_Timestamp levels", _p.TimeLevels, v => _p.TimeLevels = v);
         return f;
     }
 
-    private Form Look()
+    /// <summary>What the lines of the message list look like, and in the custom layout how they read.</summary>
+    private Form List()
     {
         var f = new Form();
         KeyboardNavigation.SetTabNavigation(_preview, KeyboardNavigationMode.None);
         AutomationProperties.SetName(_preview, "Preview");
         f.Children.Add(_preview);
-        Choice(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)_p.Theme, v => _p.Theme = (ThemeChoice)v);
-        Amount(f, "Text si_ze", [80, 90, 100, 110, 125, 150, 175, 200, 250, 300], Percentage, (int)Math.Round(_p.TextScale * 100), v => _p.TextScale = v / 100d, out _);
+        string[] roles = ["None", "Signs, @ann", "Words, op ann", "Icons"];
+        var layout = Pick(f, "_Layout", ["Nick and message in one line", "Nicks in a column", "Nick above the messages", "Custom"], (int)_p.Layout, (p, v) => p.Layout = (MessageLayout)v);
+        var formats = _p.ListFormats;
+        Keep(p => p.ListFormats = formats.Copy());
+        var write = FormatsWindow.Button(this, SpeechFormats.List, () => formats, v =>
+        {
+            formats = v;
+            ShowPreview();
+        }, null);
+        f.Children.Add(write);
+        var nicks = Pick(f, "Nick st_yle", ["Colon, ann: hello", "Angle brackets, <ann> hello", "Square brackets, [ann] hello", "None, ann hello"], (int)_p.NickMarks, (p, v) => p.NickMarks = (NickMarks)v);
+        int[] widths = [80, 100, 130, 160, 200, 250, 300, 400];
+        widths = widths.Contains(_p.NickColumnWidth) ? widths : [.. widths.Append(_p.NickColumnWidth).Order()];
+        var width = Pick(f, "Nick column _width", [.. widths.Select(w => w.ToString(CultureInfo.CurrentCulture))], Array.IndexOf(widths, _p.NickColumnWidth), (p, v) => p.NickColumnWidth = widths[v]);
+        void ShowLayout()
+        {
+            var chosen = (MessageLayout)Math.Max(0, layout.SelectedIndex);
+            write.Visibility = chosen == MessageLayout.Custom ? Visibility.Visible : Visibility.Collapsed;
+            Form.Show(nicks, chosen != MessageLayout.Custom);
+            Form.Show(width, chosen == MessageLayout.Columns);
+        }
+
+        layout.SelectionChanged += (_, _) => ShowLayout();
+        ShowLayout();
+        Pick(f, "Roles (op, bot _and so on)", roles, (int)_p.MessageRoles, (p, v) => p.MessageRoles = (RoleStyle)v);
         var fonts = Fonts.SystemFontFamilies.Select(s => s.Source).Append(_p.Font).Append(Theme.OwnFont).Where(n => n.Length > 0)
             .Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).Prepend("Default").ToArray();
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
         Tick(f, "_Bold text for all messages", _p.HasBoldText, (p, v) => p.HasBoldText = v);
-        Pick(f, "_Layout", ["Nick and message in one line", "Nicks in a column", "Nick above the messages"], (int)_p.Layout, (p, v) => p.Layout = (MessageLayout)v);
         Pick(f, "_Spacing", ["Tight", "Normal", "Relaxed"], (int)_p.Spacing, (p, v) => p.Spacing = (MessageSpacing)v);
         Percent(f, "Line hei_ght", [100, 115, 125, 150, 175, 200, 250], _p.LineHeight, (p, v) => p.LineHeight = v);
-        Pick(f, "Nick st_yle", ["Colon, ann: hello", "Angle brackets, <ann> hello", "Square brackets, [ann] hello", "None, ann hello"], (int)_p.NickMarks, (p, v) => p.NickMarks = (NickMarks)v);
-        Tick(f, "Show nick prefi_xes, such as @ and +", _p.ShowsNickModes, (p, v) => p.ShowsNickModes = v);
-        Check(f, "Nick list _reads roles first, such as op, ann", _p.ReadsRolesFirst, v => _p.ReadsRolesFirst = v);
-        Tick(f, "Color ni_cks", _p.ColorsNicks, (p, v) => p.ColorsNicks = v);
-        Tick(f, "Show f_ormatting (bold, italics, underline)", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
-        Tick(f, "Show _message colors", _p.ShowsColors, (p, v) => p.ShowsColors = v);
-        Tick(f, "Color _events", _p.ColorsEvents, (p, v) => p.ColorsEvents = v);
-        Check(f, "Same contrast for times and _details as for messages", _p.HasFullContrast, v => _p.HasFullContrast = v);
+        Tick(f, "_Dividers between messages", _p.HasDividers, (p, v) => p.HasDividers = v);
+        Tick(f, "Shade e_very other message", _p.ShadesRows, (p, v) => p.ShadesRows = v);
+        Tick(f, "_Icons for events, encrypted messages and conversations", _p.ShowsIcons, (p, v) => p.ShowsIcons = v);
+        var colors = _p.Colors;
+        Keep(p => p.Colors = new(colors));
+        var choose = MakeButton("Message _colors…", () =>
+        {
+            var window = new ColorsWindow(this, colors);
+            if (window.ShowDialog() == true)
+            {
+                colors = window.Colors;
+                ShowPreview();
+            }
+        });
+        choose.HorizontalAlignment = HorizontalAlignment.Left;
+        choose.Margin = new Thickness(0, 4, 0, 8);
+        f.Children.Add(choose);
+        Tick(f, "Color _nicks", _p.ColorsNicks, (p, v) => p.ColorsNicks = v);
+        Tick(f, "Color rol_es", _p.ColorsRoles, (p, v) => p.ColorsRoles = v);
+        Tick(f, "Color joins, _parts and quits", _p.ColorsEvents, (p, v) => p.ColorsEvents = v);
+        Tick(f, "Show colors that _others put in messages", _p.ShowsColors, (p, v) => p.ShowsColors = v);
+        Tick(f, "Show forma_tting (bold, italics, underline)", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
+        Check(f, "S_how /names in columns", _p.ListsNicksInColumns, v => _p.ListsNicksInColumns = v);
+
+        var ways = Wording.CopyFormats;
+        var own = ways.Select(w => w.Format).ToList().IndexOf(_p.CopyFormat.Length == 0 ? ways[0].Format : _p.CopyFormat);
+        var copies = f.AddChoice("Copy _messages as", [.. ways.Select(w => w.Name), "Custom"], own < 0 ? ways.Length : own);
+        var copied = f.AddText("C_ustom copy format, such as {nick}: {message}", _p.CopyFormat.Length == 0 ? ways[0].Format : _p.CopyFormat);
+        bool IsOwn() => copies.SelectedIndex == ways.Length;
+        void ShowCopied() => Form.Show(copied, IsOwn());
+        copies.SelectionChanged += (_, _) => ShowCopied();
+        ShowCopied();
+        _checks.Add((copied, t => IsOwn() ? SpeechFormats.WhyNot(t) : null));
+        _apply.Add(() => _p.CopyFormat = IsOwn() ? copied.Text.Trim() : copies.SelectedIndex <= 0 ? "" : ways[copies.SelectedIndex].Format);
+        return f;
+    }
+
+    private Form Look()
+    {
+        var f = new Form();
+        Choice(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)_p.Theme, v => _p.Theme = (ThemeChoice)v);
+        Amount(f, "Text si_ze", [80, 90, 100, 110, 125, 150, 175, 200, 250, 300], Percentage, (int)Math.Round(_p.TextScale * 100), v => _p.TextScale = v / 100d, out _);
+        Tick(f, "Same _contrast for times and details as for messages", _p.HasFullContrast, (p, v) => p.HasFullContrast = v);
         Check(f, "Thic_k focus outline", _p.HasThickFocus, v => _p.HasThickFocus = v);
         Check(f, "Show _nick list", _p.ShowsPeople, v => _p.ShowsPeople = v);
         Percent(f, "Nick l_ist text size", [50, 75, 90, 100, 110, 125, 150, 175, 200], _p.NickListSize, (p, v) => p.NickListSize = v);
+        Choice(f, "Ro_les in the nick list (op, bot and so on)", ["None", "Signs, @ann", "Words, ann (op)", "Icons"], (int)_p.NickListRoles, v => _p.NickListRoles = (RoleStyle)v);
+        Check(f, "_Read roles first in the nick list, such as op, ann", _p.ReadsRolesFirst, v => _p.ReadsRolesFirst = v);
         Check(f, "Sho_w topic bar", _p.ShowsTopic, v => _p.ShowsTopic = v);
         Check(f, "Show stat_us bar", _p.ShowsStatusBar, v => _p.ShowsStatusBar = v);
         return f;

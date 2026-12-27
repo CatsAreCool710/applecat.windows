@@ -407,7 +407,7 @@ internal sealed class NetworkEditor : Dialog
         _apply.Add(() => c.SpokenName = name.Text.Trim());
         var speech = f.AddCheck("_Speech", c.Spoken.IsOn ?? true);
         _apply.Add(() => c.Spoken.IsOn = speech.IsChecked == true ? null : false);
-        f.Children.Add(FormatsWindow.Button(this, () => formats, v => formats = v, _app.Preferences.SpeechFormats));
+        f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Speech, () => formats, v => formats = v, _app.Preferences.SpeechFormats));
         _apply.Add(() => c.SpeechFormats = formats);
         var isQuietBehind = f.AddCheck("Don't speak in the _background", c.Spoken.InBackground == false);
         _apply.Add(() => c.Spoken.InBackground = isQuietBehind.IsChecked == true ? false : null);

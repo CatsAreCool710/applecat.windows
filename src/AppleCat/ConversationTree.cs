@@ -33,6 +33,8 @@ internal sealed class ConversationNode : TreeViewItem
     private readonly TextBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _count = new() { Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.Bold };
 
+    private readonly Border _icon = new() { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+
     /// <summary>An outline around the name alone. The usual one would go around everything below it too.</summary>
     private readonly Border _frame = new() { BorderThickness = new Thickness(2), BorderBrush = System.Windows.Media.Brushes.Transparent, Padding = new Thickness(2, 0, 2, 0) };
 
@@ -42,7 +44,7 @@ internal sealed class ConversationNode : TreeViewItem
         SetResourceReference(StyleProperty, typeof(TreeViewItem));
         IsExpanded = true;
         // The count goes first, so that no name is too long for it.
-        _frame.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _name } };
+        _frame.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _icon, _name } };
         Header = _frame;
         conversation.PropertyChanged += OnChanged;
         if (conversation.Kind != ConversationKind.Window)
@@ -54,6 +56,9 @@ internal sealed class ConversationNode : TreeViewItem
     }
 
     public Conversation Conversation { get; }
+
+    /// <summary>The settings or colors changed.</summary>
+    public void Redraw() => Update();
 
     protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
@@ -96,6 +101,8 @@ internal sealed class ConversationNode : TreeViewItem
             : c.Name + (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not joined)" : c.IsOnline == false ? " (offline)" : "") + (c.Encryption is { Length: > 0 } encryption ? $" ({encryption})" : "");
         _name.ToolTip = _name.Text;
         _name.FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal;
+        _icon.Child = c.Network.App.Preferences.ShowsIcons ? Icons.Make(Icons.Of(c.Kind), Math.Round(FontSize * 0.9), Theme.Dim) : null;
+        _icon.Visibility = _icon.Child is null ? Visibility.Collapsed : Visibility.Visible;
         _count.Text = c.Unread == 0 ? "" : c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}";
     }
 }
@@ -145,6 +152,15 @@ internal sealed class ConversationTree : TreeView
 
     /// <summary>A conversation was chosen, with Enter or a click.</summary>
     public event Action<Conversation>? Chosen;
+
+    /// <summary>The settings or colors changed.</summary>
+    public void Redraw()
+    {
+        foreach (var node in _nodes.Values)
+        {
+            node.Redraw();
+        }
+    }
 
     public Conversation? Selected => (SelectedItem as ConversationNode)?.Conversation;
 

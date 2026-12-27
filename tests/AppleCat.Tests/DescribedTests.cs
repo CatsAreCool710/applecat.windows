@@ -73,6 +73,7 @@ public class DescribedTests
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
         wrong.AddRange(LookAtList());
         _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        wrong.AddRange(LookAtPictures());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, UseProxy = true, AcceptedCertificates = ["x"] };
         var app = new TestApp(config).App;
@@ -87,8 +88,10 @@ public class DescribedTests
             ("Edit network with a certificate", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.Certificate }, isNew: true)),
             ("Edit network with soju", new NetworkEditor(null!, app, new NetworkConfig { Bouncer = BouncerKind.Soju }, isNew: true)),
             ("Settings", new SettingsWindow(null!, app.Preferences, actions, (_, _, _) => { })),
-            ("Speech formats", new FormatsWindow(null, app.Preferences.SpeechFormats, null)),
-            ("Speech formats of a network", new FormatsWindow(null, new(), app.Preferences.SpeechFormats)),
+            ("Speech formats", new FormatsWindow(null, SpeechFormats.Speech, app.Preferences.SpeechFormats, null)),
+            ("Message formats", new FormatsWindow(null, SpeechFormats.List, new(), null)),
+            ("Message colors", new ColorsWindow(null, new Dictionary<string, string> { ["op"] = "orange", ["bot"] = "what" })),
+            ("Speech formats of a network", new FormatsWindow(null, SpeechFormats.Speech, new(), app.Preferences.SpeechFormats)),
             ("Remove network", new RemoveWindow(null!, "Libera")),
             ("Conversation", new ConversationWindow(null!, channel)),
             ("Encryption", new EncryptionWindow(null!, network.OpenChat("ann"))),
@@ -191,6 +194,75 @@ public class DescribedTests
 
     private static IEnumerable<DependencyObject> Under(DependencyObject parent) =>
         LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().SelectMany(c => Under(c).Prepend(c));
+
+    /// <summary>
+    /// Everything that can have a picture has one, and every layout draws. With APPLECAT_DUMP set,
+    /// how they look is written beside it, at the usual scale and at twice that.
+    /// </summary>
+    private static List<string> LookAtPictures()
+    {
+        List<string> wrong = [];
+        var needed = Enum.GetValues<Role>().Select(Icons.Of).Concat(Enum.GetValues<ConversationKind>().Select(Icons.Of)).Append("lock");
+        wrong.AddRange(needed.Except(Icons.Names).Select(n => $"there is no icon \"{n}\""));
+        var file = Environment.GetEnvironmentVariable("APPLECAT_DUMP");
+        foreach (var theme in new[] { ThemeChoice.Light, ThemeChoice.Dark })
+        {
+            Theme.Use(new Preferences { Theme = theme });
+            var all = new System.Windows.Controls.StackPanel { Width = 640 };
+            all.SetResourceReference(System.Windows.Controls.Panel.BackgroundProperty, Theme.Back);
+            var icons = new System.Windows.Controls.WrapPanel();
+            foreach (var name in Icons.Names)
+            {
+                var icon = Icons.Make(name, 16, Theme.Text);
+                icon.Margin = new Thickness(4);
+                icons.Children.Add(icon);
+            }
+
+            all.Children.Add(icons);
+            var custom = new SpeechFormats();
+            Preferences[] ways =
+            [
+                new() { MessageRoles = RoleStyle.Icons, ListFormats = custom },
+                new() { Layout = MessageLayout.Columns, ShadesRows = true, HasDividers = true, ColorsEvents = true },
+                new() { Layout = MessageLayout.Grouped, MessageRoles = RoleStyle.Words },
+                new() { Layout = MessageLayout.Custom, MessageRoles = RoleStyle.Icons, Colors = new() { ["nick"] = "purple" }, ColorsNicks = false },
+            ];
+            foreach (var way in ways)
+            {
+                var list = new MessageList { Preferences = way, ItemsSource = SampleLines.For(way), Height = 230 };
+                Theme.PaintChat(list.Resources, way);
+                all.Children.Add(list);
+            }
+
+            using var source = new HwndSource(new HwndSourceParameters("Pictures", 640, 1000) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = all };
+            all.Measure(new Size(640, 1000));
+            all.Arrange(new Rect(0, 0, 640, 1000));
+            all.UpdateLayout();
+            foreach (var list in all.Children.OfType<MessageList>())
+            {
+                if (list.ItemContainerGenerator.ContainerFromIndex(0) is not MessageRow { ActualHeight: > 10 })
+                {
+                    wrong.Add($"the layout {list.Preferences.Layout} draws nothing");
+                }
+
+                if (list.LettersAcross("14:05") is < 40 or > 100)
+                {
+                    wrong.Add($"{list.LettersAcross("14:05")} letters fit across");
+                }
+            }
+
+            foreach (var scale in file is { Length: > 0 } ? new[] { 1, 2 } : [])
+            {
+                var picture = new System.Windows.Media.Imaging.RenderTargetBitmap(640 * scale, 1000 * scale, 96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
+                picture.Render(all);
+                var png = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(picture) } };
+                using var to = File.Create(Path.Combine(Path.GetDirectoryName(file)!, $"{theme}-{scale}.png"));
+                png.Save(to);
+            }
+        }
+
+        return wrong;
+    }
 
     /// <summary>What the message list remembers.</summary>
     private static List<string> LookAtList()

@@ -42,9 +42,9 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each conversation.
 - **Scripts and plugins:** in [JavaScript and C#](applecat.core/docs/scripting.md), with commands, settings, menu items and keys of their own.
 - **Easier to see and hear:** a font for low vision, thicker focus outlines, full contrast, sound names in the status bar, reminders for what waits, and roles such as op or bot in speech and the nick list.
-- **Look:** light, dark, or the Windows contrast theme, with text of any size, three layouts for messages, and your choice of spacing and colors.
+- **Look:** light, dark, or the Windows contrast theme, with text of any size, four layouts for messages, one of them your own, and your choice of spacing, icons and colors.
 
-Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+; go to windows 1 to 30, Ctrl+1 to Ctrl+0 say the newest ten messages, and Ctrl+Q goes to the last private chat.
+Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+; go to windows 1 to 30, Ctrl+1 to Ctrl+0 say the newest ten messages, and copy them when pressed twice, and Ctrl+Q goes to the last private chat.
 
 F1 lists the commands and Shift+F1 the keys. Keys can be changed in the settings.
 

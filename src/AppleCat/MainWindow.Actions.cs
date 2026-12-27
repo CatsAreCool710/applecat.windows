@@ -699,7 +699,7 @@ internal sealed partial class MainWindow : IClientActions
         }
     }
 
-    private void Copy(ChatLine line) => Clipboards.Copy(_app, line.IsChat ? $"{line.Sender}: {line.PlainText}" : line.PlainText, "Copied");
+    private void Copy(ChatLine line) => Clipboards.Copy(_app, _app.Wording.Copied(line), "Copied");
 
     private void Delete(ChatLine line)
     {

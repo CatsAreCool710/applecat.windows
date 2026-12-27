@@ -68,7 +68,6 @@ internal abstract class Row : ListBoxItem
         }
 
         Update();
-        ShowSelection();
     }
 
     public void Hide()
@@ -88,6 +87,7 @@ internal abstract class Row : ListBoxItem
         {
             AutomationProperties.SetName(this, Item.ToString() ?? "");
             Content = Draw(Item);
+            ShowSelection();
         }
     }
 
@@ -165,16 +165,41 @@ internal sealed class TextRow : Row
     protected override UIElement Draw(object item) => new TextBlock { Text = item.ToString(), TextWrapping = TextWrapping.Wrap };
 }
 
-/// <summary>Someone in the nick list: a sign for what they are, the nick, and what else there is to know.</summary>
-internal sealed class PersonRow : Row
+/// <summary>Someone in the nick list: what they are, the nick, and what else there is to know.</summary>
+internal sealed class PersonRow(Func<Preferences> preferences) : Row
 {
     protected override UIElement Draw(object item)
     {
         var person = (Person)item;
         var user = person.Member.User;
         var text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-        text.Inlines.Add(new System.Windows.Documents.Run((person.Status.Length > 0 ? person.Status[..1] : "") + person.Nick));
-        var more = string.Join(", ", new[] { user.IsServerOperator ? "server operator" : "", user.IsBot ? "bot" : "", user.IsAway ? "away" : "" }.Where(t => t.Length > 0));
+        var (style, isColored) = (preferences().NickListRoles, preferences().ColorsRoles);
+        var roles = RoleMark.Of(person.Status, user.IsServerOperator, user.IsBot);
+        if (style is RoleStyle.Icons or RoleStyle.Signs)
+        {
+            foreach (var role in roles)
+            {
+                var color = isColored ? Theme.Chat(role.Color) : null;
+                if (style == RoleStyle.Icons)
+                {
+                    text.Inlines.Add(Icons.Inline(Icons.Of(role.Role), Math.Round(FontSize), color, role.Name));
+                }
+                else if (role.Sign.Length > 0)
+                {
+                    var sign = new System.Windows.Documents.Run(role.Sign);
+                    if (color is not null && !Theme.IsContrast)
+                    {
+                        sign.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, color);
+                    }
+
+                    text.Inlines.Add(sign);
+                }
+            }
+        }
+
+        text.Inlines.Add(new System.Windows.Documents.Run(person.Nick));
+        var words = style switch { RoleStyle.Words => roles.Select(r => r.Name), RoleStyle.Signs => roles.Where(r => r.Sign.Length == 0).Select(r => r.Name), _ => [] };
+        var more = string.Join(", ", user.IsAway ? words.Append("away") : words);
         if (more.Length > 0)
         {
             var run = new System.Windows.Documents.Run($" ({more})");

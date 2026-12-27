@@ -37,14 +37,15 @@ internal static class Theme
     public const string Line = "AppleCat.Line";
     public const string Accent = "AppleCat.Accent";
     public const string AccentText = "AppleCat.AccentText";
-    public const string LinkText = "AppleCat.LinkText";
     public const string Mention = "AppleCat.Mention";
-    public const string Error = "AppleCat.Error";
-    public const string Came = "AppleCat.Came";
-    public const string Went = "AppleCat.Went";
+    public const string Shade = "AppleCat.Shade";
     private const string Focus = "AppleCat.Focus";
 
     private static Preferences _preferences = new();
+    private static bool _isDark;
+
+    /// <summary>The name of the color of a part of chat, one of <see cref="ChatColors"/>.</summary>
+    public static string Chat(string name) => "AppleCat.Chat." + name;
 
     /// <summary>Colours or sizes changed.</summary>
     public static event Action? Changed;
@@ -90,7 +91,7 @@ internal static class Theme
     {
         var app = Application.Current;
         IsContrast = SystemParameters.HighContrast;
-        var isDark = !IsContrast && (_preferences.Theme == ThemeChoice.Dark || (_preferences.Theme == ThemeChoice.System && IsWindowsDark()));
+        var isDark = _isDark = !IsContrast && (_preferences.Theme == ThemeChoice.Dark || (_preferences.Theme == ThemeChoice.System && IsWindowsDark()));
         var mode = IsContrast ? ThemeMode.None : isDark ? ThemeMode.Dark : ThemeMode.Light;
         if (app.ThemeMode != mode)
         {
@@ -100,12 +101,7 @@ internal static class Theme
         Scale = Math.Clamp(_preferences.TextScale * WindowsTextScale(), 0.5, 6);
 
         var resources = app.Resources;
-        void Set(string name, Color color)
-        {
-            var brush = new SolidColorBrush(color);
-            brush.Freeze();
-            resources[name] = brush;
-        }
+        void Set(string name, Color color) => Put(resources, name, color);
 
         if (IsContrast)
         {
@@ -118,11 +114,8 @@ internal static class Theme
             Set(Line, SystemColors.WindowTextColor);
             Set(Accent, SystemColors.HighlightColor);
             Set(AccentText, SystemColors.HighlightTextColor);
-            Set(LinkText, SystemColors.HotTrackColor);
             Set(Mention, SystemColors.WindowColor);
-            Set(Error, SystemColors.WindowTextColor);
-            Set(Came, SystemColors.WindowTextColor);
-            Set(Went, SystemColors.WindowTextColor);
+            Set(Shade, SystemColors.WindowColor);
         }
         else
         {
@@ -136,15 +129,35 @@ internal static class Theme
             Set(Line, c.Line);
             Set(Accent, c.Accent);
             Set(AccentText, c.AccentText);
-            Set(LinkText, c.Link);
             Set(Mention, c.Mention);
-            Set(Error, c.Error);
-            Set(Came, c.Came);
-            Set(Went, c.Went);
+            Set(Shade, c.Shade);
         }
 
+        PaintChat(resources, _preferences);
         resources[Focus] = FocusStyle();
         Changed?.Invoke();
+    }
+
+    /// <summary>Puts the colors of chat, as some preferences have them, among the resources of the program or of one control.</summary>
+    public static void PaintChat(ResourceDictionary resources, Preferences preferences)
+    {
+        foreach (var color in ChatColors.All)
+        {
+            var isDetail = color.Name is "time" or "event" or "bot";
+            var its = isDetail && preferences.HasFullContrast && !preferences.Colors.ContainsKey(color.Name) ? ChatColors.All.First(c => c.Name == "text") : color;
+            Put(resources, Chat(color.Name), !IsContrast ? Readable.From(ChatColors.Of(preferences, its, _isDark, new Rgb(TextBackground.R, TextBackground.G, TextBackground.B)))
+                : color.Name == "link" ? SystemColors.HotTrackColor : SystemColors.WindowTextColor);
+        }
+    }
+
+    /// <summary>What a color is until the user chooses one.</summary>
+    public static Rgb DefaultOf(ChatColor color) => _isDark ? color.Dark : color.Light;
+
+    private static void Put(ResourceDictionary resources, string name, Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        resources[name] = brush;
     }
 
     private static bool IsWindowsDark() =>
@@ -180,15 +193,13 @@ internal static class Theme
 
 /// <summary>The colours of one theme.</summary>
 internal sealed record Palette(
-    Color Back, Color Text, Color Dim, Color Selected, Color Line, Color Accent, Color AccentText, Color Link, Color Mention, Color Error,
-    Color Came, Color Went)
+    Color Back, Color Text, Color Dim, Color Selected, Color Line, Color Accent, Color AccentText, Color Mention, Color Shade)
 {
-    public static Palette Light { get; } = Of(0xFFFFFF, 0x1A1A1A, 0x595959, 0xCCE4F7, 0x8A8A8A, 0x0B5CAD, 0xFFFFFF, 0x0B5CAD, 0xFFF3C4, 0xB3121D, 0x1B6E2B, 0x8A3B00);
+    public static Palette Light { get; } = Of(0xFFFFFF, 0x1A1A1A, 0x595959, 0xCCE4F7, 0x8A8A8A, 0x0B5CAD, 0xFFFFFF, 0xFFF3C4, 0xF2F2F2);
 
-    public static Palette Dark { get; } = Of(0x1E1E1E, 0xF2F2F2, 0xCACACA, 0x264F78, 0x808080, 0x6CB8FF, 0x101010, 0x8CC8FF, 0x4A3F12, 0xFFB4B4, 0x9BE7A5, 0xFFC08A);
+    public static Palette Dark { get; } = Of(0x1E1E1E, 0xF2F2F2, 0xCACACA, 0x264F78, 0x808080, 0x6CB8FF, 0x101010, 0x4A3F12, 0x2B2B2B);
 
     private static Palette Of(params int[] c) => new(
         Readable.Rgb(c[0]), Readable.Rgb(c[1]), Readable.Rgb(c[2]), Readable.Rgb(c[3]), Readable.Rgb(c[4]),
-        Readable.Rgb(c[5]), Readable.Rgb(c[6]), Readable.Rgb(c[7]), Readable.Rgb(c[8]), Readable.Rgb(c[9]),
-        Readable.Rgb(c[10]), Readable.Rgb(c[11]));
+        Readable.Rgb(c[5]), Readable.Rgb(c[6]), Readable.Rgb(c[7]), Readable.Rgb(c[8]));
 }

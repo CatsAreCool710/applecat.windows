@@ -31,6 +31,7 @@ internal class Dialog : Window
     public Dialog(Window? owner, string title, bool canResize = false)
     {
         Title = title;
+        UseLayoutRounding = true;
         ShowInTaskbar = false;
         if (owner is { IsLoaded: true })
         {

@@ -34,13 +34,15 @@ internal sealed class MessageRow(MessageList list) : Row
 {
     protected override bool IsMarked => Item is ChatLine { IsMention: true };
 
-    protected override string? RestingBackground => Item is ChatLine { IsMention: true } ? Theme.Mention : null;
+    protected override string? RestingBackground => Item is not ChatLine line ? null
+        : line.IsMention ? Theme.Mention : line.IsShaded && list.Preferences.ShadesRows ? Theme.Shade : null;
 
     protected override UIElement Draw(object item)
     {
         var line = (ChatLine)item;
         var preferences = list.Preferences;
         var isGrouped = preferences.Layout == MessageLayout.Grouped && line.Kind is LineKind.Message or LineKind.Notice;
+        var isCustom = preferences.Layout == MessageLayout.Custom && line.Kind != LineKind.Day;
         var space = preferences.Spacing switch { MessageSpacing.Tight => 0, MessageSpacing.Relaxed => 7, _ => 3 };
         Padding = new Thickness(8, isGrouped && line.IsContinued ? 0 : space, 8, space);
         var body = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -55,7 +57,11 @@ internal sealed class MessageRow(MessageList list) : Row
         }
 
         var nick = new TextBlock { TextWrapping = TextWrapping.Wrap, FontFamily = body.FontFamily };
-        if (line.IsChat)
+        if (isCustom)
+        {
+            DrawCustom(body, line, preferences);
+        }
+        else if (line.IsChat)
         {
             DrawChat(body, line, preferences, isGrouped || preferences.Layout == MessageLayout.Columns ? nick : body);
         }
@@ -92,7 +98,7 @@ internal sealed class MessageRow(MessageList list) : Row
                 string.Join("   ", line.Reactions.Select(r => $"{r.Text} {Wording.Names(r.Nicks)}")), Theme.Dim, new Thickness(16, 1, 0, 1)), System.Windows.Controls.Dock.Bottom);
         }
 
-        var time = Time(line, preferences);
+        var time = isCustom ? null : Time(line, preferences);
         if (isGrouped)
         {
             if (!line.IsContinued)
@@ -112,7 +118,7 @@ internal sealed class MessageRow(MessageList list) : Row
             Dock(time, preferences.ShownTime == TimePlace.After ? System.Windows.Controls.Dock.Right : System.Windows.Controls.Dock.Left);
         }
 
-        if (line.From.Length > 0)
+        if (line.From.Length > 0 && !isCustom)
         {
             Dock(Part(line.From, Theme.Dim, new Thickness(0, 0, 8, 0)), System.Windows.Controls.Dock.Left);
         }
@@ -120,14 +126,21 @@ internal sealed class MessageRow(MessageList list) : Row
         if (preferences.Layout == MessageLayout.Columns)
         {
             // Events have the column too, or their text would start further left.
-            nick.Width = 130;
+            nick.Width = preferences.NickColumnWidth;
             nick.TextAlignment = TextAlignment.Right;
             nick.Margin = new Thickness(0, 0, 10, 0);
             Dock(nick, System.Windows.Controls.Dock.Left);
         }
 
         whole.Children.Add(body);
-        return whole;
+        if (!preferences.HasDividers)
+        {
+            return whole;
+        }
+
+        var divided = new Border { Child = whole, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 0, 0, space) };
+        divided.SetResourceReference(Border.BorderBrushProperty, Theme.Line);
+        return divided;
     }
 
     private static TextBlock? Time(ChatLine line, Preferences preferences)
@@ -140,7 +153,7 @@ internal sealed class MessageRow(MessageList list) : Row
         var isAfter = preferences.ShownTime == TimePlace.After;
         var time = Part(
             preferences.TimeBrackets switch { Brackets.Square => $"[{text}]", Brackets.Round => $"({text})", Brackets.Angle => $"<{text}>", _ => text },
-            preferences.TimeColor switch { TimeColor.Text => Theme.Text, TimeColor.Accent => Theme.LinkText, _ => Theme.Dim },
+            Theme.Chat("time"),
             new Thickness(isAfter ? 8 : 0, 0, isAfter ? 0 : 8, 0));
 
         // It still takes its room, so that the lines stay in line.
@@ -155,13 +168,15 @@ internal sealed class MessageRow(MessageList list) : Row
         return part;
     }
 
-    private static void DrawEvent(TextBlock body, ChatLine line, Preferences preferences)
+    private void DrawEvent(TextBlock body, ChatLine line, Preferences preferences)
     {
-        body.Text = line.PlainText;
-        Tint(body, line.Kind == LineKind.Error ? Theme.Error
-            : !preferences.ColorsEvents ? Theme.Dim
-            : (line.Level & Levels.Joins) != 0 ? Theme.Came
-            : (line.Level & (Levels.Parts | Levels.Quits | Levels.Kicks)) != 0 ? Theme.Went : Theme.Dim);
+        LookOfEvent(body, line, preferences);
+        AddEvent(body.Inlines, line, preferences);
+    }
+
+    private static void LookOfEvent(TextBlock body, ChatLine line, Preferences preferences)
+    {
+        Tint(body, ColorOf(line, preferences));
         if (line.Kind == LineKind.Day)
         {
             body.TextAlignment = TextAlignment.Center;
@@ -174,36 +189,197 @@ internal sealed class MessageRow(MessageList list) : Row
         }
     }
 
+    private void AddEvent(InlineCollection inlines, ChatLine line, Preferences preferences)
+    {
+        if (preferences.ShowsIcons && Icons.Of(line) is { } icon)
+        {
+            inlines.Add(Icons.Inline(icon, IconSize, ColorOf(line, preferences)));
+        }
+
+        var text = new Run(line.LaidText ?? line.PlainText);
+        if (line.LaidText is not null)
+        {
+            text.FontFamily = MessageList.FixedFont;
+        }
+
+        inlines.Add(text);
+    }
+
+    /// <summary>The name of the color of a line's own text.</summary>
+    private static string ColorOf(ChatLine line, Preferences preferences) => Theme.Chat(line.Kind switch
+    {
+        LineKind.Error => "error",
+        _ when line.IsChat => line.IsMention ? "mention" : line.IsOwn ? "own" : line.Kind switch { LineKind.Action => "action", LineKind.Notice => "notice", _ => "text" },
+        _ when !preferences.ColorsEvents => "event",
+        _ when (line.Level & Levels.Joins) != 0 => "join",
+        _ when (line.Level & (Levels.Parts | Levels.Quits | Levels.Kicks)) != 0 => "part",
+        _ => "event",
+    });
+
+    private double IconSize => Math.Round(list.FontSize);
+
+    private static Run NickOf(ChatLine line, Preferences preferences)
+    {
+        var nick = new Run(line.Sender) { FontWeight = FontWeights.SemiBold };
+        if (preferences.ColorsNicks && !line.IsOwn && !Theme.IsContrast)
+        {
+            nick.Foreground = Brush(Readable.ForNick(line.Sender, Theme.TextBackground));
+        }
+        else
+        {
+            Tint(nick, Theme.Chat(line.IsOwn ? "own_nick" : "nick"));
+        }
+
+        return nick;
+    }
+
+    /// <summary>What the sender is, before the nick. Signs are only there for a status in the channel.</summary>
+    private void AddRoles(InlineCollection to, ChatLine line, Preferences preferences, RoleStyle style)
+    {
+        if (preferences.ShowsIcons && line.IsEncrypted)
+        {
+            to.Add(Icons.Inline("lock", IconSize, Theme.Chat("time"), "encrypted"));
+        }
+
+        foreach (var role in line.Roles)
+        {
+            var color = preferences.ColorsRoles ? Theme.Chat(role.Color) : null;
+            switch (style)
+            {
+                case RoleStyle.Icons:
+                    to.Add(Icons.Inline(Icons.Of(role.Role), IconSize, color, role.Name));
+                    break;
+                case RoleStyle.Words:
+                    to.Add(InColor(role.Name + " ", color));
+                    break;
+                case RoleStyle.Signs when role.Sign.Length > 0:
+                    to.Add(InColor(role.Sign, color));
+                    break;
+            }
+        }
+    }
+
+    private static Run InColor(string text, string? color) => color is null ? new Run(text) : Colored(text, color);
+
+    /// <summary>What there is to know about a message besides who sent it: what others have words for is only here when it has.</summary>
+    private static void AddAbout(InlineCollection to, ChatLine line, RoleStyle style)
+    {
+        void Say(string text) => to.Add(Colored($" ({text})", Theme.Dim));
+        if (style == RoleStyle.Signs)
+        {
+            foreach (var role in line.Roles.Where(r => r.Sign.Length == 0))
+            {
+                Say(role.Name);
+            }
+        }
+
+        if (line.RelayedBy.Length > 0)
+        {
+            Say("via " + line.RelayedBy);
+        }
+
+        if (line.OnlyFor.Length > 0 || line.IsPrivateInChannel)
+        {
+            Say(line.OnlyFor.Length > 0 ? $"to {line.OnlyFor} only" : "to you only");
+        }
+
+        if (line.IsNotEncrypted)
+        {
+            Say("not encrypted");
+        }
+    }
+
+    private static void AddAnswered(InlineCollection to, ChatLine line)
+    {
+        if (line.RepliesTo is { } original)
+        {
+            to.Add(Colored($"↪ {original.Sender}: {Wording.Shorten(original.ShownPlainText)}", Theme.Dim));
+            to.Add(new LineBreak());
+        }
+    }
+
+    private static void AddState(InlineCollection to, ChatLine line)
+    {
+        var state = line.SendState switch
+        {
+            SendState.Sending => " (sending)",
+            SendState.Failed => $" (not sent{(line.Trouble.Length > 0 ? ": " + line.Trouble : "")})",
+            SendState.Unknown => " (may not have been sent)",
+            _ => null,
+        };
+        if (state is not null)
+        {
+            to.Add(Colored(state, line.SendState == SendState.Sending ? Theme.Dim : Theme.Chat("error")));
+        }
+    }
+
+    private void AddMessage(InlineCollection to, ChatLine line, Preferences preferences)
+    {
+        if (line.IsDeleted)
+        {
+            to.Add(new Run("deleted message") { FontStyle = FontStyles.Italic });
+        }
+        else
+        {
+            AddText(to, line, preferences);
+        }
+    }
+
+    /// <summary>In the order that the user's own formats give.</summary>
+    private void DrawCustom(TextBlock body, ChatLine line, Preferences preferences)
+    {
+        LookOfEvent(body, line, preferences);
+        var inlines = body.Inlines;
+        AddAnswered(inlines, line);
+        var style = preferences.MessageRoles;
+        var pieces = line.Pieces;
+        var hasRoles = pieces.Any(p => p.Name is "role" or "sign");
+        foreach (var (name, text) in pieces)
+        {
+            switch (name)
+            {
+                case "time":
+                    inlines.Add(Colored(text, Theme.Chat("time")));
+                    break;
+                case "nick":
+                    inlines.Add(NickOf(line, preferences));
+                    AddAbout(inlines, line, hasRoles ? RoleStyle.None : style);
+                    break;
+                case "role" when style == RoleStyle.Icons:
+                    AddRoles(inlines, line, preferences, style);
+                    break;
+                case "role":
+                    inlines.Add(InColor(text, preferences.ColorsRoles ? Theme.Chat(line.Roles[0].Color) : null));
+                    break;
+                case "sign":
+                    inlines.Add(InColor(text, preferences.ColorsRoles ? Theme.Chat(line.Roles[0].Color) : null));
+                    break;
+                case "channel":
+                    inlines.Add(Colored(text, Theme.Dim));
+                    break;
+                case "message" when line.IsChat:
+                    AddMessage(inlines, line, preferences);
+                    break;
+                case "message":
+                    AddEvent(inlines, line, preferences);
+                    break;
+                default:
+                    inlines.Add(text);
+                    break;
+            }
+        }
+
+        AddState(inlines, line);
+    }
+
     /// <summary>Who says it goes in <paramref name="head"/>, which is the body itself when all is in one line.</summary>
     private void DrawChat(TextBlock body, ChatLine line, Preferences preferences, TextBlock head)
     {
         var isApart = head != body;
         var inlines = body.Inlines;
-        if (line.RepliesTo is { } original)
-        {
-            inlines.Add(Colored($"↪ {original.Sender}: {Wording.Shorten(original.ShownPlainText)}", Theme.Dim));
-            inlines.Add(new LineBreak());
-        }
-
-        var nick = new Run((preferences.ShowsNickModes ? line.SenderStatus : "") + line.Sender) { FontWeight = FontWeights.SemiBold };
-        if (preferences.ColorsNicks && !Theme.IsContrast)
-        {
-            nick.Foreground = Brush(Readable.ForNick(line.Sender, Theme.TextBackground));
-        }
-
-        void AddBridge(InlineCollection to)
-        {
-            if (line.IsFromBot || line.IsFromServerOperator)
-            {
-                to.Add(Colored(line.IsFromBot ? " (bot)" : " (server operator)", Theme.Dim));
-            }
-
-            if (line.RelayedBy.Length > 0)
-            {
-                to.Add(Colored($" (via {line.RelayedBy})", Theme.Dim));
-            }
-        }
-
+        Tint(body, ColorOf(line, preferences));
+        AddAnswered(inlines, line);
+        var nick = NickOf(line, preferences);
         if (line.Kind == LineKind.Action)
         {
             if (isApart)
@@ -215,8 +391,9 @@ internal sealed class MessageRow(MessageList list) : Row
                 inlines.Add("• ");
             }
 
+            AddRoles(inlines, line, preferences, preferences.MessageRoles);
             inlines.Add(nick);
-            AddBridge(inlines);
+            AddAbout(inlines, line, preferences.MessageRoles);
             inlines.Add(" ");
         }
         else
@@ -235,41 +412,14 @@ internal sealed class MessageRow(MessageList list) : Row
             }
 
             to.Add(before);
+            AddRoles(to, line, preferences, preferences.MessageRoles);
             to.Add(nick);
-            AddBridge(to);
-            if (line.OnlyFor.Length > 0 || line.IsPrivateInChannel)
-            {
-                to.Add(Colored(line.OnlyFor.Length > 0 ? $" (to {line.OnlyFor} only)" : " (to you only)", Theme.Dim));
-            }
-
-            if (line.IsNotEncrypted)
-            {
-                to.Add(Colored(" (not encrypted)", Theme.Dim));
-            }
-
+            AddAbout(to, line, preferences.MessageRoles);
             to.Add(after + (isApart ? "" : " "));
         }
 
-        if (line.IsDeleted)
-        {
-            inlines.Add(new Run("deleted message") { FontStyle = FontStyles.Italic });
-        }
-        else
-        {
-            AddText(inlines, line, preferences);
-        }
-
-        var state = line.SendState switch
-        {
-            SendState.Sending => " (sending)",
-            SendState.Failed => $" (not sent{(line.Trouble.Length > 0 ? ": " + line.Trouble : "")})",
-            SendState.Unknown => " (may not have been sent)",
-            _ => null,
-        };
-        if (state is not null)
-        {
-            inlines.Add(Colored(state, line.SendState == SendState.Sending ? Theme.Dim : Theme.Error));
-        }
+        AddMessage(inlines, line, preferences);
+        AddState(inlines, line);
     }
 
     /// <summary>The text in pieces that look the same, cut again where links begin and end.</summary>
@@ -311,7 +461,7 @@ internal sealed class MessageRow(MessageList list) : Row
                         // Tab goes on to the message box. Links are in the menu of each message too.
                         open = new Hyperlink { Focusable = false, OverridesDefaultStyle = true, Cursor = Cursors.Hand };
                         open.TextDecorations = TextDecorations.Underline;
-                        Tint(open, Theme.LinkText);
+                        Tint(open, Theme.Chat("link"));
                         var target = links[link].Target;
                         open.Click += (_, _) => list.Open(target, line);
                         inlines.Add(open);
@@ -344,7 +494,7 @@ internal sealed class MessageRow(MessageList list) : Row
 
         if (style.Monospace)
         {
-            run.FontFamily = new FontFamily("Cascadia Mono, Consolas");
+            run.FontFamily = MessageList.FixedFont;
         }
 
         if (style.Underline || style.Strikethrough)
@@ -460,6 +610,25 @@ internal sealed class MessageList : RowList
     }
 
     public Preferences Preferences { get; set; } = new();
+
+    /// <summary>All of its letters are as wide.</summary>
+    public static FontFamily FixedFont { get; } = new("Cascadia Mono, Consolas");
+
+    /// <summary>How many letters of the font of fixed width fit beside the time, for what is in columns.</summary>
+    public int LettersAcross(string time)
+    {
+        double Width(string text, FontFamily font) => new System.Windows.Media.FormattedText(
+            text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+            FontSize, Foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip).WidthIncludingTrailingWhitespace;
+        var beside = Preferences.Layout == MessageLayout.Columns ? Preferences.NickColumnWidth + 10 : 0;
+        if (Preferences.ShownTime != TimePlace.None || Preferences.Layout == MessageLayout.Custom)
+        {
+            beside += (int)Width($"[{time}]  ", FontFamily);
+        }
+
+        // The edges of the row, the scroll bar and an icon.
+        return Math.Max(10, (int)((ActualWidth - beside - 60) / Width("0", FixedFont)));
+    }
 
     public Irc.Protocol.ServerRules Rules => _conversation?.Network.Rules ?? Irc.Protocol.ServerRules.Default;
 

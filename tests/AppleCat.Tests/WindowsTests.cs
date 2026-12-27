@@ -184,11 +184,17 @@ public sealed class WindowsTests : IDisposable
     public void Everything_can_be_read_on_every_background(bool isDark)
     {
         var p = isDark ? Palette.Dark : Palette.Light;
-        foreach (var background in new[] { p.Back, p.Selected, p.Mention })
+        foreach (var background in new[] { p.Back, p.Selected, p.Mention, p.Shade })
         {
-            foreach (var color in new[] { p.Text, p.Dim, p.Link, p.Error })
+            foreach (var color in new[] { p.Text, p.Dim })
             {
                 Assert.True(Readable.Contrast(color, background) >= Readable.Enough, $"{color} on {background}: {Readable.Contrast(color, background):F2}");
+            }
+
+            foreach (var part in ChatColors.All)
+            {
+                var color = Readable.From(ChatColors.Of(new(), part, isDark, new Rgb(p.Selected.R, p.Selected.G, p.Selected.B)));
+                Assert.True(Readable.Contrast(color, background) >= Readable.Enough, $"{part.Name} on {background}: {Readable.Contrast(color, background):F2}");
             }
 
             // Nicks and coloured text are fitted to the selected background only.

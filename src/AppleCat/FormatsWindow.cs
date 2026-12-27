@@ -21,9 +21,10 @@ using AppleCat.Core;
 
 namespace AppleCat;
 
-/// <summary>How spoken messages are put together, for every network or for one.</summary>
+/// <summary>How messages are put together: those that are spoken, for every network or for one, or the lines of the message list.</summary>
 internal sealed class FormatsWindow : Dialog
 {
+    private readonly FormatSet _set;
     private readonly SpeechFormats? _inherited;
     private readonly List<(SpeechFormat Format, TextBox Box)> _boxes = [];
     private readonly ComboBox _presets;
@@ -32,10 +33,10 @@ internal sealed class FormatsWindow : Dialog
     private SpeechFormats _own;
     private bool _isFilling;
 
-    internal FormatsWindow(Window? owner, SpeechFormats formats, SpeechFormats? inherited)
-        : base(owner, "Speech formats")
+    internal FormatsWindow(Window? owner, FormatSet set, SpeechFormats formats, SpeechFormats? inherited)
+        : base(owner, set == SpeechFormats.List ? "Message formats" : "Speech formats")
     {
-        (_inherited, _own) = (inherited, formats.Copy());
+        (_set, _inherited, _own) = (set, inherited, formats.Copy());
         var f = new Form();
         var names = new List<string> { "Custom" };
         _sets = [null];
@@ -45,23 +46,24 @@ internal sealed class FormatsWindow : Dialog
             _sets.Add(inherited);
         }
 
-        foreach (var (name, set) in SpeechFormats.Presets)
+        foreach (var (name, formatsOfPreset) in set.Presets)
         {
             names.Add(name);
-            _sets.Add(set);
+            _sets.Add(formatsOfPreset);
         }
 
         _presets = f.AddChoice("_Preset", names, 0);
-        foreach (var format in SpeechFormats.All)
+        foreach (var format in set.All)
         {
-            var box = f.AddText(Labels[format.Name], SpeechFormats.InUse(format, formats, inherited));
+            var box = f.AddText((set == SpeechFormats.List ? ListLabels : Labels)[format.Name], SpeechFormats.InUse(format, formats, inherited));
             box.TextChanged += (_, _) => Changed();
             _boxes.Add((format, box));
         }
 
         f.Children.Add(new TextBlock
         {
-            Text = "Use {nick}, {channel}, {network}, {time} and {message}. Text in [square brackets] is left out when its name has nothing to say.",
+            Text = "Use {nick}, {role}, {sign}, {channel}, {network}, {time} and {message}. {sign} is the channel's sign for the role, such as @. "
+                + "Text in [square brackets] is left out when its name has nothing to say. Type [[ and ]] for brackets that are always there.",
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 480,
             Margin = new Thickness(0, 0, 0, 8),
@@ -88,12 +90,21 @@ internal sealed class FormatsWindow : Dialog
         ["event"] = "_Joins, parts and other events",
     };
 
-    /// <summary>A button that opens this, and hands on what was chosen.</summary>
-    public static Button Button(Window owner, Func<SpeechFormats> read, Action<SpeechFormats> keep, SpeechFormats? inherited)
+    private static Dictionary<string, string> ListLabels { get; } = new()
     {
-        var button = MakeButton("Speech fo_rmats…", () =>
+        ["message"] = "_Messages",
+        ["channel"] = "Messages from other _conversations",
+        ["action"] = "_Actions",
+        ["notice"] = "_Notices",
+        ["event"] = "_Joins, parts and other events",
+    };
+
+    /// <summary>A button that opens this, and hands on what was chosen.</summary>
+    public static Button Button(Window owner, FormatSet set, Func<SpeechFormats> read, Action<SpeechFormats> keep, SpeechFormats? inherited)
+    {
+        var button = MakeButton(set == SpeechFormats.List ? "Message fo_rmats…" : "Speech fo_rmats…", () =>
         {
-            var window = new FormatsWindow(owner, read(), inherited);
+            var window = new FormatsWindow(owner, set, read(), inherited);
             if (window.ShowDialog() == true)
             {
                 keep(window._own);
@@ -151,7 +162,7 @@ internal sealed class FormatsWindow : Dialog
         ShowExamples();
     }
 
-    private void ShowExamples() => _examples.Text = SpeechFormats.Examples(Typed(), _inherited);
+    private void ShowExamples() => _examples.Text = SpeechFormats.Examples(_set, Typed(), _inherited);
 
     private void Accept()
     {

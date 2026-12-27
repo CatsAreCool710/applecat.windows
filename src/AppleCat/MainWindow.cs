@@ -55,7 +55,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     private readonly DockPanel _replyBar = new() { Margin = new Thickness(8, 2, 8, 0) };
     private readonly TextBlock _replyText = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly WriteBox _box;
-    private readonly RowList _people = new("Nick list", () => new PersonRow());
+    private readonly RowList _people;
     private readonly GridSplitter _peopleSplitter;
     private readonly ColumnDefinition _treeColumn = new() { MinWidth = 80 };
     private readonly ColumnDefinition _peopleColumn = new();
@@ -71,6 +71,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     private bool _isAsking;
     private bool _isExiting;
     private RawWindow? _raw;
+    private readonly RecentMessages _recent = new(TimeProvider.System);
     private readonly DispatcherTimer _check = new() { Interval = TimeSpan.FromSeconds(3) };
 
     public MainWindow(ChatApp app, string folder)
@@ -78,9 +79,11 @@ internal sealed partial class MainWindow : Window, IDisposable
         _app = app;
         _folder = folder;
         _tree = new ConversationTree(app);
+        _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences));
         _box = new WriteBox(app) { Margin = new Thickness(4) };
         _peopleSplitter = MakeSplitter();
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat.ico"));
+        UseLayoutRounding = true;
         SetResourceReference(BackgroundProperty, Theme.Back);
         SetResourceReference(ForegroundProperty, Theme.Text);
         BuildLayout();
@@ -149,6 +152,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         _messages.OlderWanted += isByKeyboard => _ = LoadOlderAsync(isByKeyboard);
         _messages.Chosen += _ => OpenMenuOn(_messages);
         _box.Sent += _messages.GoToEnd;
+        _messages.SizeChanged += (_, _) => Measure();
         _people.Chosen += person => Go(_shown!.Network.OpenChat(((Person)person).Nick), focusesBox: true);
 
         Activated += (_, _) =>
@@ -360,6 +364,9 @@ internal sealed partial class MainWindow : Window, IDisposable
         BuildMenus();
         Theme.Use(p);
         _treeColumn.Width = new GridLength(p.TreeWidth);
+        _tree.Redraw();
+        _people.Redraw();
+        Measure();
         ShowPeople();
         ShowTopic();
         ShowState();
@@ -367,9 +374,20 @@ internal sealed partial class MainWindow : Window, IDisposable
         _people.LayoutTransform = p.NickListSize == 100 ? Transform.Identity : new ScaleTransform(p.NickListSize / 100.0, p.NickListSize / 100.0);
     }
 
+    /// <summary>Says how many letters fit across the messages, for what is shown in columns.</summary>
+    private void Measure()
+    {
+        if (_messages.ActualWidth > 0)
+        {
+            _app.ListWidth = _messages.LettersAcross(_app.Wording.Time(DateTimeOffset.Now));
+        }
+    }
+
     private void OnThemeChanged()
     {
         Theme.Size(_whole);
+        _tree.Redraw();
+        _people.Redraw();
         _messages.Redraw();
     }
 
@@ -569,8 +587,28 @@ internal sealed partial class MainWindow : Window, IDisposable
         else if (keys.MessageNumber is > 0 and var back)
         {
             e.Handled = true;
-            var line = _shown?.Lines.Where(l => l.Kind != LineKind.Day).Reverse().ElementAtOrDefault(back - 1);
-            _app.Announcer.Answer(line?.ToString() ?? "No message", line);
+            if (_shown is null || e.IsRepeat)
+            {
+                // A key held down isn't a key pressed twice.
+                return;
+            }
+
+            // Windows' own time for a double click, which people who need longer have set.
+            var twice = TimeSpan.FromMilliseconds(Math.Max(500, System.Windows.Forms.SystemInformation.DoubleClickTime));
+            var (line, isCopied) = _recent.Ask(_shown, back, twice);
+            if (isCopied)
+            {
+                Copy(line!);
+            }
+            else
+            {
+                _app.Announcer.Answer(line?.ToString() ?? "No message", line);
+            }
+        }
+        else if (keys is { Key: Key.C, Modifiers: ModifierKeys.Control } && _messages.IsKeyboardFocusWithin && _messages.Selected is { } selected)
+        {
+            e.Handled = true;
+            Copy(selected);
         }
         else if (keys is { Key: Key.Escape, Modifiers: ModifierKeys.None })
         {
