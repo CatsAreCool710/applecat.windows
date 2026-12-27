@@ -295,7 +295,7 @@ internal sealed class SettingsWindow : Dialog
         format.SelectionChanged += (_, _) => ShowPattern();
         ShowPattern();
         Check(f, "Show s_econds", _p.TimeHasSeconds, v => _p.TimeHasSeconds = v);
-        Choice(f, "Time so_urce", ["Server time", "Local time received"], _p.UsesOwnClock ? 1 : 0, v => _p.UsesOwnClock = v == 1);
+        Check(f, "_Use this computer's clock for new messages (if the server's is wrong)", _p.UsesOwnClock, v => _p.UsesOwnClock = v);
         Pick(f, "_Brackets", ["None", "Square brackets", "Parentheses", "Angle brackets"], (int)_p.TimeBrackets, (p, v) => p.TimeBrackets = (Brackets)v);
         Pick(f, "Timestamp _color", ["Dim", "Same as text", "Same as links"], (int)_p.TimeColor, (p, v) => p.TimeColor = (TimeColor)v);
         Tick(f, "Show on screen only when the time c_hanges", _p.ShowsTimeOnce, (p, v) => p.ShowsTimeOnce = v);
