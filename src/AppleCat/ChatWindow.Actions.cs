@@ -368,7 +368,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("default-zoom", "_Default zoom", "", () => Scale(1));
         Add("always-on-top", "_Always on top", "", () => Toggle("Always on top", p => p.StaysOnTop = !p.StaysOnTop), isOn: () => _app.Preferences.StaysOnTop);
 
-        Add("scripts", "_Scripts and plugins…", "", () => new ScriptsWindow(this, _app).ShowDialog());
+        Add("scripts", "_Scripts and plugins…", "", () => new ScriptsWindow(this, _app, (page, on) => ChangeSettings(page, on)).ShowDialog());
 
         // Only commands: the settings have them too.
         Add("start-with-windows", "Start with Windows", "", () => Tell(Registration.Try(
@@ -571,7 +571,8 @@ internal sealed partial class ChatWindow : IClientActions
         }
     }
 
-    private static ContextMenu MakeContextMenu(FrameworkElement on, Action<ContextMenu> fill)
+    /// <summary>A menu for Shift+F10 and the right mouse button, which is filled each time it opens.</summary>
+    internal static ContextMenu MakeContextMenu(FrameworkElement on, Action<ContextMenu> fill)
     {
         var menu = new ContextMenu();
         on.ContextMenuOpening += (_, e) =>
@@ -613,7 +614,7 @@ internal sealed partial class ChatWindow : IClientActions
     }
 
     /// <summary>Something in a menu. With <paramref name="isOn"/> it can be on or off, and screen readers say so.</summary>
-    private static MenuItem Item(string title, Action run, bool? isOn = null)
+    internal static MenuItem Item(string title, Action run, bool? isOn = null)
     {
         var item = new MenuItem { Header = title, IsCheckable = isOn is not null, IsChecked = isOn == true };
         item.Click += (_, _) => run();
@@ -621,7 +622,7 @@ internal sealed partial class ChatWindow : IClientActions
     }
 
     /// <summary>Names can have an underscore, which menus take for an access key.</summary>
-    private static string Plain(string text) => text.Replace("_", "__", StringComparison.Ordinal);
+    internal static string Plain(string text) => text.Replace("_", "__", StringComparison.Ordinal);
 
     private void FillMessageMenu(ContextMenu menu, ChatLine? line)
     {
@@ -1224,9 +1225,9 @@ internal sealed partial class ChatWindow : IClientActions
         new BouncerWindow(this, _app, network).Show();
     }
 
-    private void ChangeSettings(string? page = null)
+    private void ChangeSettings(string? page = null, Window? owner = null)
     {
-        var window = new SettingsWindow(this, _app.Preferences, _actions, Main._outside!.Play, Announce, _app.DataFolder, _app.Extensions.Loaded, _app);
+        var window = new SettingsWindow(owner ?? this, _app.Preferences, _actions, Main._outside!.Play, Announce, _app.DataFolder, _app.Extensions.Loaded, _app);
         window.Show(page);
         if (window.ShowDialog() == true)
         {

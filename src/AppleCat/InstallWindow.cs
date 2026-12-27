@@ -97,6 +97,11 @@ internal sealed class InstallWindow : Dialog
             {
                 var old = all.InfoOf(info.Name, info.IsPlugin).Version;
                 lines.Add($"Replaces: {(old.Length > 0 ? "version " + old : "the one you have")}. Its settings are kept");
+                if (info.Changes.Where(c => old.Length == 0 || ProgramVersion.IsNewer(c.Version, old)).ToList() is { Count: > 0 } changes)
+                {
+                    lines.Add("");
+                    lines.Add(ExtensionChange.TextOf(changes));
+                }
             }
 
             lines.Add("");

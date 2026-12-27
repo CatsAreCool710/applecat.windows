@@ -56,6 +56,7 @@ internal sealed class CatalogWindow : Dialog
         _search.TextChanged += (_, _) => Refresh();
         _list.SelectionChanged += (_, _) => ShowSelected();
         _list.Chosen += _ => _ = InstallAsync();
+        _list.ContextMenu = ChatWindow.MakeContextMenu(_list, FillMenu);
         Refresh();
         Loaded += (_, _) =>
         {
@@ -102,7 +103,23 @@ internal sealed class CatalogWindow : Dialog
         _about.Text = row is null ? _state.Length > 0 ? _state : "Nothing found" : TextOf(row);
     }
 
-    private static string TextOf(Row row)
+    /// <summary>What can be done with the selected one, for Shift+F10.</summary>
+    private void FillMenu(ContextMenu menu)
+    {
+        if (Selected is not { } row)
+        {
+            return;
+        }
+
+        if (!_isBusy)
+        {
+            menu.Items.Add(ChatWindow.Item((string)_install.Content, () => _ = InstallAsync()));
+        }
+
+        menu.Items.Add(ChatWindow.Item("Open _web page", () => UpdateWindow.Browse(Catalog.PageOf(row.Item.Info))));
+    }
+
+    private string TextOf(Row row)
     {
         var info = row.Item.Info;
         List<string> lines =
@@ -114,6 +131,13 @@ internal sealed class CatalogWindow : Dialog
         if (info.Needs.Length > 0)
         {
             lines.Add($"Needs: AppleCat {info.Needs} or later");
+        }
+
+        // Before an update only what it brings.
+        IReadOnlyList<ExtensionChange> changes = row.IsUpdate ? _app.Catalog.News(row.Item) : info.Changes;
+        if (changes.Count > 0)
+        {
+            lines.InsertRange(row.IsUpdate ? 0 : lines.Count, row.IsUpdate ? [ExtensionChange.TextOf(changes), ""] : ["", ExtensionChange.TextOf(changes)]);
         }
 
         return string.Join('\n', lines);
@@ -193,6 +217,6 @@ internal sealed class CatalogWindow : Dialog
 
     private sealed record Row(CatalogItem Item, string? Here, bool IsUpdate)
     {
-        public override string ToString() => $"{Item.Info.Name}, {Item.Info.Kind}{(IsUpdate ? $", update to {Item.Info.Version}" : Here is not null ? ", installed" : "")}";
+        public override string ToString() => $"{Item.Info.Name} {Item.Info.Version}, {Item.Info.Kind}{(IsUpdate ? $", update{(Here is { Length: > 0 } ? $", you have {Here}" : "")}" : Here is not null ? ", installed" : "")}";
     }
 }

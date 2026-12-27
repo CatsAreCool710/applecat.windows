@@ -254,6 +254,9 @@ public class DescribedTests
         var app = new TestApp(config, folder: data).App;
         Directory.CreateDirectory(app.Extensions.ScriptFolder);
         File.WriteAllText(Path.Combine(app.Extensions.ScriptFolder, "Example.js"), """
+            // Says hello.
+            // @version 1.0.0
+            // @change 1.0.0 The first one
             applecat.variable("mood", "fine", "how it is");
             applecat.setting("format", { about: "Format of what it says", default: "$song", variables: true, presets: { "Short": "$song", "Long": "$song, $mood" } });
             applecat.setting("on", { about: "Format it", default: true });
@@ -285,6 +288,7 @@ public class DescribedTests
             ("Restore", new RestoreWindow(null, new BackupContents(true, true, true))),
             ("Files", new FilesWindow(null!, app)),
             ("Scripts", new ScriptsWindow(null!, app)),
+            ("What's new", new NewsWindow(null, "Example", "You have 1.0.0. 1.1.0 is available.", [new("1.1.0", ["Something new"])], canUpdate: true)),
             ("Get scripts and plugins", new CatalogWindow(null, app)),
             ("Update", new UpdateWindow(null, app, new Updater(app, "0.1.0"), new("0.2.0", false, "## New\n- **More**", new("https://example.org/"), new("https://example.org/a"), 5, ""), _ => { }, () => Task.CompletedTask)),
             ("Install", new InstallWindow(null, app, Package())),
