@@ -181,7 +181,7 @@ internal sealed class MessageRow(MessageList list) : Row
         var inlines = body.Inlines;
         if (line.RepliesTo is { } original)
         {
-            inlines.Add(Colored($"↪ {original.Sender}: {Wording.Shorten(original.PlainText)}", Theme.Dim));
+            inlines.Add(Colored($"↪ {original.Sender}: {Wording.Shorten(original.ShownPlainText)}", Theme.Dim));
             inlines.Add(new LineBreak());
         }
 
@@ -275,11 +275,11 @@ internal sealed class MessageRow(MessageList list) : Row
     /// <summary>The text in pieces that look the same, cut again where links begin and end.</summary>
     private void AddText(InlineCollection inlines, ChatLine line, Preferences preferences)
     {
-        var links = Links.Find(line.PlainText, list.Rules);
+        var links = Links.Find(FormattedText.Strip(line.ShownText), list.Rules);
         var at = 0;
         var link = 0;
         Hyperlink? open = null;
-        foreach (var span in FormattedText.Parse(line.Text))
+        foreach (var span in FormattedText.Parse(line.ShownText))
         {
             var text = span.Text;
             while (text.Length > 0)

@@ -47,7 +47,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - For low vision and hearing: the Atkinson Hyperlegible font, the same contrast for times and details, a thicker focus outline, and sound names in the status bar.
 - Suggestions while you type a command, `@nick`, `#channel` or `:emoji`. Up and Down choose, Tab uses one, Escape hides them. The first is spoken when you pause.
 - Emoji by name: `:heart:` turns into ❤️.
-- Replies start with the nick they are for, and can quote the message where the server doesn't support replies. An answer to you counts as a mention.
+- Replies start with the nick they are for, and can quote the message for people with older clients. AppleCat leaves the quote out where it shows what a reply answers. An answer to you counts as a mention.
 - Logs can start a new file at a size, and conversations and networks can have file names of their own. `/log open mentions.log HILIGHT` keeps more logs, for some lines or places only.
 - `/knockout` bans for five minutes, or as long as you say. `/mute` and `/unmute` work on servers with quiets.
 - Ignoring for a time (`-time 1h`), on all networks (`-all`), except for some (`-except`), and only in speech (`/speechignore`).

@@ -482,7 +482,7 @@ internal sealed partial class MainWindow : Window, IDisposable
     {
         var line = _shown?.ReplyingTo;
         Show(_replyBar, line is not null);
-        _replyText.Text = line is null ? "" : $"Replying to {line.Sender}: {Wording.Shorten(line.PlainText)}";
+        _replyText.Text = line is null ? "" : $"Replying to {line.Sender}: {Wording.Shorten(line.ShownPlainText)}";
         AutomationProperties.SetName(_box, line is null ? "Message" : $"Reply to {line.Sender}");
     }
 

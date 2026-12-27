@@ -208,7 +208,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Speak the first suggestion _when you pause", _p.SpeaksSuggestions, v => _p.SpeaksSuggestions = v);
         Check(f, "Turn _names such as :heart: into emoji", _p.WritesEmoji, v => _p.WritesEmoji = v);
         Check(f, "Start replies with the ni_ck they are for", _p.NamesInReplies, v => _p.NamesInReplies = v);
-        Check(f, "_Quote the message in replies where the server doesn't support them", _p.QuotesReplies, v => _p.QuotesReplies = v);
+        Check(f, "_Quote the message in replies (for older clients)", _p.QuotesReplies, v => _p.QuotesReplies = v);
         Check(f, "_Separate input history for each conversation", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
         Check(f, "Check s_pelling", _p.ChecksSpelling, v => _p.ChecksSpelling = v);
         var words = f.AddText("Spelling _dictionary, one word per line", string.Join(Environment.NewLine, _p.SpellingWords), hasLines: true);
