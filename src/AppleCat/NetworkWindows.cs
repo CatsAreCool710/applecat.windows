@@ -605,6 +605,8 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "Topic when you _join a channel", "speech_topic_on_join");
         Own(f, "T_yping notifications", "speech_typing");
         Own(f, "S_ummarize busy channels", "speech_summary");
+        var silent = f.AddText("_Don't speak messages containing (one per line, * is a wildcard)", string.Join(Environment.NewLine, c.SpeechFilters), hasLines: true);
+        _apply.Add(() => c.SpeechFilters = SettingsWindow.Lines(silent.Text));
         var name = f.AddText("Spoken _name (blank for network name)", c.SpokenName);
         _apply.Add(() => c.SpokenName = name.Text.Trim());
         f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Speech, () => formats, v => formats = v, _app.Preferences.SpeechFormats));

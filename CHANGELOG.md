@@ -10,6 +10,9 @@ The first version.
 
 ### Added
 
+- **Speech filters:** messages that contain a text of your choice stay in the list and aren't spoken, everywhere, on one network or in one channel.
+- **Joins, parts and quits** can be hidden, or shown and not spoken, in each channel's settings.
+- **Development builds** are offered the next one by themselves. `/set update_channel stable` keeps to finished releases.
 - **Import**, in Networks, brings your networks over from the settings file of another IRC program or a phone's backup.
 - **Direct chats:** DCC chat, in the menu of a nick, talks straight to someone without the server. Chats and files over DCC can be encrypted.
 - **Jump to latest** and **Jump to first unread** are buttons over the messages, in every conversation. They show only when you are far enough up, or when the first unread message is out of sight. Tab reaches them after the messages.
@@ -24,7 +27,7 @@ The first version.
 - **Conversation menu:** Ask for an invite, and Look up someone, also who had a nick before.
 - **Server's own lists** of who is silenced, and who may write to you, beside the people you ignore.
 - **Menus:** Invite to channel for a nick, Detach for a channel on soju or ZNC, and items from scripts and plugins for messages, nicks and conversations.
-- **Away:** sending a message can mark you back, and people who write to you privately can get one answer each while you are away.
+- **Away:** sending a message can mark you back, and people who write to you privately can get one answer each while you are away. Settings has the limits, under Default messages.
 - **Command output,** such as that of `/help` and `/names`, is read with its timestamps, as it stands in the list. Speech settings can skip them.
 - **Status bar:** shows what screen readers are told, such as why a command didn't work.
 - **Drafts:** what you typed and didn't send is still there after AppleCat was closed.

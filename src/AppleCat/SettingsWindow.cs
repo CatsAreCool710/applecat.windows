@@ -74,7 +74,7 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("Speech", ("What is spoken", Speech()), ("How it is spoken", Spoken()), ("Lists", ReadLists()));
         _pages.Add("Sounds", ("When sounds play", SoundsPage()), ("Profiles", Profiles()), ("Events", SoundEvents()), ("Themes", Themes()));
         _pages.Add("Notifications", ("Windows notifications", Notifications()), ("Do not disturb", Quiet()));
-        _pages.Add("Default messages", ("Quit, part and kick", Defaults()), ("Away", Away()), ("CTCP replies", Replies()));
+        _pages.Add("Default messages", ("Quit, part and kick", Defaults()), ("Away", Away()), ("Away limits", AwayLimits()), ("CTCP replies", Replies()));
         _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
         _pages.Add("Encryption", Encryption());
         _pages.Add("File transfers", Files());
@@ -484,6 +484,8 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Typing in the current conversation when AppleCat is in the bac_kground", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
         Check(f, "S_ummarize busy channels", _p.SumsUpBusyChannels, v => _p.SumsUpBusyChannels = v);
         LevelsField(f, "Spoken _levels", _p.SpokenLevels, v => _p.SpokenLevels = v);
+        var silent = f.AddText("_Don't speak messages containing (one per line, * is a wildcard)", string.Join(Environment.NewLine, _p.SpeechFilters), hasLines: true);
+        _apply.Add(() => _p.SpeechFilters = Lines(silent.Text));
         return f;
     }
 
@@ -1223,6 +1225,18 @@ internal sealed class SettingsWindow : Dialog
         Text(f, "What chosen channels are told when I come bac_k", _p.BackNews, v => _p.BackNews = v);
         f.AddNote("No channel is told until you choose it: in its settings (Alt+Enter), or with /awaytell there.");
         AddVariables(f);
+        return f;
+    }
+
+    private Form AwayLimits()
+    {
+        var f = new Form();
+        Number(f, "Answer the same person _again after (minutes, 0 for once until I'm back)", _p.AwayAnswerAgainMinutes, 0, 1440, v => _p.AwayAnswerAgainMinutes = v);
+        Number(f, "Answer at _most (people in a short time)", _p.AwayAnswersAtMost, 1, 100, v => _p.AwayAnswersAtMost = v);
+        Number(f, "That short time (_seconds)", _p.AwayAnswerSpanSeconds, 1, 3600, v => _p.AwayAnswerSpanSeconds = v);
+        Number(f, "Answer only messages _newer than (minutes)", _p.AwayAnswerNewerThanMinutes, 1, 1440, v => _p.AwayAnswerNewerThanMinutes = v);
+        Number(f, "Tell a _channel again that I'm away after (minutes, 0 for every time)", _p.AwayNewsGapMinutes, 0, 1440, v => _p.AwayNewsGapMinutes = v);
+        f.AddNote("Someone who isn't answered because of these limits is when they write again.");
         return f;
     }
 

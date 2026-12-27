@@ -67,3 +67,5 @@ The same page has two more, which are off at first:
 - **Answer private messages while I'm away:** each person who writes to you gets one answer, such as "I'm away: Lunch", until you are back. Bots, services, people you ignore and encrypted OTR chats get none. The server tells people that you are away too, but not every program shows that. If another of your devices on the same bouncer answers too, people get both.
 
 A channel can be told when you use `/away` and when you are back. Many channels don't welcome that, so none is told until you choose it, with `/awaytell` in the channel or in its settings (Alt+Enter), Channel and messages. `/awaytell list` lists the ones you chose. Going away again within five minutes isn't told.
+
+Away limits, on the Default messages page, has how often a channel is told, after how long the same person gets another answer, and how many people are answered in a short time.

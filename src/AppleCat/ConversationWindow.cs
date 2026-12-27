@@ -39,6 +39,11 @@ internal sealed class ConversationWindow : Dialog
         _pages = new Pages("Categories");
         _pages.Add("Speech and alerts", Alerts());
         _pages.Add(conversation.Kind == ConversationKind.Channel ? "Channel and messages" : "Messages", Lines());
+        if (conversation.Kind == ConversationKind.Channel)
+        {
+            _pages.Add("Joins, parts and quits", Traffic());
+        }
+
         if (conversation.IsTalk)
         {
             _pages.Add("History", History());
@@ -85,6 +90,13 @@ internal sealed class ConversationWindow : Dialog
         }
 
         Check(f, "_Mute everything, including mentions" + (c.MutedUntil is { } until && until != DoNotDisturb.Always ? $" (until {Wording.Until(until, DateTimeOffset.UtcNow)})" : ""), c.IsMuted, v => c.IsMuted = v);
+        if (c.IsTalk)
+        {
+            var silent = f.AddText("_Don't speak messages containing (one per line, * is a wildcard, mentions are still spoken)",
+                string.Join(Environment.NewLine, c.SpeechFilters), hasLines: true);
+            _apply.Add(() => c.SpeechFilters = SettingsWindow.Lines(silent.Text));
+        }
+
         if (c.Kind == ConversationKind.Channel)
         {
             var words = f.AddText("Extra _highlight words, one per line (* is a wildcard)",
@@ -92,6 +104,34 @@ internal sealed class ConversationWindow : Dialog
             _apply.Add(() => c.MentionWords = SettingsWindow.Lines(words.Text));
         }
 
+        return f;
+    }
+
+    /// <summary>The levels that people mean most, as plain check boxes.</summary>
+    private Form Traffic()
+    {
+        var (f, c) = (new Form(), _conversation);
+        (string Show, string Speak, string Name, Levels Level)[] all =
+        [
+            ("Show _joins", "Speak j_oins", "Joins", Levels.Joins), ("Show _parts", "Speak p_arts", "Parts", Levels.Parts),
+            ("Show _quits", "Speak q_uits", "Quits", Levels.Quits), ("Show _nick changes", "Speak nick _changes", "Nick changes", Levels.Nicks),
+        ];
+
+        // What Settings or the network hide can't be shown from here.
+        var elsewhere = c.Network.App.Preferences.HiddenLevels | c.Network.Config.Hidden;
+        var hidden = all.Where(t => (elsewhere & t.Level) != Levels.None).ToList();
+        foreach (var (show, _, _, level) in all.Except(hidden))
+        {
+            Check(f, show, (c.Hidden & level) == Levels.None, v => c.Hidden = v ? c.Hidden & ~level : c.Hidden | level);
+        }
+
+        foreach (var (_, speak, _, level) in all.Except(hidden))
+        {
+            Check(f, speak, (c.SpokenLevels & level) != Levels.None, v => c.SpokenLevels = v ? c.SpokenLevels | level : c.SpokenLevels & ~level);
+        }
+
+        f.AddNote("What isn't shown isn't spoken either." + (hidden.Count == 0 ? ""
+            : $" Hidden levels, in Settings or this network's settings, already hide these everywhere: {string.Join(", ", hidden.Select(t => t.Name.ToLowerInvariant()))}."));
         return f;
     }
 
@@ -154,7 +194,8 @@ internal sealed class ConversationWindow : Dialog
                 return;
             }
 
-            _apply.Add(() => keep(levels));
+            // First, so that the check boxes for some of them come after.
+            _apply.Insert(0, () => keep(levels));
         }
 
         foreach (var (text, whyNot) in _checks)
