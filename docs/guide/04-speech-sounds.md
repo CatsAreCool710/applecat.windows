@@ -18,7 +18,11 @@ How a message is read in the list is separate from how it looks. You can have th
 
 ## Sounds
 
-There are 54 events with a sound. Each can be turned off or have a file of your own. Presets choose many of them at once, and a sound theme changes them all. When a lot happens at once, sounds are held back.
+There are 58 events with a sound. Each can be turned off or have a file of your own.
+
+A sound profile says which sounds are on: Default, Essentials, Conversations, Channels, Comings and goings, or Everything. Change a sound in one of them on the Events tab, and it becomes Custom. Save as keeps what is on as a profile of your own, and changes to that are kept in it. `/soundprofile Night` switches to one from the message box.
+
+A sound theme says what the sounds sound like, and goes with any profile. When a lot happens at once, sounds are held back.
 
 ## Notifications
 

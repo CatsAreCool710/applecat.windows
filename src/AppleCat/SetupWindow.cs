@@ -50,16 +50,16 @@ internal sealed class SetupWindow : Dialog
         Choice(f, "_Message layout", ["Nick and message in one line", "Nicks in a column", "Nick above the messages", "Custom"], (int)p.Layout, v => p.Layout = (MessageLayout)v);
         Check(f, "_Speech (with a screen reader)", p.Speaks, v => p.Speaks = v);
         Check(f, "Speak incoming messages when AppleCat is in the _background", p.SpeaksInBackground, v => p.SpeaksInBackground = v);
-        SoundPreset[] presets = Enum.GetValues<SoundPreset>();
-        var now = Array.FindIndex(presets, s => s == SoundPresets.Now(p));
-        Choice(f, "S_ounds", now < 0 ? presets.Select(s => SoundPresets.NameOf(s)).Append(SoundPresets.NameOf(null)) : presets.Select(s => SoundPresets.NameOf(s)),
-            now < 0 ? presets.Length : now, v =>
+        var profiles = SoundProfiles.List(p);
+        var now = p.PlaysSounds ? 1 + profiles.IndexOf(SoundProfiles.Current(p)) : 0;
+        Choice(f, "S_ounds", profiles.Select(o => o.ToString()).Prepend("Off"), now, v =>
+        {
+            if (v != now)
             {
-                if (v < presets.Length && v != now)
-                {
-                    SoundPresets.Use(p, presets[v]);
-                }
-            });
+                p.PlaysSounds = v > 0;
+                _ = v > 0 ? SoundProfiles.Use(p, profiles[v - 1].Name) : null;
+            }
+        });
         Check(f, "Save message _history on this computer", p.KeepsHistory, v => p.KeepsHistory = v);
         Check(f, "_Keep running in the notification area when closed", p.KeepsRunning, v => p.KeepsRunning = v);
         Check(f, "Check for _updates once a day", p.UpdateCheck != UpdateCheck.Never, v =>

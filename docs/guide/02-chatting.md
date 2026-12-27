@@ -46,3 +46,5 @@ Enter on a message opens its link. When there are several, you choose from a lis
 ## Being away
 
 `/away Lunch` tells others that you are away, and `/back` that you are here. The nick list says for how long someone has been away, and `/awaylist` lists them with their reasons.
+
+`/away -time 30m Lunch`, or `/awayfor 30m Lunch`, sets you away for half an hour. In Settings, Default messages, Away, AppleCat can also mark you away when you haven't used the computer for a while or have locked it, and tell your channels when you go and come back.

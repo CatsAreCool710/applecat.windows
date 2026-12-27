@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
@@ -243,6 +244,114 @@ internal class RowList : ListBox
         PreviewGotKeyboardFocus += OnFocusComing;
     }
 
+    /// <summary>
+    /// A place in a list that is filled with <see cref="Refill"/>. What it holds can change while it
+    /// stays, and with it the row on screen, focus, and what a screen reader is at.
+    /// </summary>
+    private sealed class Holder(object key, object value) : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public object Key { get; } = key;
+
+        public object Value
+        {
+            get;
+            set
+            {
+                if (!field.Equals(value))
+                {
+                    field = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
+                }
+            }
+        }
+
+        = value;
+
+        public override string? ToString() => Value.ToString();
+    }
+
+    /// <summary>The selected one of what the list was given.</summary>
+    public new object? SelectedItem
+    {
+        get => ValueOf(base.SelectedItem);
+        set => base.SelectedItem = HolderOf(value);
+    }
+
+    /// <summary>What the list was given.</summary>
+    public IEnumerable<T> Rows<T>() => Items.Cast<object>().Select(ValueOf).OfType<T>();
+
+    /// <summary>
+    /// Shows other rows, or the same ones changed. Those with the same key stay where the user may
+    /// be, so focus never leaves them. When the row with focus is gone, focus goes to the next.
+    /// Lists that change while they are shown are filled with this, and not with ItemsSource.
+    /// </summary>
+    public void Refill<T>(IReadOnlyList<T> rows, Func<T, object> keyOf)
+        where T : class
+    {
+        var at = SelectedIndex;
+        if (ItemsSource is not ObservableCollection<Holder> held)
+        {
+            ItemsSource = new ObservableCollection<Holder>(rows.Select(r => new Holder(keyOf(r), r)));
+        }
+        else
+        {
+            var keys = rows.Select(keyOf).ToHashSet();
+            if (IsKeyboardFocusWithin && base.SelectedItem is Holder here && !keys.Contains(here.Key))
+            {
+                // Before it goes, or focus would be nowhere for a moment and a screen reader would tell of the window.
+                FocusRow(held.Skip(at + 1).Concat(held.Take(at).Reverse()).FirstOrDefault(h => keys.Contains(h.Key)));
+            }
+
+            for (var i = held.Count - 1; i >= 0; i--)
+            {
+                if (!keys.Contains(held[i].Key))
+                {
+                    held.RemoveAt(i);
+                }
+            }
+
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var key = keyOf(rows[i]);
+                var from = i;
+                while (from < held.Count && !held[from].Key.Equals(key))
+                {
+                    from++;
+                }
+
+                if (from == held.Count)
+                {
+                    held.Insert(i, new Holder(key, rows[i]));
+                    continue;
+                }
+
+                if (from != i)
+                {
+                    held.Move(from, i);
+                }
+
+                held[i].Value = rows[i];
+            }
+
+            while (held.Count > rows.Count)
+            {
+                held.RemoveAt(held.Count - 1);
+            }
+        }
+
+        if (SelectedIndex < 0 && rows.Count > 0)
+        {
+            SelectedIndex = Math.Clamp(at, 0, rows.Count - 1);
+        }
+    }
+
+    private static object? ValueOf(object? item) => item is Holder holder ? holder.Value : item;
+
+    private object? HolderOf(object? value) =>
+        value is not (null or Holder) && ItemsSource is ObservableCollection<Holder> held ? held.FirstOrDefault(h => h.Value.Equals(value)) : value;
+
     /// <summary>Enter was pressed on a row, or it was double-clicked.</summary>
     public event Action<object>? Chosen;
 
@@ -266,7 +375,8 @@ internal class RowList : ListBox
                 return;
             }
 
-            SelectedItem = item;
+            item = HolderOf(item) ?? item;
+            base.SelectedItem = item;
             ScrollIntoView(item);
             UpdateLayout();
             if (ItemContainerGenerator.ContainerFromItem(item) is Row row)
@@ -460,7 +570,7 @@ internal class RowList : ListBox
             return;
         }
 
-        if (e.NewFocus is Row row && ReferenceEquals(row.Item, wanted))
+        if (e.NewFocus is Row row && ReferenceEquals(ValueOf(row.Item), ValueOf(wanted)))
         {
             // Before it has focus, or a screen reader says that it isn't selected.
             SelectedItem = wanted;

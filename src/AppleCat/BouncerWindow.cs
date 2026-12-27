@@ -93,19 +93,12 @@ internal sealed class BouncerWindow : Dialog
     {
         var rows = _network.BouncerNetworks.Values.OrderBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(n => new Row(n, NetworkEdits.FindBouncerNetwork(_app, _network, n) is not null)).ToList();
-        if (rows.SequenceEqual(_networks.Items.OfType<Row>()))
+        if (rows.SequenceEqual(_networks.Rows<Row>()))
         {
             return;
         }
 
-        var before = Selected?.Network.Id;
-        var hadFocus = _networks.IsKeyboardFocusWithin;
-        _networks.ItemsSource = rows;
-        _networks.SelectedIndex = Math.Max(0, rows.FindIndex(r => r.Network.Id == before));
-        if (hadFocus)
-        {
-            _networks.FocusRow();
-        }
+        _networks.Refill(rows, r => r.Network.Id);
     }
 
     private void Hear(string who, string text)

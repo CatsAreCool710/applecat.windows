@@ -55,7 +55,6 @@ internal sealed class SavedHistoryWindow : Dialog
 
     private async Task RefreshAsync()
     {
-        var at = _list.SelectedIndex;
         var saved = await _app.History.ListAsync();
         if (!IsLoaded)
         {
@@ -64,8 +63,7 @@ internal sealed class SavedHistoryWindow : Dialog
 
         List<Row> rows = [.. saved.Select(s => new Row(s, _app.NetworkOf(s) ?? "a removed network", _app.NameOf(s)))
             .OrderBy(r => r.Network, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)];
-        _list.ItemsSource = rows;
-        _list.SelectedIndex = Math.Min(Math.Max(0, at), rows.Count - 1);
+        _list.Refill(rows, r => (r.Saved.NetworkId, r.Saved.Name));
         if (rows.Count == 0)
         {
             _app.Announcer.Answer("No history is saved");

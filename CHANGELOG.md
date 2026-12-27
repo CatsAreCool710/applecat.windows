@@ -11,6 +11,8 @@ The first version.
 ### Added
 
 - **Networks:** the common ones are in the list from the start. Several at once, with login by password, certificate or key, proxies, and settings of their own for nearly everything.
+- **Lists** that change while you are in them keep your place. Space on a sound event says only what changed.
+- **Away:** for a time with `/away -time 30m`, while the computer is locked, and told to your channels if you like. People going away and coming back have sounds.
 - **Certificates:** expired and unsigned ones are refused, with the reason. You can trust one by its fingerprint, here and on soju or ZNC.
 - **Bouncers:** Add bouncer in Networks connects to soju or ZNC, also before it has any networks, and its window adds them. It looks after networks, channels, playback, certificates and users. A server that turns out to be a bouncer can be set up as one. Missed messages are fetched, each once.
 - **Messages:** replies, reactions, deleting, formatting, links and typing notifications, where the server has them. Replies can quote what they answer, for people with older clients.
@@ -21,7 +23,7 @@ The first version.
 - **Look:** light, dark or your contrast theme, four message layouts, one of them your own, and your choice of colors, fonts, icons and spacing. Zoom with Ctrl+Plus, Ctrl+Minus or Ctrl and the mouse wheel.
 - **Windows:** full screen with F11, and a window of its own for any conversation with Ctrl+Shift+W, on any screen. Everything comes back in its place.
 - **Mouse:** a button to the newest messages, middle-click to close, files dropped anywhere, and whole dates and addresses when you point at them. The taskbar button shows how many mentions and private messages wait.
-- **Sounds and notifications:** 54 sound events with presets and themes, protection against floods, and Windows notifications with Reply, Mark as read and Mute for 1 hour.
+- **Sounds and notifications:** 58 sound events with profiles, your own too, and themes, protection against floods, and Windows notifications with Reply, Mark as read and Mute for 1 hour.
 - **Quiet:** Do not disturb, for a time or until you turn it off, and speech, sounds, notifications and filters for each conversation.
 - **Mentions:** your nick counts when it is a word of its own, and highlight words can have wildcards.
 - **Away:** how long people have been away, in the nick list, WHOIS and private chats, and Away for you by yourself or after a while.

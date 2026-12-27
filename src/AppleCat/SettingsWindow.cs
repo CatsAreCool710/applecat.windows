@@ -39,7 +39,7 @@ internal sealed class SettingsWindow : Dialog
     private readonly RowList _keyList = new("Keyboard shortcuts") { Height = 320 };
 
     private readonly RowList _soundList = new("Sounds") { Height = 260 };
-    private readonly Dictionary<SoundEvent, bool> _switches;
+    private readonly SoundChoice _sounds;
     private readonly Dictionary<SoundEvent, string> _files;
     private readonly Action<SoundEvent, IReadOnlyDictionary<SoundEvent, string>, int> _play;
     private readonly List<(TextBox Text, Action<Levels> Keep)> _levels = [];
@@ -60,7 +60,7 @@ internal sealed class SettingsWindow : Dialog
         _app = app;
         Size(800, 600);
         _play = play;
-        _switches = new(preferences.SoundSwitches);
+        _sounds = new(preferences);
         _files = new(preferences.SoundFiles);
         _p = preferences;
         _folder = dataFolder;
@@ -72,9 +72,9 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels and private chats", Places()), ("Routing", Routes()), ("Copying", Copies()));
         _pages.Add("Speech", ("What is spoken", Speech()), ("How it is spoken", Spoken()), ("Lists", ReadLists()));
-        _pages.Add("Sounds", ("When sounds play", SoundsPage()), ("Events", SoundEvents()), ("Theme", Themes()));
+        _pages.Add("Sounds", ("When sounds play", SoundsPage()), ("Profiles", Profiles()), ("Events", SoundEvents()), ("Themes", Themes()));
         _pages.Add("Notifications", ("Windows notifications", Notifications()), ("Do not disturb", Quiet()));
-        _pages.Add("Default messages", ("Quit, part, kick and away", Defaults()), ("CTCP replies", Replies()));
+        _pages.Add("Default messages", ("Quit, part and kick", Defaults()), ("Away", Away()), ("CTCP replies", Replies()));
         _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
         _pages.Add("Encryption", Encryption());
         _pages.Add("File transfers", Files());
@@ -439,7 +439,6 @@ internal sealed class SettingsWindow : Dialog
         Number(f, "Ask before sending this many _lines or more (0 for never)", _p.PasteAsksFrom, 0, 1000, v => _p.PasteAsksFrom = v);
         Check(f, "Sen_d typing notifications", _p.SendsTyping, v => _p.SendsTyping = v);
         Check(f, "Ask about _Caps Lock after a message in capitals", _p.ChecksCapsLock, v => _p.ChecksCapsLock = v);
-        Check(f, "End _away when you send a message", _p.ReturnsOnWriting, v => _p.ReturnsOnWriting = v);
         return f;
     }
 
@@ -651,7 +650,7 @@ internal sealed class SettingsWindow : Dialog
         void Refresh(string? at, int index = 0)
         {
             var rows = aliases.Select(a => new AliasRow(a.Key, a.Value, Commands.HasSecret(a.Value))).ToList();
-            list.ItemsSource = rows;
+            list.Refill(rows, r => r.Name);
             list.FocusRow(rows.Find(r => r.Name == at) ?? (rows.Count == 0 ? null : rows[Math.Clamp(index, 0, rows.Count - 1)]));
         }
 
@@ -684,7 +683,7 @@ internal sealed class SettingsWindow : Dialog
             }
         }
 
-        list.ItemsSource = aliases.Select(a => new AliasRow(a.Key, a.Value, Commands.HasSecret(a.Value))).ToList();
+        list.Refill([.. aliases.Select(a => new AliasRow(a.Key, a.Value, Commands.HasSecret(a.Value)))], r => r.Name);
         list.Chosen += row => Change(row as AliasRow);
         list.KeyDown += (_, e) =>
         {
@@ -858,10 +857,6 @@ internal sealed class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "_Sounds", _p.PlaysSounds, v => _p.PlaysSounds = v);
-        _preset.ItemsSource = _presets.Select(p => SoundPresets.NameOf(p)).Append(SoundPresets.NameOf(null)).ToList();
-        f.Add("Which so_unds play", _preset);
-        ShowPreset();
-        _preset.SelectionChanged += (_, _) => UsePreset();
         _volume = Amount(f, "_Volume", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], Percentage, _p.SoundVolume, v => _p.SoundVolume = v, out _volumes);
         Choice(f, "_Play message and event sounds for", ["Current conversation", "All conversations"], (int)_p.SoundPlace, v => _p.SoundPlace = (SoundPlace)Math.Max(0, v));
         Check(f, "Play sounds when AppleCat is in the bac_kground", _p.PlaysSoundsInBackground, v => _p.PlaysSoundsInBackground = v);
@@ -872,34 +867,85 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
-    /// <summary>All but none, which is what the switch above is for.</summary>
-    private static readonly SoundPreset[] _presets = [.. Enum.GetValues<SoundPreset>().Skip(1)];
+    private readonly RowList _profiles = new("Sound profiles") { Height = 220 };
+    private readonly TextBlock _profileName = new() { Margin = new Thickness(0, 0, 0, 8) };
+    private bool _isFillingProfiles;
 
-    private readonly ComboBox _preset = new FieldChoice();
-    private bool _isShowingPreset;
-
-    private void ShowPreset()
+    /// <summary>Which sounds are on. The one that is selected is in use after OK.</summary>
+    private Form Profiles()
     {
-        _isShowingPreset = true;
-        var at = Array.FindIndex(_presets, p => p == SoundPresets.Now(true, s => IsOn(Sounds.Of(s))));
-        _preset.SelectedIndex = at < 0 ? _presets.Length : at;
-        _isShowingPreset = false;
+        var f = new Form();
+        f.Add("Sound _profile", _profiles);
+        FillProfiles();
+        _profiles.SelectionChanged += (_, _) =>
+        {
+            if (!_isFillingProfiles && _profiles.SelectedItem is SoundProfile profile)
+            {
+                SoundProfiles.Use(_sounds, profile.Name);
+                FillSounds();
+            }
+        };
+        var buttons = new WrapPanel();
+        var save = MakeButton("_Save as…", SaveProfile);
+        save.Margin = new Thickness(0);
+        buttons.Children.Add(save);
+        buttons.Children.Add(MakeButton("Re_name…", RenameProfile));
+        buttons.Children.Add(MakeButton("_Remove", RemoveProfile));
+        f.Children.Add(buttons);
+        f.AddNote("The Events tab has every sound of this profile. Changing one of AppleCat's profiles there makes it Custom, and changing your own changes that.");
+        return f;
     }
 
-    private void UsePreset()
+    private void FillProfiles()
     {
-        if (_isShowingPreset || _preset.SelectedIndex < 0 || _preset.SelectedIndex >= _presets.Length)
-        {
-            return;
-        }
+        _isFillingProfiles = true;
+        _profiles.Refill(SoundProfiles.List(_sounds), p => p.Name);
+        var now = SoundProfiles.Current(_sounds).Name;
+        _profiles.SelectedItem = _profiles.Rows<SoundProfile>().FirstOrDefault(p => p.Name == now);
+        _isFillingProfiles = false;
+    }
 
-        var wanted = SoundPresets.Of(_presets[_preset.SelectedIndex]);
-        foreach (var info in Sounds.All)
+    private void SaveProfile()
+    {
+        if (AskWindow.For(this, "Save sound profile", "_Name", "", t => SoundProfiles.WhyNot(_sounds, t, now: "")) is { } name)
         {
-            Sounds.Switch(_switches, info.Event, wanted.Contains(info.Event));
+            SoundProfiles.Save(_sounds, name.Trim());
+            ShowProfile($"{name.Trim()} saved");
         }
+    }
 
-        FillSounds(Math.Max(0, _soundList.SelectedIndex));
+    private void RenameProfile() => WithOwnProfile("renamed", old =>
+    {
+        if (AskWindow.For(this, "Rename sound profile", "_Name", old, t => SoundProfiles.WhyNot(_sounds, t, old)) is { } name && name.Trim() != old)
+        {
+            SoundProfiles.Rename(_sounds, old, name.Trim());
+            ShowProfile($"Renamed to {name.Trim()}");
+        }
+    });
+
+    private void RemoveProfile() => WithOwnProfile("removed", old =>
+    {
+        SoundProfiles.Rename(_sounds, old, null);
+        ShowProfile($"{old} removed. {SoundProfiles.Current(_sounds).Name} is selected");
+    });
+
+    private void WithOwnProfile(string what, Action<string> act)
+    {
+        if (_profiles.SelectedItem is SoundProfile { IsOwn: true } own)
+        {
+            act(own.Name);
+        }
+        else
+        {
+            _say($"Only your own profiles can be {what}");
+        }
+    }
+
+    private void ShowProfile(string done)
+    {
+        FillProfiles();
+        FillSounds();
+        _say(done);
     }
 
     private Form SoundEvents()
@@ -908,7 +954,9 @@ internal sealed class SettingsWindow : Dialog
         f.Add("Sound _events", _soundList);
         _soundList.Chosen += _ => TurnSound();
         _soundList.Toggled += _ => TurnSound();
-        FillSounds(0);
+        FillSounds();
+        _profileName.SetResourceReference(TextBlock.ForegroundProperty, Theme.Dim);
+        f.Children.Add(_profileName);
         var buttons = new WrapPanel();
         var turn = MakeButton("_Turn on or off", TurnSound);
         turn.Margin = new Thickness(0);
@@ -925,7 +973,7 @@ internal sealed class SettingsWindow : Dialog
         f.Children.Add(buttons);
         _apply.Add(() =>
         {
-            _p.SoundSwitches = _switches;
+            _sounds.ApplyTo(_p);
             _p.SoundFiles = _files;
         });
         return f;
@@ -958,7 +1006,7 @@ internal sealed class SettingsWindow : Dialog
     {
         var all = SoundThemes.List(_folder).Select(t => new ThemeEntry(t)).Prepend(new ThemeEntry(null)).ToList();
         var wanted = _theme;
-        _themes.ItemsSource = all;
+        _themes.Refill(all, t => t.Theme?.Id ?? "");
         _themes.SelectedIndex = Math.Max(0, all.FindIndex(t => t.Theme?.Id == wanted));
     }
 
@@ -1063,44 +1111,41 @@ internal sealed class SettingsWindow : Dialog
         }
     }
 
-    private bool IsOn(SoundInfo info) => _switches.TryGetValue(info.Event, out var isOn) ? isOn : info.IsUsuallyOn;
+    private bool IsOn(SoundInfo info) => SoundProfiles.IsOn(_sounds, info.Event);
 
-    private void FillSounds(int selected)
+    private void FillSounds()
     {
-        _soundList.ItemsSource = Sounds.All.Select(i => new SoundEntry(i, IsOn(i), _files.GetValueOrDefault(i.Event))).ToList();
-        _soundList.SelectedIndex = selected;
+        _soundList.Refill([.. Sounds.All.Select(i => new SoundEntry(i, IsOn(i), _files.GetValueOrDefault(i.Event)))], e => e.Info.Event);
+        _profileName.Text = $"Profile: {SoundProfiles.Current(_sounds).Name}";
     }
 
-    /// <summary>Shows what changed. Focus stays where it is: the list tells a new row, and a button needs words.</summary>
+    /// <summary>Shows what changed. The list tells a changed row by itself, and a button needs words.</summary>
     private void RefillSounds(string done)
     {
-        ShowPreset();
-        var isInList = _soundList.IsKeyboardFocusWithin;
-        FillSounds(_soundList.SelectedIndex);
-        if (isInList)
+        var before = _profileName.Text;
+        FillSounds();
+        FillProfiles();
+        var profile = _profileName.Text == before ? "" : _profileName.Text;
+        if (!_soundList.IsKeyboardFocusWithin)
         {
-            _soundList.FocusRow();
+            _say(profile.Length > 0 ? $"{done}. {profile}" : done);
         }
-        else
+        else if (profile.Length > 0)
         {
-            _say(done);
+            _say(profile);
         }
     }
 
     private void TurnSound() => WithSound(sound =>
     {
         var info = Sounds.Of(sound);
-        Sounds.Switch(_switches, sound, !IsOn(info));
+        SoundProfiles.Turn(_sounds, sound, !IsOn(info));
         RefillSounds($"{info.Name} {(IsOn(info) ? "on" : "off")}");
     });
 
     private void TurnAll(bool isOn)
     {
-        foreach (var info in Sounds.All)
-        {
-            Sounds.Switch(_switches, info.Event, isOn);
-        }
-
+        SoundProfiles.TurnAll(_sounds, isOn);
         RefillSounds("All sounds " + (isOn ? "on" : "off"));
     }
 
@@ -1143,9 +1188,22 @@ internal sealed class SettingsWindow : Dialog
         Text(f, "_Quit message", _p.QuitMessage, v => _p.QuitMessage = v);
         Text(f, "_Part message", _p.PartMessage, v => _p.PartMessage = v);
         Text(f, "_Kick message", _p.KickMessage, v => _p.KickMessage = v);
+        AddVariables(f);
+        return f;
+    }
+
+    private Form Away()
+    {
+        var f = new Form();
         Text(f, "_Away message", _p.AwayMessage, v => _p.AwayMessage = v);
         Number(f, "Mark me away after (_minutes without keyboard or mouse, 0 for never)", _p.AutoAwayMinutes, 0, 1440, v => _p.AutoAwayMinutes = v);
-        Check(f, "Also on _bouncers", _p.AutoAwayOnBouncers, v => _p.AutoAwayOnBouncers = v);
+        Check(f, "Mark me away while the computer is _locked", _p.IsAwayWhenLocked, v => _p.IsAwayWhenLocked = v);
+        Check(f, "Do _both on bouncers too", _p.AutoAwayOnBouncers, v => _p.AutoAwayOnBouncers = v);
+        Check(f, "End a_way when you send a message", _p.ReturnsOnWriting, v => _p.ReturnsOnWriting = v);
+        Check(f, "_Tell my channels when I use /away", _p.TellsChannelsAway, v => _p.TellsChannelsAway = v);
+        Text(f, "What they are told when I _go away", _p.AwayNews, v => _p.AwayNews = v);
+        Text(f, "What they are told when I come bac_k", _p.BackNews, v => _p.BackNews = v);
+        Text(f, "_Never tell these channels", string.Join(' ', _p.AwayNotToldIn), v => _p.AwayNotToldIn = [.. v.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)]);
         AddVariables(f);
         return f;
     }
@@ -1297,7 +1355,7 @@ internal sealed class SettingsWindow : Dialog
     private void FillKeys(int selected)
     {
         var map = new KeyMap(_actions, _keys);
-        _keyList.ItemsSource = _actions.Select(a => new KeyEntry(a, map.KeysOf(a)?.ToString() ?? "no shortcut")).ToList();
+        _keyList.Refill([.. _actions.Select(a => new KeyEntry(a, map.KeysOf(a)?.ToString() ?? "no shortcut"))], e => e.Action.Id);
         _keyList.SelectedIndex = selected;
     }
 
@@ -1349,14 +1407,10 @@ internal sealed class SettingsWindow : Dialog
             _keys[entry.Action.Id] = keys;
         }
 
-        var isInList = _keyList.IsKeyboardFocusWithin;
         FillKeys(_keyList.SelectedIndex);
-        if (isInList)
+        if (!_keyList.IsKeyboardFocusWithin)
         {
-            _keyList.FocusRow();
-        }
-        else
-        {
+            // In the list, the row tells of its change itself.
             _say(_keyList.SelectedItem!.ToString()!);
         }
     }

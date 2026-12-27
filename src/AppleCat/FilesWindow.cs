@@ -67,22 +67,17 @@ internal sealed class FilesWindow : Dialog
     private void Refresh()
     {
         List<FileTransfer> now = [.. _app.Files.All.Reverse()];
-        if (now.SequenceEqual(_list.Items.OfType<FileTransfer>()))
+        if (!now.SequenceEqual(_list.Rows<FileTransfer>()))
         {
-            _list.Redraw();
-        }
-        else
-        {
-            var before = Selected;
-            var hadFocus = _list.IsKeyboardFocusWithin || _accept.IsKeyboardFocused || _stop.IsKeyboardFocused || _clear.IsKeyboardFocused;
-            _list.ItemsSource = now;
-            _list.SelectedItem = before is not null && now.Contains(before) ? before : now.FirstOrDefault();
+            var hadFocus = _accept.IsKeyboardFocused || _stop.IsKeyboardFocused || _clear.IsKeyboardFocused;
+            _list.Refill(now, t => t);
             if (hadFocus)
             {
                 _list.FocusRow();
             }
         }
 
+        _list.Redraw();
         ShowSelected();
     }
 

@@ -129,7 +129,6 @@ internal sealed class ScriptsWindow : Dialog
         for (var i = 0; i < _lists.Length; i++)
         {
             var (list, isPlugin) = (_lists[i], i == 0);
-            var before = list.SelectedItem as Row;
             List<Row> rows = [.. _app.Extensions.Available(isPlugin).Select(n => new Row(n, isPlugin,
                 _app.Extensions.Find(n) is { } found && found.IsPlugin == isPlugin,
                 _app.Catalog.Find(n, isPlugin) is { } item && _app.Catalog.IsUpdate(item) ? item.Info.Version : null))];
@@ -138,18 +137,12 @@ internal sealed class ScriptsWindow : Dialog
             var tab = (TabItem)_tabs.Items[i];
             ((GroupTitle)tab.Header).Text = title;
             AutomationProperties.SetName(tab, title);
-            if (rows.SequenceEqual(list.Items.OfType<Row>()))
+            if (rows.SequenceEqual(list.Rows<Row>()))
             {
                 continue;
             }
 
-            var hadFocus = list.IsKeyboardFocusWithin;
-            list.ItemsSource = rows;
-            list.SelectedIndex = rows.Count == 0 ? -1 : Math.Max(0, rows.FindIndex(r => r.Name == before?.Name));
-            if (hadFocus)
-            {
-                list.FocusRow();
-            }
+            list.Refill(rows, r => r.Name);
         }
 
         ShowSelected();

@@ -99,6 +99,54 @@ public class DescribedTests
         }
     }
 
+    private sealed record Switch(string Name, bool IsOn)
+    {
+        public override string ToString() => $"{Name}, {(IsOn ? "on" : "off")}";
+    }
+
+    /// <summary>A row that changes is still the same row, or focus and a screen reader would lose it.</summary>
+    private static IEnumerable<string> LookAtRefilling()
+    {
+        var list = new RowList("Switches");
+        using var source = new HwndSource(new HwndSourceParameters("Rows", 640, 1000) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = list };
+        System.Windows.Automation.Peers.AutomationPeer Fill(int selected, params Switch[] rows)
+        {
+            list.Refill(rows, r => r.Name);
+            list.SelectedIndex = selected < 0 ? list.SelectedIndex : selected;
+            list.Measure(new Size(640, 1000));
+            list.Arrange(new Rect(0, 0, 640, 1000));
+            list.UpdateLayout();
+            var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(list);
+            peer.InvalidatePeer();
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            peer.GetChildren();
+
+            // What a screen reader has of the row: the item, which the row on screen tells for.
+            var row = (UIElement)list.ItemContainerGenerator.ContainerFromIndex(list.SelectedIndex);
+            return System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(row).EventsSource;
+        }
+
+        var (before, row) = (Fill(1, new("Join", true), new("Part", true), new("Quit", true)), list.ItemContainerGenerator.ContainerFromIndex(1));
+        var after = Fill(-1, new("Join", true), new("Part", false), new("Quit", true));
+        if (!ReferenceEquals(before, after) || !ReferenceEquals(row, list.ItemContainerGenerator.ContainerFromIndex(1)) || after.GetName() != "Part, off")
+        {
+            yield return $"A changed row became another one, {after.GetName()}";
+        }
+
+        // Others that come, go and move leave the selected one alone too.
+        after = Fill(-1, new("Action", true), new("Quit", true), new("Part", false));
+        if (!ReferenceEquals(before, after) || list.SelectedIndex != 2 || list.SelectedItem is not Switch { Name: "Part" })
+        {
+            yield return $"The selected row was lost: {list.SelectedItem}, {list.SelectedIndex}, {after?.GetName()}";
+        }
+
+        Fill(-1, new Switch("Action", true), new("Quit", true));
+        if (list.SelectedItem is not Switch { Name: "Quit" } || list.Rows<Switch>().Count() != 2)
+        {
+            yield return $"The row after a removed one isn't selected, but {list.SelectedItem}";
+        }
+    }
+
     /// <summary>Choosing a preset puts its formats in the fields.</summary>
     private static IEnumerable<string> LookAtPresets()
     {
@@ -198,6 +246,7 @@ public class DescribedTests
         wrong.AddRange(LookAtPictures());
         wrong.AddRange(LookAtKeys());
         wrong.AddRange(LookAtPresets());
+        wrong.AddRange(LookAtRefilling());
         wrong.AddRange(LookAtHelp());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, UseProxy = true, AcceptedCertificates = ["x"] };

@@ -60,7 +60,7 @@ internal sealed class LevelsWindow : Dialog
         _name = asksName ? form.AddText("_Name", "") : null;
         _text = form.AddText("_Levels", LevelText.Write(levels));
         form.Add("L_evels to choose", _list);
-        Fill(0);
+        Refill();
         _list.Toggled += _ => Turn();
         _list.Chosen += _ => Turn();
         _text.TextChanged += (_, _) =>
@@ -70,7 +70,7 @@ internal sealed class LevelsWindow : Dialog
             {
                 _levels = typed;
                 _isFilling = true;
-                Fill(_list.SelectedIndex);
+                Refill();
                 _isFilling = false;
             }
         };
@@ -83,11 +83,7 @@ internal sealed class LevelsWindow : Dialog
         };
     }
 
-    private void Fill(int at)
-    {
-        _list.ItemsSource = LevelText.Each.Select(l => new Entry(l, (_levels & l) != 0)).ToList();
-        _list.SelectedIndex = Math.Max(0, at);
-    }
+    private void Refill() => _list.Refill([.. LevelText.Each.Select(l => new Entry(l, (_levels & l) != 0))], e => e.Level);
 
     private void Turn()
     {
@@ -97,8 +93,7 @@ internal sealed class LevelsWindow : Dialog
             _isFilling = true;
             _text.Text = LevelText.Write(_levels);
             _isFilling = false;
-            Fill(_list.SelectedIndex);
-            _list.FocusRow();
+            Refill();
         }
     }
 

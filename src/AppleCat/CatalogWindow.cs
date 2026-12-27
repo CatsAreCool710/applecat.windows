@@ -84,19 +84,12 @@ internal sealed class CatalogWindow : Dialog
     /// <summary>Those to update first, then the rest by kind and name.</summary>
     private void Refresh()
     {
-        var before = Selected?.Item.Info;
         var text = _search.Text.Trim();
         bool Has(string where) => where.Contains(text, StringComparison.CurrentCultureIgnoreCase);
         var rows = _app.Catalog.Items.Where(i => Has(i.Info.Name) || Has(i.Info.About) || Has(i.Info.Group))
             .Select(i => new Row(i, _app.Catalog.VersionHere(i), _app.Catalog.IsUpdate(i))).OrderByDescending(r => r.IsUpdate).ToList();
-        var hadFocus = _list.IsKeyboardFocusWithin;
-        _list.ItemsSource = rows;
-        _list.SelectedIndex = rows.Count == 0 ? -1 : Math.Max(0, rows.FindIndex(r => r.Item.Info.Name == before?.Name && r.Item.Info.Kind == before.Kind));
+        _list.Refill(rows, r => (r.Item.Info.Kind, r.Item.Info.Name));
         ShowSelected();
-        if (hadFocus)
-        {
-            _list.FocusRow();
-        }
     }
 
     private void ShowSelected()

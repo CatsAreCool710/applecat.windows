@@ -60,7 +60,6 @@ internal sealed class IgnoredWindow : Dialog
 
     private void Refresh(string? to = null)
     {
-        var at = _list.SelectedIndex;
         var c = _network.Config;
         List<Row> rows = Kind switch
         {
@@ -70,8 +69,12 @@ internal sealed class IgnoredWindow : Dialog
             _ => [.. c.Bridges.Select(f => new Row(f, f))],
         };
         _note.Text = Kinds[Kind].Note;
-        _list.ItemsSource = rows;
-        _list.SelectedIndex = rows.FindIndex(r => r.Name.Equals(to, StringComparison.OrdinalIgnoreCase)) is >= 0 and var added ? added : Math.Min(Math.Max(0, at), rows.Count - 1);
+        _list.Refill(rows, r => (Kind, r));
+        if (rows.Find(r => r.Name.Equals(to, StringComparison.OrdinalIgnoreCase)) is { } added)
+        {
+            _list.SelectedItem = added;
+        }
+
         _remove.IsEnabled = rows.Count > 0;
     }
 

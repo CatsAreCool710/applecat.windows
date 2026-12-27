@@ -214,11 +214,9 @@ internal sealed class ChannelWindow : Dialog
         }
 
         var masks = _channel.EntriesOf(Kind).Select(e => new ListRow(e)).ToList();
-        if (!masks.SequenceEqual(_entries.Items.OfType<ListRow>()))
+        if (!masks.SequenceEqual(_entries.Rows<ListRow>()))
         {
-            var at = _entries.SelectedIndex;
-            _entries.ItemsSource = masks;
-            _entries.SelectedIndex = Math.Min(Math.Max(0, at), masks.Count - 1);
+            _entries.Refill(masks, m => (Kind, m.Entry.Mask));
             _channel.Network.App.Announcer.Answer(Wording.Count(masks.Count, "entry", "entries"));
         }
     }

@@ -130,17 +130,17 @@ internal sealed class NetworksWindow : Dialog
     {
         if (e.PropertyName is nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
         {
-            Refresh((ChatNetwork)sender!);
+            Refill(Selected);
         }
     }
 
-    private void Refresh(ChatNetwork network) => _list.Items.OfType<Entry>().FirstOrDefault(e => e.Network == network)?.Refresh();
-
     private void Refill(ChatNetwork? selected)
     {
-        var entries = _app.Networks.Select(n => new Entry(n)).ToList();
-        _list.ItemsSource = entries;
-        _list.SelectedItem = entries.Find(e => e.Network == selected) ?? entries.FirstOrDefault();
+        _list.Refill([.. _app.Networks.Select(n => new Entry(n, $"{n.Title}, {Wording.State(n.State).ToLowerInvariant()}{(n.Config.ConnectAtStart ? ", auto-connect" : "")}"))], e => e.Network);
+        if (_list.Rows<Entry>().FirstOrDefault(e => e.Network == selected) is { } entry)
+        {
+            _list.SelectedItem = entry;
+        }
     }
 
     private void With(Action<ChatNetwork> action)
@@ -180,7 +180,7 @@ internal sealed class NetworksWindow : Dialog
         network.Config.ConnectAtStart = isWanted;
         _atStart.IsChecked = isWanted;
         _app.SaveSoon();
-        Refresh(network);
+        Refill(network);
     }
 
     private void Add()
@@ -254,14 +254,9 @@ internal sealed class NetworksWindow : Dialog
     });
 
     /// <summary>A network with its state, which changes while the window is open.</summary>
-    private sealed class Entry(ChatNetwork network) : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+    private sealed record Entry(ChatNetwork Network, string Text)
     {
-        public ChatNetwork Network { get; } = network;
-
-        public void Refresh() => OnPropertyChanged("");
-
-        public override string ToString() =>
-            $"{Network.Title}, {Wording.State(Network.State).ToLowerInvariant()}{(Network.Config.ConnectAtStart ? ", auto-connect" : "")}";
+        public override string ToString() => Text;
     }
 }
 
@@ -435,7 +430,7 @@ internal sealed class NetworkEditor : Dialog
 
         var channels = new Form();
         channels.Add("Auto-_join channels", _channels);
-        _channels.ItemsSource = config.Channels.Where(c => !c.IsLeft).Select(c => new Entry(c.Name, c.HasKey)).ToList();
+        ShowChannels([.. config.Channels.Where(c => !c.IsLeft).Select(c => new Entry(c.Name, c.HasKey))]);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
         var add = MakeButton("_Add…", AddChannel);
         add.Margin = new Thickness(0);
@@ -743,22 +738,24 @@ internal sealed class NetworkEditor : Dialog
         }
 
         var channel = ServerRules.Default.ReadChannelName(name)!;
-        var entries = _channels.Items.OfType<Entry>().Where(e => !e.Name.Equals(channel, StringComparison.OrdinalIgnoreCase)).ToList();
+        var entries = _channels.Rows<Entry>().Where(e => !e.Name.Equals(channel, StringComparison.OrdinalIgnoreCase)).ToList();
         var added = new Entry(channel, key.Length > 0);
         entries.Add(added);
         _newKeys[channel] = key;
-        _channels.ItemsSource = entries;
+        ShowChannels(entries);
         _channels.FocusRow(added);
     }
+
+    private void ShowChannels(List<Entry> entries) => _channels.Refill(entries, e => e.Name);
 
     private void RemoveChannel()
     {
         if (_channels.SelectedItem is Entry gone)
         {
             var index = _channels.SelectedIndex;
-            var entries = _channels.Items.OfType<Entry>().Where(e => e != gone).ToList();
+            var entries = _channels.Rows<Entry>().Where(e => e != gone).ToList();
             _newKeys[gone.Name] = "";
-            _channels.ItemsSource = entries;
+            ShowChannels(entries);
             _channels.FocusRow(entries.Count == 0 ? null : entries[Math.Min(index, entries.Count - 1)]);
         }
     }
@@ -863,7 +860,7 @@ internal sealed class NetworkEditor : Dialog
 
         c.Hidden = hidden;
         // Channels that are only kept open aren't in the list, and stay as they are.
-        var joined = _channels.Items.OfType<Entry>().ToList();
+        var joined = _channels.Rows<Entry>().ToList();
         c.Channels = [.. joined.Select(e => new ChannelConfig { Name = e.Name, HasKey = e.HasKey }),
             .. c.Channels.Where(o => o.IsLeft && !joined.Exists(e => e.Name.Equals(o.Name, StringComparison.OrdinalIgnoreCase)))];
         _apply.ForEach(a => a());

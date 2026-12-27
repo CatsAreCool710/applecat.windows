@@ -260,6 +260,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Application.Current.Activated += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             _app.IsActive |= Application.Current.Windows.OfType<Window>().Any(w => w.IsActive));
         SystemEvents.PowerModeChanged += OnPowerChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitched;
         NetworkChange.NetworkAddressChanged += OnAddressChanged;
     }
 
@@ -976,6 +977,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     public void Dispose()
     {
         SystemEvents.PowerModeChanged -= OnPowerChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitched;
         NetworkChange.NetworkAddressChanged -= OnAddressChanged;
         _updater?.Dispose();
         if (_main is null)
@@ -993,6 +995,14 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (e.Mode == PowerModes.Resume)
         {
             CheckSoon();
+        }
+    }
+
+    private void OnSessionSwitched(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.SessionUnlock)
+        {
+            Dispatcher.BeginInvoke(() => _app.ComputerLocked(e.Reason == SessionSwitchReason.SessionLock));
         }
     }
 
