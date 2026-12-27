@@ -11,6 +11,7 @@ The first version.
 ### Added
 
 - **Networks:** the common ones are in the list from the start. Several at once, with login by password, certificate or key, proxies, and settings of their own for nearly everything.
+- **Notes** in dialogs can be read line by line with the arrows.
 - **Message viewer:** F4 opens the selected message by itself, to read by letter and word and to copy a part.
 - **Lists** that change while you are in them keep your place. Space on a sound event says only what changed.
 - **Away:** for a time with `/away -time 30m`, while the computer is locked, and told to your channels if you like. People going away and coming back have sounds.

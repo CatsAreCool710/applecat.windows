@@ -59,7 +59,6 @@ internal sealed class ScriptsWindow : Dialog
         var form = new Form();
         _about = form.AddText("_Details", "", hasLines: true);
         _about.IsReadOnly = true;
-        _about.IsReadOnlyCaretVisible = true;
         _about.AcceptsReturn = false;
         _about.TextWrapping = TextWrapping.Wrap;
         _load = MakeButton("_Load", Toggle);

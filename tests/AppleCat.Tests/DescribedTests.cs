@@ -21,6 +21,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
@@ -364,6 +365,7 @@ public class DescribedTests
                 dump.AppendLine(where);
                 told.ForEach(t => dump.AppendLine(CultureInfo.InvariantCulture, $"{new string(' ', (t.Depth * 2) + 2)}{t.Type}: {t.Name}{(t.Keys.Length > 0 ? ", " + t.Keys : "")}"));
                 wrong.AddRange(Wrong(told).Select(w => $"{where}: {w}"));
+                wrong.AddRange(LinesMissed(content).Select(w => $"{where}: {w}"));
             }
 
             dialog.Close();
@@ -490,6 +492,24 @@ public class DescribedTests
             foreach (var more in Read(child, isTold ? depth + 1 : depth))
             {
                 yield return more;
+            }
+        }
+    }
+
+    /// <summary>Text that can only be read has to let the arrows go through it, or a screen reader stays on its first line.</summary>
+    private static IEnumerable<string> LinesMissed(DependencyObject content)
+    {
+        foreach (var box in Under(content).OfType<TextBox>().Where(b => b is { IsReadOnly: true, LineCount: > 1 }))
+        {
+            for (var line = 1; line < box.LineCount; line++)
+            {
+                box.CaretIndex = box.GetCharacterIndexFromLineIndex(line - 1);
+                EditingCommands.MoveDownByLine.Execute(null, box);
+                if (box.GetLineIndexFromCharacterIndex(box.CaretIndex) != line)
+                {
+                    yield return $"Down doesn't reach line {line + 1} of \"{box.Text[..Math.Min(60, box.Text.Length)]}\"";
+                    break;
+                }
             }
         }
     }

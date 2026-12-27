@@ -176,14 +176,13 @@ internal sealed class Form : StackPanel
     {
         var box = AddText(title ?? "Va_riables you can use", string.Join(Environment.NewLine, variables.Where(v => hasPlace || !v.NeedsPlace).Select(v => $"${v.Name}: {v.About}")), hasLines: true);
         box.IsReadOnly = true;
-        box.IsReadOnlyCaretVisible = true;
         box.MaxLines = 8;
     }
 
     /// <summary>Something to know before going on. It has a tab stop, or a screen reader could miss it.</summary>
     public TextBox AddNote(string text)
     {
-        var note = new TextBox
+        var note = new FieldText
         {
             Text = text,
             IsReadOnly = true,
@@ -660,7 +659,6 @@ internal sealed class TextWindow : Dialog
         {
             Text = text,
             IsReadOnly = true,
-            IsReadOnlyCaretVisible = true,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,

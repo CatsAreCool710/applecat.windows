@@ -45,7 +45,6 @@ internal sealed class CatalogWindow : Dialog
         form.Add("_Scripts and plugins", _list);
         _about = form.AddText("_Details", _state, hasLines: true);
         _about.IsReadOnly = true;
-        _about.IsReadOnlyCaretVisible = true;
         _about.AcceptsReturn = false;
         _about.TextWrapping = TextWrapping.Wrap;
         _about.MaxWidth = 520;

@@ -1240,7 +1240,6 @@ internal sealed class SettingsWindow : Dialog
         var keys = _app?.Networks.Where(n => n.Otr.Fingerprint.Length > 0).Select(n => $"{n.Title}: {n.Otr.Fingerprint}").ToList() ?? [];
         var own = f.AddText("Your OTR _fingerprints", keys.Count > 0 ? string.Join(Environment.NewLine, keys) : "None yet. A key is made with your first OTR chat", hasLines: true);
         own.IsReadOnly = true;
-        own.IsReadOnlyCaretVisible = true;
         return f;
     }
 

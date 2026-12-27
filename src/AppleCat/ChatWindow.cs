@@ -470,7 +470,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
         AutomationProperties.SetName(_bar, "Status");
 
         _topic.IsReadOnly = true;
-        _topic.IsReadOnlyCaretVisible = true;
         _topic.TextWrapping = TextWrapping.Wrap;
         _topic.MaxLines = 3;
         _topic.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;

@@ -64,7 +64,6 @@ internal sealed class FormatsWindow : Dialog
                 + "Text in [square brackets] is left out when its name has nothing to say. Type [[ and ]] for brackets that are always there.");
         _examples = f.AddText("E_xamples", "", hasLines: true);
         _examples.IsReadOnly = true;
-        _examples.IsReadOnlyCaretVisible = true;
         _examples.MaxLines = 8;
         _presets.SelectedIndex = Math.Max(0, _sets.FindIndex(s => s is not null && _boxes.TrueForAll(b => b.Box.Text == Shown(b.Format, s))));
         _presets.SelectionChanged += (_, _) => FillIn();

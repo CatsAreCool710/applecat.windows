@@ -103,6 +103,16 @@ internal class FieldText : TextBox
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
+    /// <summary>Without a caret the arrows only scroll, and a screen reader stays on the first line.</summary>
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == IsReadOnlyProperty)
+        {
+            IsReadOnlyCaretVisible = IsReadOnly;
+        }
+    }
+
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
