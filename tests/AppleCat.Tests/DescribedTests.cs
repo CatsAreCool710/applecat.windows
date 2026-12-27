@@ -18,7 +18,10 @@
 using System.Globalization;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using AppleCat.Core;
 using AppleCat.Core.Tests;
@@ -131,6 +134,24 @@ public class DescribedTests
             dialog.Content = null;
             using var source = new HwndSource(new HwndSourceParameters(name, 1000, 4000) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = content };
             var pages = Under(content).OfType<Pages>().FirstOrDefault();
+            if (pages is not null)
+            {
+                wrong.AddRange(pages.Names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => $"{name}: \"{g.Key}\" is the name of more than one page or tab"));
+            }
+
+            foreach (var tabs in pages?.Tabbed ?? [])
+            {
+                wrong.AddRange(ArrowsMiss(tabs, source).Select(m => $"{name}: {m}"));
+
+                // More rows are hard to follow. This is about as wide as these windows are at first.
+                tabs.Measure(new Size(500, 500));
+                tabs.Arrange(new Rect(0, 0, 500, 500));
+                if (tabs.Items.Cast<TabItem>().Select(i => Math.Round(i.TranslatePoint(new Point(0, i.ActualHeight / 2), tabs).Y / 10)).Distinct().Count() > 1)
+                {
+                    wrong.Add($"{name}: the tabs of {AutomationProperties.GetName(tabs)} don't fit in one row");
+                }
+            }
+
             for (var page = 0; page < (pages?.Count ?? 1); page++)
             {
                 var where = pages is null ? name : $"{name}, {pages.Select(page)}";
@@ -147,6 +168,27 @@ public class DescribedTests
         }
 
         Directory.Delete(data, recursive: true);
+    }
+
+    /// <summary>Goes through the tabs with the arrow keys, there and back.</summary>
+    private static IEnumerable<string> ArrowsMiss(Tabs tabs, PresentationSource source)
+    {
+        foreach (var (key, step) in new[] { (Key.Right, 1), (Key.Left, -1), (Key.Down, 1), (Key.Up, -1) })
+        {
+            tabs.SelectedIndex = step > 0 ? 0 : tabs.Items.Count - 1;
+            for (var i = 0; i < tabs.Items.Count; i++)
+            {
+                var expected = step > 0 ? i : tabs.Items.Count - 1 - i;
+                if (tabs.SelectedIndex != expected)
+                {
+                    yield return $"{key} went to tab {tabs.SelectedIndex} instead of {expected}";
+                }
+
+                ((TabItem)tabs.SelectedItem).RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
+            }
+        }
+
+        tabs.SelectedIndex = 0;
     }
 
     private static IEnumerable<string> Wrong(List<Told> told)

@@ -6,6 +6,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Fixed
 
+- The arrow keys go through all tabs of a page. Before, they only went to those in the same row.
 - Off-the-Record: when a nick changes hands during a conversation, nothing you type goes there unencrypted any more until you say so. Before, the next message did.
 - Two people's histories and settings are no longer joined when one takes the nick of the other.
 - NickServ only gets your password by itself once a login with it has worked. Until then you are asked to type `/login`.
@@ -20,7 +21,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 ### Changed
 
 - The menus are laid out anew: AppleCat, Edit, View, Conversation, Go, Speech, Tools and Help. What was in the Message menu is in the menu of each message.
-- Settings have fewer pages, with tabs. Everything about messages, timestamps too, is on one page.
+- Settings have fewer pages, with tabs. How messages and timestamps look is under Appearance, and what is read in the message list and nick list is under Speech.
 - Text logs: which conversations share a file, how often a new one starts, and the folders are separate choices, with an example of the result. A name of your own can have `{week}`, `{hour}` and `{weekday}` too, and can be a path anywhere.
 - `/ban`, `/kickban` and the like take `-host`, `-nick`, `-user`, `-domain` or `-account`, several nicks, and `-time 30m`. Someone who isn't there is looked up first. `/unban` also takes a number from `/bans`.
 - Speech is on or off for each conversation, with separate choices for the background and for when another conversation is open. `/ftts` turns speech on or off, `/ftts here` only in this conversation, and `/ftts background` only while AppleCat is in the background. Shift+F5 and Ctrl+F5 do the last two.
@@ -46,7 +47,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Sound presets and themes, and a skin tone for emoji.
 - Whether writing to someone opens a private chat, whether unused ones close, and a question before pasting many lines or exiting.
 - `/set -clear`, `-default` and `-section`.
-- A Messages page in the settings: a layout of your own with formats, colors for each part, dividers, shading, the width of the nick column, and roles such as op and bot as signs, words or icons, there and in the nick list.
+- How the message list looks is up to you, in the settings under Appearance: a layout of your own with formats, colors for each part, dividers, shading, the width of the nick column, and roles such as op and bot as signs, words or icons, there and in the nick list.
 - A conversation can have its own window, on another screen if you like: Own window in the View menu, or Ctrl+Shift+W. It does everything the main window does. Closing it puts the conversation back.
 - Full screen with F11, for each window.
 - Every window comes back where it was, on the same screen, also with screens of different scales.

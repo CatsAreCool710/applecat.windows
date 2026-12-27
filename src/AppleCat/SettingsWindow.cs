@@ -63,13 +63,12 @@ internal sealed class SettingsWindow : Dialog
         _actions = actions;
         _keys = new Dictionary<string, string>(preferences.Keys);
         _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()));
-        _pages.Add("Appearance", ("General", Look()), ("Nick list", NickList()));
-        _pages.Add("Messages", ("Appearance", List()), ("Timestamps", Times()), ("Highlights and filters", Filters()), ("Channels and private chats", Places()),
-            ("Routing", Routes()), ("Copying", Copies()));
+        _pages.Add("Appearance", ("Window", Look()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
+        _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels and private chats", Places()), ("Routing", Routes()), ("Copying", Copies()));
         _pages.Add("Speech", ("What is spoken", Speech()), ("How it is spoken", Spoken()), ("Lists", ReadLists()));
-        _pages.Add("Sounds", ("General", SoundsPage()), ("Events", SoundEvents()), ("Theme", Themes()));
+        _pages.Add("Sounds", ("When sounds play", SoundsPage()), ("Events", SoundEvents()), ("Theme", Themes()));
         _pages.Add("Notifications", ("Windows notifications", Notifications()), ("Do not disturb", Quiet()));
-        _pages.Add("Default messages", ("Messages", Defaults()), ("CTCP replies", Replies()));
+        _pages.Add("Default messages", ("Quit, part, kick and away", Defaults()), ("CTCP replies", Replies()));
         _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
         _pages.Add("File transfers", Files());
         _pages.Add("Keyboard shortcuts", KeysPage());
@@ -96,7 +95,7 @@ internal sealed class SettingsWindow : Dialog
                 AddSetting(form, extension, setting, WithLetter(setting.Label, letters));
             }
 
-            return (Title: tab.Key.Length > 0 ? tab.Key : "General", Form: form);
+            return (Title: tab.Key.Length > 0 ? tab.Key : "Settings", Form: form);
         }).ToArray();
         if (tabs.Length == 1)
         {

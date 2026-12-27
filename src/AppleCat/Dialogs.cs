@@ -239,7 +239,7 @@ internal sealed class Pages : DockPanel
     /// <summary>A page with a tab for each form.</summary>
     public void Add(string title, params (string Title, Form Form)[] parts)
     {
-        var tabs = new TabControl { Margin = new Thickness(8, 0, 0, 0) };
+        var tabs = new Tabs { Margin = new Thickness(8, 0, 0, 0) };
         AutomationProperties.SetName(tabs, title);
         foreach (var part in parts)
         {
@@ -264,6 +264,13 @@ internal sealed class Pages : DockPanel
     }
 
     private static ScrollViewer Scrolled(Form form) => new() { Content = form, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+
+    /// <summary>What all pages and tabs are called. No two may be the same.</summary>
+    public IEnumerable<string> Names => _all.SelectMany(p => p.Body is TabControl tabs
+        ? tabs.Items.Cast<TabItem>().Select(AutomationProperties.GetName).Prepend(p.Title) : [p.Title]);
+
+    /// <summary>The tabs of the pages that have some.</summary>
+    internal IEnumerable<Tabs> Tabbed => _all.Select(p => p.Body).OfType<Tabs>();
 
     /// <summary>How many forms there are, on all pages.</summary>
     public int Count => _all.Sum(p => p.Forms.Length);
@@ -350,6 +357,38 @@ internal sealed class Pages : DockPanel
         }
 
         _names.FocusRow();
+    }
+}
+
+/// <summary>
+/// Tabs that the arrow keys go through in order. By itself WPF only goes to those in the same row,
+/// and there are more rows when they don't all fit in one.
+/// </summary>
+internal sealed class Tabs : TabControl
+{
+    // It looks like any other. Styles are otherwise only for the very type.
+    public Tabs() => SetResourceReference(StyleProperty, typeof(TabControl));
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        var step = Keyboard.Modifiers != ModifierKeys.None || !Items.Contains(e.OriginalSource) ? 0
+            : e.Key is Key.Right or Key.Down ? 1
+            : e.Key is Key.Left or Key.Up ? -1
+            : 0;
+        if (step == 0)
+        {
+            base.OnKeyDown(e);
+            return;
+        }
+
+        e.Handled = true;
+        var at = SelectedIndex + step;
+        if (at >= 0 && at < Items.Count)
+        {
+            SelectedIndex = at;
+            ((TabItem)Items[at]).Focus();
+        }
     }
 }
 

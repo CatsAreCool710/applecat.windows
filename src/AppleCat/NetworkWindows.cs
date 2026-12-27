@@ -409,7 +409,7 @@ internal sealed class NetworkEditor : Dialog
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels and private chats", Places()), ("Routing", Routes()));
         _pages.Add("Speech", Heard());
         _pages.Add("Sounds and notifications", Alerts());
-        _pages.Add("Default messages", ("Messages", Defaults()), ("CTCP replies", Replies()));
+        _pages.Add("Default messages", ("Quit, part, kick and away", Defaults()), ("CTCP replies", Replies()));
         _pages.Add("History and logs", Logs());
 
         ShowLogin();
