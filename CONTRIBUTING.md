@@ -61,7 +61,7 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 2. `git switch main && git merge --no-ff dev && git push`. GitHub builds the installer and the portable copy, and publishes them as `vX.Y.Z`.
 3. `git switch dev && git merge main`, then `python scripts/release.py next X.Y.Z` with the version after it.
 
-Every push to `dev` that changes the program makes a development build, `X.Y.Z-dev.N`, for those who chose them. X.Y.Z is the version that is being worked on.
+Every push to `dev` that changes the program makes a development build, `X.Y.Z-dev.N`, for those who chose them. X.Y.Z is the version that is being worked on, and N the number of commits, so each number is one commit. `scripts/version.sh` tells it, and `scripts/pack.sh` uses the same one here.
 
 ## License
 

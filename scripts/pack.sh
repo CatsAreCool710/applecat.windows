@@ -47,9 +47,7 @@ hhc=$(find_tool "HTML Help Workshop" "${HHC:-}" "$(git config --get applecat.hhc
 export MSBUILDDISABLENODEREUSE=1
 jobs=${APPLECAT_JOBS:-$(git config --get applecat.jobs || true)}
 quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo"
-# What it is called: the version in Directory.Build.props, or for development builds
-# what APPLECAT_VERSION says, such as 0.2.0-dev.42.
-version=${APPLECAT_VERSION:-$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)}
+version=${APPLECAT_VERSION:-$(scripts/version.sh)}
 rm -rf artifacts
 mkdir -p artifacts/portable artifacts/release
 

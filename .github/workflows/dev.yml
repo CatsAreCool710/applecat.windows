@@ -35,16 +35,18 @@ jobs:
           persist-credentials: false
       - id: version
         run: |
-          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          version=$(scripts/version.sh)
           before=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
-          if ! grep -q "^## \[$version\] Unreleased" CHANGELOG.md; then
+          if [ "$version" = "${version%-dev.*}" ]; then
             # After it, X.Y.Z-dev.N would be older than what people have.
             echo "$version has its date, so this is the release, or comes after it. Start the next version first."
           elif [ -n "$before" ] && [ "$GITHUB_EVENT_NAME" = push ] \
             && git diff --quiet "$before" HEAD -- src applecat.core packaging scripts/pack.sh docs/guide Directory.Build.props Directory.Packages.props global.json; then
             echo "The program is the same as $before."
+          elif git rev-parse --quiet --verify "refs/tags/v$version" >/dev/null; then
+            echo "$version is there already."
           else
-            { echo "version=$version-dev.$GITHUB_RUN_NUMBER"; echo "before=$before"; } >> "$GITHUB_OUTPUT"
+            { echo "version=$version"; echo "before=$before"; } >> "$GITHUB_OUTPUT"
           fi
 
   package:
