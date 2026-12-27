@@ -33,7 +33,9 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet format --verify-no-changes --no-restore --exclude applecat.core
       - run: dotnet build --no-restore --configuration Release
-      - run: dotnet tests/AppleCat.Tests/bin/Release/net11.0-windows10.0.17763.0/win-x64/AppleCat.Tests.dll
+      - run: dotnet tests/AppleCat.Tests/bin/Release/net11.0-windows10.0.17763.0/win-x64/AppleCat.Tests.dll -longRunning 30
+        # One that hangs is named, and the rest of the time is saved.
+        timeout-minutes: 6
 
   repository:
     name: Secrets, scripts and commit messages

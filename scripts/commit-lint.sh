@@ -17,23 +17,24 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Checks that commit messages are Conventional Commits
-# (https://www.conventionalcommits.org).
+# Checks the first lines of commit messages: a plain sentence that says what changes for
+# someone, such as "Keep the place in a list when it changes".
 #
 #   scripts/commit-lint.sh --file FILE   one message: the commit-msg hook
 #   scripts/commit-lint.sh RANGE         every commit in a range
 set -eu
 
-pattern='^(feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)(\([a-z0-9._/-]+\))?!?: [^ ]'
+pattern='^[A-Z/].*[^. ]$'
+prefix='^[A-Za-z]+(\([^)]*\))?!?: '
 longest=72
 
 check() {
     case "$1" in
         "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "*) return 0 ;;
         # Written by Dependabot, with whole names in it.
-        "build: bump "* | "build(deps"*"): bump "* | "ci: bump "* | "ci(deps"*"): bump "*) return 0 ;;
+        "Bump "* | "build(deps"* | "ci(deps"*) return 0 ;;
     esac
-    printf '%s\n' "$1" | grep -Eq "$pattern" && [ "${#1}" -le "$longest" ]
+    printf '%s\n' "$1" | grep -Eq "$pattern" && ! printf '%s\n' "$1" | grep -Eq "$prefix" && [ "${#1}" -le "$longest" ]
 }
 
 if [ "${1:-}" = --file ]; then
@@ -41,7 +42,8 @@ if [ "${1:-}" = --file ]; then
     check "$subject" || bad="  $subject"
 else
     # On its own line, so that a range git doesn't know is an error, not a pass.
-    commits=$(git log --no-merges --format='%h %s' "$1")
+    # Up to the commit named here they were written another way.
+    commits=$(git log --no-merges --format='%h %s' "$1" --not feb0e645b5cee77d1750768c427474d9988bd434)
     bad=$(printf '%s\n' "$commits" | while read -r commit subject; do
         [ -z "$commit" ] || check "$subject" || echo "  $commit $subject"
     done)
@@ -49,13 +51,12 @@ fi
 
 if [ -n "${bad:-}" ]; then
     cat >&2 <<END
-Not a Conventional Commit, or longer than $longest characters:
+Not a plain sentence without a full stop, or longer than $longest characters:
 $bad
-Write TYPE(SCOPE): what changed. The scope can be left out. For example:
-  feat(history): ask for messages around a point
-  fix: keep the nick after a bouncer reconnects
-Types: feat fix perf refactor docs test build ci chore style revert.
-A ! before the colon marks a change that breaks saved settings or history.
+Say what changes for someone, with a capital letter and no "feat:" or "fix:". For example:
+  Read messages from server windows only when asked to
+  Keep the place in a list when it changes
+After an empty line, say why, and how it was tried.
 END
     exit 1
 fi

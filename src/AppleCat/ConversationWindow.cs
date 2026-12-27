@@ -18,6 +18,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using AppleCat.Core;
+using AppleCat.Core.Extensions;
 
 namespace AppleCat;
 
@@ -27,6 +28,7 @@ internal sealed class ConversationWindow : Dialog
     private readonly Conversation _conversation;
     private readonly List<Action> _apply = [];
     private readonly List<(TextBox Text, Action<Levels> Keep)> _levels = [];
+    private readonly List<(TextBox Field, Func<string, string?> WhyNot)> _checks = [];
     private readonly Pages _pages;
 
     public ConversationWindow(Window owner, Conversation conversation)
@@ -40,6 +42,11 @@ internal sealed class ConversationWindow : Dialog
         if (conversation.IsTalk)
         {
             _pages.Add("History", History());
+        }
+
+        foreach (var extension in conversation.Network.App.Extensions.Loaded.Where(e => e.SettingsOf(conversation).Count > 0))
+        {
+            _pages.Add(extension.Title, Added(extension));
         }
 
         Fill(_pages, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
@@ -121,6 +128,19 @@ internal sealed class ConversationWindow : Dialog
         return f;
     }
 
+    /// <summary>What a script or plugin has to set for this conversation.</summary>
+    private Form Added(Extension extension)
+    {
+        var form = new Form();
+        HashSet<char> letters = [];
+        foreach (var setting in extension.SettingsOf(_conversation))
+        {
+            SettingsWindow.AddSetting(form, extension, setting, letters, extension.Read(setting, _conversation), v => extension.Change(setting, _conversation, v), _apply, _checks);
+        }
+
+        return form;
+    }
+
     private void Accept()
     {
         foreach (var (text, keep) in _levels)
@@ -134,6 +154,18 @@ internal sealed class ConversationWindow : Dialog
             }
 
             _apply.Add(() => keep(levels));
+        }
+
+        foreach (var (text, whyNot) in _checks)
+        {
+            if (whyNot(text.Text.Trim()) is { } problem)
+            {
+                _pages.GoTo(text);
+                MessageBox.Show(this, problem + ".", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                text.Focus();
+                text.SelectAll();
+                return;
+            }
         }
 
         _apply.ForEach(a => a());

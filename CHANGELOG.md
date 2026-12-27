@@ -10,15 +10,21 @@ The first version.
 
 ### Added
 
-- **Networks:** the common ones are in the list from the start. Several at once, with login by password, certificate or key, proxies, and settings of their own for nearly everything.
-- **Notes** in dialogs can be read line by line with the arrows.
+- **Conversation settings** have a page for each script and plugin that has something to set for one channel or private chat.
 - **Message viewer:** F4 opens the selected message by itself, to read by letter and word and to copy a part.
 - **Lists** that change while you are in them keep your place. Space on a sound event says only what changed.
 - **Away:** for a time with `/away -time 30m`, while the computer is locked, and told to your channels if you like. People going away and coming back have sounds.
 - **Certificates:** expired and unsigned ones are refused, with the reason. You can trust one by its fingerprint, here and on soju or ZNC.
+- **Accounts:** Register account in the AppleCat menu makes one on the network, and logs in to it from then on.
+- **Ignored, friends and relay bots:** one window for all of them, with levels and times for who is ignored.
+- **Saved history:** a list of every conversation with history, to export or delete one at a time.
+- **Settings:** Ctrl+F finds any setting by its name.
+- **Netsplits:** everyone who leaves or comes back in one is told in one line.
+- **Leaving:** a channel can stay open after you leave it, and you choose for each whether it is joined on connecting.
+- **Message list:** new messages and new days are separators of their own, which screen readers announce as such. New messages moves on when you read elsewhere, and goes when you leave the conversation.
+- **Networks:** the common ones are in the list from the start. Several at once, with login by password, certificate or key, proxies, and settings of their own for nearly everything.
 - **Bouncers:** Add bouncer in Networks connects to soju or ZNC, also before it has any networks, and its window adds them. It looks after networks, channels, playback, certificates and users. A server that turns out to be a bouncer can be set up as one. Missed messages are fetched, each once.
 - **Messages:** replies, reactions, deleting, formatting, links and typing notifications, where the server has them. Replies can quote what they answer, for people with older clients.
-- **Message list:** new messages and new days are separators of their own, which screen readers announce as such. New messages moves on when you read elsewhere, and goes when you leave the conversation.
 - **Typing:** screen readers read words as you type them. There are suggestions for commands, @nicks, #channels and :emoji, which say how to choose them, tab completion, spelling, and a question when a message was all in capitals.
 - **Speech:** through NVDA, JAWS and others, or Narrator. You choose what is spoken, in which words and order, and where the network's name and the word mention go. A Windows voice can read when no screen reader is running, with its own speed and volume. Typing in the current conversation is heard in the background too, unless you turn that off.
 - **Accessibility:** a page in the settings with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names, and a frame around the window for mentions.
@@ -32,12 +38,6 @@ The first version.
 - **Channel and IRCop tools:** bans by nick, host, account or domain, for a time or for good, modes, topic, server bans, announcements and statistics.
 - **History and logs:** kept on this computer and searchable, with text logs in files, folders and names of your choice.
 - **Encryption:** FiSH for channels and private chats, and Off-the-Record for private chats. Passwords are protected by Windows.
-- **Accounts:** Register account in the AppleCat menu makes one on the network, and logs in to it from then on.
-- **Ignored, friends and relay bots:** one window for all of them, with levels and times for who is ignored.
-- **Saved history:** a list of every conversation with history, to export or delete one at a time.
-- **Settings:** Ctrl+F finds any setting by its name.
-- **Netsplits:** everyone who leaves or comes back in one is told in one line.
-- **Leaving:** a channel can stay open after you leave it, and you choose for each whether it is joined on connecting.
 - **Files:** sent to servers that take them, or straight to a person.
 - **Commands:** everything is one, settings included. Short ones such as `/j` are aliases that you can change or remove, and keys can run commands.
 - **Scripts and plugins:** in JavaScript and C#, with commands, settings pages, variables and keys. They come in packages that open with Enter in File Explorer, or from Get more in Scripts and plugins. A tab for each tells what has updates, and what is new in them.
@@ -45,3 +45,12 @@ The first version.
 - **Updates:** stable versions or development builds from GitHub, as often as you like, with what's new before you update, as a page with headings. The portable copy updates too. Scripts and plugins are checked as often as you choose for them.
 - **Installer and portable copy:** the installer sets up `irc:` links and `.applecat` packages, and asks about starting with Windows. The uninstaller asks whether your settings and history go too.
 - **Backup:** settings, scripts and history in one file, with passwords only if you protect it with one.
+
+### Changed
+
+- **Speech:** Read messages from, on the Speech page, chooses between the current conversation, that and server windows, all conversations, and all except server windows.
+
+### Fixed
+
+- **Speech:** a server window can be kept from being read while another conversation is open, in its own settings.
+- **Notes** in dialogs can be read line by line with the arrows.

@@ -31,11 +31,9 @@ To keep builds from taking the whole processor, `git config applecat.jobs 4` let
 
 ## Commits
 
-One change per commit, with its tests. Messages are [Conventional Commits](https://www.conventionalcommits.org), with a first line of 72 characters at most, such as `feat(history): search by date`.
+One change per commit, with its tests. The first line is a plain sentence of 72 characters at most that says what changes for someone, such as `Read messages from server windows only when asked to` or `Keep the place in a list when it changes`. Then comes an empty line, and why it was changed and how it was tried.
 
-Types: `feat` `fix` `perf` `refactor` `docs` `test` `build` `ci` `chore` `style` `revert`.
-
-A change that people would notice also gets a line in `CHANGELOG.md`, in the same commit.
+A change that people would notice also gets a line in `CHANGELOG.md`, in the same commit: at the top of its heading, so that the newest comes first. The headings are Added, Changed, Removed, Fixed and Security, in this order. Fixed is only for what was wrong in a build that people could have.
 
 ## Checks
 
@@ -61,7 +59,7 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 2. `git switch main && git merge --no-ff dev && git push`. GitHub builds the installer and the portable copy, and publishes them as `vX.Y.Z`.
 3. `git switch dev && git merge main`, then `python scripts/release.py next X.Y.Z` with the version after it.
 
-Every push to `dev` that changes the program makes a development build, `X.Y.Z-dev.N`, for those who chose them. X.Y.Z is the version that is being worked on, and N the number of commits, so each number is one commit. `scripts/version.sh` tells it, and `scripts/pack.sh` uses the same one here.
+Every push to `dev` that changes the program, and not only documents or tests, makes a development build, `X.Y.Z-dev.N`, for those who chose them. X.Y.Z is the version that is being worked on, and N the number of commits, so each number is one commit. `scripts/version.sh` tells it, and `scripts/pack.sh` uses the same one here.
 
 ## License
 

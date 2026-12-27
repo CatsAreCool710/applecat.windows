@@ -261,6 +261,7 @@ public class DescribedTests
             applecat.variable("mood", "fine", "how it is");
             applecat.setting("format", { about: "Format of what it says", default: "$song", variables: true, presets: { "Short": "$song", "Long": "$song, $mood" } });
             applecat.setting("on", { about: "Format it", default: true });
+            applecat.conversationSetting("here", { about: "Greet people here", default: false });
             applecat.setting("count", { about: "How many", default: 3, least: 1, most: 9 });
             applecat.setting("look", { about: "Look", default: "a", choices: { a: "First", b: "Second" }, tab: "More" });
             """);

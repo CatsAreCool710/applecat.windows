@@ -5,7 +5,7 @@
     release.py 0.2.0          Dates the newest section as 0.2.0, and commits that.
     release.py next 0.3.0     Starts the section for the version after it, and commits that.
     release.py notes          The newest section's text, for the page of a release.
-    release.py dev-notes REV  The commits since REV and the newest section, for a development build.
+    release.py dev-notes REV  What the newest section has gained since REV, and all of it, for a development build.
 
 The notes are what people see on the page of a release, in AppleCat before it updates, and
 under What's new after it. So a version without notes, or with an odd section, is refused.
@@ -23,8 +23,6 @@ PROPS = ROOT / "Directory.Build.props"
 KINDS = ["Added", "Changed", "Removed", "Fixed", "Security"]
 VERSION = re.compile(r"\d+\.\d+\.\d+")
 HEAD = re.compile(r"^## \[([^\]\n]+)\] ?(.*)$", re.M)
-# What nobody notices who only uses AppleCat.
-INNER = re.compile(r"^(docs|test|build|ci|chore|style|refactor)(\(.*?\))?!?: ")
 
 
 def fail(text):
@@ -113,7 +111,7 @@ def release(version):
     write(LOG, text.replace(f"## [{now}] Unreleased", f"## [{version}] - {datetime.date.today().isoformat()}", 1))
     set_version(version)
     check()
-    commit(f"chore: release {version}")
+    commit(f"Release {version}")
     print("Merge dev into main and push main. GitHub then builds and publishes it.")
 
 
@@ -127,16 +125,20 @@ def start_next(version):
     text = LOG.read_text(encoding="utf-8")
     write(LOG, text.replace(f"## [{now}]", f"## [{version}] Unreleased\n\n## [{now}]", 1))
     set_version(version)
-    commit(f"chore: start {version}")
+    commit(f"Start {version}")
 
 
 def dev_notes(since):
     _, date, body = check()
-    lines = git("log", "--no-merges", "--format=%s", f"{since}..HEAD").splitlines() if since else []
-    lines = [line[line.index(": ") + 2:] for line in lines if ": " in line and not INNER.match(line)]
     parts = []
-    if lines:
-        parts.append("### Since the last development build\n\n" + "\n".join("- " + line[0].upper() + line[1:] for line in lines))
+    if since:
+        before = set(git("show", f"{since}:{LOG.name}").splitlines())
+        gained = []
+        for kind, lines in re.findall(r"^### (.*)\n+((?:- .*\n?)+)", body, re.M):
+            new = [line for line in lines.splitlines() if line.startswith("- ") and line not in before]
+            if new:
+                gained.append(f"#### {kind}\n\n" + "\n".join(new))
+        parts.append("### Since the last development build\n\n" + ("\n\n".join(gained) or "Nothing that you would notice."))
     if date == "Unreleased" and body:
         parts.append("### Everything new in the next version\n\n" + re.sub(r"^### ", "#### ", body, flags=re.M))
     print("\n\n".join(parts) or "Nothing that you would notice.")

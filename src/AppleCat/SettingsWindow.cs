@@ -148,9 +148,14 @@ internal sealed class SettingsWindow : Dialog
         }
     }
 
-    private void AddSetting(Form form, Extension extension, ExtensionSetting setting, HashSet<char> letters)
+    private void AddSetting(Form form, Extension extension, ExtensionSetting setting, HashSet<char> letters) =>
+        AddSetting(form, extension, setting, letters, extension.Read(setting), v => extension.Change(setting, v), _apply, _checks);
+
+    /// <summary>The field of one setting, for the page of its extension or for those of a conversation.</summary>
+    internal static void AddSetting(
+        Form form, Extension extension, ExtensionSetting setting, HashSet<char> letters, string value, Action<string> change,
+        List<Action> apply, List<(TextBox Field, Func<string, string?> WhyNot)> checks)
     {
-        var value = extension.Read(setting);
         var presets = setting.Presets.IsEmpty ? null : form.AddChoice(WithLetter(setting.Label + ": preset", letters), setting.Presets.Select(p => p.Name).Append("Custom"), 0);
         var label = WithLetter(setting.Label, letters);
 
@@ -159,27 +164,29 @@ internal sealed class SettingsWindow : Dialog
         {
             if (now != value)
             {
-                extension.Change(setting, now);
+                change(now);
             }
         }
 
         switch (setting.Kind)
         {
             case ExtensionSettingKind.Switch:
-                Check(form, label, value == "on", v => Keep(v ? "on" : "off"));
+                var isOn = form.AddCheck(label, value == "on");
+                apply.Add(() => Keep(isOn.IsChecked == true ? "on" : "off"));
                 break;
             case ExtensionSettingKind.Choice:
                 var names = setting.ChoiceLabels.Length == setting.Choices.Length ? setting.ChoiceLabels : setting.Choices;
-                Choice(form, label, [.. names], setting.Choices.IndexOf(value), v => Keep(v < 0 ? value : setting.Choices[v]));
+                var choice = form.AddChoice(label, names, setting.Choices.IndexOf(value));
+                apply.Add(() => Keep(choice.SelectedIndex < 0 ? value : setting.Choices[choice.SelectedIndex]));
                 break;
             case ExtensionSettingKind.Secret:
                 var secret = form.AddPassword(label, value);
-                _apply.Add(() => Keep(secret.Password));
+                apply.Add(() => Keep(secret.Password));
                 break;
             default:
                 var box = form.AddText(label, value, setting.Kind == ExtensionSettingKind.Lines);
-                _checks.Add((box, t => extension.WhyNot(setting, t)));
-                _apply.Add(() => Keep(box.Text.Trim()));
+                checks.Add((box, t => extension.WhyNot(setting, t)));
+                apply.Add(() => Keep(box.Text.Trim()));
                 if (setting.HasVariables)
                 {
                     AddExample(form, extension.App, box);
@@ -459,8 +466,13 @@ internal sealed class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "_Speech", _p.Speaks, v => _p.Speaks = v);
         Check(f, "Speak incoming messages when AppleCat is in the _background", _p.SpeaksInBackground, v => _p.SpeaksInBackground = v);
-        Check(f, "Messages in the _current conversation", _p.SpeaksOpenConversation, v => _p.SpeaksOpenConversation = v);
-        Check(f, "Messages in _other channels", _p.SpeaksOtherChannels, v => _p.SpeaksOtherChannels = v);
+        Choice(f, "_Read messages from", ["The current conversation", "The current conversation and server windows", "All conversations", "All conversations except server windows"], (int)_p.SpokenPlaces, v =>
+        {
+            if (v >= 0 && v != (int)_p.SpokenPlaces)
+            {
+                _p.SpokenPlaces = (SpokenPlaces)v;
+            }
+        });
         Check(f, "_Mentions", _p.SpeaksMentions, v => _p.SpeaksMentions = v);
         Check(f, "_Private messages", _p.SpeaksPrivateMessages, v => _p.SpeaksPrivateMessages = v);
         Check(f, "Your o_wn messages", _p.SpeaksOwnMessages, v => _p.SpeaksOwnMessages = v);

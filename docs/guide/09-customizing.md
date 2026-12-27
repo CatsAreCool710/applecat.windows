@@ -30,6 +30,6 @@ Every setting has a name for `/set`. The [settings](settings) page lists them. `
 
 `/script find` and `/plugin find` list what you can get, and so does Get more in the window for them, in the Tools menu. Before anything is installed, AppleCat shows who made it, its license and what it does.
 
-That window has a tab for plugins and one for scripts. Each tab tells how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Their settings are in Settings, on a page for each.
+That window has a tab for plugins and one for scripts. Each tab tells how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Their settings are in Settings, on a page for each. What one has for a single channel or private chat, such as announcing new tracks there, is on its page in Conversation settings, which Alt+Enter opens.
 
 Scripts are written in JavaScript. [How to write one](scripting) has everything they can do.

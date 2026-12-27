@@ -1,6 +1,6 @@
 name: Development build
 
-# Every push to dev is checked. When it changes the program, it becomes a pre-release, vX.Y.Z-dev.N,
+# Every push to dev is checked. When it changes the program, and not only documents, it becomes a pre-release, vX.Y.Z-dev.N,
 # for those who chose development builds. X.Y.Z is the version that is being worked on. The newest
 # three stay, so that a bad one can be stepped back from.
 
@@ -32,6 +32,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # Their history tells whether the libraries changed, or only their documents.
+          submodules: recursive
           persist-credentials: false
       - id: version
         run: |
@@ -41,7 +43,7 @@ jobs:
             # After it, X.Y.Z-dev.N would be older than what people have.
             echo "$version has its date, so this is the release, or comes after it. Start the next version first."
           elif [ -n "$before" ] && [ "$GITHUB_EVENT_NAME" = push ] \
-            && git diff --quiet "$before" HEAD -- src applecat.core packaging scripts/pack.sh docs/guide Directory.Build.props Directory.Packages.props global.json; then
+            && ! scripts/changed.sh "$before"; then
             echo "The program is the same as $before."
           elif git rev-parse --quiet --verify "refs/tags/v$version" >/dev/null; then
             echo "$version is there already."

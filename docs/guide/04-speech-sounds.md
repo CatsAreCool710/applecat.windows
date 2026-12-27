@@ -10,6 +10,8 @@ On the Speech page of Settings you choose what is spoken, in which words and in 
 - Ctrl+F5 does that for while AppleCat is in the background.
 - Shift+F5 turns the open conversation on or off.
 
+Read messages from, on the Speech page, says which conversations are read: only the current one, that and server windows, all of them, or all except server windows. Mentions and private messages have settings of their own, and each conversation can differ from this in its own settings.
+
 Who is typing in the current conversation is spoken in the background too, and has a sound. The Speech and Sounds pages each have a setting to turn that off.
 
 ## Messages and the nick list
