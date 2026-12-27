@@ -1,0 +1,110 @@
+# Keyboard shortcuts
+
+Most of these can be changed on the Keyboard shortcuts page of Settings, which can also give a key to a [command](commands). In AppleCat, Ctrl+/ shows the keys as they are now.
+
+## Message box
+
+- **Enter**: Sends the message
+- **Shift+Enter**: New line in the message
+- **Tab**: Finishes a nick, channel, command or :emoji: name
+- **Up and Down**: Messages you sent, from the first and last line
+- **Escape**: Cancels a reply
+
+## Message list
+
+- **Enter**: Opens the link in a message, or its menu when it has none
+- **Up on the first message**: Loads older messages
+- **Letters**: Go on in the message box
+- **Escape**: Goes to the message box
+
+## By number
+
+- **Alt+1 to Alt+0**: Conversations 1 to 10
+- **Alt+Q to Alt+P**: Conversations 11 to 20
+- **Alt+A to Alt+Semicolon**: Conversations 21 to 30
+- **Ctrl+1 to Ctrl+0**: Reads one of the last ten messages, the newest first. Twice copies it
+
+## AppleCat menu
+
+- **Ctrl+N**: Networks
+- **Ctrl+Shift+B**: Bouncer
+- **Ctrl+Comma**: Settings
+
+## Edit menu
+
+- **Ctrl+Z**: Undo
+- **Ctrl+Y**: Redo
+- **Ctrl+X**: Cut
+- **Ctrl+C**: Copy
+- **Ctrl+Shift+C**: Copy link
+- **Ctrl+V**: Paste
+- **Ctrl+A**: Select all
+- **Ctrl+F**: Search history
+- **Ctrl+Shift+T**: Read as text
+- **Ctrl+B**: Bold
+- **Ctrl+Shift+I**: Italic
+- **Ctrl+U**: Underline
+- **Ctrl+K**: Color
+
+## View menu
+
+- **F11**: Full screen
+- **Ctrl+Shift+W**: Own window
+- **Ctrl+Shift+P**: Nick list
+- **Ctrl+Plus**: Zoom in
+- **Ctrl+Minus**: Zoom out
+
+## Conversation menu
+
+- **Ctrl+J**: Join channel
+- **Ctrl+P**: Private chat
+- **Ctrl+Shift+L**: Channel list
+- **Ctrl+T**: Say topic
+- **Ctrl+Shift+M**: Channel tools
+- **Ctrl+Shift+U**: Upload file
+- **Ctrl+Shift+O**: Load older messages
+- **Shift+F5**: Speech here
+- **Alt+Enter**: Conversation settings
+- **Ctrl+W**: Close
+
+## Go menu
+
+- **Ctrl+G**: Go to conversation
+- **Ctrl+Tab**: Next conversation
+- **Ctrl+Shift+Tab**: Previous conversation
+- **Ctrl+Page down**: Next server
+- **Ctrl+Page up**: Previous server
+- **Ctrl+Q**: Last private chat
+- **Ctrl+Shift+A**: Next unread
+- **Ctrl+M**: Messages
+- **F6**: Next pane
+- **Shift+F6**: Previous pane
+
+## Speech menu
+
+- **Ctrl+Shift+S**: Speech
+- **Ctrl+F5**: Speech in the background
+- **Ctrl+Shift+D**: Do not disturb
+- **F12**: Repeat last speech
+- **Ctrl+I**: Say status
+- **Ctrl+Shift+G**: Say lag
+
+## Tools menu
+
+- **Ctrl+Shift+F**: File transfers
+
+## Help menu
+
+- **F1**: AppleCat help
+- **Ctrl+Shift+Slash**: Commands
+- **Ctrl+Slash**: Keyboard shortcuts
+
+## Not in a menu
+
+- **Ctrl+R**: Reply
+- **Ctrl+E**: React
+- **Ctrl+L**: Open link
+- **Alt+Up**: Previous message
+- **Alt+Down**: Next message
+- **Alt+Home**: First message
+- **Alt+End**: Last message

@@ -48,6 +48,10 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     private readonly HttpClient _web = Download.Client(handler);
     private string _told = "";
     private bool _isChecking;
+    private DateTimeOffset _retryAt;
+
+    /// <summary>A newer version was found without the user asking, who wants its window to open then.</summary>
+    public event Action? Arrived;
 
     /// <summary>The version of this copy.</summary>
     public string Version => version;
@@ -75,7 +79,7 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
         }
     }
 
-    internal static Release? Newest(IEnumerable<GitHubRelease> all, string version, bool takesDev)
+    internal static Release? Newest(IReadOnlyList<GitHubRelease> all, string version, bool takesDev)
     {
         Release? newest = null;
         foreach (var release in all.Where(r => !r.IsDraft && (takesDev || !r.IsPrerelease)))
@@ -91,7 +95,15 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
             }
         }
 
-        return newest;
+        // Stable versions between this copy and the newest are new to the user too. A development build
+        // tells everything since the last stable one by itself.
+        return newest is null ? null : newest with
+        {
+            Notes = Changelog.Join(all.Select(r => new ChangelogSection(r.Tag.TrimStart('v'), "", r.Notes ?? ""))
+                .Where(s => s.Version == newest.Version || (ProgramVersion.IsNewer(s.Version, version) && ProgramVersion.IsNewer(newest.Version, s.Version)
+                    && all.Any(r => r.Tag.TrimStart('v') == s.Version && r is { IsDraft: false, IsPrerelease: false })))
+                .OrderByDescending(s => s, Comparer<ChangelogSection>.Create((a, b) => ProgramVersion.IsNewer(a.Version, b.Version) ? 1 : ProgramVersion.IsNewer(b.Version, a.Version) ? -1 : 0))),
+        };
     }
 
     /// <summary>Gets the installer of a version. Returns where it is.</summary>
@@ -125,11 +137,10 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     internal static string Arguments(string folder, bool isPortable, bool startsAgain) =>
         $"/UPDATE{(isPortable ? " /PORTABLE" : "")}{(startsAgain ? "" : " /NOSTART")} /D={folder}";
 
-    /// <summary>Asks once a day if the user wants that, and tells once of each version.</summary>
+    /// <summary>Asks as often as the user wants, and tells once of each version.</summary>
     public async void Tick()
     {
-        if (!app.MayCheckForUpdates || !app.Preferences.ChecksForUpdates || _isChecking || !CanInstall
-            || app.Clock.GetUtcNow() - app.Settings.ProgramCheckedAt < TimeSpan.FromDays(1))
+        if (_isChecking || !CanInstall || !app.IsTimeToCheck(app.Settings.ProgramCheckedAt) || app.Clock.GetUtcNow() < _retryAt)
         {
             return;
         }
@@ -140,12 +151,16 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
             if (await CheckAsync() is not null)
             {
                 // Nobody asked, so it isn't worth a word. An hour from now is soon enough.
-                app.Settings.ProgramCheckedAt = app.Clock.GetUtcNow() - TimeSpan.FromHours(23);
+                _retryAt = app.Clock.GetUtcNow() + TimeSpan.FromHours(1);
             }
-            else if (Found is { } found && found.Version != _told)
+            else if (Found is { } found && found.Version != _told && found.Version != app.Settings.SkippedVersion)
             {
                 _told = found.Version;
                 app.Inform($"AppleCat {found.Version} is available. To update, choose Check for updates in the Help menu, or type /update");
+                if (app.Preferences.OpensUpdates)
+                {
+                    Arrived?.Invoke();
+                }
             }
         }
         catch (Exception e)

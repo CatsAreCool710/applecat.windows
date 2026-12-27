@@ -23,8 +23,8 @@ namespace AppleCat.Tests;
 
 public sealed class UpdaterTests
 {
-    private static string Json(string tag, bool isPrerelease = false, bool isDraft = false, string digest = "\"sha256:ABCD\"", string file = "AppleCat-1-setup.exe", string address = "https://github.com/x/setup.exe") => $$"""
-        { "tag_name": "{{tag}}", "prerelease": {{(isPrerelease ? "true" : "false")}}, "draft": {{(isDraft ? "true" : "false")}}, "html_url": "https://github.com/x", "body": null, "other": 1,
+    private static string Json(string tag, bool isPrerelease = false, bool isDraft = false, string digest = "\"sha256:ABCD\"", string file = "AppleCat-1-setup.exe", string address = "https://github.com/x/setup.exe", string notes = "null") => $$"""
+        { "tag_name": "{{tag}}", "prerelease": {{(isPrerelease ? "true" : "false")}}, "draft": {{(isDraft ? "true" : "false")}}, "html_url": "https://github.com/x", "body": {{notes}}, "other": 1,
           "assets": [ { "name": "AppleCat-1-portable.zip", "browser_download_url": "https://github.com/x/zip", "size": 9, "digest": null },
                       { "name": "{{file}}", "browser_download_url": "{{address}}", "size": 5, "digest": {{digest}} } ] }
         """;
@@ -45,6 +45,24 @@ public sealed class UpdaterTests
         Assert.Null(Newest("0.3.0-dev.9", false, all));
         Assert.Equal("0.3.0", Newest("0.3.0-dev.9", false, [Json("v0.3.0"), .. all])?.Version);
         Assert.Equal(("ABCD", 5L, false), Newest("0.1.0", false, all) is { } r ? (r.Sha256, r.Size, r.IsDev) : default);
+    }
+
+    [Fact]
+    public void Everything_since_this_copy_is_new_to_its_user()
+    {
+        string[] all = [Json("v0.4.0-dev.1", isPrerelease: true, notes: "\"Dev\""), Json("v0.3.0", notes: "\"Three\""), Json("v0.10.0", isDraft: true, notes: "\"Draft\""), Json("v0.2.0", notes: "\"Two\""), Json("v0.1.0", notes: "\"One\"")];
+        Assert.Equal("Three", Newest("0.2.0", false, all)?.Notes);
+        Assert.Equal("## 0.3.0\n\nThree\n\n## 0.2.0\n\nTwo", Newest("0.1.0", false, all)?.Notes);
+        Assert.Equal("## 0.4.0-dev.1\n\nDev\n\n## 0.3.0\n\nThree", Newest("0.2.0", true, all)?.Notes);
+    }
+
+    [Fact]
+    public void The_program_has_its_changelog()
+    {
+        Assert.NotEmpty(WhatIsNew.Sections);
+        Assert.All(WhatIsNew.Sections, s => Assert.True(s.Date == "Unreleased" || DateOnly.TryParseExact(s.Date, "yyyy-MM-dd", out _), s.Date));
+        Assert.All(WhatIsNew.All.Split('\n').Where(l => l.StartsWith("### ", StringComparison.Ordinal)), l => Assert.Contains(l[4..], Changelog.Kinds));
+        Assert.Equal(ChatApp.Version.Split('-')[0], WhatIsNew.Sections[0].Version);
     }
 
     [Fact]

@@ -50,7 +50,15 @@ internal sealed partial class UpdateWindow : Dialog
         form.Children.Add(_progress);
         _update = MakeButton("_Update and restart", Update, isDefault: true);
         _update.IsEnabled = Updater.CanInstall;
-        Fill(form, _update, MakeButton("Open _web page", () => Browse(release.Page)), MakeButton("Later", Close, isCancel: true));
+        var skip = MakeButton("_Skip this version", () =>
+        {
+            app.Settings.SkippedVersion = release.Version;
+            app.SaveSoon();
+            app.Announcer.Answer($"You won't be told of {release.Version} again. Check for updates still has it");
+            Close();
+        });
+        Fill(form, _update, MakeButton("Show with _headings", () => HelpWindow.Show(this, $"What's new in AppleCat {release.Version}", HelpPage.OfMarkdown(release.Notes), l => Browse(new Uri(l)))),
+            skip, MakeButton("Open _web page", () => Browse(release.Page)), MakeButton("Later", Close, isCancel: true));
         Loaded += (_, _) => note.Focus();
         var source = new CancellationTokenSource();
         _stop = source.Token;

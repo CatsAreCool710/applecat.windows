@@ -227,7 +227,8 @@ internal sealed class WriteBox : FieldText
         base.OnPreviewDrop(e);
     }
 
-    private void Offer(string[] files)
+    /// <summary>Asks whether to send files that were pasted, or dropped on the window.</summary>
+    public void Offer(string[] files)
     {
         files = [.. files.Where(System.IO.File.Exists)];
         if (files.Length > 0 && MaySend(files.Length == 1 ? System.IO.Path.GetFileName(files[0]) : $"{files.Length} files"))

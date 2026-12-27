@@ -1,0 +1,39 @@
+# Chatting
+
+## Writing
+
+Enter sends, and Shift+Enter starts a new line. Text that starts with a / is a command, and all of them are on the [commands](commands) page. Start with // to send a / as text.
+
+Tab finishes what you began: a nick, a channel, a command, one of its options, or an emoji's name such as `:cat`. Press it again for the next one. AppleCat can also suggest these as you type.
+
+Up on the first line brings back what you sent before.
+
+Ctrl+B is bold, Ctrl+Shift+I italic and Ctrl+U underline. The Edit menu has colors too.
+
+## Answering
+
+The context menu of a message has Reply, React, Copy and what else can be done with it. Which of them are there depends on the server.
+
+Older programs don't show which message a reply is for. AppleCat can quote it for them: turn on "Quote the message in replies" on the General page of Settings.
+
+## Mentions
+
+A message mentions you when your nick is in it as a word of its own. "apples" doesn't count for apple, and neither do links and channels with your nick in them. If your nick is a common word, choose "My nick counts only at the start of a message" under Messages in Settings.
+
+Highlight words count as mentions too. They can be for everywhere, one network or one channel, and a `*` in one stands for any letters.
+
+## Copying
+
+Ctrl+C in the message list copies the message, in the format that you choose under Messages, Copying. Ctrl+Shift+C copies only its link. Ctrl and a number says one of the last ten messages, and copies it when pressed twice.
+
+## Links
+
+Enter on a message opens its link. When there are several, you choose from a list.
+
+## Private chats
+
+`/query nick` opens one, and so does Enter in the nick list. Ctrl+Q goes to the last one.
+
+## Being away
+
+`/away Lunch` tells others that you are away, and `/back` that you are here. The nick list says for how long someone has been away, and `/awaylist` lists them with their reasons.

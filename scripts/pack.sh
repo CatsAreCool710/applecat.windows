@@ -21,30 +21,49 @@
 # Makes what people download, in artifacts/release: an installer, and a zip with
 # a portable copy. Both have .NET in them. Installs and starts nothing.
 #
-# The installer needs NSIS 3 (https://nsis.sourceforge.io). MAKENSIS can say
-# where its makensis.exe is.
+# The installer needs NSIS 3 (https://nsis.sourceforge.io), and the help file HTML
+# Help Workshop. When they aren't where they usually are, MAKENSIS and HHC say where
+# makensis.exe and hhc.exe are, or git config applecat.makensis and applecat.hhc.
 set -eu
 cd "$(dirname "$0")/.."
 
-for place in "${MAKENSIS:-}" "$(command -v makensis || true)" \
-    "$HOME/tools/NSIS/makensis.exe" "/c/Program Files (x86)/NSIS/makensis.exe"; do
-    if [ -n "$place" ] && [ -x "$place" ]; then
-        makensis=$place
-        break
-    fi
-done
-[ -n "${makensis:-}" ] || { echo "NSIS isn't installed, or MAKENSIS doesn't say where it is." >&2; exit 1; }
+# find_tool NAME SETTING PLACE...: the first of these that is there.
+find_tool() {
+    name=$1
+    shift
+    for place in "$@"; do
+        if [ -n "$place" ] && [ -x "$place" ]; then
+            echo "$place"
+            return
+        fi
+    done
+    echo "$name isn't installed, or isn't where it was looked for. See the start of $0." >&2
+    return 1
+}
+programs=$(cygpath "$(printenv 'ProgramFiles(x86)' || echo 'C:\Program Files (x86)')")
+makensis=$(find_tool NSIS "${MAKENSIS:-}" "$(git config --get applecat.makensis || true)" "$(command -v makensis || true)" "$programs/NSIS/makensis.exe")
+hhc=$(find_tool "HTML Help Workshop" "${HHC:-}" "$(git config --get applecat.hhc || true)" "$(command -v hhc || true)" "$programs/HTML Help Workshop/hhc.exe")
 
 export MSBUILDDISABLENODEREUSE=1
+jobs=${APPLECAT_JOBS:-$(git config --get applecat.jobs || true)}
+quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo"
 # What it is called: the version in Directory.Build.props, or for development builds
 # what APPLECAT_VERSION says, such as 0.2.0-dev.42.
 version=${APPLECAT_VERSION:-$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)}
-rm -rf artifacts/app artifacts/portable artifacts/release
-mkdir -p artifacts/portable/AppleCat artifacts/release
+rm -rf artifacts
+mkdir -p artifacts/portable artifacts/release
 
-dotnet publish src/AppleCat --configuration Release --self-contained --output artifacts/app \
-    "-p:Version=$version" -maxcpucount:4 -p:UseSharedCompilation=false -p:DebugType=none -verbosity:quiet -nologo
+# shellcheck disable=SC2086 # Several options.
+dotnet publish src/AppleCat --configuration Release --self-contained --output artifacts/app "-p:Version=$version" -p:DebugType=none $quiet
 cp LICENSE README.md artifacts/app/
+
+# The help file. Its compiler answers 1 when all is well.
+# shellcheck disable=SC2086
+dotnet run --project applecat.core/tools/AppleCat.Site --configuration Release ${jobs:+-maxcpucount:$jobs} -- \
+    help docs/guide applecat.core/docs/scripting.md artifacts/help "$version"
+(cd artifacts/help && "$hhc" AppleCat.hhp >hhc.log || true)
+[ -s artifacts/help/AppleCat.chm ] || { cat artifacts/help/hhc.log >&2; exit 1; }
+cp artifacts/help/AppleCat.chm artifacts/app/
 
 # What the installer puts there, so that it and the uninstaller delete that and
 # nothing else: files, then folders from the inside out, which end with a \.
@@ -55,11 +74,6 @@ cp LICENSE README.md artifacts/app/
     mv ../files.lst files.lst
 )
 
-cp -R artifacts/app/. artifacts/portable/AppleCat/
-mkdir artifacts/portable/AppleCat/Data
-# Windows' own tar makes zip files too, and keeps empty folders.
-"$(cygpath "$SYSTEMROOT")/System32/tar.exe" -a -c -f "artifacts/release/AppleCat-$version-portable.zip" -C artifacts/portable AppleCat
-
 # Four numbers. The last one is that of a development build, and a release comes after all of its own.
 case $version in
     *-dev.*) numbers=${version%%-*}.${version##*.} ;;
@@ -68,4 +82,12 @@ esac
 MSYS2_ARG_CONV_EXCL='*' "$makensis" /V2 "/DVERSION=$version" "/DNUMBER=$numbers" \
     "/DSOURCE=$(cygpath -w "$PWD/artifacts/app")" "/DOUTFILE=$(cygpath -w "$PWD/artifacts/release")\\AppleCat-$version-setup.exe" \
     ${APPLECAT_SETUP_NAME:+"/DAPP=$APPLECAT_SETUP_NAME"} "$(cygpath -w packaging/applecat.nsi)"
+
+mv artifacts/app artifacts/portable/AppleCat
+mkdir artifacts/portable/AppleCat/Data
+# Windows' own tar makes zip files too, and keeps empty folders.
+"$(cygpath "$SYSTEMROOT")/System32/tar.exe" -a -c -f "artifacts/release/AppleCat-$version-portable.zip" -C artifacts/portable AppleCat
+
+# Only what people download is kept.
+rm -r artifacts/portable artifacts/help
 ls -l artifacts/release

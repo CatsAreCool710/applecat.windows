@@ -30,6 +30,8 @@ longest=72
 check() {
     case "$1" in
         "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "*) return 0 ;;
+        # Written by Dependabot, with whole names in it.
+        "build: bump "* | "build(deps"*"): bump "* | "ci: bump "* | "ci(deps"*"): bump "*) return 0 ;;
     esac
     printf '%s\n' "$1" | grep -Eq "$pattern" && [ "${#1}" -le "$longest" ]
 }

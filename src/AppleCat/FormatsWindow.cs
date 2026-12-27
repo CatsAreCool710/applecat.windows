@@ -60,7 +60,7 @@ internal sealed class FormatsWindow : Dialog
             _boxes.Add((format, box));
         }
 
-        f.AddNote("Use {nick}, {role}, {sign}, {channel}, {network}, {time} and {message}. {sign} is the channel's sign for the role, such as @. "
+        f.AddNote("Use {nick}, {role}, {sign}, {channel}, {network}, {time}, {mention} and {message}. {mention} is the word mention, when a message is one. {sign} is the channel's sign for the role, such as @. "
                 + "Text in [square brackets] is left out when its name has nothing to say. Type [[ and ]] for brackets that are always there.");
         _examples = f.AddText("E_xamples", "", hasLines: true);
         _examples.IsReadOnly = true;

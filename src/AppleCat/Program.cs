@@ -111,6 +111,8 @@ internal static partial class Program
                 return Registration.Try(() => Registration.Own.OpenPackages(true)) is null ? 0 : 1;
             case "--start-with-windows":
                 return Registration.Try(() => Registration.Own.StartWithWindows(true)) is null ? 0 : 1;
+            case "--delete-data":
+                return OwnData.Delete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AppleCat")).Count == 0 ? 0 : 1;
             case "--unregister":
                 Notifications.Forget();
                 return Registration.Try(() =>
@@ -186,8 +188,8 @@ internal static partial class Program
         // Windows starts it again after a crash, or after a restart for updates.
         _ = Native.RegisterApplicationRestart(string.Join(' ', Environment.GetCommandLineArgs().Skip(1).Select(a => $"\"{a}\"")), 0);
         FilesWindow.Prepare(chat.Files);
-        chat.PreferencesChanged += () => speech.UseWindowsVoice(settings.Preferences.UsesWindowsVoice);
-        speech.UseWindowsVoice(settings.Preferences.UsesWindowsVoice);
+        chat.PreferencesChanged += () => speech.UseWindowsVoice(settings.Preferences);
+        speech.UseWindowsVoice(settings.Preferences);
         Theme.Start(settings.Preferences);
         var window = new ChatWindow(chat, folder);
         speech.Source = window;

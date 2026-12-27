@@ -67,8 +67,9 @@ internal sealed class SettingsWindow : Dialog
         _theme = preferences.SoundTheme;
         _actions = actions;
         _keys = new Dictionary<string, string>(preferences.Keys);
-        _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()));
+        _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()), ("Updates", Updates()));
         _pages.Add("Appearance", ("Window", Look()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
+        _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels and private chats", Places()), ("Routing", Routes()), ("Copying", Copies()));
         _pages.Add("Speech", ("What is spoken", Speech()), ("How it is spoken", Spoken()), ("Lists", ReadLists()));
         _pages.Add("Sounds", ("When sounds play", SoundsPage()), ("Events", SoundEvents()), ("Theme", Themes()));
@@ -351,9 +352,19 @@ internal sealed class SettingsWindow : Dialog
             WantsLinks = v;
         });
         InWindows(f, "Open script and plugin _packages (.applecat) with AppleCat", Registration.Own.OpensPackages, Registration.Own.OpenPackages);
-        Check(f, "Check for _updates of AppleCat, scripts and plugins once a day", _p.ChecksForUpdates, v => _p.ChecksForUpdates = v);
-        Choice(f, "Update AppleCat _to", ["Stable releases", "Development builds, which may have bugs"], _p.TakesDevBuilds ? 1 : 0, v => _p.TakesDevBuilds = v == 1);
         Choice(f, "_OTR requests", ["Accept from verified nicks, ask about others", "Accept all", "Ignore all"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
+        return f;
+    }
+
+    private Form Updates()
+    {
+        var f = new Form();
+        Choice(f, "Check for _updates", ["Never", "When AppleCat starts", "Every day", "Every week"], (int)_p.UpdateCheck, v => _p.UpdateCheck = (UpdateCheck)v);
+        Choice(f, "Update AppleCat _to", ["Stable releases", "Development builds, which may have bugs"], _p.TakesDevBuilds ? 1 : 0, v => _p.TakesDevBuilds = v == 1);
+        Check(f, "Check for newer scripts and _plugins too", _p.ChecksExtensions, v => _p.ChecksExtensions = v);
+        Check(f, "_Open the update window when there is a new version", _p.OpensUpdates, v => _p.OpensUpdates = v);
+        Check(f, "Show _what's new after an update", _p.ShowsWhatIsNew, v => _p.ShowsWhatIsNew = v);
+        f.AddNote("Nothing is downloaded or installed before you say so. Check for updates in the Help menu looks at any time.");
         return f;
     }
 
@@ -371,6 +382,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "_Separate input history for each conversation", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
         Number(f, "Ask before sending this many _lines or more (0 for never)", _p.PasteAsksFrom, 0, 1000, v => _p.PasteAsksFrom = v);
         Check(f, "Sen_d typing notifications", _p.SendsTyping, v => _p.SendsTyping = v);
+        Check(f, "Ask about _Caps Lock after a message in capitals", _p.ChecksCapsLock, v => _p.ChecksCapsLock = v);
         Check(f, "End _away when you send a message", _p.ReturnsOnWriting, v => _p.ReturnsOnWriting = v);
         return f;
     }
@@ -417,9 +429,8 @@ internal sealed class SettingsWindow : Dialog
         Choice(f, "Lin_ks", ["Whole address", "Site only", "Only \"link\""], (int)_p.SpokenLinks, v => _p.SpokenLinks = (SpokenLinks)Math.Max(0, v));
         Check(f, "_Quoted message in replies", _p.SpeaksReplies, v => _p.SpeaksReplies = v);
         Check(f, "Roles _before nicks, such as op or bot", _p.SpeaksRoles, v => _p.SpeaksRoles = v);
-        Check(f, "Always _include the network name", _p.AlwaysSpeaksNetwork, v => _p.AlwaysSpeaksNetwork = v);
+        Choice(f, "_Include network name", ["Always", "Never", "Only with multiple networks"], (int)_p.SpokenNetwork, v => _p.SpokenNetwork = (SpokenNetwork)v);
         Check(f, "Leave out symbols in channel n_ames", _p.SpeaksPlainNames, v => _p.SpeaksPlainNames = v);
-        Check(f, "Use a Windows _voice when no screen reader is running", _p.UsesWindowsVoice, v => _p.UsesWindowsVoice = v);
         return f;
     }
 
@@ -544,7 +555,6 @@ internal sealed class SettingsWindow : Dialog
         var fonts = Fonts.SystemFontFamilies.Select(s => s.Source).Append(_p.Font).Append(Theme.OwnFont).Where(n => n.Length > 0)
             .Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).Prepend("Default").ToArray();
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
-        Tick(f, "_Bold text for all messages", _p.HasBoldText, (p, v) => p.HasBoldText = v);
         Pick(f, "_Spacing", ["Tight", "Normal", "Relaxed"], (int)_p.Spacing, (p, v) => p.Spacing = (MessageSpacing)v);
         Percent(f, "Line _height", [100, 115, 125, 150, 175, 200, 250], _p.LineHeight, (p, v) => p.LineHeight = v);
         Tick(f, "_Dividers between messages", _p.HasDividers, (p, v) => p.HasDividers = v);
@@ -678,13 +688,74 @@ internal sealed class SettingsWindow : Dialog
     {
         var f = new Form();
         Choice(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)_p.Theme, v => _p.Theme = (ThemeChoice)v);
-        Amount(f, "Text si_ze", [80, 90, 100, 110, 125, 150, 175, 200, 250, 300], Percentage, (int)Math.Round(_p.TextScale * 100), v => _p.TextScale = v / 100d, out _);
-        Tick(f, "Same _contrast for times and details as for messages", _p.HasFullContrast, (p, v) => p.HasFullContrast = v);
-        Check(f, "Thic_k focus outline", _p.HasThickFocus, v => _p.HasThickFocus = v);
+        _zoom = Amount(f, "_Zoom", [80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400], Percentage, (int)Math.Round(_p.TextScale * 100), v => _p.TextScale = v / 100d, out _);
         Check(f, "Sho_w topic bar", _p.ShowsTopic, v => _p.ShowsTopic = v);
         Check(f, "Show stat_us bar", _p.ShowsStatusBar, v => _p.ShowsStatusBar = v);
+        Check(f, "_Always on top of other programs", _p.StaysOnTop, v => _p.StaysOnTop = v);
         return f;
     }
+
+    // ---- Accessibility.
+
+    private ComboBox? _zoom;
+
+    private Form Vision()
+    {
+        var f = new Form();
+
+        // The same setting as under Appearance, where others look for it. One follows the other.
+        var zoom = f.AddChoice("_Zoom", _zoom!.Items.Cast<string>(), _zoom.SelectedIndex);
+        zoom.SelectionChanged += (_, _) => _zoom.SelectedIndex = zoom.SelectedIndex;
+        _zoom.SelectionChanged += (_, _) => zoom.SelectedIndex = _zoom.SelectedIndex;
+        Tick(f, "_High contrast", _p.HasHighContrast, (p, v) => p.HasHighContrast = v);
+        Tick(f, "Same _contrast for times and details as for messages", _p.HasFullContrast, (p, v) => p.HasFullContrast = v);
+        Tick(f, "_Bold text for all messages", _p.HasBoldText, (p, v) => p.HasBoldText = v);
+        Tick(f, "Sha_pes before nicks", _p.ShowsNickShapes, (p, v) => p.ShowsNickShapes = v);
+        Check(f, "Thic_k focus outline", _p.HasThickFocus, v => _p.HasThickFocus = v);
+        Check(f, "_Larger buttons and list rows", _p.HasLargeTargets, v => _p.HasLargeTargets = v);
+        return f;
+    }
+
+    private Form Hearing()
+    {
+        var f = new Form();
+        Check(f, "Sho_w sound names in the status bar", _p.ShowsSounds, v => _p.ShowsSounds = v);
+        Check(f, "Show a _frame around the window for mentions and private messages", _p.FlashesWindow, v => _p.FlashesWindow = v);
+        return f;
+    }
+
+    private Form Voice()
+    {
+        var f = new Form();
+        Check(f, "_Use a Windows voice when no screen reader is running", _p.UsesWindowsVoice, v => _p.UsesWindowsVoice = v);
+        _voice = WindowsVoice.Make();
+        var names = _voice?.Names() ?? [];
+        if (_p.Voice.Length > 0 && !names.Contains(_p.Voice, StringComparer.OrdinalIgnoreCase))
+        {
+            // Left as it is when the settings come from another computer.
+            names = [.. names, _p.Voice];
+        }
+
+        var voices = names.Prepend("Default").ToArray();
+        var which = Choice(f, "_Voice", voices, Math.Max(0, Array.FindIndex(voices, 1, n => n.Equals(_p.Voice, StringComparison.OrdinalIgnoreCase))), v => _p.Voice = v <= 0 ? "" : voices[v]);
+        int[] steps = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+        var speed = Amount(f, "_Speed", steps, Percentage, _p.VoiceSpeed, v => _p.VoiceSpeed = v, out var speeds);
+        var volume = Amount(f, "V_olume", steps, Percentage, _p.VoiceVolume, v => _p.VoiceVolume = v, out var volumes);
+        var play = MakeButton("_Try the voice", () =>
+        {
+            // A new one, which has Windows' own choice again when that is chosen.
+            _voice?.Dispose();
+            _voice = WindowsVoice.Make();
+            _voice?.Use(which.SelectedIndex <= 0 ? "" : voices[which.SelectedIndex], speeds[Math.Max(0, speed.SelectedIndex)], volumes[Math.Max(0, volume.SelectedIndex)]);
+            _voice?.Say("ann: hello, this is how messages sound", interrupts: true);
+        });
+        play.HorizontalAlignment = HorizontalAlignment.Left;
+        f.Children.Add(play);
+        Closed += (_, _) => _voice?.Dispose();
+        return f;
+    }
+
+    private WindowsVoice? _voice;
 
     private Form NickList()
     {
@@ -709,6 +780,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Sho_w encrypted message text in notifications", _p.NotifiesEncrypted, v => _p.NotifiesEncrypted = v);
         Rest(f, shows);
         Check(f, "_Flash the taskbar button", _p.FlashesTaskbar, v => _p.FlashesTaskbar = v);
+        Check(f, "Show how many wait _on the taskbar button", _p.ShowsWaitingOnTaskbar, v => _p.ShowsWaitingOnTaskbar = v);
         Number(f, "Repeat the sound until read, every (_minutes, 0 for never)", _p.RemindMinutes, 0, 1440, v => _p.RemindMinutes = v);
         return f;
     }
@@ -735,7 +807,6 @@ internal sealed class SettingsWindow : Dialog
         _volume = Amount(f, "_Volume", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], Percentage, _p.SoundVolume, v => _p.SoundVolume = v, out _volumes);
         Choice(f, "_Play message and event sounds for", ["Current conversation", "All conversations"], (int)_p.SoundPlace, v => _p.SoundPlace = (SoundPlace)Math.Max(0, v));
         Check(f, "Play sounds when AppleCat is in the bac_kground", _p.PlaysSoundsInBackground, v => _p.PlaysSoundsInBackground = v);
-        Check(f, "Sho_w sound names in the status bar", _p.ShowsSounds, v => _p.ShowsSounds = v);
         Check(f, "Flood p_rotection", _p.LimitsSounds, v => _p.LimitsSounds = v);
         Check(f, "Mute mentions and private messages durin_g a flood", _p.QuietsFloods, v => _p.QuietsFloods = v);
         Check(f, "Play one sound for _missed mentions and private messages", _p.PlaysMissedSound, v => _p.PlaysMissedSound = v);

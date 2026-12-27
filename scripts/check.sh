@@ -35,13 +35,17 @@ if [ ! -d applecat.core/applecat.irc/src ]; then
 fi
 
 if has gitleaks; then gitleaks git . --no-banner --redact --log-level warn; fi
-if has shellcheck; then shellcheck scripts/*.sh .githooks/*; fi
+if has shellcheck; then shellcheck scripts/*.sh scripts/site/*.sh .githooks/*; fi
+if has actionlint; then actionlint; fi
+if has python; then python scripts/release.py check; fi
 scripts/commit-lint.sh HEAD
 scripts/headers.sh
 
-# Leaves nothing running afterwards, and leaves the computer some room.
+# Leaves nothing running afterwards. To keep some of the computer free, set how many
+# things are built at once: git config applecat.jobs 4
 export MSBUILDDISABLENODEREUSE=1
-quiet="-maxcpucount:4 -p:UseSharedCompilation=false -verbosity:quiet -nologo"
+jobs=${APPLECAT_JOBS:-$(git config --get applecat.jobs || true)}
+quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo"
 
 dotnet restore --locked-mode -verbosity:quiet
 dotnet format --verify-no-changes --no-restore

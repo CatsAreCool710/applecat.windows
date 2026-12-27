@@ -30,6 +30,18 @@ public sealed class WindowsTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
+    public void Windows_voices_are_found_and_can_be_chosen()
+    {
+        // Nothing is said. Some editions of Windows have no voices, and then there is nothing to try.
+        using var voice = WindowsVoice.Make();
+        if (voice?.Names() is { Count: > 0 } names)
+        {
+            Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.All(names, n => Assert.True(voice.Use(n, 50, 100), n));
+        }
+    }
+
+    [Fact]
     public void Every_license_comes_along() =>
         Assert.All(AboutWindow.Parts, p => Assert.NotNull(AboutWindow.TextOf(p)));
 

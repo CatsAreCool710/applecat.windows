@@ -156,6 +156,8 @@ internal sealed class MessageRow(MessageList list) : Row
             Theme.Chat("time"),
             new Thickness(isAfter ? 8 : 0, 0, isAfter ? 0 : 8, 0));
 
+        time.ToolTip = line.Time.ToLocalTime().ToString("F", System.Globalization.CultureInfo.CurrentCulture);
+
         // It still takes its room, so that the lines stay in line.
         time.Visibility = preferences.ShowsTimeOnce && line.HasTimeOfPrevious ? Visibility.Hidden : Visibility.Visible;
         return time;
@@ -217,6 +219,17 @@ internal sealed class MessageRow(MessageList list) : Row
     });
 
     private double IconSize => Math.Round(list.FontSize);
+
+    /// <summary>A shape for who it is from, which everyone keeps. Rows are read without it.</summary>
+    private static void AddShape(InlineCollection to, ChatLine line, Preferences preferences)
+    {
+        if (preferences.ShowsNickShapes && line.Sender.Length > 0)
+        {
+            var shape = NickOf(line, preferences);
+            shape.Text = ReadableColors.ShapeOf(line.Sender) + " ";
+            to.Add(shape);
+        }
+    }
 
     private static Run NickOf(ChatLine line, Preferences preferences)
     {
@@ -342,6 +355,7 @@ internal sealed class MessageRow(MessageList list) : Row
                     inlines.Add(Colored(text, Theme.Chat("time")));
                     break;
                 case "nick":
+                    AddShape(inlines, line, preferences);
                     inlines.Add(NickOf(line, preferences));
                     AddAbout(inlines, line, hasRoles ? RoleStyle.None : style);
                     break;
@@ -392,6 +406,7 @@ internal sealed class MessageRow(MessageList list) : Row
             }
 
             AddRoles(inlines, line, preferences, preferences.MessageRoles);
+            AddShape(inlines, line, preferences);
             inlines.Add(nick);
             AddAbout(inlines, line, preferences.MessageRoles);
             inlines.Add(" ");
@@ -413,6 +428,7 @@ internal sealed class MessageRow(MessageList list) : Row
 
             to.Add(before);
             AddRoles(to, line, preferences, preferences.MessageRoles);
+            AddShape(to, line, preferences);
             to.Add(nick);
             AddAbout(to, line, preferences.MessageRoles);
             to.Add(after + (isApart ? "" : " "));
@@ -464,6 +480,9 @@ internal sealed class MessageRow(MessageList list) : Row
                         Tint(open, Theme.Chat("link"));
                         var target = links[link].Target;
                         open.Click += (_, _) => list.Open(target, line);
+
+                        // Where it really goes, whatever the text says.
+                        open.ToolTip = target;
                         inlines.Add(open);
                     }
 
@@ -580,7 +599,22 @@ internal sealed class MessageList : RowList
     private readonly HashSet<Conversation> _above = [];
     private Conversation? _conversation;
     private ScrollViewer? _scroller;
-    private bool _isFollowing = true;
+    /// <summary>The newest line is in view, or stopped being so.</summary>
+    public event Action? FollowingChanged;
+
+    public bool IsFollowing
+    {
+        get;
+        private set
+        {
+            if (field != value)
+            {
+                field = value;
+                FollowingChanged?.Invoke();
+            }
+        }
+    } = true;
+
 
     /// <summary>
     /// The selected line is one that the user went to, and so what commands are about. Otherwise it
@@ -609,7 +643,7 @@ internal sealed class MessageList : RowList
         };
         PreviewMouseWheel += (_, e) =>
         {
-            _isFollowing &= e.Delta < 0 || _scroller is not { ScrollableHeight: > 0 };
+            IsFollowing &= e.Delta < 0 || _scroller is not { ScrollableHeight: > 0 };
             _wheeledAt = Environment.TickCount64;
         };
     }
@@ -646,7 +680,7 @@ internal sealed class MessageList : RowList
     public ChatLine? Selected => _isReading ? SelectedItem as ChatLine : null;
 
     /// <summary>Someone reads further up, so the oldest lines have to stay.</summary>
-    public bool IsReadingAbove => _conversation is not null && (!_isFollowing || (IsKeyboardFocusWithin && SelectedIndex < Items.Count - 1));
+    public bool IsReadingAbove => _conversation is not null && (!IsFollowing || (IsKeyboardFocusWithin && SelectedIndex < Items.Count - 1));
 
     protected override object? RowToFocus
     {
@@ -693,7 +727,7 @@ internal sealed class MessageList : RowList
         if (_above.Remove(conversation) && place is not null)
         {
             _isReading = true;
-            _isFollowing = false;
+            IsFollowing = false;
             ScrollIntoView(place);
         }
         else
@@ -730,7 +764,7 @@ internal sealed class MessageList : RowList
     /// <summary>Shows the newest line and follows new ones again. The selected line stays selected.</summary>
     public void GoToEnd()
     {
-        _isFollowing = true;
+        IsFollowing = true;
         _isReading = false;
         ScrollToEnd();
     }
@@ -738,7 +772,7 @@ internal sealed class MessageList : RowList
     /// <summary>Selects a line and shows it, wherever focus is.</summary>
     public void GoTo(ChatLine line)
     {
-        _isFollowing = false;
+        IsFollowing = false;
         _isReading = true;
         SelectedItem = line;
         ScrollIntoView(line);
@@ -763,7 +797,7 @@ internal sealed class MessageList : RowList
         var at = isNowhere && Math.Abs(by) == 1 ? Items.Count - 1 : Math.Clamp((isNowhere ? Items.Count - 1 : SelectedIndex) + by, 0, Items.Count - 1);
         var line = (ChatLine)Items[at]!;
         GoTo(line);
-        _isFollowing = at == Items.Count - 1;
+        IsFollowing = at == Items.Count - 1;
         return line;
     }
 
@@ -799,7 +833,7 @@ internal sealed class MessageList : RowList
         }
 
         // A change of theme gives the list new parts, which start at the top.
-        if (_isFollowing)
+        if (IsFollowing)
         {
             ScrollToEnd();
         }
@@ -858,7 +892,7 @@ internal sealed class MessageList : RowList
             _isReading = false;
         }
 
-        if (_isFollowing)
+        if (IsFollowing)
         {
             ScrollToEnd();
         }
@@ -866,7 +900,7 @@ internal sealed class MessageList : RowList
 
     private void OnLinesChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (e.Action == NotifyCollectionChangedAction.Add && _isFollowing && e.NewStartingIndex >= Items.Count - 3 && MayScroll())
+        if (e.Action == NotifyCollectionChangedAction.Add && IsFollowing && e.NewStartingIndex >= Items.Count - 3 && MayScroll())
         {
             ScrollToEnd();
         }
@@ -888,7 +922,7 @@ internal sealed class MessageList : RowList
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
             _isScrollWaiting = false;
-            if (_isFollowing && Items.Count > 0 && MayScroll())
+            if (IsFollowing && Items.Count > 0 && MayScroll())
             {
                 ScrollIntoView(Items[^1]);
             }
@@ -901,7 +935,7 @@ internal sealed class MessageList : RowList
         // rows differ in height, so that says nothing either.
         if (e.VerticalChange == 0 || e.ExtentHeightChange != 0)
         {
-            if (_isFollowing && e.ViewportHeightChange < 0)
+            if (IsFollowing && e.ViewportHeightChange < 0)
             {
                 // There is less room now, for example because the message box grew.
                 ScrollToEnd();
@@ -910,7 +944,7 @@ internal sealed class MessageList : RowList
             return;
         }
 
-        _isFollowing = e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 1;
+        IsFollowing = e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 1;
         if (e.VerticalOffset == 0 && e.VerticalChange < 0 && e.ExtentHeight > e.ViewportHeight
             && (!IsKeyboardFocusWithin || IsWheeling))
         {

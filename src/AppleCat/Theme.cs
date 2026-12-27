@@ -41,6 +41,9 @@ internal static class Theme
     public const string Shade = "AppleCat.Shade";
     private const string Focus = "AppleCat.Focus";
 
+    /// <summary>The least height of what can be clicked in a list.</summary>
+    public const string Target = "AppleCat.Target";
+
     private static Preferences _preferences = new();
     private static bool _isDark;
 
@@ -65,6 +68,12 @@ internal static class Theme
     /// <summary>The font for messages, or Windows' own when there is none of that name.</summary>
     public static FontFamily Family(string name) => name == OwnFont
         ? new FontFamily(new Uri("pack://application:,,,/AppleCat;component/"), "./Fonts/#" + OwnFont + ", Segoe UI") : new FontFamily(name + ", Segoe UI");
+
+    /// <summary>The least height of what can be clicked, or 0 for what it has by itself.</summary>
+    public static double TargetSize => _preferences.HasLargeTargets ? 44 : 0;
+
+    /// <summary>The contrast that text has at least.</summary>
+    public static double Contrast => _preferences.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough;
 
     /// <summary>How much larger than usual everything is.</summary>
     public static double Scale { get; private set; } = 1;
@@ -119,7 +128,7 @@ internal static class Theme
         }
         else
         {
-            var c = isDark ? Palette.Dark : Palette.Light;
+            var c = (isDark, _preferences.HasHighContrast) switch { (true, true) => Palette.StrongDark, (true, _) => Palette.Dark, (_, true) => Palette.StrongLight, _ => Palette.Light };
             TextBackground = c.Selected;
             Set(Back, c.Back);
             Set(Text, c.Text);
@@ -135,6 +144,7 @@ internal static class Theme
 
         PaintChat(resources, _preferences);
         resources[Focus] = FocusStyle();
+        resources[Target] = TargetSize;
         Changed?.Invoke();
     }
 
@@ -198,6 +208,11 @@ internal sealed record Palette(
     public static Palette Light { get; } = Of(0xFFFFFF, 0x1A1A1A, 0x595959, 0xCCE4F7, 0x8A8A8A, 0x0B5CAD, 0xFFFFFF, 0xFFF3C4, 0xF2F2F2);
 
     public static Palette Dark { get; } = Of(0x1E1E1E, 0xF2F2F2, 0xCACACA, 0x264F78, 0x808080, 0x6CB8FF, 0x101010, 0x4A3F12, 0x2B2B2B);
+
+    /// <summary>Everything at 7 to 1 or more, and lines and marks that stand out.</summary>
+    public static Palette StrongLight { get; } = Of(0xFFFFFF, 0x000000, 0x000000, 0xFFE680, 0x000000, 0x003A75, 0xFFFFFF, 0xFFF3C4, 0xF2F2F2);
+
+    public static Palette StrongDark { get; } = Of(0x000000, 0xFFFFFF, 0xFFFFFF, 0x003A75, 0xFFFFFF, 0xFFE14D, 0x000000, 0x332900, 0x141414);
 
     private static Palette Of(params int[] c) => new(
         Readable.Rgb(c[0]), Readable.Rgb(c[1]), Readable.Rgb(c[2]), Readable.Rgb(c[3]), Readable.Rgb(c[4]),

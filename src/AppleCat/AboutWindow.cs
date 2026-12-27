@@ -35,7 +35,7 @@ internal sealed class AboutWindow : Dialog
     internal static Part[] Parts { get; } =
     [
         new("AppleCat", "Copyright © 2026 Jeremiah Ticket", "GPL-3.0"),
-        new(".NET, with WPF and Windows Forms", "Copyright © .NET Foundation and Contributors", "MIT"),
+        new(".NET, with WPF", "Copyright © .NET Foundation and Contributors", "MIT"),
         new("Acornima", "Copyright © Adam Simon", "BSD-3-Clause"),
         new("Atkinson Hyperlegible font", "Copyright © 2020 Braille Institute of America, Inc.", "OFL-1.1"),
         new("BouncyCastle.Cryptography", "Copyright © 2000-2026 Legion of the Bouncy Castle Inc.", "MIT"),
@@ -45,10 +45,12 @@ internal sealed class AboutWindow : Dialog
         new("Libgcrypt", "Copyright © Free Software Foundation, Inc. and g10 Code GmbH", "LGPL-2.1"),
         new("Libgpg-error", "Copyright © g10 Code GmbH", "LGPL-2.1"),
         new("libotr", "Copyright © Ian Goldberg, David Goulet, Rob Smits, Chris Alexander, Willy Lew, Lisa Du and Nikita Borisov", "LGPL-2.1"),
+        new("Markdig", "Copyright © Alexandre Mutel", "BSD-2-Clause"),
         new("Microsoft.Data.Sqlite", "Copyright © Microsoft Corporation", "MIT"),
         new("Microsoft.Toolkit.Uwp.Notifications", "Copyright © .NET Foundation and Contributors", "MIT"),
         new("MimeMapping", "Copyright © Matthew Little", "MIT"),
         new("NAudio", "Copyright © Mark Heath", "MIT"),
+        new("NuGet.Versioning", "Copyright © Microsoft Corporation", "Apache-2.0"),
         new("NVDA controller client", "Copyright © NV Access Limited and contributors", "LGPL-2.1"),
         new("Sounds", "By Jeremiah Ticket and Storm Dragon. Those that aren't under this license are under AppleCat's own.", "WTFPL"),
         new("SQLitePCLRaw", "Copyright © 2014-2025 SourceGear, LLC. The SQLite library itself is in the public domain.", "Apache-2.0"),

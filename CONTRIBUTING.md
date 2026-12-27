@@ -22,6 +22,8 @@ If it can be tested without a window, it belongs in the core. If any IRC program
 
 A change in a library is committed in the library first, on its `dev`. Then the new commit of the submodule is committed in the repository that uses it.
 
+To keep builds from taking the whole processor, `git config applecat.jobs 4` lets the scripts use four at a time. `git config applecat.makensis PATH` and `applecat.hhc` say where NSIS and HTML Help Workshop are, when they aren't in their usual places.
+
 ## Branches
 
 - **`dev`** is where work happens. Larger changes get a branch from it, named for the change, such as `feat/uploads`.
@@ -46,17 +48,20 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 - Focus moves only when the user moves it. New messages never move anyone's place.
 - A name says what something is, with nothing repeated and no hints on how to use it.
 - What is shown by color is also shown or said another way. Colors come from `Theme`.
-- Every action is in the list in `MainWindow.Actions.cs`, which gives it a menu item and keys that can be changed. No keys with Ctrl and Alt together.
+- Every action is in the list in `ChatWindow.Actions.cs`, which gives it a menu item and keys that can be changed. No keys with Ctrl and Alt together.
 - Long lists are a `RowList`, so that only the rows on screen exist.
 - No code from other IRC programs. Specifications and observed behavior are fine.
 - Names in examples and tests are reserved ones, such as `irc.example.org`. No real people, servers or passwords.
 
 ## Releases
 
-1. On `dev`, set `Version` in `Directory.Build.props` and date the section in `CHANGELOG.md`, in one commit: `chore: release X.Y.Z`.
-2. Merge it: `git switch main && git merge --no-ff dev`.
-3. Tag it: `git tag -a vX.Y.Z -m "X.Y.Z"`.
-4. Bring `dev` along: `git switch dev && git merge main`.
+`CHANGELOG.md` is where every version's notes come from: the page of the release, what AppleCat shows before it updates, and What's new. `scripts/release.py check` says whether it is in order.
+
+1. On `dev`: `python scripts/release.py X.Y.Z` dates the newest section and commits it.
+2. `git switch main && git merge --no-ff dev && git push`. GitHub builds the installer and the portable copy, and publishes them as `vX.Y.Z`.
+3. `git switch dev && git merge main`, then `python scripts/release.py next X.Y.Z` with the version after it.
+
+Every push to `dev` that changes the program makes a development build, `X.Y.Z-dev.N`, for those who chose them. X.Y.Z is the version that is being worked on.
 
 ## License
 

@@ -1,15 +1,15 @@
 # AppleCat
 
-An IRC client for Windows that works as well with a screen reader as without one. It is written in C# with WPF. Everything but the windows is in [AppleCat.Core](../applecat.core), and IRC itself in [AppleCat.Irc](../applecat.irc), so that AppleCat can come to other systems.
+An IRC client for Windows that works as well with a screen reader as without one. It is written in C# with WPF. Everything but the windows is in [AppleCat.Core](https://github.com/CatsAreCool710/applecat.core), and IRC itself in [AppleCat.Irc](https://github.com/CatsAreCool710/applecat.irc), so that AppleCat can come to other systems.
 
-Status: the first version is written. Its logic is tested automatically, partly against a real Ergo server. The window is only tested by hand, and ZNC and soju haven't been tried yet.
+Status: the first version is written, and not released yet. Its logic is tested automatically, partly against a real Ergo server. The windows are tried out by hand, and ZNC and soju haven't been tried yet. Much of the code is written with AI: see [How AppleCat is made](#how-applecat-is-made).
 
 ## Running it
 
 It needs 64-bit Windows 10 (version 1809 or later) or 11, and the .NET 11 SDK. Get it with its libraries, which are submodules:
 
 ```powershell
-git clone --recurse-submodules ADDRESS
+git clone --recurse-submodules https://github.com/CatsAreCool710/applecat.windows
 ```
 
 Then, in its folder:
@@ -22,7 +22,7 @@ Settings, history and errors are kept in `%APPDATA%\AppleCat`. To keep them else
 
 A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps everything there. Create portable copy, in the Tools menu, makes one with your settings and history. Passwords have to be typed again on another computer.
 
-`scripts/pack.sh` makes an installer and a portable zip, both with .NET in them. It needs [NSIS](https://nsis.sourceforge.io) 3. The installer is for the current user and needs no administrator rights. It sets up `irc:` and `ircs:` links and `.applecat` packages, and asks about a desktop shortcut and starting with Windows. All but the shortcut can be changed in the settings.
+`scripts/pack.sh` makes an installer and a portable zip, both with .NET in them. It needs [NSIS](https://nsis.sourceforge.io) 3, and HTML Help Workshop for the help file. The installer is for the current user and needs no administrator rights. It sets up `irc:` and `ircs:` links and `.applecat` packages, and asks about a desktop shortcut and starting with Windows. All but the shortcut can be changed in the settings. The uninstaller can delete your settings, history, passwords, scripts and plugins too, if you choose that.
 
 ## What it does
 
@@ -43,14 +43,14 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Encryption:** FiSH keys for channels and private chats, and Off-the-Record (OTR) for private chats, with proof of who is there. What is said there stays out of files, notifications and scripts unless you choose otherwise.
 - **Files:** sent to servers that take them, by pasting, dropping or from the menu. Or straight to a person and from one (DCC), going on where a broken transfer stopped.
 - **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each conversation.
-- **Scripts and plugins:** in [JavaScript and C#](applecat.core/docs/scripting.md), with commands, settings, variables, menu items and keys of their own. They live in the `scripts` and `plugins` folders beside the settings. Packages of them, which end in `.applecat`, open with Enter in File Explorer: AppleCat shows what is in one, who made it and its license, and asks before it installs it. Some are ready in [applecat-plugins](../applecat-plugins), with `/np` and `/sysinfo`, and [applecat-scripts](../applecat-scripts).
+- **Scripts and plugins:** in [JavaScript and C#](applecat.core/docs/scripting.md), with commands, settings, variables, menu items and keys of their own. They live in the `scripts` and `plugins` folders beside the settings. Packages of them, which end in `.applecat`, open with Enter in File Explorer: AppleCat shows what is in one, who made it and its license, and asks before it installs it. Some are ready in [applecat-plugins](https://github.com/CatsAreCool710/applecat-plugins), with `/np` and `/sysinfo`, and [applecat-scripts](https://github.com/CatsAreCool710/applecat-scripts).
 - **Backup:** settings, scripts and history in one file, with passwords only if you protect it with one.
-- **Easier to see and hear:** a font for low vision, thicker focus outlines, full contrast, sound names in the status bar, reminders for what waits, and roles such as op or bot in speech and the nick list.
-- **Look:** light, dark, or the Windows contrast theme, with text of any size, four layouts for messages, one of them your own, and your choice of spacing, icons and colors.
+- **Accessibility:** a page of its own in the settings, with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names in the status bar, a frame around the window for mentions, and the Windows voice. There is a font for low vision too, and sounds that remind you of what waits.
+- **Look:** light, dark, or the Windows contrast theme, with zoom from 50% to 400%, four layouts for messages, one of them your own, and your choice of spacing, icons and colors.
 
-Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+; go to windows 1 to 30, Ctrl+Shift+W gives a conversation its own window, F11 is full screen, Ctrl+1 to Ctrl+0 say the newest ten messages, and copy them when pressed twice, and Ctrl+Q goes to the last private chat.
+Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+Semicolon go to windows 1 to 30, Ctrl+Shift+W gives a conversation its own window, F11 is full screen, Ctrl+1 to Ctrl+0 say the newest ten messages, and copy them when pressed twice, and Ctrl+Q goes to the last private chat.
 
-F1 lists the commands and Shift+F1 the keys. Keys can be changed in the settings.
+F1 opens the help file, Ctrl+Shift+/ lists the commands and Ctrl+/ the keyboard shortcuts, which can be changed in the settings.
 
 A file between people goes over a direct connection, so each of you learns the other's address, and one of you must be able to accept connections. By default they connect to you if your address can be reached from everywhere, and otherwise you to them. Direct chats and encrypted transfers (SDCC) aren't supported.
 
@@ -76,6 +76,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, and [CHANGELO
 - [NAudio](https://github.com/naudio/NAudio) by Mark Heath, for playing sounds: MIT.
 
 What is in AppleCat.Core is listed [there](applecat.core/README.md).
+
+## How AppleCat is made
+
+Much of AppleCat's code and text is written with AI coding tools, mainly Claude, directed by its maintainer, a programmer who uses a screen reader every day and decides what goes in and how it works. Changes are built and tested automatically before they are committed, and the maintainer tries the program out by hand. Encryption uses established libraries, listed [there](applecat.core/README.md), and no ciphers of its own. The code has been audited with AI too, which doesn't replace an independent audit by people. There hasn't been one.
+
+Even so, AI can get things wrong in ways that aren't obvious. If something is off, please [report it](https://github.com/CatsAreCool710/applecat.windows/issues). If software made with AI isn't for you, that's completely fine, and no hard feelings: there are plenty of other good IRC clients.
 
 ## License
 

@@ -1,0 +1,34 @@
+# Getting started
+
+## Installing
+
+AppleCat needs 64-bit Windows 10, version 1809 or later, or Windows 11. There are two ways to have it:
+
+- **The installer** is for you alone and needs no administrator rights. It also opens `irc:` links and `.applecat` packages with AppleCat, and asks whether to start it with Windows.
+- **The portable copy** is a zip file. Unpack it anywhere, such as on a USB stick. It keeps everything in the `Data` folder beside it. Passwords only work on the computer where you typed them.
+
+Create portable copy, in the Tools menu, makes one from the AppleCat that you use, with your settings and history.
+
+## The first start
+
+Setup asks for your nick, how AppleCat looks, and what it speaks and plays. Nothing in it is final: Setup in the Help menu opens it again, and Settings (Ctrl+Comma) has much more.
+
+## Joining a network
+
+Networks (Ctrl+N) lists the well-known ones. Choose one and press Enter to connect. For one that isn't there, choose Add.
+
+Then join a channel with Ctrl+J, or by typing `/join #channel`. If you don't know any, the channel list in the Conversation menu shows what the network has.
+
+## Finding your way
+
+The main window has the list of conversations, the messages, the message box and the nick list. F6 and Shift+F6 go from one to the next. Typing in the message list goes on in the message box, and Escape goes there too.
+
+Alt+1 opens the first conversation, Alt+2 the second and so on. The [keyboard shortcuts](keys) have all of them.
+
+## Your account
+
+Most networks let you register your nick, so that nobody else can use it. On many of them, you type this once:
+
+    /ns register PASSWORD you@example.org
+
+Then open the network's settings and fill in Login. AppleCat logs in by itself from then on. Passwords are kept encrypted by Windows.

@@ -19,6 +19,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace AppleCat;
 
@@ -34,6 +35,16 @@ internal static class Fields
     /// of Enter and Escape for them, which can't be read.
     /// </summary>
     public static string Keys(string? letter) => letter is [var one] && !char.IsControl(one) ? "Alt+" + char.ToUpperInvariant(one) : "";
+
+    /// <summary>Makes it as high as the user wants what is clicked to be.</summary>
+    public static void Enlarge(Control control)
+    {
+        if (Theme.TargetSize > 0)
+        {
+            control.MinHeight = Theme.TargetSize;
+            control.VerticalContentAlignment = VerticalAlignment.Center;
+        }
+    }
 
     /// <summary>
     /// The same for a control that can't have a description of its own. WPF passes on what is set
@@ -52,7 +63,11 @@ internal static class Fields
 
 internal sealed class FieldButton : Button
 {
-    public FieldButton() => SetResourceReference(StyleProperty, typeof(Button));
+    public FieldButton()
+    {
+        SetResourceReference(StyleProperty, typeof(Button));
+        Fields.Enlarge(this);
+    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
@@ -66,7 +81,11 @@ internal sealed class FieldButton : Button
 
 internal sealed class FieldCheckBox : CheckBox
 {
-    public FieldCheckBox() => SetResourceReference(StyleProperty, typeof(CheckBox));
+    public FieldCheckBox()
+    {
+        SetResourceReference(StyleProperty, typeof(CheckBox));
+        Fields.Enlarge(this);
+    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
@@ -95,9 +114,24 @@ internal class FieldText : TextBox
 
 internal sealed class FieldChoice : ComboBox
 {
-    public FieldChoice() => SetResourceReference(StyleProperty, typeof(ComboBox));
+    public FieldChoice()
+    {
+        SetResourceReference(StyleProperty, typeof(ComboBox));
+        Fields.Enlarge(this);
+    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    /// <summary>Tab in the open list keeps what the arrows went to, as in the rest of Windows. WPF would drop it.</summary>
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Tab && IsDropDownOpen && Keyboard.FocusedElement is ComboBoxItem item && ItemContainerGenerator.IndexFromContainer(item) is >= 0 and var index)
+        {
+            SelectedIndex = index;
+        }
+
+        base.OnPreviewKeyDown(e);
+    }
 
     private sealed class Peer(ComboBox owner) : ComboBoxAutomationPeer(owner)
     {

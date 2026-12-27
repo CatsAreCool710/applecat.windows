@@ -33,9 +33,9 @@ internal static class Readable
 
     public static double Contrast(Color a, Color b) => ReadableColors.Contrast(Of(a), Of(b));
 
-    public static Color On(Color background, Color color) => Of(ReadableColors.On(Of(background), Of(color)));
+    public static Color On(Color background, Color color) => Of(ReadableColors.On(Of(background), Of(color), Theme.Contrast));
 
-    public static Color ForNick(string nick, Color background) => Of(ReadableColors.ForNick(nick, Of(background)));
+    public static Color ForNick(string nick, Color background) => Of(ReadableColors.ForNick(nick, Of(background), Theme.Contrast));
 
     private static Rgb Of(Color color) => new(color.R, color.G, color.B);
 

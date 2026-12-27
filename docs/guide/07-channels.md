@@ -1,0 +1,21 @@
+# Running a channel
+
+Channel tools (Ctrl+Shift+M) has the topic, the modes, the bans and mutes, and who can join in spite of them. If you aren't an op, you can look but not change anything.
+
+## Bans
+
+A ban can be for a host, a nick, an account or a whole domain, and for a time or for good. A ban for a time is lifted by AppleCat, so it has to be connected then.
+
+    /ban -time 30m ann
+    /kickban ann Enough
+    /unban ann
+
+`/bans` lists them with numbers, and `/unban 2` removes the second.
+
+## Services
+
+ChanServ keeps a channel yours while you are gone. `/cs help` tells what it can do on your network.
+
+## Server operators
+
+IRCop tools in the Tools menu is for the people who run a network.

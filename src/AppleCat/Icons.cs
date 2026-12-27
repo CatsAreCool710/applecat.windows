@@ -129,6 +129,24 @@ internal static class Icons
         return icon;
     }
 
+    /// <summary>A number for the corner of the taskbar button, which has room for two digits.</summary>
+    public static ImageSource Count(int count)
+    {
+        var picture = new DrawingGroup();
+        using (var draw = picture.Open())
+        {
+            var text = new FormattedText(
+                count > 99 ? "99" : count.ToString(System.Globalization.CultureInfo.CurrentCulture), System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), count > 9 ? 10 : 12, Brushes.White, 1);
+            draw.DrawEllipse(Brushes.Firebrick, null, new Point(8, 8), 8, 8);
+            draw.DrawText(text, new Point(8 - (text.Width / 2), 8 - (text.Height / 2)));
+        }
+
+        var image = new DrawingImage(picture);
+        image.Freeze();
+        return image;
+    }
+
     /// <summary>The same, for between words.</summary>
     public static InlineUIContainer Inline(string name, double size, string? color, string? tip = null)
     {

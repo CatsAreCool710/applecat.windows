@@ -1,13 +1,13 @@
 name: CI
 
 on:
-  push:
-    branches: [main, dev]
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Called by another workflow, this has the name of that one, and must not cancel it.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet restore --locked-mode
-      - run: dotnet format --verify-no-changes --no-restore
+      - run: dotnet format --verify-no-changes --no-restore --exclude applecat.core
       - run: dotnet build --no-restore --configuration Release
       - run: dotnet tests/AppleCat.Tests/bin/Release/net11.0-windows10.0.17763.0/win-x64/AppleCat.Tests.dll
 
@@ -45,7 +45,8 @@ jobs:
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
-      - run: shellcheck scripts/*.sh .githooks/*
+      - run: shellcheck scripts/*.sh scripts/site/*.sh .githooks/*
+      - run: python3 scripts/release.py check
       - run: scripts/commit-lint.sh HEAD
       - name: gitleaks
         run: >

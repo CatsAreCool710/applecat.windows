@@ -1,0 +1,19 @@
+# Updates and privacy
+
+## Updates
+
+AppleCat looks for a new version once a day, unless you turn that off under General in Settings. It shows what is new and asks before it installs anything. A portable copy updates itself in the same way.
+
+You can choose stable versions, or development builds, which have the newest changes and are less tested.
+
+## What others can see
+
+- The network sees your address, and on many networks others do too. Some hide it once you are logged in.
+- Programs of others can ask which program you use and what time it is there. You choose the answers under Default messages in Settings, or turn them off.
+- AppleCat itself sends nothing about you to anyone. It asks GitHub for updates, and the AppleCat website for the list of scripts and plugins.
+
+## What is kept
+
+Settings and history are in `%APPDATA%\AppleCat`, or in the `Data` folder of a portable copy. Passwords and keys are encrypted by Windows, for you on that computer.
+
+If something goes wrong, `errors.log` in that folder tells what. It isn't sent to anyone.

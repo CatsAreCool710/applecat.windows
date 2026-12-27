@@ -93,11 +93,9 @@ internal sealed class ColorsWindow : Dialog
             return;
         }
 
-        var now = entry.Now;
-        using var dialog = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.Color.FromArgb(now.R, now.G, now.B) };
-        if (dialog.ShowDialog(new Handle(new System.Windows.Interop.WindowInteropHelper(this).Handle)) == System.Windows.Forms.DialogResult.OK)
+        if (ColorPicker.Ask(new System.Windows.Interop.WindowInteropHelper(this).Handle, new Rgb(entry.Now.R, entry.Now.G, entry.Now.B)) is { } chosen)
         {
-            _text.Text = ChatColors.Write(new Rgb(dialog.Color.R, dialog.Color.G, dialog.Color.B));
+            _text.Text = ChatColors.Write(chosen);
         }
     }
 
@@ -118,11 +116,6 @@ internal sealed class ColorsWindow : Dialog
 
         Colors = chosen.Colors;
         DialogResult = true;
-    }
-
-    private sealed record Handle(IntPtr Value) : System.Windows.Forms.IWin32Window
-    {
-        IntPtr System.Windows.Forms.IWin32Window.Handle => Value;
     }
 
     private sealed record Entry(ChatColor Color, Dictionary<string, string> Texts)

@@ -32,17 +32,10 @@ internal sealed partial class Outside : IDisposable
     private readonly ChatApp _app;
     private readonly Window _window;
     private readonly SoundPlayer _player = new();
-    private readonly System.Windows.Forms.NotifyIcon _icon;
+    private readonly TrayIcon _icon;
     private readonly Notifications _notifications = new();
     private readonly Action _open;
     private Conversation? _notifiedAbout;
-
-    /// <summary>The icon in the size that the notification area has on this screen, so that it isn't scaled.</summary>
-    private static System.Drawing.Icon SmallIcon()
-    {
-        using var all = Application.GetResourceStream(new Uri("pack://application:,,,/AppleCat.ico")).Stream;
-        return new System.Drawing.Icon(all, System.Windows.Forms.SystemInformation.SmallIconSize);
-    }
 
     /// <summary>How long the keyboard and mouse have not been used, in any program.</summary>
     public static TimeSpan? IdleTime()
@@ -50,6 +43,10 @@ internal sealed partial class Outside : IDisposable
         var info = new LastInput { Size = (uint)Marshal.SizeOf<LastInput>() };
         return GetLastInputInfo(ref info) ? TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - info.Time)) : null;
     }
+
+    /// <summary>How long Windows waits for the second press of a double click, in milliseconds.</summary>
+    [LibraryImport("user32.dll", EntryPoint = "GetDoubleClickTime")]
+    internal static partial uint DoubleClickTime();
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -68,26 +65,8 @@ internal sealed partial class Outside : IDisposable
         _window = window;
         _open = open;
         _notifications.Chosen += Chosen;
-        var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("Open AppleCat", null, (_, _) => open());
-        menu.Items.Add("Exit", null, (_, _) => exit());
-        _icon = new System.Windows.Forms.NotifyIcon
-        {
-            Text = "AppleCat",
-            ContextMenuStrip = menu,
-            Icon = SmallIcon(),
-        };
-        _icon.MouseClick += (_, e) =>
-        {
-            if (e.Button == System.Windows.Forms.MouseButtons.Left)
-            {
-                open();
-            }
-        };
-        _icon.BalloonTipClicked += (_, _) =>
-        {
-            Open(_notifiedAbout);
-        };
+        _icon = new TrayIcon("AppleCat", ("Open AppleCat", open), ("Exit", exit));
+        _icon.TextChosen += () => Open(_notifiedAbout);
         app.Alerted += OnAlert;
         app.Sounded += OnSound;
         app.PreferencesChanged += ShowIcon;
@@ -131,13 +110,12 @@ internal sealed partial class Outside : IDisposable
     {
         _app.Alerted -= OnAlert;
         _app.Sounded -= OnSound;
-        _icon.Visible = false;
         _icon.Dispose();
         _notifications.End(Portable.DataBeside(Portable.ProgramFolder) is not null);
         _player.Dispose();
     }
 
-    private void ShowIcon() => _icon.Visible = _app.Preferences.ShowsNotifications || _app.Preferences.KeepsRunning;
+    private void ShowIcon() => _icon.IsVisible = _app.Preferences.ShowsNotifications || _app.Preferences.KeepsRunning;
 
     private void OnAlert(Alert alert)
     {
@@ -152,11 +130,11 @@ internal sealed partial class Outside : IDisposable
             Flash();
         }
 
-        if (p.ShowsNotifications && !_notifications.Show(alert, _app.Networks.Count(n => n.IsConnected) > 1, p.PopsUpSpoken || !alert.IsSpoken) && _icon.Visible)
+        if (p.ShowsNotifications && !_notifications.Show(alert, _app.Networks.Count(n => n.IsConnected) > 1, p.PopsUpSpoken || !alert.IsSpoken) && _icon.IsVisible)
         {
             // The old kind, for a Windows that has the others turned off or broken.
             _notifiedAbout = alert.Conversation;
-            _icon.ShowBalloonTip(5000, alert.Title, alert.Text, System.Windows.Forms.ToolTipIcon.None);
+            _icon.ShowText(alert.Title, alert.Text);
         }
     }
 

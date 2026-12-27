@@ -48,6 +48,17 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private readonly Queue<CertificateQuestion> _questions = [];
 
     private readonly DockPanel _whole = new();
+    private readonly Border _flash = new() { BorderThickness = new Thickness(10), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly FieldButton _newest = new()
+    {
+        Content = "Newest messages",
+        Focusable = false,
+        HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Bottom,
+        Margin = new Thickness(0, 0, 24, 8),
+        Padding = new Thickness(10, 3, 10, 3),
+        Visibility = Visibility.Collapsed,
+    };
     private readonly Menu _menu = new();
     private readonly ConversationTree? _tree;
     private readonly TextBox _topic = new FieldText();
@@ -81,7 +92,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
     }
 
-    private ChatWindow(ChatApp app, string folder, ChatWindow? main, Conversation? conversation, WindowPlace place)
+    /// <summary>One that is never shown, and takes no part in anything outside itself. For the list of keys in the guides.</summary>
+    internal static ChatWindow Unseen(ChatApp app) => new(app, "", null, null, new WindowPlace(), isUnseen: true);
+
+    private ChatWindow(ChatApp app, string folder, ChatWindow? main, Conversation? conversation, WindowPlace place, bool isUnseen = false)
     {
         _app = app;
         _folder = folder;
@@ -91,7 +105,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences));
         _box = new WriteBox(app) { Margin = new Thickness(4) };
         _peopleSplitter = MakeSplitter();
-        Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat.ico"));
+        Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat;component/AppleCat.ico"));
         UseLayoutRounding = true;
         SetResourceReference(BackgroundProperty, Theme.Back);
         SetResourceReference(ForegroundProperty, Theme.Text);
@@ -100,9 +114,24 @@ internal sealed partial class ChatWindow : Window, IDisposable
         BuildMenus();
         (Width, Height, WindowStartupLocation) = (Math.Max(400, place.Width), Math.Max(300, place.Height), WindowStartupLocation.CenterScreen);
         Loaded += (_, _) => Restore();
+        if (isUnseen)
+        {
+            // Those who only look at it want to know the keys too.
+            _keys = new KeyMap(_actions, app.Preferences.Keys);
+            return;
+        }
+
         if (main is null)
         {
             _updater = new Updater(app, ChatApp.Version);
+            _updater.Arrived += () =>
+            {
+                // Not over another window that waits for an answer, nor when the user is elsewhere.
+                if (IsActive && !_isExiting)
+                {
+                    ShowUpdate(_updater.Found!);
+                }
+            };
             _outside = new Outside(app, this, () => Front.ComeBack(), () => _ = AskToExitAsync());
             ListenToApp();
         }
@@ -123,6 +152,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 _updater!.Tick();
                 OpenWaiting();
                 _outside!.Clean();
+                ShowWaiting();
             }
 
             if (_caption.Text.Length > 0 && Environment.TickCount64 - _captionAt > 5000)
@@ -135,6 +165,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         {
             _tree.Chosen += conversation => Go(conversation, focusesBox: true);
             _tree.Changed += OnConversationsChanged;
+            _tree.CloseWanted += conversation => _ = conversation.Network.CloseAsync(conversation);
         }
 
         _messages.LinkOpened += OpenTarget;
@@ -161,6 +192,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         // Before the control with focus sees them. Those with Alt come after it instead: when they
         // are taken before, WPF thinks Alt was pressed alone, and goes to the menu bar.
         PreviewKeyDown += (_, e) => OnKeys(e, hasAlt: false);
+        UseMouse();
         KeyDown += (_, e) => OnKeys(e, hasAlt: true);
         UsePreferences();
         ShowConversation(conversation);
@@ -186,6 +218,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _app.WhoisArrived += (_, whois) => Front.ShowText(whois.User.Nick, string.Join(Environment.NewLine, Wording.Whois(whois, _app.Clock.GetUtcNow())));
         _app.WindowAsked += (request, conversation, text) => Front.OnWindowAsked(request, conversation, text);
         _app.Client = this;
+        _app.Alerted += alert =>
+        {
+            if (_app.Preferences.FlashesWindow && alert.Kind is AlertKind.Mention or AlertKind.PrivateMessage && Front.IsVisible)
+            {
+                Front.Flash();
+            }
+        };
         _app.Uploads.Finished += (where, link) =>
         {
             var window = All.FirstOrDefault(w => w._shown == where);
@@ -222,6 +261,74 @@ internal sealed partial class ChatWindow : Window, IDisposable
             _app.IsActive |= Application.Current.Windows.OfType<Window>().Any(w => w.IsActive));
         SystemEvents.PowerModeChanged += OnPowerChanged;
         NetworkChange.NetworkAddressChanged += OnAddressChanged;
+    }
+
+    /// <summary>One frame that goes away again. Nothing blinks, which some people can't have.</summary>
+    private void Flash()
+    {
+        _flash.Visibility = Visibility.Visible;
+        _flashEnds?.Stop();
+        _flashEnds = new DispatcherTimer(TimeSpan.FromSeconds(1.5), DispatcherPriority.Normal, (_, _) =>
+        {
+            _flashEnds?.Stop();
+            _flash.Visibility = Visibility.Collapsed;
+        }, Dispatcher);
+    }
+
+    private DispatcherTimer? _flashEnds;
+    private int _waiting;
+
+    /// <summary>How many mentions and private messages wait, on the taskbar button.</summary>
+    private void ShowWaiting()
+    {
+        var count = _app.Preferences.ShowsWaitingOnTaskbar
+            ? _app.Conversations.Where(c => !c.IsMuted).Sum(c => c.Kind == ConversationKind.Chat ? c.Unread : c.Mentions) : 0;
+        if (count == _waiting)
+        {
+            return;
+        }
+
+        _waiting = count;
+        TaskbarItemInfo ??= new();
+        TaskbarItemInfo.Description = count == 0 ? "" : $"{count} waiting";
+        TaskbarItemInfo.Overlay = count == 0 ? null : Icons.Count(count);
+    }
+
+    /// <summary>What the mouse does wherever it is in the window.</summary>
+    private void UseMouse()
+    {
+        PreviewMouseWheel += (_, e) =>
+        {
+            if (Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                Scale(_app.Preferences.TextScale + (e.Delta > 0 ? 0.1 : -0.1));
+            }
+        };
+        MouseDown += (_, e) =>
+        {
+            if (e.ChangedButton == MouseButton.XButton1 && _main is null && _app.Previous is { } previous)
+            {
+                e.Handled = true;
+                Go(previous);
+            }
+        };
+
+        // The message box takes those that are dropped on it.
+        AllowDrop = true;
+        DragOver += (_, e) =>
+        {
+            e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        };
+        Drop += (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
+            {
+                e.Handled = true;
+                Dispatcher.BeginInvoke(() => _box.Offer(files));
+            }
+        };
     }
 
     private void OnSounded(SoundEvent sound)
@@ -265,6 +372,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
             if (_app.Settings.LastVersion.Length > 0)
             {
                 _app.Inform($"This is AppleCat {ChatApp.Version}. You had {_app.Settings.LastVersion} before");
+                if (_app.Preferences.ShowsWhatIsNew && WhatIsNew.Since(_app.Settings.LastVersion) is { Length: > 0 } news)
+                {
+                    HelpWindow.Show(this, WhatIsNew.Title, HelpPage.OfMarkdown(news), OpenLink);
+                }
             }
 
             _app.Settings.LastVersion = ChatApp.Version;
@@ -346,7 +457,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private void BuildLayout()
     {
-        Content = _whole;
+        // The frame is only seen, and only for a moment.
+        Content = new Grid { Children = { _whole, _flash } };
+        _flash.SetResourceReference(Border.BorderBrushProperty, Theme.Accent);
         // Alt and F10 go to the menu bar, as in other programs. Tab passes it by.
         KeyboardNavigation.SetTabNavigation(_menu, KeyboardNavigationMode.None);
         DockPanel.SetDock(_menu, Dock.Top);
@@ -379,7 +492,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
 
         Row(_topic);
-        Row(_messages, fills: true);
+        // For the mouse. End does the same, so it isn't in the way of Tab.
+        _newest.Click += (_, _) => _messages.GoToEnd();
+        _messages.FollowingChanged += () => _newest.Visibility = _messages.IsFollowing ? Visibility.Collapsed : Visibility.Visible;
+        Row(new Grid { Children = { _messages, _newest } }, fills: true);
         Row(_typing);
         Row(_replyBar);
         Row(_box);
@@ -447,6 +563,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
         {
             Theme.Use(p);
         }
+
+        Topmost = p.StaysOnTop;
 
         _treeColumn.Width = new GridLength(p.TreeWidth);
         _tree?.Redraw();
@@ -711,7 +829,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             }
 
             // Windows' own time for a double click, which people who need longer have set.
-            var twice = TimeSpan.FromMilliseconds(Math.Max(500, System.Windows.Forms.SystemInformation.DoubleClickTime));
+            var twice = TimeSpan.FromMilliseconds(Math.Max(500, Outside.DoubleClickTime()));
             var (line, isCopied) = _recent.Ask(_shown, back, twice);
             if (isCopied)
             {

@@ -71,6 +71,77 @@ public class DescribedTests
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
 
+    /// <summary>
+    /// The page of keys in the guides is written by this test, with APPLECAT_WRITE_KEYS set to 1, and
+    /// has to be as new as the program.
+    /// </summary>
+    private static IEnumerable<string> LookAtKeys()
+    {
+        var text = new StringBuilder("# Keyboard shortcuts\n\nMost of these can be changed on the Keyboard shortcuts page of Settings, which can also give a key to a [command](commands). In AppleCat, Ctrl+/ shows the keys as they are now.\n");
+        foreach (var (category, entries) in ChatWindow.Unseen(new TestApp().App).KeysByMenu())
+        {
+            var all = entries.ToList();
+            if (all.Count > 0)
+            {
+                text.Append(System.Globalization.CultureInfo.InvariantCulture, $"\n## {category}\n\n").AppendJoin("", all.Select(e => $"- **{e.Name}**: {e.About}\n"));
+            }
+        }
+
+        var file = Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "docs", "guide", "11-keys.md");
+        if (Environment.GetEnvironmentVariable("APPLECAT_WRITE_KEYS") == "1")
+        {
+            File.WriteAllText(file, text.ToString());
+        }
+
+        if (File.ReadAllText(file).ReplaceLineEndings("\n") != text.ToString())
+        {
+            yield return "docs/guide/11-keys.md is out of date. Run the tests with APPLECAT_WRITE_KEYS=1 to write it anew.";
+        }
+    }
+
+    /// <summary>Choosing a preset puts its formats in the fields.</summary>
+    private static IEnumerable<string> LookAtPresets()
+    {
+        foreach (var (name, set, inherited) in new[] { ("Speech", SpeechFormats.Speech, null), ("Speech of a network", SpeechFormats.Speech, new SpeechFormats()), ("Reading", SpeechFormats.Reading, null), ("List", SpeechFormats.List, null) })
+        {
+            var window = new FormatsWindow(null, set, new SpeechFormats(), inherited);
+            var all = LogicalTree(window).ToList();
+            var choice = all.OfType<ComboBox>().Single();
+            var content = (FrameworkElement)window.Content;
+            window.Content = null;
+            using var source = new HwndSource(new HwndSourceParameters(name, 640, 1000) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = content };
+            void Settle()
+            {
+                content.Measure(new Size(640, 1000));
+                content.Arrange(new Rect(content.DesiredSize));
+                content.UpdateLayout();
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+
+            Settle();
+            var boxes = all.OfType<TextBox>().Where(b => !b.IsReadOnly).Take(set.All.Length).ToList();
+            for (var i = choice.Items.Count - set.Presets.Length; i < choice.Items.Count; i++)
+            {
+                choice.SelectedIndex = i;
+                Settle();
+                var formats = set.Presets[i - (choice.Items.Count - set.Presets.Length)].Formats;
+                var wanted = set.All.Select(f => SpeechFormats.InUse(f, formats)).ToList();
+                var read = boxes.Select(b => ((System.Windows.Automation.Provider.IValueProvider)UIElementAutomationPeer.CreatePeerForElement(b).GetPattern(PatternInterface.Value)).Value);
+                if (!boxes.Select(b => b.Text).SequenceEqual(wanted) || !read.SequenceEqual(wanted) || choice.SelectedIndex != i)
+                {
+                    yield return $"{name}, {choice.Items[i]}: {string.Join(" | ", boxes.Select(b => b.Text))}";
+                }
+            }
+
+            window.Close();
+        }
+    }
+
+    private static IEnumerable<object> LogicalTree(object from) =>
+        from is DependencyObject parent ? LogicalTreeHelper.GetChildren(parent).Cast<object>().SelectMany(LogicalTree).Prepend(from) : [from];
+
+    private static string Here([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
+
     private static void Look(List<string> wrong, StringBuilder dump)
     {
         // The thread of the windows, as in the app.
@@ -78,6 +149,8 @@ public class DescribedTests
         wrong.AddRange(LookAtList());
         _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         wrong.AddRange(LookAtPictures());
+        wrong.AddRange(LookAtKeys());
+        wrong.AddRange(LookAtPresets());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, UseProxy = true, AcceptedCertificates = ["x"] };
         var data = Directory.CreateTempSubdirectory("applecat-test-").FullName;
@@ -280,9 +353,9 @@ public class DescribedTests
         var needed = Enum.GetValues<Role>().Select(Icons.Of).Concat(Enum.GetValues<ConversationKind>().Select(Icons.Of)).Append("lock");
         wrong.AddRange(needed.Except(Icons.Names).Select(n => $"there is no icon \"{n}\""));
         var file = Environment.GetEnvironmentVariable("APPLECAT_DUMP");
-        foreach (var theme in new[] { ThemeChoice.Light, ThemeChoice.Dark })
+        foreach (var (theme, isStrong) in new[] { (ThemeChoice.Light, false), (ThemeChoice.Dark, false), (ThemeChoice.Light, true), (ThemeChoice.Dark, true) })
         {
-            Theme.Use(new Preferences { Theme = theme });
+            Theme.Use(new Preferences { Theme = theme, HasHighContrast = isStrong });
             var all = new System.Windows.Controls.StackPanel { Width = 640 };
             all.SetResourceReference(System.Windows.Controls.Panel.BackgroundProperty, Theme.Back);
             var icons = new System.Windows.Controls.WrapPanel();
@@ -297,9 +370,9 @@ public class DescribedTests
             var custom = new SpeechFormats();
             Preferences[] ways =
             [
-                new() { MessageRoles = RoleStyle.Icons, ListFormats = custom },
+                new() { MessageRoles = RoleStyle.Icons, ListFormats = custom, ShowsNickShapes = true, HasHighContrast = isStrong },
                 new() { Layout = MessageLayout.Columns, ShadesRows = true, HasDividers = true, ColorsEvents = true },
-                new() { Layout = MessageLayout.Grouped, MessageRoles = RoleStyle.Words },
+                new() { Layout = MessageLayout.Grouped, MessageRoles = RoleStyle.Words, ShowsNickShapes = true, HasHighContrast = isStrong },
                 new() { Layout = MessageLayout.Custom, MessageRoles = RoleStyle.Icons, Colors = new() { ["nick"] = "purple" }, ColorsNicks = false },
             ];
             foreach (var way in ways)
@@ -331,7 +404,7 @@ public class DescribedTests
                 var picture = new System.Windows.Media.Imaging.RenderTargetBitmap(640 * scale, 1000 * scale, 96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
                 picture.Render(all);
                 var png = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(picture) } };
-                using var to = File.Create(Path.Combine(Path.GetDirectoryName(file)!, $"{theme}-{scale}.png"));
+                using var to = File.Create(Path.Combine(Path.GetDirectoryName(file)!, $"{theme}{(isStrong ? "-strong" : "")}-{scale}.png"));
                 png.Save(to);
             }
         }

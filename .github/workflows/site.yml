@@ -1,0 +1,72 @@
+name: Site
+
+# dev.terrible.fail/applecat: the home page, the guides for the stable version and for development
+# builds, and the pages of scripts and plugins, which AppleCat gets its own list from. Once a day too,
+# as scripts and plugins are in repositories of their own.
+
+on:
+  push:
+    branches: [main, dev]
+    paths: ['docs/**', 'applecat.core', 'scripts/site/**', '.github/workflows/site.yml']
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: site
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    name: Build and publish
+    # Copies of this repository have no key, and nothing to publish to.
+    if: github.repository == 'CatsAreCool710/applecat.windows'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          path: dev
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          path: main
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CatsAreCool710/applecat-plugins
+          ref: main
+          path: plugins
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CatsAreCool710/applecat-scripts
+          ref: main
+          path: scripts
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: dev/global.json
+      - run: dev/scripts/site/build.sh main dev plugins scripts site
+      - name: Publish
+        env:
+          KEY: ${{ secrets.SITE_DEPLOY_KEY }}
+          HOST: ${{ secrets.SITE_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$HOST" > "$RUNNER_TEMP/hosts"
+          tar -C site -c . | ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o "UserKnownHostsFile=$RUNNER_TEMP/hosts" \
+            -o StrictHostKeyChecking=yes applecat-deploy@kuupiaq.social
+          rm "$RUNNER_TEMP/key"

@@ -18,13 +18,16 @@
 ;
 ; A newer installer updates an older AppleCat in its folder, and asks nothing
 ; that was chosen before. Settings, history and passwords are in
-; %APPDATA%\AppleCat, and neither an update nor the uninstaller touches them.
+; %APPDATA%\AppleCat. An update never touches them, and the uninstaller only when it is
+; told to, on its page or with /DELETEDATA.
 ; Links, packages and starting with Windows are done by AppleCat itself, which also has
 ; both in its settings.
 
 Unicode true
 ManifestDPIAware true
 SetCompressor /SOLID lzma
+; .NET is large and repeats itself far apart.
+SetCompressorDictSize 64
 
 !ifndef APP
   !define APP "AppleCat"
@@ -69,7 +72,8 @@ Var WelcomeText
 !define MUI_WELCOMEPAGE_TEXT "$WelcomeText"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Start ${APP}"
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "This removes ${APP} from this computer. Your settings, history and passwords in $APPDATA\AppleCat are kept."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "This removes ${APP} from this computer. The next page asks whether to delete your settings, history and passwords too."
+!define MUI_UNCOMPONENTSPAGE_TEXT_TOP "Choose what to remove. Text logs, exports and backups are never deleted."
 
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenItself
 !insertmacro MUI_PAGE_WELCOME
@@ -81,6 +85,7 @@ Var WelcomeText
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenItself
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_COMPONENTS
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
@@ -343,11 +348,36 @@ Function .onInstFailed
   ${EndIf}
 FunctionEnd
 
+; Off unless it is chosen. AppleCat does this itself: it knows its own files by name
+; and deletes nothing else. A build with another name, for trying Setup, must never
+; get at the real AppleCat's data, so it doesn't have this.
+!if "${APP}" == "AppleCat"
+Section /o "un.Settings, history, passwords, scripts and plugins" UnData
+  MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "Delete your settings, history, passwords, scripts and plugins too? This can't be undone." /SD IDYES IDYES delete
+  Return
+  delete:
+  Call un.CloseRunning
+  ExecWait '"$INSTDIR\${EXE}" --delete-data' $0
+  ${If} $0 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Not everything in $APPDATA\AppleCat could be deleted." /SD IDOK
+  ${EndIf}
+SectionEnd
+!endif
+
 Function un.onInit
   SetShellVarContext current
+!ifdef UnData
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/DELETEDATA" $R1
+  ${IfNot} ${Errors}
+    !insertmacro SelectSection ${UnData}
+  ${EndIf}
+!endif
 FunctionEnd
 
-Section "Uninstall"
+Section "un.${APP}" UnMain
+  SectionIn RO
   Call un.CloseRunning
   ExecWait '"$INSTDIR\${EXE}" --unregister'
   Call un.RemoveFiles

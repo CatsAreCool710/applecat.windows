@@ -152,6 +152,7 @@ internal abstract class Row : ListBoxItem
         border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(PaddingProperty));
         var content = new FrameworkElementFactory(typeof(ContentPresenter));
         content.SetValue(ContentPresenter.ContentProperty, new TemplateBindingExtension(ContentProperty));
+        content.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
         border.AppendChild(content);
         var template = new ControlTemplate(typeof(Row)) { VisualTree = border };
         template.Seal();
@@ -195,6 +196,11 @@ internal sealed class PersonRow(Func<Preferences> preferences) : Row
                     text.Inlines.Add(sign);
                 }
             }
+        }
+
+        if (preferences().ShowsNickShapes)
+        {
+            text.Inlines.Add(new System.Windows.Documents.Run(ReadableColors.ShapeOf(person.Nick) + " "));
         }
 
         text.Inlines.Add(new System.Windows.Documents.Run(person.Nick));
@@ -292,7 +298,17 @@ internal class RowList : ListBox
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
-    protected override DependencyObject GetContainerForItemOverride() => _makeRow();
+    protected override DependencyObject GetContainerForItemOverride()
+    {
+        var row = _makeRow();
+        if (row is not MessageRow)
+        {
+            // Messages have a spacing of their own.
+            row.SetResourceReference(MinHeightProperty, Theme.Target);
+        }
+
+        return row;
+    }
 
     protected override bool IsItemItsOwnContainerOverride(object item) => item is Row;
 

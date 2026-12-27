@@ -1,0 +1,29 @@
+# Making it your own
+
+## Keyboard shortcuts
+
+Every action can have a shortcut, on the Keyboard shortcuts page of Settings. A shortcut can also run a command:
+
+    /bind Ctrl+F2 /away Lunch
+
+## Aliases
+
+An alias is a name of your own for one or more commands. AppleCat comes with some, such as `/j` for `/join`. They are on the Aliases page of Settings, where you can change and remove them, and bring back the ones that are gone.
+
+    /alias brb /away Back soon; /me will be right back
+
+`$*` is all that you type after the name, `$0` the first word, and `$1-` everything from the second on.
+
+## Variables
+
+A [variable](variables) is a name with a `$` in front that AppleCat fills in, such as `$N` for your nick. They work in aliases, shortcuts, default messages, CTCP replies, commands on connecting, and scripts.
+
+## Settings by typing
+
+Every setting has a name for `/set`. The [settings](settings) page lists them. `/set -default NAME` puts one back as it was at first.
+
+## Scripts and plugins
+
+`/script find` and `/plugin find` list what you can get, and so does Get more in the window for them, in the Tools menu. Before anything is installed, AppleCat shows who made it, its license and what it does.
+
+Scripts are written in JavaScript. [How to write one](scripting) has everything they can do.

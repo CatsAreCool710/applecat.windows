@@ -6,8 +6,6 @@
     <UseWPF>true</UseWPF>
     <!-- For the generated code that calls Windows. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Only for the notification area icon. -->
-    <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>AppleCat.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -19,14 +17,13 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Include="System.IO" />
-    <Using Remove="System.Drawing" />
-    <Using Remove="System.Windows.Forms" />
     <None Include="native/*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
     <!-- What the About window shows, and what has to come with every copy. -->
     <None Include="Licenses/*.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses/OFL-1.1.txt" />
     <None Include="native/LGPL-2.1.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses/LGPL-2.1.txt" />
     <None Include="../../LICENSE" CopyToOutputDirectory="PreserveNewest" Link="Licenses/GPL-3.0.txt" />
+    <EmbeddedResource Include="../../CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <Resource Include="AppleCat.ico" />
     <Resource Include="Fonts/*.ttf" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
@@ -35,4 +32,15 @@
     <ProjectReference Include="../../applecat.core/src/AppleCat.Core/AppleCat.Core.csproj" />
     <InternalsVisibleTo Include="AppleCat.Tests" />
   </ItemGroup>
+  <!-- What comes with .NET but only serves the designers of Visual Studio, debuggers and Visual Basic. -->
+  <Target Name="LeaveOutUnused" AfterTargets="ResolveRuntimePackAssets" Condition="'$(SelfContained)' == 'true'">
+    <PropertyGroup>
+      <Unused>^(System\.Windows\.Forms\.Design(\.Editors)?|System\.Design|System\.Drawing\.Design|Microsoft\.VisualBasic\.Forms|WindowsFormsIntegration|Microsoft\.DiaSymReader\.Native.*|mscordaccore.*|mscordbi|clrgc|clrgcexp|createdump)$</Unused>
+    </PropertyGroup>
+    <ItemGroup>
+      <UnusedAsset Include="@(RuntimePackAsset)" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch(%(Filename), $(Unused)))" />
+      <RuntimePackAsset Remove="@(UnusedAsset)" />
+      <ReferenceCopyLocalPaths Remove="@(UnusedAsset)" />
+    </ItemGroup>
+  </Target>
 </Project>

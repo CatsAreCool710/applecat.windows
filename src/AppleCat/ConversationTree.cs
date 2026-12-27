@@ -45,6 +45,7 @@ internal sealed class ConversationNode : TreeViewItem
         IsExpanded = true;
         // The count goes first, so that no name is too long for it.
         _frame.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _icon, _name } };
+        _frame.SetResourceReference(MinHeightProperty, Theme.Target);
         Header = _frame;
         conversation.PropertyChanged += OnChanged;
         if (conversation.Kind != ConversationKind.Window)
@@ -197,6 +198,19 @@ internal sealed class ConversationTree : TreeView
         }
 
         base.OnKeyDown(e);
+    }
+
+    /// <summary>The middle button was clicked on a conversation, which closes it, as it does tabs elsewhere.</summary>
+    public event Action<Conversation>? CloseWanted;
+
+    protected override void OnMouseUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.ChangedButton == MouseButton.Middle && NodeAt(e.OriginalSource) is { Conversation: { Kind: not ConversationKind.Server } conversation })
+        {
+            e.Handled = true;
+            CloseWanted?.Invoke(conversation);
+        }
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)

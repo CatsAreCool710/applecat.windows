@@ -33,6 +33,7 @@ namespace AppleCat;
 internal sealed partial class Speech : ISpeaker, IDisposable
 {
     private readonly bool _hasTolk;
+    private WindowsVoice? _voice;
     private bool _hasNarrator;
     private long? _lookedAt;
 
@@ -53,15 +54,23 @@ internal sealed partial class Speech : ISpeaker, IDisposable
     /// <summary>The window that notifications come from.</summary>
     public UIElement? Source { get; set; }
 
-    public bool IsHeard => (_hasTolk && Tolk_DetectScreenReader() != 0) || (IsNarratorRunning() && AutomationPeer.ListenerExists(AutomationEvents.Notification));
+    public bool IsHeard => HasTolkReader || (IsNarratorRunning() ? AutomationPeer.ListenerExists(AutomationEvents.Notification) : _voice is not null);
 
-    /// <summary>Lets Windows' own voice speak while no screen reader is running.</summary>
-    public void UseWindowsVoice(bool isWanted)
+    private bool HasTolkReader => _hasTolk && Tolk_DetectScreenReader() != 0;
+
+    /// <summary>Lets Windows' own voice speak while no screen reader is running, if the user wants that.</summary>
+    public void UseWindowsVoice(Preferences preferences)
     {
-        if (_hasTolk)
+        if (!preferences.UsesWindowsVoice)
         {
-            Tolk_TrySAPI(isWanted);
+            _voice?.Silence();
+            _voice?.Dispose();
+            _voice = null;
+            return;
         }
+
+        _voice ??= WindowsVoice.Make();
+        _voice?.Use(preferences.Voice, preferences.VoiceSpeed, preferences.VoiceVolume);
     }
 
     public void Say(string text, bool interrupts)
@@ -72,8 +81,7 @@ internal sealed partial class Speech : ISpeaker, IDisposable
         }
 
         // Asked each time: a screen reader can start or change while we run.
-        var found = _hasTolk ? Marshal.PtrToStringUni(Tolk_DetectScreenReader()) : null;
-        if (found is not null && !(found == "SAPI" && IsNarratorRunning()) && Tolk_Output(text, interrupts))
+        if ((HasTolkReader && Tolk_Output(text, interrupts)) || (_voice is not null && !HasTolkReader && !IsNarratorRunning() && _voice.Say(text, interrupts)))
         {
             return;
         }
@@ -94,6 +102,8 @@ internal sealed partial class Speech : ISpeaker, IDisposable
         {
             Tolk_Silence();
         }
+
+        _voice?.Silence();
     }
 
     private bool IsNarratorRunning()
@@ -112,6 +122,7 @@ internal sealed partial class Speech : ISpeaker, IDisposable
 
     public void Dispose()
     {
+        _voice?.Dispose();
         if (_hasTolk)
         {
             Tolk_Unload();

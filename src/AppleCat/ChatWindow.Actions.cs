@@ -45,13 +45,13 @@ internal sealed partial class ChatWindow : IClientActions
     [
         ("Apple_Cat", ["networks", "connect", "disconnect", "log-in", "bouncer", "", "settings", "", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy-text", "copy-link", "paste", "select-all", "", "search", "read-as-text", "", "bold", "italic", "underline", "color", "plain"]),
-        ("_View", ["full-screen", "own-window", "new-window", "", "nick-list", "topic-bar", "status-bar", "", "larger", "smaller", "default-size"]),
+        ("_View", ["full-screen", "own-window", "new-window", "", "nick-list", "topic-bar", "status-bar", "always-on-top", "", "zoom-in", "zoom-out", "default-zoom"]),
         ("Co_nversation", ["join", "chat", "channels", "", "topic", "change-topic", "channel-modes", "", "send-file", "send-to-person", "", "history", "clear", "",
             "speech-here", "sounds-here", "notifications-here", "mute-here", "pinned", "encryption", "conversation-settings", "", "close"]),
         ("_Go", ["go-to", "next", "previous", "next-network", "previous-network", "last-window", "last-query", "activity", "", "messages", "next-area", "previous-area"]),
         ("_Speech", ["speech", "speech-background", "do-not-disturb", "", "repeat", "status", "lag"]),
         (ToolsMenu, ["files", "scripts", "operator", "raw", "", "backup", "restore", "portable-copy"]),
-        ("_Help", ["commands", "shortcuts", "setup", "", "update", "about"]),
+        ("_Help", ["help", "commands", "shortcuts", "setup", "", "whats-new", "update", "about"]),
     ];
 
     private KeyMap _keys = new([], []);
@@ -351,9 +351,10 @@ internal sealed partial class ChatWindow : IClientActions
         Add("conversation-settings", "Conversation s_ettings…", "Alt+Enter", () => new ConversationWindow(this, _shown!).ShowDialog(), HasShown);
         Add("repeat", "_Repeat last speech", "F12", _app.Announcer.Repeat);
         Add("status", "Say s_tatus", "Ctrl+I", () => Announce(_shown is null ? "Not connected" : $"{_shown.Spoken}. {Wording.StateOf(_shown.Network)}"));
-        Add("larger", "_Larger text", "Ctrl++", () => Scale(_app.Preferences.TextScale + 0.1));
-        Add("smaller", "Sm_aller text", "Ctrl+-", () => Scale(_app.Preferences.TextScale - 0.1));
-        Add("default-size", "_Default text size", "", () => Scale(1));
+        Add("zoom-in", "_Zoom in", "Ctrl++", () => Scale(_app.Preferences.TextScale + 0.1));
+        Add("zoom-out", "Zoom _out", "Ctrl+-", () => Scale(_app.Preferences.TextScale - 0.1));
+        Add("default-zoom", "_Default zoom", "", () => Scale(1));
+        Add("always-on-top", "_Always on top", "", () => Toggle("Always on top", p => p.StaysOnTop = !p.StaysOnTop), isOn: () => _app.Preferences.StaysOnTop);
 
         Add("scripts", "_Scripts and plugins…", "", () => new ScriptsWindow(this, _app).ShowDialog());
 
@@ -368,9 +369,11 @@ internal sealed partial class ChatWindow : IClientActions
             AskWindowsForLinks(wanted);
         }, isOn: () => Registration.Own.OpensLinks);
 
-        Add("commands", "_Commands", "F1", ShowCommands);
-        Add("shortcuts", "_Keyboard shortcuts", "Shift+F1", ShowKeys);
+        Add("help", "AppleCat _help", "F1", ShowHelp);
+        Add("commands", "_Commands", "Ctrl+Shift+Slash", ShowCommands);
+        Add("shortcuts", "_Keyboard shortcuts", "Ctrl+Slash", ShowKeys);
         Add("setup", "_Setup…", "", () => SetUp());
+        Add("whats-new", "What's _new", "", () => HelpWindow.Show(this, WhatIsNew.Title, HelpPage.OfMarkdown(WhatIsNew.All), OpenLink));
         Add("update", "Check for _updates…", "", () => _ = CheckForUpdatesAsync());
         Add("about", "_About AppleCat", "", () => new AboutWindow(this, _folder).ShowDialog());
     }
@@ -1172,28 +1175,54 @@ internal sealed partial class ChatWindow : IClientActions
         _raw.Show();
     }
 
-    private void ShowCommands() => ShowText("Commands", string.Join(Environment.NewLine, Commands.All
-        .OrderBy(c => c.Name, StringComparer.Ordinal)
-        .Select(c => $"/{c.Name}{(c.Usage.Length > 0 ? " " + c.Usage : "")}: {c.About}{(c.Aliases.Length > 0 ? $". Also /{string.Join(", /", c.Aliases)}" : "")}")));
-
-    private void ShowKeys()
+    private void ShowHelp()
     {
-        string[] others =
+        if (!HelpFile.Show())
+        {
+            Announce("This copy of AppleCat came without the help file. The commands and keyboard shortcuts are in the Help menu");
+        }
+    }
+
+    private void ShowCommands() => HelpWindow.Show(this, "Commands", HelpPage.Commands(_app), OpenLink);
+
+    private void ShowKeys() => HelpWindow.Show(
+        this, "Keyboard shortcuts", HelpPage.Lists("Most of these can be changed on the Keyboard shortcuts page of Settings, which can also give a key to a command.", KeysByMenu()), OpenLink);
+
+    /// <summary>What every key does, by the menu that it is in.</summary>
+    internal IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> KeysByMenu() =>
+        KeyHelp.ByMenu(_actions, _menus, _keys, _app.Preferences.CommandKeys.Select(k => (k.Key, k.Value)));
+}
+
+/// <summary>What every key does. The guides have the same list.</summary>
+internal static class KeyHelp
+{
+    public static IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> ByMenu(
+        IReadOnlyList<AppAction> actions, IReadOnlyList<(string Title, string[] Ids)> menus, KeyMap keys, IEnumerable<(string Keys, string Command)> commands)
+    {
+        string? KeysOf(AppAction action) => action.Gesture.Length > 0 ? action.Gesture : keys.KeysOf(action)?.ToString();
+        IEnumerable<(string, string)> Entries(IEnumerable<AppAction> some) => some.Where(a => KeysOf(a) is not null).Select(a => (KeysOf(a)!, a.Name));
+        yield return ("Message box",
         [
-            "Enter: Send the message, or open what is selected",
-            "Shift+Enter: New line in a message",
-            "Tab: Finish a nick, channel or command in a message",
-            "Up and Down: Messages you sent, from the first and last line of the message box",
-            "Alt+1 to Alt+0: Windows 1 to 10",
-            "Alt+Q to Alt+P: Windows 11 to 20",
-            "Alt+A to Alt+;: Windows 21 to 30",
-            "Ctrl+1 to Ctrl+0: Say one of the last ten messages, starting with the newest. Twice copies it",
-            "Escape: Cancel a reply, or go to the message box",
-            "Up on the first message: Load older messages",
-        ];
-        ShowText("Keyboard shortcuts", string.Join(Environment.NewLine, _actions
-            .Where(a => _keys.KeysOf(a) is not null).Select(a => $"{_keys.KeysOf(a)}: {a.Name}")
-            .Concat(_actions.Where(a => a.Gesture.Length > 0).Select(a => $"{a.Gesture}: {a.Name}"))
-            .Concat(_app.Preferences.CommandKeys.Select(k => $"{k.Key}: {k.Value}")).Concat(others)));
+            ("Enter", "Sends the message"), ("Shift+Enter", "New line in the message"), ("Tab", "Finishes a nick, channel, command or :emoji: name"),
+            ("Up and Down", "Messages you sent, from the first and last line"), ("Escape", "Cancels a reply"),
+        ]);
+        yield return ("Message list",
+        [
+            ("Enter", "Opens the link in a message, or its menu when it has none"), ("Up on the first message", "Loads older messages"),
+            ("Letters", "Go on in the message box"), ("Escape", "Goes to the message box"),
+        ]);
+        yield return ("By number",
+        [
+            ("Alt+1 to Alt+0", "Conversations 1 to 10"), ("Alt+Q to Alt+P", "Conversations 11 to 20"), ("Alt+A to Alt+Semicolon", "Conversations 21 to 30"),
+            ("Ctrl+1 to Ctrl+0", "Reads one of the last ten messages, the newest first. Twice copies it"),
+        ]);
+        foreach (var (title, ids) in menus)
+        {
+            yield return (title.Replace("_", "", StringComparison.Ordinal) + " menu", Entries(ids.Select(id => actions.FirstOrDefault(a => a.Id == id)).OfType<AppAction>()));
+        }
+
+        yield return ("Not in a menu", Entries(actions.Where(a => !a.IsAdded && !menus.Any(m => m.Ids.Contains(a.Id)))));
+        yield return ("From scripts and plugins", Entries(actions.Where(a => a.IsAdded)));
+        yield return ("Your own, for commands", commands.Select(c => (c.Keys, Commands.HasSecret(c.Command) ? "A command with a password in it" : c.Command)));
     }
 }

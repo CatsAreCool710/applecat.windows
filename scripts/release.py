@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Versions and their notes, all from CHANGELOG.md.
+
+    release.py check          Is the changelog in order? CI asks this too.
+    release.py 0.2.0          Dates the newest section as 0.2.0, and commits that.
+    release.py next 0.3.0     Starts the section for the version after it, and commits that.
+    release.py notes          The newest section's text, for the page of a release.
+    release.py dev-notes REV  The commits since REV and the newest section, for a development build.
+
+The notes are what people see on the page of a release, in AppleCat before it updates, and
+under What's new after it. So a version without notes, or with an odd section, is refused.
+"""
+
+import datetime
+import pathlib
+import re
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LOG = ROOT / "CHANGELOG.md"
+PROPS = ROOT / "Directory.Build.props"
+KINDS = ["Added", "Changed", "Removed", "Fixed", "Security"]
+VERSION = re.compile(r"\d+\.\d+\.\d+")
+HEAD = re.compile(r"^## \[([^\]\n]+)\] ?(.*)$", re.M)
+# What nobody notices who only uses AppleCat.
+INNER = re.compile(r"^(docs|test|build|ci|chore|style|refactor)(\(.*?\))?!?: ")
+
+
+def fail(text):
+    sys.exit("release.py: " + text)
+
+
+def git(*words):
+    return subprocess.run(["git", *words], cwd=ROOT, check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+
+
+def write(path, text):
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def sections(text):
+    heads = list(HEAD.finditer(text))
+    return [(h[1], h[2], text[h.end():(heads[i + 1].start() if i + 1 < len(heads) else len(text))].strip()) for i, h in enumerate(heads)]
+
+
+def program_version():
+    return re.search(r"<Version>(.*?)</Version>", PROPS.read_text(encoding="utf-8"))[1]
+
+
+def number(version):
+    return tuple(int(n) for n in version.split("."))
+
+
+def check():
+    """Returns the newest section, once everything is in order."""
+    found = sections(LOG.read_text(encoding="utf-8"))
+    if not found:
+        fail("CHANGELOG.md has no versions")
+    for i, (version, date, body) in enumerate(found):
+        if not VERSION.fullmatch(version):
+            fail(f"[{version}] isn't a version such as 0.2.0")
+        if i and number(version) >= number(found[i - 1][0]):
+            fail(f"{version} has to be older than {found[i - 1][0]}, which is above it")
+        if date == "Unreleased":
+            if i:
+                fail(f"{version} is unreleased, but not the newest")
+        else:
+            try:
+                datetime.date.fromisoformat(date.removeprefix("- "))
+            except ValueError:
+                fail(f"{version} needs a date such as - 2026-12-31, or Unreleased")
+        kinds = re.findall(r"^### (.*)$", body, re.M)
+        if [k for k in KINDS if k in kinds] != kinds:
+            fail(f"{version}: the headings are {', '.join(KINDS)}, each once and in this order")
+        if date != "Unreleased" and not re.search(r"^- ", body, re.M):
+            fail(f"{version} says nothing")
+        if empty := [k for k, rest in re.findall(r"^### (.*)\n+(.*)", body, re.M) if not rest.startswith("- ")]:
+            fail(f"{version}: nothing is under {empty[0]}")
+    if found[0][0] != program_version():
+        fail(f"the newest section is {found[0][0]}, but Directory.Build.props has {program_version()}")
+    return found[0]
+
+
+def clean_dev():
+    if git("branch", "--show-current") != "dev":
+        fail("switch to dev first")
+    if git("status", "--porcelain"):
+        fail("commit or put away your changes first")
+
+
+def commit(message):
+    git("add", LOG.name, PROPS.name)
+    git("commit", "-m", message)
+    print(git("log", "--oneline", "-1"))
+
+
+def set_version(version):
+    write(PROPS, re.sub(r"<Version>.*?</Version>", f"<Version>{version}</Version>", PROPS.read_text(encoding="utf-8")))
+
+
+def release(version):
+    clean_dev()
+    now, date, body = check()
+    if date != "Unreleased":
+        fail(f"{now} is released already. Start the one after it with: release.py next VERSION")
+    if not re.search(r"^- ", body, re.M):
+        fail("nothing is written under Unreleased")
+    released = [v for v, _, _ in sections(LOG.read_text(encoding="utf-8"))[1:]]
+    if released and number(version) <= number(released[0]):
+        fail(f"{version} isn't newer than {released[0]}")
+    text = LOG.read_text(encoding="utf-8")
+    write(LOG, text.replace(f"## [{now}] Unreleased", f"## [{version}] - {datetime.date.today().isoformat()}", 1))
+    set_version(version)
+    check()
+    commit(f"chore: release {version}")
+    print("Merge dev into main and push main. GitHub then builds and publishes it.")
+
+
+def start_next(version):
+    clean_dev()
+    now, date, _ = check()
+    if date == "Unreleased":
+        fail(f"{now} isn't released yet")
+    if number(version) <= number(now):
+        fail(f"{version} isn't newer than {now}")
+    text = LOG.read_text(encoding="utf-8")
+    write(LOG, text.replace(f"## [{now}]", f"## [{version}] Unreleased\n\n## [{now}]", 1))
+    set_version(version)
+    commit(f"chore: start {version}")
+
+
+def dev_notes(since):
+    _, date, body = check()
+    lines = git("log", "--no-merges", "--format=%s", f"{since}..HEAD").splitlines() if since else []
+    lines = [line[line.index(": ") + 2:] for line in lines if ": " in line and not INNER.match(line)]
+    parts = []
+    if lines:
+        parts.append("### Since the last development build\n\n" + "\n".join("- " + line[0].upper() + line[1:] for line in lines))
+    if date == "Unreleased" and body:
+        parts.append("### Everything new in the next version\n\n" + re.sub(r"^### ", "#### ", body, flags=re.M))
+    print("\n\n".join(parts) or "Nothing that you would notice.")
+
+
+def main(words):
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+    match words:
+        case ["check"]:
+            print("The changelog is in order, at " + check()[0])
+        case ["notes"]:
+            print(check()[2])
+        case ["dev-notes", *rest] if len(rest) < 2:
+            dev_notes(rest[0] if rest else "")
+        case ["next", version] if VERSION.fullmatch(version):
+            start_next(version)
+        case [version] if VERSION.fullmatch(version):
+            release(version)
+        case _:
+            sys.exit(__doc__)
+
+
+main(sys.argv[1:])
