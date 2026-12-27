@@ -26,6 +26,7 @@ set -eu
 umask 022
 
 base=${APPLECAT_SITE:-/srv/applecat-site}
+cd "$base"
 new=$(mktemp -d "$base/site.XXXXXXXX")
 trap '[ ! -d "$new" ] || rm -rf "$new"' EXIT
 stop() {
