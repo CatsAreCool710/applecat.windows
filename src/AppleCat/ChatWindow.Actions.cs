@@ -175,7 +175,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("mark-all-read", "Mark a_ll as read", "", () => _ = Commands.TypedAsync(_app, _shown!, "/markread all"), HasShown);
         Add("mentions", "Mentions _of you", "", () => _ = Commands.TypedAsync(_app, _shown!, "/mentions"), HasShown);
         Add("log-in", "_Log in again", "", () => _ = _shown!.Network.LogInAsync(), () => _shown?.Network is { IsConnected: true, HasLogin: true });
-        Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", () => new BouncerWindow(this, _app, _shown!.Network).Show(), () => _shown?.Network is { IsConnected: true, Config.Bouncer: not Irc.Session.BouncerKind.None });
+        Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", OpenBouncer, () => _shown?.Network is { IsConnected: true } its && (its.Config.Bouncer != BouncerKind.None || its.FoundBouncer != BouncerKind.None));
         Add("settings", "_Settings…", "Ctrl+,", () => ChangeSettings());
         Add("do-not-disturb", "D_o not disturb", "Ctrl+Shift+D", () =>
         {
@@ -1154,7 +1154,53 @@ internal sealed partial class ChatWindow : IClientActions
         if (window.ShowDialog() == true)
         {
             Go(window.Chosen?.Server, focusesBox: true);
+            if (window is { OpensBouncer: true, Chosen: { } bouncer })
+            {
+                OpenWhenConnected(bouncer);
+            }
         }
+    }
+
+    /// <summary>Opens the bouncer's window as soon as it is connected, unless it never is.</summary>
+    private void OpenWhenConnected(ChatNetwork bouncer)
+    {
+        void See(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName != nameof(ChatNetwork.State) || bouncer.State is not (ConnectionState.Connected or ConnectionState.Disconnected))
+            {
+                return;
+            }
+
+            bouncer.PropertyChanged -= See;
+            if (bouncer.IsConnected && _shown?.Network == bouncer)
+            {
+                OpenBouncer();
+            }
+        }
+
+        bouncer.PropertyChanged += See;
+    }
+
+    private void OpenBouncer()
+    {
+        var network = _shown!.Network;
+        if (network.Config.Bouncer == BouncerKind.None)
+        {
+            var name = ChatNetwork.NameOf(network.FoundBouncer);
+            if (MessageBox.Show(this, $"{network.Title} is {name}, a bouncer, but isn't set up as one. Set it up as {name}? Your login stays the same.", "Bouncer",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            if (network.UseBouncer() is { } problem)
+            {
+                MessageBox.Show(this, problem + ".", "Bouncer", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+        }
+
+        new BouncerWindow(this, _app, network).Show();
     }
 
     private void ChangeSettings(string? page = null)

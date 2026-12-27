@@ -179,6 +179,7 @@ internal static partial class Program
         {
             DataFolder = folder,
             MayCheckForUpdates = true,
+            BouncerPlace = "open Bouncer in the AppleCat menu, or ",
             UsualLogFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AppleCat logs"),
             Pause = static async () => await Dispatcher.Yield(DispatcherPriority.Background),
         };

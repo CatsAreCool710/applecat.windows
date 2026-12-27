@@ -195,6 +195,7 @@ public class DescribedTests
             ("Search", new SearchWindow(null!, app, channel, "")),
             ("Channel list", new ChannelListWindow(null!, app, network)),
             ("Channel tools", new ChannelWindow(null!, channel)),
+            ("Add bouncer", new FieldsWindow(null!, "Add bouncer", null, NetworksWindow.BouncerFields(app))),
             ("ZNC", new BouncerWindow(null!, app, network)),
             ("soju", new BouncerWindow(null!, new TestApp(new NetworkConfig { Bouncer = BouncerKind.Soju }).App is var other ? other : null!, other.Networks[0])),
             ("IRCop tools", new OperatorWindow(null!, app, channel)),

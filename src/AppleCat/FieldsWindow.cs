@@ -27,6 +27,9 @@ internal sealed record Field(string Label, string Value = "", FieldKind Kind = F
     /// <summary>What is wrong with what was typed, or null.</summary>
     public Func<string, string?>? WhyNot { get; init; }
 
+    /// <summary>What there is to choose from, for a choice. Its value is the number of the one chosen.</summary>
+    public string[] Choices { get; init; } = [];
+
     /// <summary>For something that can't be left empty.</summary>
     public static string? Needed(string text) => text.Length == 0 ? "This can't be empty" : null;
 
@@ -40,6 +43,7 @@ internal enum FieldKind
     Password,
     Lines,
     Check,
+    Choice,
 }
 
 /// <summary>Asks for a few things at once.</summary>
@@ -62,6 +66,7 @@ internal sealed class FieldsWindow : Dialog
             {
                 FieldKind.Password => form.AddPassword(field.Label, field.Value),
                 FieldKind.Check => form.AddCheck(field.Label, field.Value == "on"),
+                FieldKind.Choice => form.AddChoice(field.Label, field.Choices, int.Parse(field.Value, System.Globalization.CultureInfo.InvariantCulture)),
                 _ => form.AddText(field.Label, field.Value, field.Kind == FieldKind.Lines),
             }));
         }
@@ -74,6 +79,7 @@ internal sealed class FieldsWindow : Dialog
     {
         PasswordBox password => password.Password,
         CheckBox check => check.IsChecked == true ? "on" : "off",
+        ComboBox choice => $"{Math.Max(0, choice.SelectedIndex)}",
         _ => ((TextBox)control).Text.Trim(),
     };
 

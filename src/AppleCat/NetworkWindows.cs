@@ -57,6 +57,7 @@ internal sealed class NetworksWindow : Dialog
         Side("_Connect", Connect);
         Side("_Disconnect", () => With(async n => await n.DisconnectAsync()));
         Side("_Add…", Add);
+        Side("Add _bouncer…", AddBouncer);
         Side("_Edit…", Edit);
         Side("_Remove…", Remove);
         side.Children.Add(_atStart);
@@ -86,6 +87,9 @@ internal sealed class NetworksWindow : Dialog
 
     /// <summary>The network to go to, when one was chosen.</summary>
     public ChatNetwork? Chosen { get; private set; }
+
+    /// <summary>A bouncer was added, whose window is wanted once it is connected.</summary>
+    public bool OpensBouncer { get; private set; }
 
     private ChatNetwork? Selected => (_list.SelectedItem as Entry)?.Network;
 
@@ -188,6 +192,44 @@ internal sealed class NetworksWindow : Dialog
             _list.FocusRow();
         }
     }
+
+    /// <summary>The bouncer itself, without choosing one of its networks. Those come next, in its window.</summary>
+    private void AddBouncer()
+    {
+        if (FieldsWindow.For(this, "Add bouncer", null, BouncerFields(_app)) is not [var kind, var host, var port, var tls, var user, var password, var device, var nick])
+        {
+            return;
+        }
+
+        var config = new NetworkConfig
+        {
+            Bouncer = kind == "0" ? BouncerKind.Soju : BouncerKind.Znc,
+            Host = host,
+            Port = int.Parse(port, System.Globalization.CultureInfo.InvariantCulture),
+            UseTls = tls == "on",
+            BouncerUser = user,
+            Device = device,
+            Nick = nick,
+        };
+        config.Name = ChatNetwork.NameOf(config.Bouncer);
+
+        var added = NetworkEdits.Add(_app, config, new Dictionary<string, string> { [Secrets.Bouncer(config.Id)] = password });
+        _ = added.ConnectAsync();
+        (Chosen, OpensBouncer) = (added, true);
+        DialogResult = true;
+    }
+
+    internal static Field[] BouncerFields(ChatApp app) =>
+    [
+        new("_Kind", "0", FieldKind.Choice) { Choices = ["soju", "ZNC"] },
+        new("Server _address") { WhyNot = Field.Word },
+        new("_Port", "6697") { WhyNot = BouncerWindow.Port },
+        new("_Encrypt connection (TLS)", "on", FieldKind.Check),
+        new("_Username") { WhyNot = Field.Word },
+        new("Pass_word", Kind: FieldKind.Password) { WhyNot = Field.Needed },
+        new("Client _ID, a name for this computer (optional)", new NetworkConfig().Device) { WhyNot = d => d.Length == 0 ? null : Field.Word(d) },
+        new("_Nick", app.UsualNick ?? "") { WhyNot = Field.Word },
+    ];
 
     private void Edit() => With(network =>
     {

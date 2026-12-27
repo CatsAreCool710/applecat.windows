@@ -20,11 +20,21 @@ They can all be connected at once. Ctrl+Page down and Ctrl+Page up go from netwo
 
 ## ZNC and soju
 
-A bouncer stays connected while your computer is off, and keeps what you miss. Add it like any network, with the login that it needs:
+A bouncer stays connected while your computer is off, and keeps what you miss.
 
-- **ZNC:** the user name is `user/network`, such as `ann/libera`.
-- **soju:** the user name is your own. AppleCat can then list its networks and add them for you.
+1. In Networks (Ctrl+N), choose Add bouncer.
+2. Choose soju or ZNC, and fill in its address and your login there. It doesn't need to have any networks yet.
+3. Once AppleCat is connected, the Bouncer window opens with the networks it has. New network adds one to the bouncer, and to AppleCat too unless you turn that off. Add to AppleCat and Add all bring in those it already has.
+
+Each of its networks is then one of your networks here. What you change about the bouncer itself is under Bouncer in the AppleCat menu.
+
+If you added a soju or ZNC as an ordinary network, AppleCat recognizes it when it connects. Bouncer in the AppleCat menu, or `/bouncer use`, sets it up as one with the same login.
 
 When you connect, AppleCat asks the bouncer for what you missed and puts it in the right place, without repeating what it has already. ZNC needs its playback module for that.
 
-Bouncer in the AppleCat menu (Ctrl+Shift+B) looks after its networks, channels, users and certificates.
+The Bouncer window (Ctrl+Shift+B) has:
+
+- **Networks:** new ones, changing and removing them, connecting and disconnecting, the bouncer's own login on each, and commands it sends when it connects. With soju also whether you are away while no client is connected, and a certificate to log in with.
+- **Channels:** with soju what a detached channel passes on, and what brings it back. With ZNC how many lines it keeps. When you are connected to soju without a network, type the network too, such as `#cats/libera`.
+- **Certificates:** logging in to the bouncer without a password.
+- **Administration:** users, a notice to everyone and the status, if you run the bouncer.

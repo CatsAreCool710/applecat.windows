@@ -67,8 +67,16 @@ internal sealed class BouncerWindow : Dialog
         Loaded += (_, _) =>
         {
             pages.FocusName();
-            _ = network.ListBouncerNetworksAsync(isAsked: false);
+            _ = ListAsync();
         };
+    }
+
+    private async Task ListAsync()
+    {
+        if (await _network.ListBouncerNetworksAsync(isAsked: false) && IsLoaded && _network.BouncerNetworks.Count == 0)
+        {
+            _app.Announcer.Hint("No networks yet. New network adds one");
+        }
     }
 
     private sealed record Row(BouncerNetwork Network, bool IsHere)
@@ -228,22 +236,23 @@ internal sealed class BouncerWindow : Dialog
     /// <summary>Values go between quotes, so they can't have any.</summary>
     private static string? Quotable(string text) => text.Contains('"', StringComparison.Ordinal) ? "Leave out the quotation marks" : null;
 
-    private static string? Port(string text) => ushort.TryParse(text, out var port) && port > 0 ? null : "Type a port from 1 to 65535";
+    internal static string? Port(string text) => ushort.TryParse(text, out var port) && port > 0 ? null : "Type a port from 1 to 65535";
 
     private void MakeNetwork()
     {
         if (FieldsWindow.For(this, "New network on the bouncer", null,
-            new Field("_Name") { WhyNot = n => _isZnc ? Field.Word(n) : Field.Needed(n) ?? Quotable(n) },
-            new Field("Server _address") { WhyNot = a => Field.Word(a) ?? Quotable(a) },
+            new Field(_isZnc ? "_Name" : "_Name (blank for its address)") { WhyNot = n => _isZnc ? Field.Word(n) : Quotable(n) },
+            new Field("Server _address, such as irc.libera.chat") { WhyNot = a => Field.Word(a) ?? Quotable(a) },
             new Field("_Port", "6697") { WhyNot = Port },
             new Field("_Encrypt connection (TLS)", "on", FieldKind.Check),
             new Field("Ni_ck (blank for the bouncer's)") { WhyNot = Quotable },
             new Field("_Username (blank for the bouncer's)") { WhyNot = Quotable },
             new Field("_Real name (blank for the bouncer's)") { WhyNot = Quotable },
-            new Field("Server pass_word (if required)", Kind: FieldKind.Password) { WhyNot = Quotable })
-            is [var name, var host, var port, var tls, var nick, var user, var real, var password])
+            new Field("Server pass_word (if required)", Kind: FieldKind.Password) { WhyNot = Quotable },
+            new Field("Add _it to AppleCat too", "on", FieldKind.Check))
+            is [var name, var host, var port, var tls, var nick, var user, var real, var password, var isWanted])
         {
-            var values = new[] { ("name", name), ("host", host), ("port", port), ("tls", tls == "on" ? "1" : "0"), ("nickname", nick), ("username", user), ("realname", real), ("pass", password) };
+            var values = new[] { ("name", name), ("host", host), ("port", port), ("tls", tls == "on" ? "1" : "0"), ("nickname", nick), ("username", user), ("realname", real), ("pass", password), ("import", isWanted == "on" ? "yes" : "") };
             Run("add " + string.Join(' ', values.Where(v => v.Item2.Length > 0).Select(v => $"{v.Item1}=\"{v.Item2}\"")));
         }
     }
@@ -337,6 +346,12 @@ internal sealed class BouncerWindow : Dialog
         {
             if (_network.Rules.ReadChannelName(channel.Text.Trim()) is { } name)
             {
+                if (_network.WhyNotOnBouncer(name) is { } problem)
+                {
+                    Refuse(problem + ".", channel);
+                    return;
+                }
+
                 act(name);
             }
             else
