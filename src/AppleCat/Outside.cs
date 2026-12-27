@@ -33,6 +33,8 @@ internal sealed partial class Outside : IDisposable
     private readonly Window _window;
     private readonly SoundPlayer _player = new();
     private readonly System.Windows.Forms.NotifyIcon _icon;
+    private readonly Notifications _notifications = new();
+    private readonly Action _open;
     private Conversation? _notifiedAbout;
 
     /// <summary>How long the keyboard and mouse have not been used, in any program.</summary>
@@ -57,6 +59,8 @@ internal sealed partial class Outside : IDisposable
     {
         _app = app;
         _window = window;
+        _open = open;
+        _notifications.Chosen += Chosen;
         var menu = new System.Windows.Forms.ContextMenuStrip();
         menu.Items.Add("Open AppleCat", null, (_, _) => open());
         menu.Items.Add("Exit", null, (_, _) => exit());
@@ -75,11 +79,7 @@ internal sealed partial class Outside : IDisposable
         };
         _icon.BalloonTipClicked += (_, _) =>
         {
-            open();
-            if (_notifiedAbout is { } where && app.Conversations.Contains(where))
-            {
-                app.Current = where;
-            }
+            Open(_notifiedAbout);
         };
         app.Alerted += OnAlert;
         app.Sounded += OnSound;
@@ -112,6 +112,7 @@ internal sealed partial class Outside : IDisposable
         _app.Sounded -= OnSound;
         _icon.Visible = false;
         _icon.Dispose();
+        _notifications.End(Portable.DataBeside(Portable.ProgramFolder) is not null);
         _player.Dispose();
     }
 
@@ -130,16 +131,46 @@ internal sealed partial class Outside : IDisposable
             Flash();
         }
 
-        if (p.ShowsNotifications && _icon.Visible)
+        if (p.ShowsNotifications && !_notifications.Show(alert, _app.Networks.Count(n => n.IsConnected) > 1, p.PopsUpSpoken || !alert.IsSpoken) && _icon.Visible)
         {
+            // The old kind, for a Windows that has the others turned off or broken.
             _notifiedAbout = alert.Conversation;
-            var line = alert.Line;
-            var where = alert.Kind == AlertKind.Mention && line.IsChat ? $"{line.Sender} in {alert.Conversation.Title}" : line.Sender;
-            _icon.ShowBalloonTip(
-                5000,
-                where.Length > 0 ? Wording.Shorten(where) : alert.Conversation.Network.Title,
-                (line.IsEncrypted && !p.NotifiesEncrypted ? "Encrypted message" : Wording.Shorten(line.PlainText, 200)) is { Length: > 0 } text ? text : " ",
-                System.Windows.Forms.ToolTipIcon.None);
+            _icon.ShowBalloonTip(5000, alert.Title, alert.Text, System.Windows.Forms.ToolTipIcon.None);
+        }
+    }
+
+    /// <summary>Takes away the notifications about what was read since.</summary>
+    public void Clean() => _notifications.Clean(_app.IsActive);
+
+    private void Open(Conversation? where)
+    {
+        _open();
+        if (where is not null && _app.Conversations.Contains(where))
+        {
+            _app.Current = where;
+        }
+    }
+
+    private void Chosen(Alert? alert, string what, string text)
+    {
+        switch (what)
+        {
+            case "reply" when alert is not null && text.Trim().Length > 0:
+                _ = alert.ReplyAsync(text);
+                break;
+            case "read" when alert is not null:
+                alert.Conversation.MarkAllRead();
+                _app.Announcer.Answer($"{alert.Conversation.SpokenTitle} marked as read");
+                break;
+            case "mute" when alert is not null:
+                alert.Conversation.NotificationsMutedUntil = _app.Clock.GetUtcNow().AddHours(1);
+                _app.Announcer.Answer($"{alert.Conversation.SpokenTitle}: notifications off for 1 hour");
+                break;
+            case "read" or "mute":
+                break;
+            default:
+                Open(alert?.Conversation);
+                break;
         }
     }
 

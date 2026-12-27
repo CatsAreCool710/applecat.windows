@@ -55,12 +55,14 @@ internal sealed partial class MainWindow : Window, IDisposable
     private readonly DockPanel _replyBar = new() { Margin = new Thickness(8, 2, 8, 0) };
     private readonly TextBlock _replyText = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
     private readonly WriteBox _box;
-    private readonly RowList _people = new("Nick list");
+    private readonly RowList _people = new("Nick list", () => new PersonRow());
     private readonly GridSplitter _peopleSplitter;
     private readonly ColumnDefinition _treeColumn = new() { MinWidth = 80 };
     private readonly ColumnDefinition _peopleColumn = new();
     private readonly TextBlock _status = new();
+    private readonly TextBlock _caption = new();
     private readonly StatusBar _bar = new();
+    private long _captionAt;
 
     private Conversation? _shown;
     private ChatNetwork? _shownNetwork;
@@ -125,7 +127,22 @@ internal sealed partial class MainWindow : Window, IDisposable
             _ = Dispatcher.BeginInvoke(AskAboutCertificates);
         };
         Theme.Changed += OnThemeChanged;
-        _clock.Tick += (_, _) => _app.Tick();
+        _clock.Tick += (_, _) =>
+        {
+            _app.Tick();
+            _outside.Clean();
+            if (_caption.Text.Length > 0 && Environment.TickCount64 - _captionAt > 5000)
+            {
+                _caption.Text = "";
+            }
+        };
+        _app.Sounded += sound =>
+        {
+            if (_app.Preferences.ShowsSounds)
+            {
+                (_caption.Text, _captionAt) = ("♪ " + Sounds.Of(sound).Name, Environment.TickCount64);
+            }
+        };
 
         _tree.Chosen += conversation => Go(conversation, focusesBox: true);
         _messages.LinkOpened += OpenTarget;
@@ -225,6 +242,7 @@ internal sealed partial class MainWindow : Window, IDisposable
         DockPanel.SetDock(_menu, Dock.Top);
         _whole.Children.Add(_menu);
         _bar.Items.Add(new StatusBarItem { Content = _status });
+        _bar.Items.Add(new StatusBarItem { Content = _caption, HorizontalAlignment = HorizontalAlignment.Right });
         AutomationProperties.SetName(_bar, "Status");
 
         _topic.IsReadOnly = true;
@@ -332,6 +350,11 @@ internal sealed partial class MainWindow : Window, IDisposable
     {
         var p = _app.Preferences;
         _messages.Preferences = p;
+        foreach (var person in _shown?.People ?? [])
+        {
+            person.Reword();
+        }
+
         _box.SpellCheck.IsEnabled = p.ChecksSpelling;
         _keys = new KeyMap(_actions, p.Keys);
         BuildMenus();

@@ -1,12 +1,18 @@
 {
   "version": 2,
   "dependencies": {
-    "net11.0-windows7.0": {
+    "net11.0-windows10.0.17763": {
       "CommunityToolkit.Mvvm": {
         "type": "Direct",
         "requested": "[8.4.2, )",
         "resolved": "8.4.2",
         "contentHash": "WadCzGEc2U+3e20avRLng4qNtt4zoOGWrdUISqJWrHe3/FSnrYjuM5Sb4yQb09LhkBXrrI4Zt3dLKgRMbItsrg=="
+      },
+      "Microsoft.Toolkit.Uwp.Notifications": {
+        "type": "Direct",
+        "requested": "[7.1.3, )",
+        "resolved": "7.1.3",
+        "contentHash": "A1dglAzb24gjehmb7DwGd07mfyZ1gacAK7ObE0KwDlRc3mayH2QW7cSOy3TkkyELjLg19OQBuhPOj4SpXET9lg=="
       },
       "NAudio.Wasapi": {
         "type": "Direct",
@@ -131,7 +137,7 @@
         "contentHash": "5WK3+mjdCeCKg3znVr+sm/sikVnya7UOHWxt4vJeW+Tbp2GgdLiBLRFBJ91oDyL/NcDVd1sEelQ7ixIN68s33g=="
       }
     },
-    "net11.0-windows7.0/win-x64": {
+    "net11.0-windows10.0.17763/win-x64": {
       "SQLite": {
         "type": "Transitive",
         "resolved": "3.53.4",

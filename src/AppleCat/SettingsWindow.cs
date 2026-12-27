@@ -228,6 +228,7 @@ internal sealed class SettingsWindow : Dialog
         Choice(f, "_Emoji", ["Read all", "Count repeats", "Skip"], (int)_p.SpokenEmoji, v => _p.SpokenEmoji = (SpokenEmoji)Math.Max(0, v));
         Choice(f, "Lin_ks", ["Whole address", "Site only", "Only \"link\""], (int)_p.SpokenLinks, v => _p.SpokenLinks = (SpokenLinks)Math.Max(0, v));
         Check(f, "_Quoted message in replies", _p.SpeaksReplies, v => _p.SpeaksReplies = v);
+        Check(f, "Roles before nicks, suc_h as op or bot", _p.SpeaksRoles, v => _p.SpeaksRoles = v);
         Check(f, "Reactio_ns", _p.SpeaksReactions, v => _p.SpeaksReactions = v);
         Check(f, "Always _include the network name", _p.AlwaysSpeaksNetwork, v => _p.AlwaysSpeaksNetwork = v);
         Check(f, "Leave out symbols in channel n_ames", _p.SpeaksPlainNames, v => _p.SpeaksPlainNames = v);
@@ -295,7 +296,7 @@ internal sealed class SettingsWindow : Dialog
         f.Children.Add(_preview);
         Choice(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)_p.Theme, v => _p.Theme = (ThemeChoice)v);
         Amount(f, "Text si_ze", [80, 90, 100, 110, 125, 150, 175, 200, 250, 300], Percentage, (int)Math.Round(_p.TextScale * 100), v => _p.TextScale = v / 100d, out _);
-        var fonts = Fonts.SystemFontFamilies.Select(s => s.Source).Append(_p.Font).Where(n => n.Length > 0)
+        var fonts = Fonts.SystemFontFamilies.Select(s => s.Source).Append(_p.Font).Append(Theme.OwnFont).Where(n => n.Length > 0)
             .Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).Prepend("Default").ToArray();
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
         Tick(f, "_Bold text for all messages", _p.HasBoldText, (p, v) => p.HasBoldText = v);
@@ -304,10 +305,13 @@ internal sealed class SettingsWindow : Dialog
         Percent(f, "Line hei_ght", [100, 115, 125, 150, 175, 200, 250], _p.LineHeight, (p, v) => p.LineHeight = v);
         Pick(f, "Nick st_yle", ["Colon, ann: hello", "Angle brackets, <ann> hello", "Square brackets, [ann] hello", "None, ann hello"], (int)_p.NickMarks, (p, v) => p.NickMarks = (NickMarks)v);
         Tick(f, "Show nick prefi_xes, such as @ and +", _p.ShowsNickModes, (p, v) => p.ShowsNickModes = v);
+        Check(f, "Nick list _reads roles first, such as op, ann", _p.ReadsRolesFirst, v => _p.ReadsRolesFirst = v);
         Tick(f, "Color ni_cks", _p.ColorsNicks, (p, v) => p.ColorsNicks = v);
         Tick(f, "Show f_ormatting (bold, italics, underline)", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
         Tick(f, "Show _message colors", _p.ShowsColors, (p, v) => p.ShowsColors = v);
         Tick(f, "Color _events", _p.ColorsEvents, (p, v) => p.ColorsEvents = v);
+        Check(f, "Same contrast for times and _details as for messages", _p.HasFullContrast, v => _p.HasFullContrast = v);
+        Check(f, "Thic_k focus outline", _p.HasThickFocus, v => _p.HasThickFocus = v);
         Check(f, "Show _nick list", _p.ShowsPeople, v => _p.ShowsPeople = v);
         Percent(f, "Nick l_ist text size", [50, 75, 90, 100, 110, 125, 150, 175, 200], _p.NickListSize, (p, v) => p.NickListSize = v);
         Check(f, "Sho_w topic bar", _p.ShowsTopic, v => _p.ShowsTopic = v);
@@ -321,13 +325,19 @@ internal sealed class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "Show Windows _notifications", _p.ShowsNotifications, v => _p.ShowsNotifications = v);
-        Check(f, "Show _encrypted message text in notifications", _p.NotifiesEncrypted, v => _p.NotifiesEncrypted = v);
+        Check(f, "When you are _kicked", _p.NotifiesKicks, v => _p.NotifiesKicks = v);
+        Check(f, "When a _connection is lost", _p.NotifiesConnection, v => _p.NotifiesConnection = v);
+        Check(f, "When fri_ends come online", _p.NotifiesFriends, v => _p.NotifiesFriends = v);
+        Check(f, "_Reactions to your messages", _p.NotifiesReactions, v => _p.NotifiesReactions = v);
+        Check(f, "Pop up even if a _screen reader has read the message", _p.PopsUpSpoken, v => _p.PopsUpSpoken = v);
+        Check(f, "Sho_w encrypted message text in notifications", _p.NotifiesEncrypted, v => _p.NotifiesEncrypted = v);
         Check(f, "_Flash the taskbar button", _p.FlashesTaskbar, v => _p.FlashesTaskbar = v);
+        Number(f, "Repeat the sound until read, every (_minutes, 0 for never)", _p.RemindMinutes, 0, 1440, v => _p.RemindMinutes = v);
         Heading(f, "Do not disturb");
         Check(f, "Set me _away during Do not disturb", _p.QuietIsAway, v => _p.QuietIsAway = v);
         Check(f, "_Block Windows notifications during Do not disturb", _p.QuietStopsNotifications, v => _p.QuietStopsNotifications = v);
         Check(f, "Allow _private messages during Do not disturb", _p.QuietAllowsPrivate, v => _p.QuietAllowsPrivate = v);
-        var nicks = f.AddText("Ni_cks allowed during Do not disturb, one per line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
+        var nicks = f.AddText("Nicks allowed during _Do not disturb, one per line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
         _apply.Add(() => _p.QuietAllowed = Lines(nicks.Text));
         return f;
     }
@@ -339,6 +349,7 @@ internal sealed class SettingsWindow : Dialog
         _volume = Amount(f, "_Volume", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], Percentage, _p.SoundVolume, v => _p.SoundVolume = v, out _volumes);
         Choice(f, "_Play message and event sounds for", ["Current conversation", "All conversations"], (int)_p.SoundPlace, v => _p.SoundPlace = (SoundPlace)Math.Max(0, v));
         Check(f, "Play sounds when AppleCat is in the bac_kground", _p.PlaysSoundsInBackground, v => _p.PlaysSoundsInBackground = v);
+        Check(f, "Sho_w sound names in the status bar", _p.ShowsSounds, v => _p.ShowsSounds = v);
         Check(f, "Flood p_rotection", _p.LimitsSounds, v => _p.LimitsSounds = v);
         Check(f, "Mute mentions and private messages durin_g a flood", _p.QuietsFloods, v => _p.QuietsFloods = v);
         Check(f, "Play one sound for _missed mentions and private messages", _p.PlaysMissedSound, v => _p.PlaysMissedSound = v);

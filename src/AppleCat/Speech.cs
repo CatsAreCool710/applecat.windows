@@ -53,6 +53,8 @@ internal sealed partial class Speech : ISpeaker, IDisposable
     /// <summary>The window that notifications come from.</summary>
     public UIElement? Source { get; set; }
 
+    public bool IsHeard => (_hasTolk && Tolk_DetectScreenReader() != 0) || (IsNarratorRunning() && AutomationPeer.ListenerExists(AutomationEvents.Notification));
+
     /// <summary>Lets Windows' own voice speak while no screen reader is running.</summary>
     public void UseWindowsVoice(bool isWanted)
     {

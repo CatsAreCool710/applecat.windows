@@ -23,6 +23,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using AppleCat.Core;
 
 namespace AppleCat;
 
@@ -146,6 +147,27 @@ internal abstract class Row : ListBoxItem
 internal sealed class TextRow : Row
 {
     protected override UIElement Draw(object item) => new TextBlock { Text = item.ToString(), TextWrapping = TextWrapping.Wrap };
+}
+
+/// <summary>Someone in the nick list: a sign for what they are, the nick, and what else there is to know.</summary>
+internal sealed class PersonRow : Row
+{
+    protected override UIElement Draw(object item)
+    {
+        var person = (Person)item;
+        var user = person.Member.User;
+        var text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+        text.Inlines.Add(new System.Windows.Documents.Run((person.Status.Length > 0 ? person.Status[..1] : "") + person.Nick));
+        var more = string.Join(", ", new[] { user.IsServerOperator ? "server operator" : "", user.IsBot ? "bot" : "", user.IsAway ? "away" : "" }.Where(t => t.Length > 0));
+        if (more.Length > 0)
+        {
+            var run = new System.Windows.Documents.Run($" ({more})");
+            run.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, IsSelected ? Theme.SelectedText : Theme.Dim);
+            text.Inlines.Add(run);
+        }
+
+        return text;
+    }
 }
 
 /// <summary>

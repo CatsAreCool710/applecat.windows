@@ -44,7 +44,7 @@ internal sealed class MessageRow(MessageList list) : Row
         var body = new TextBlock { TextWrapping = TextWrapping.Wrap };
         if (preferences.Font.Length > 0)
         {
-            body.FontFamily = new FontFamily(preferences.Font + ", Segoe UI");
+            body.FontFamily = Theme.Family(preferences.Font);
         }
 
         if (preferences.LineHeight > 100)
@@ -191,6 +191,11 @@ internal sealed class MessageRow(MessageList list) : Row
 
         void AddBridge(InlineCollection to)
         {
+            if (line.IsFromBot || line.IsFromServerOperator)
+            {
+                to.Add(Colored(line.IsFromBot ? " (bot)" : " (server operator)", Theme.Dim));
+            }
+
             if (line.RelayedBy.Length > 0)
             {
                 to.Add(Colored($" (via {line.RelayedBy})", Theme.Dim));

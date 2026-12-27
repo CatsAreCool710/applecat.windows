@@ -58,6 +58,13 @@ internal static class Theme
     /// </summary>
     public static Color TextBackground { get; private set; } = Palette.Light.Selected;
 
+    /// <summary>A font made for people with low vision, which comes with AppleCat.</summary>
+    public const string OwnFont = "Atkinson Hyperlegible";
+
+    /// <summary>The font for messages, or Windows' own when there is none of that name.</summary>
+    public static FontFamily Family(string name) => name == OwnFont
+        ? new FontFamily(new Uri("pack://application:,,,/AppleCat;component/"), "./Fonts/#" + OwnFont + ", Segoe UI") : new FontFamily(name + ", Segoe UI");
+
     /// <summary>How much larger than usual everything is.</summary>
     public static double Scale { get; private set; } = 1;
 
@@ -123,7 +130,7 @@ internal static class Theme
             TextBackground = c.Selected;
             Set(Back, c.Back);
             Set(Text, c.Text);
-            Set(Dim, c.Dim);
+            Set(Dim, _preferences.HasFullContrast ? c.Text : c.Dim);
             Set(Selected, c.Selected);
             Set(SelectedText, c.Text);
             Set(Line, c.Line);
@@ -151,7 +158,7 @@ internal static class Theme
     private static Style FocusStyle()
     {
         var outline = new FrameworkElementFactory(typeof(Rectangle));
-        outline.SetValue(Shape.StrokeThicknessProperty, 2.0);
+        outline.SetValue(Shape.StrokeThicknessProperty, _preferences.HasThickFocus ? 4.0 : 2.0);
         outline.SetValue(FrameworkElement.MarginProperty, new Thickness(0));
         outline.SetValue(UIElement.SnapsToDevicePixelsProperty, true);
         outline.SetResourceReference(Shape.StrokeProperty, Text);

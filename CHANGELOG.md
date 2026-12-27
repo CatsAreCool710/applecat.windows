@@ -29,6 +29,11 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 
 ### Added
 
+- Windows notifications have a Reply box, Mark as read and Mute for 1 hour, one for each conversation, and go away once you read it there. They no longer pop up for what a screen reader has just read, unless you want that.
+- Notifications for kicks, and if you turn them on for lost connections, friends, reactions to your messages and every message in a conversation.
+- The sound for a mention or private message can come again every few minutes until you read it.
+- Roles: the nick list and messages show bots and server operators, and speech can say op, voiced or bot before nicks. `{role}` works in speech formats.
+- For low vision and hearing: the Atkinson Hyperlegible font, the same contrast for times and details, a thicker focus outline, and sound names in the status bar.
 - Suggestions while you type a command, `@nick`, `#channel` or `:emoji`. Up and Down choose, Tab uses one, Escape hides them. The first is spoken when you pause.
 - Emoji by name: `:heart:` turns into ❤️.
 - Replies start with the nick they are for, and can quote the message where the server doesn't support replies. An answer to you counts as a mention.

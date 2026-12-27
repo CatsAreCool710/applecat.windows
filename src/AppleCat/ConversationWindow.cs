@@ -72,6 +72,11 @@ internal sealed class ConversationWindow : Dialog
         Check(f, "Speak while _another conversation is open", c.SpeaksWhenNotOpen, v => c.SpeaksWhenNotOpen = v);
         Muted(f, "S_ounds", c.SoundsMutedUntil, v => c.SoundsMutedUntil = v);
         Muted(f, "_Notifications", c.NotificationsMutedUntil, v => c.NotificationsMutedUntil = v);
+        if (c.IsTalk)
+        {
+            Check(f, "Notifications for _every message", c.NotifiesAll, v => c.NotifiesAll = v);
+        }
+
         Check(f, "_Mute everything, including mentions", c.IsMuted, v => c.IsMuted = v);
         if (c.Kind == ConversationKind.Channel)
         {

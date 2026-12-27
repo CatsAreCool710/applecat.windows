@@ -6,7 +6,7 @@ Status: the first version is written. Its logic is tested automatically, partly 
 
 ## Running it
 
-It needs 64-bit Windows 10 or 11, the .NET 11 SDK, and the `applecat.irc` folder beside this one.
+It needs 64-bit Windows 10 (version 1809 or later) or 11, the .NET 11 SDK, and the `applecat.irc` folder beside this one.
 
 ```powershell
 dotnet run --project src/AppleCat
@@ -24,6 +24,7 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Conversations:** channels and private chats, each with its own unsent text, unread count and notification choice.
 - **Messages:** replies, reactions, deleting, formatting, links and typing notices, where the server has them. Replies can name and quote what they answer for those whose programs don't show it.
 - **Typing:** suggestions for commands, @nicks, #channels and :emoji, and tab completion for nearly everything.
+- **Notifications:** from Windows, with a box to reply, Mark as read and Mute for 1 hour. For mentions and private messages, and if you want for kicks, friends, reactions, lost connections or every message in a channel.
 - **Channel tools:** bans and quiets by nick, host, account or domain, for a time or for good, and ignoring by level, text, channel or time.
 - **Windows and levels:** every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a window of your own can collect the lines of any of them.
 - **Times:** before or after each line, in your own format, on screen and in speech.
@@ -34,6 +35,7 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Files:** sent to servers that take them, by pasting, dropping or from the menu. Or straight to a person and from one (DCC), going on where a broken transfer stopped.
 - **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each conversation.
 - **Scripts and plugins:** in [JavaScript and C#](docs/scripting.md), with commands, settings, menu items and keys of their own.
+- **Easier to see and hear:** a font for low vision, thicker focus outlines, full contrast, sound names in the status bar, reminders for what waits, and roles such as op or bot in speech and the nick list.
 - **Look:** light, dark, or the Windows contrast theme, with text of any size, three layouts for messages, and your choice of spacing and colors.
 
 Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+; go to windows 1 to 30, Ctrl+1 to Ctrl+0 say the newest ten messages, and Ctrl+Q goes to the last private chat.
@@ -62,6 +64,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, and [CHANGELO
 - [libotr](https://otr.cypherpunks.ca/), and [libgcrypt and libgpg-error](https://gnupg.org/) which it needs, for Off-the-Record: LGPL 2.1. [Where these files are from](src/AppleCat/native/README.md).
 - [Bouncy Castle](https://www.bouncycastle.org/) for FiSH, and [MimeMapping](https://github.com/zone117x/MimeMapping) for the kinds of files: MIT.
 - [Jint](https://github.com/sebastienros/jint) by Sebastien Ros, for scripts: BSD 2-Clause.
+- [Atkinson Hyperlegible](src/AppleCat/Fonts/OFL.txt), a font by the Braille Institute: SIL Open Font License 1.1.
+- The [Windows Community Toolkit](https://github.com/CommunityToolkit/WindowsCommunityToolkit), for notifications: MIT.
 - [NAudio](https://github.com/naudio/NAudio) by Mark Heath, for playing sounds: MIT.
 - The [sounds](src/AppleCat/Sounds/README.md) by Jeremiah Ticket and Storm Dragon: WTFPL, and some GPL 3 or later.
 - [Unicode's names for emoji](src/AppleCat.Core/Data/README.md): Unicode License.

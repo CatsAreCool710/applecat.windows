@@ -20,3 +20,4 @@ packages.lock.json linguist-generated=true
 
 # Other people's test data, kept exactly as published.
 tests/**/Vectors/* -whitespace
+src/AppleCat/Fonts/OFL.txt -whitespace
