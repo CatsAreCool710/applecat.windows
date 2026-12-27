@@ -34,15 +34,20 @@ internal sealed class MessageRow(MessageList list) : Row
 {
     protected override bool IsMarked => Item is ChatLine { IsMention: true };
 
-    protected override string? RestingBackground => Item is not ChatLine line ? null
+    protected override string? RestingBackground => Item is not ChatLine { IsSeparator: false } line ? null
         : line.IsMention ? Theme.Mention : line.IsShaded && list.Preferences.ShadesRows ? Theme.Shade : null;
 
     protected override UIElement Draw(object item)
     {
         var line = (ChatLine)item;
         var preferences = list.Preferences;
+        if (line.IsSeparator)
+        {
+            return DrawSeparator(line, preferences);
+        }
+
         var isGrouped = preferences.Layout == MessageLayout.Grouped && line.Kind is LineKind.Message or LineKind.Notice;
-        var isCustom = preferences.Layout == MessageLayout.Custom && line.Kind != LineKind.Day;
+        var isCustom = preferences.Layout == MessageLayout.Custom;
         var space = preferences.Spacing switch { MessageSpacing.Tight => 0, MessageSpacing.Relaxed => 7, _ => 3 };
         Padding = new Thickness(8, isGrouped && line.IsContinued ? 0 : space, 8, space);
         var body = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -80,16 +85,6 @@ internal sealed class MessageRow(MessageList list) : Row
         {
             DockPanel.SetDock(part, side);
             whole.Children.Add(part);
-        }
-
-        if (line.IsFirstUnread)
-        {
-            var mark = Part("New messages", Theme.AccentText, new Thickness(0, 2, 0, 2));
-            mark.Padding = new Thickness(6, 1, 6, 1);
-            mark.HorizontalAlignment = HorizontalAlignment.Left;
-            mark.SetResourceReference(TextBlock.BackgroundProperty, Theme.Accent);
-            mark.SetResourceReference(TextBlock.ForegroundProperty, Theme.AccentText);
-            Dock(mark, System.Windows.Controls.Dock.Top);
         }
 
         if (!line.Reactions.IsEmpty)
@@ -143,6 +138,35 @@ internal sealed class MessageRow(MessageList list) : Row
         return divided;
     }
 
+    /// <summary>A line across the list, with what it is about in the middle.</summary>
+    private Grid DrawSeparator(ChatLine line, Preferences preferences)
+    {
+        var isNew = line.Kind == LineKind.NewMessages;
+        Padding = new Thickness(8, 5, 8, 5);
+        var text = new TextBlock { Text = line.PlainText, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold, Margin = new Thickness(10, 0, 10, 0) };
+        if (preferences.Font.Length > 0)
+        {
+            text.FontFamily = Theme.Family(preferences.Font);
+        }
+
+        Tint(text, isNew ? Theme.Text : Theme.Chat("event"));
+        Border Rule()
+        {
+            var rule = new Border { Height = isNew ? 2 : 1, VerticalAlignment = VerticalAlignment.Center };
+            rule.SetResourceReference(Border.BackgroundProperty, isNew ? Theme.Accent : Theme.Line);
+            return rule;
+        }
+
+        var (left, right) = (Rule(), Rule());
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(right, 2);
+        return new Grid
+        {
+            ColumnDefinitions = { new() { MinWidth = 16 }, new() { Width = GridLength.Auto }, new() { MinWidth = 16 } },
+            Children = { left, text, right },
+        };
+    }
+
     private static TextBlock? Time(ChatLine line, Preferences preferences)
     {
         if (preferences.ShownTime == TimePlace.None || line.ShownTime is not { Length: > 0 } text)
@@ -179,12 +203,7 @@ internal sealed class MessageRow(MessageList list) : Row
     private static void LookOfEvent(TextBlock body, ChatLine line, Preferences preferences)
     {
         Tint(body, ColorOf(line, preferences));
-        if (line.Kind == LineKind.Day)
-        {
-            body.TextAlignment = TextAlignment.Center;
-            body.FontWeight = FontWeights.SemiBold;
-        }
-        else if (line.Kind == LineKind.Error)
+        if (line.Kind == LineKind.Error)
         {
             // Not by colour alone.
             body.FontWeight = FontWeights.SemiBold;
@@ -595,6 +614,8 @@ internal sealed class MessageRow(MessageList list) : Row
 /// </summary>
 internal sealed class MessageList : RowList
 {
+    protected override bool IsSeparator(object item) => item is ChatLine { IsSeparator: true };
+
     /// <summary>Those that were left while reading further up.</summary>
     private readonly HashSet<Conversation> _above = [];
     private Conversation? _conversation;

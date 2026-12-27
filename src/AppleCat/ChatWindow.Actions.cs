@@ -613,7 +613,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void FillMessageMenu(ContextMenu menu, ChatLine? line)
     {
-        if (line is null || _shown is not { } shown)
+        if (line is null or { IsSeparator: true } || _shown is not { } shown)
         {
             return;
         }

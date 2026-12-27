@@ -47,7 +47,12 @@ jobs:
           persist-credentials: false
       - run: shellcheck scripts/*.sh scripts/site/*.sh .githooks/*
       - run: python3 scripts/release.py check
+      - name: actionlint
+        run: >
+          docker run --rm -v "$PWD:/repo" -w /repo
+          docker.io/rhysd/actionlint:1.7.12 -color
       - run: scripts/commit-lint.sh HEAD
+      - run: scripts/headers.sh
       - name: gitleaks
         run: >
           docker run --rm -v "$PWD:/repo"

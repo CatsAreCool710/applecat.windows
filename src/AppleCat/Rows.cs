@@ -477,5 +477,44 @@ internal class RowList : ListBox
     private sealed class Peer(RowList owner) : ListBoxAutomationPeer(owner)
     {
         protected override string GetAccessKeyCore() => Fields.Keys(base.GetAccessKeyCore());
+
+        protected override ItemAutomationPeer CreateItemAutomationPeer(object item) => new ItemPeer(item, this, owner);
     }
+
+    /// <summary>
+    /// What a row is to a screen reader: an item, or what divides them. The arrow keys go to both,
+    /// but only items count when it says which one of how many it is.
+    /// </summary>
+    private sealed class ItemPeer(object item, Peer peer, RowList owner) : ListBoxItemAutomationPeer(item, peer)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() =>
+            owner.IsSeparator(Item) ? AutomationControlType.Separator : base.GetAutomationControlTypeCore();
+
+        protected override string GetClassNameCore() => owner.IsSeparator(Item) ? nameof(Separator) : base.GetClassNameCore();
+
+        protected override int GetPositionInSetCore()
+        {
+            if (owner.IsSeparator(Item))
+            {
+                return -1;
+            }
+
+            var position = 0;
+            foreach (var one in owner.Items)
+            {
+                position += owner.IsSeparator(one) ? 0 : 1;
+                if (ReferenceEquals(one, Item))
+                {
+                    return position;
+                }
+            }
+
+            return -1;
+        }
+
+        protected override int GetSizeOfSetCore() => owner.IsSeparator(Item) ? -1 : owner.Items.Cast<object>().Count(i => !owner.IsSeparator(i));
+    }
+
+    /// <summary>It only divides the rows around it, and is none that something can be done with.</summary>
+    protected virtual bool IsSeparator(object item) => false;
 }

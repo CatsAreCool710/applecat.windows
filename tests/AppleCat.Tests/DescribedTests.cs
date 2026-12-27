@@ -451,6 +451,18 @@ public class DescribedTests
         Is("line 28", (list.SelectedItem as ChatLine)?.Text, "sending leaves it selected");
         Is(null, list.Selected, "commands are about the newest after sending");
         Is("line 30", list.Step(-1)?.Text, "and reading starts at the newest again");
+
+        // What divides messages is a row to go to, but none of those that count.
+        app.Current = app.Networks[0].Server;
+        app.Networks[0].Handle(new MessageEvent { Sender = AppleCat.Irc.Protocol.IrcSource.Parse("ann!u@h"), Conversation = "#cats", Kind = MessageKind.Message, Text = "new", Time = new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero) });
+        list.UpdateLayout();
+        var peer = UIElementAutomationPeer.CreatePeerForElement(list);
+        var rows = peer.GetChildren().Where(c => c.GetAutomationControlType() is AutomationControlType.ListItem or AutomationControlType.Separator).TakeLast(4).ToList();
+        Is("ListItem Separator Separator ListItem", string.Join(' ', rows.Select(r => r.GetAutomationControlType())), "a day and new messages are separators");
+        Is("New messages", rows[2].GetName(), "it says so");
+        Is("-1 32", $"{rows[2].GetPositionInSet()} {rows[3].GetPositionInSet()}", "only messages count");
+        Is("32", $"{rows[3].GetSizeOfSet()}", "and only they are the number of rows");
+        Is("True", $"{rows[2].IsKeyboardFocusable()}", "the arrow keys go there");
         return wrong;
     }
 
