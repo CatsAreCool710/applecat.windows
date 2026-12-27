@@ -29,8 +29,8 @@ has() {
     return 1
 }
 
-if [ ! -d ../applecat.irc/src ]; then
-    echo "check: the IRC library has to be beside this folder, in applecat.irc." >&2
+if [ ! -d applecat.core/applecat.irc/src ]; then
+    echo "check: the libraries are missing. Run: git submodule update --init --recursive" >&2
     exit 1
 fi
 

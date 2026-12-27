@@ -18,8 +18,8 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
-using AppleCat.Irc.Protocol;
 using AppleCat.Core;
+using AppleCat.Irc.Protocol;
 
 namespace AppleCat;
 

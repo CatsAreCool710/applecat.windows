@@ -12,7 +12,5 @@
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
     <Version>0.1.0</Version>
     <Product>AppleCat</Product>
-    <!-- The IRC library is its own repository, kept beside this one. -->
-    <AppleCatIrc Condition="'$(AppleCatIrc)' == ''">$(MSBuildThisFileDirectory)../applecat.irc</AppleCatIrc>
   </PropertyGroup>
 </Project>

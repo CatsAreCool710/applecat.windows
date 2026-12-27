@@ -18,13 +18,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Run once after cloning (on Windows, in Git Bash): turns on the hooks and
-# goes to dev.
+# goes to dev, and gets the libraries.
 set -eu
 cd "$(dirname "$0")/.."
 git config core.hooksPath .githooks
 git config pull.ff only
 git config fetch.prune true
 [ "$(git symbolic-ref --quiet --short HEAD)" = dev ] || git switch dev
+git submodule update --init --recursive
 for tool in dotnet gitleaks shellcheck actionlint; do
     command -v "$tool" >/dev/null 2>&1 || echo "Not installed: $tool"
 done

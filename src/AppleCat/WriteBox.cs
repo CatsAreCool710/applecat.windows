@@ -20,8 +20,8 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using AppleCat.Irc.Session;
 using AppleCat.Core;
+using AppleCat.Irc.Session;
 
 namespace AppleCat;
 

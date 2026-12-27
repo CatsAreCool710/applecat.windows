@@ -1,12 +1,18 @@
 # AppleCat
 
-An IRC client for Windows that works as well with a screen reader as without one. It is written in C# with WPF, on top of its own IRC library, [AppleCat.Irc](../applecat.irc).
+An IRC client for Windows that works as well with a screen reader as without one. It is written in C# with WPF. Everything but the windows is in [AppleCat.Core](../applecat.core), and IRC itself in [AppleCat.Irc](../applecat.irc), so that AppleCat can come to other systems.
 
 Status: the first version is written. Its logic is tested automatically, partly against a real Ergo server. The window is only tested by hand, and ZNC and soju haven't been tried yet.
 
 ## Running it
 
-It needs 64-bit Windows 10 (version 1809 or later) or 11, the .NET 11 SDK, and the `applecat.irc` folder beside this one.
+It needs 64-bit Windows 10 (version 1809 or later) or 11, and the .NET 11 SDK. Get it with its libraries, which are submodules:
+
+```powershell
+git clone --recurse-submodules ADDRESS
+```
+
+Then, in its folder:
 
 ```powershell
 dotnet run --project src/AppleCat
@@ -34,7 +40,7 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Encryption:** FiSH keys for channels and private chats, and Off-the-Record (OTR) for private chats, with proof of who is there. What is said there stays out of files, notifications and scripts unless you choose otherwise.
 - **Files:** sent to servers that take them, by pasting, dropping or from the menu. Or straight to a person and from one (DCC), going on where a broken transfer stopped.
 - **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each conversation.
-- **Scripts and plugins:** in [JavaScript and C#](docs/scripting.md), with commands, settings, menu items and keys of their own.
+- **Scripts and plugins:** in [JavaScript and C#](applecat.core/docs/scripting.md), with commands, settings, menu items and keys of their own.
 - **Easier to see and hear:** a font for low vision, thicker focus outlines, full contrast, sound names in the status bar, reminders for what waits, and roles such as op or bot in speech and the nick list.
 - **Look:** light, dark, or the Windows contrast theme, with text of any size, three layouts for messages, and your choice of spacing and colors.
 
@@ -60,15 +66,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, and [CHANGELO
 
 - [Tolk](https://github.com/dkager/tolk) by Davy Kager, for reaching screen readers: LGPL 3.
 - The [NVDA controller client](https://github.com/nvaccess/nvda) by NV Access: LGPL 2.1.
-- [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) and [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/): MIT. SQLite itself is in the public domain.
-- [libotr](https://otr.cypherpunks.ca/), and [libgcrypt and libgpg-error](https://gnupg.org/) which it needs, for Off-the-Record: LGPL 2.1. [Where these files are from](src/AppleCat/native/README.md).
-- [Bouncy Castle](https://www.bouncycastle.org/) for FiSH, and [MimeMapping](https://github.com/zone117x/MimeMapping) for the kinds of files: MIT.
-- [Jint](https://github.com/sebastienros/jint) by Sebastien Ros, for scripts: BSD 2-Clause.
+- [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet): MIT.
 - [Atkinson Hyperlegible](src/AppleCat/Fonts/OFL.txt), a font by the Braille Institute: SIL Open Font License 1.1.
 - The [Windows Community Toolkit](https://github.com/CommunityToolkit/WindowsCommunityToolkit), for notifications: MIT.
 - [NAudio](https://github.com/naudio/NAudio) by Mark Heath, for playing sounds: MIT.
-- The [sounds](src/AppleCat/Sounds/README.md) by Jeremiah Ticket and Storm Dragon: WTFPL, and some GPL 3 or later.
-- [Unicode's names for emoji](src/AppleCat.Core/Data/README.md): Unicode License.
+
+What is in AppleCat.Core is listed [there](applecat.core/README.md).
 
 ## License
 

@@ -27,9 +27,9 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using AppleCat.Core;
 using AppleCat.Irc.Net;
 using AppleCat.Irc.Protocol;
-using AppleCat.Core;
 using Microsoft.Win32;
 
 namespace AppleCat;

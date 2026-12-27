@@ -7,6 +7,13 @@ updates:
       interval: weekly
     commit-message:
       prefix: build
+  - package-ecosystem: gitsubmodule
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev

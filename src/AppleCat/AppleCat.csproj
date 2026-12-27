@@ -22,14 +22,13 @@
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
     <None Include="native/*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
-    <None Include="Sounds/*.wav" CopyToOutputDirectory="PreserveNewest" LinkBase="Sounds" />
     <Resource Include="AppleCat.ico" />
     <Resource Include="Fonts/*.ttf" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" />
     <PackageReference Include="NAudio.Wasapi" />
     <PackageReference Include="Velopack" />
-    <ProjectReference Include="../AppleCat.Core/AppleCat.Core.csproj" />
+    <ProjectReference Include="../../applecat.core/src/AppleCat.Core/AppleCat.Core.csproj" />
     <InternalsVisibleTo Include="AppleCat.Tests" />
   </ItemGroup>
 </Project>

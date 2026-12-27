@@ -18,6 +18,7 @@
 using System.Windows.Input;
 using System.Windows.Media;
 using AppleCat.Core;
+using AppleCat.Core.Tests;
 
 namespace AppleCat.Tests;
 

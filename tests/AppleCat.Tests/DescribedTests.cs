@@ -20,8 +20,9 @@ using System.Text;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Interop;
-using AppleCat.Irc.Session;
 using AppleCat.Core;
+using AppleCat.Core.Tests;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Tests;
 
@@ -70,7 +71,7 @@ public class DescribedTests
     {
         // The thread of the windows, as in the app.
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
-        wrong.AddRange(PlaceTests.LookAtList());
+        wrong.AddRange(LookAtList());
         _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, UseProxy = true, AcceptedCertificates = ["x"] };
@@ -190,4 +191,46 @@ public class DescribedTests
 
     private static IEnumerable<DependencyObject> Under(DependencyObject parent) =>
         LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().SelectMany(c => Under(c).Prepend(c));
+
+    /// <summary>What the message list remembers.</summary>
+    private static List<string> LookAtList()
+    {
+        List<string> wrong = [];
+        void Is(object? wanted, object? got, string what)
+        {
+            if (!Equals(wanted, got))
+            {
+                wrong.Add($"{what}: {got ?? "nothing"}, not {wanted ?? "nothing"}");
+            }
+        }
+
+        var app = new TestApp(new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Channels = [new() { Name = "#cats" }, new() { Name = "#dogs" }] }).App;
+        var (cats, dogs) = (app.Networks[0].Find("#cats")!, app.Networks[0].Find("#dogs")!);
+        ChatLine Line(int i) => new(app.Wording) { Time = new DateTimeOffset(2026, 12, 26, 12, 0, i, TimeSpan.Zero), Kind = LineKind.Message, Level = Levels.Public, Sender = "ann", Text = $"line {i}" };
+        for (var i = 0; i < 30; i++)
+        {
+            cats.Add(Line(i));
+        }
+
+        var list = new MessageList();
+        using var source = new HwndSource(new HwndSourceParameters("List", 600, 400) { ParentWindow = -3, WindowStyle = 0 }) { RootVisual = list };
+        list.Show(cats);
+        list.Arrange(new Rect(0, 0, 600, 400));
+        list.UpdateLayout();
+        Is(null, list.Selected, "nothing was gone to");
+        Is("line 29", list.Step(-1)?.Text, "reading starts at the newest");
+        Is("line 28", list.Step(-1)?.Text, "and goes up");
+        Is("line 28", cats.Place?.Text, "the place is kept");
+        list.Show(dogs);
+        list.Show(cats);
+        Is("line 28", (list.SelectedItem as ChatLine)?.Text, "coming back selects it");
+        Is("line 28", list.Selected?.Text, "and it is what commands are about");
+        cats.Add(Line(30));
+        Is("line 28", (list.SelectedItem as ChatLine)?.Text, "new lines leave it selected");
+        list.GoToEnd();
+        Is("line 28", (list.SelectedItem as ChatLine)?.Text, "sending leaves it selected");
+        Is(null, list.Selected, "commands are about the newest after sending");
+        Is("line 30", list.Step(-1)?.Text, "and reading starts at the newest again");
+        return wrong;
+    }
 }

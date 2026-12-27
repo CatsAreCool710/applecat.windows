@@ -1,0 +1,4 @@
+[submodule "applecat.core"]
+	path = applecat.core
+	url = ../applecat.core
+	branch = dev

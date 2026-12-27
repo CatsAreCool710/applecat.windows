@@ -27,7 +27,7 @@ internal static class Readable
 
     public static Color From(Irc.Text.TextColor color) => Of(ReadableColors.From(color));
 
-    public static Color Rgb(int rgb) => Of(Model.Rgb.From(rgb));
+    public static Color Rgb(int rgb) => Of(Core.Rgb.From(rgb));
 
     public static double Contrast(Color a, Color b) => ReadableColors.Contrast(Of(a), Of(b));
 

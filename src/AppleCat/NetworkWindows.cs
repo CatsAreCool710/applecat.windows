@@ -18,10 +18,10 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using AppleCat.Core;
 using AppleCat.Irc.Net;
 using AppleCat.Irc.Protocol;
 using AppleCat.Irc.Session;
-using AppleCat.Core;
 using Microsoft.Win32;
 
 namespace AppleCat;

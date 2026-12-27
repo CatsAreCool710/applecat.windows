@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Tests everything that needs no window. The window is tested by hand. -->
+  <!-- What only Windows has. The windows are described without being shown, and tested by hand. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0-windows10.0.17763.0</TargetFramework>
@@ -11,9 +11,9 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="xunit.v3.mtp-v2" />
-    <ProjectReference Include="../../src/AppleCat.Core/AppleCat.Core.csproj" />
+    <ProjectReference Include="../../applecat.core/src/AppleCat.Core/AppleCat.Core.csproj" />
     <ProjectReference Include="../../src/AppleCat/AppleCat.csproj" />
-    <ProjectReference Include="../AppleCat.TestPlugin/AppleCat.TestPlugin.csproj" />
+    <Compile Include="../../applecat.core/tests/AppleCat.Core.Tests/Helpers.cs" Link="Helpers.cs" />
     <Using Include="Xunit" />
     <Using Include="System.IO" />
   </ItemGroup>

@@ -23,8 +23,8 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using AppleCat.Irc.Text;
 using AppleCat.Core;
+using AppleCat.Irc.Text;
 using FormattedText = AppleCat.Irc.Text.FormattedText;
 
 namespace AppleCat;

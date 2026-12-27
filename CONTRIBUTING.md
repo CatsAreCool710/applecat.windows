@@ -2,21 +2,25 @@
 
 ## Setting up
 
-You need Windows, the .NET 11 SDK, and [AppleCat.Irc](../applecat.irc) in a folder named `applecat.irc` beside this one. After cloning, run this once in Git Bash:
+You need Windows and the .NET 11 SDK. After cloning, run this once in Git Bash:
 
 ```sh
 scripts/setup-dev.sh
 ```
 
-It turns on the hooks and switches to `dev`. The hooks also use [gitleaks](https://github.com/gitleaks/gitleaks) and [shellcheck](https://www.shellcheck.net) when they are installed.
+It turns on the hooks, switches to `dev` and gets the libraries. The hooks also use [gitleaks](https://github.com/gitleaks/gitleaks) and [shellcheck](https://www.shellcheck.net) when they are installed.
 
 ## Where things go
 
-- **`AppleCat.Irc`**, its own repository: IRC itself.
-- **`src/AppleCat.Core`**: everything AppleCat does apart from its window: conversations, settings, history, commands, what is spoken and in what words. No interface code and no Windows code, so that another interface can use it.
-- **`src/AppleCat`**: the window, and what only Windows has.
+Three repositories, each with the next as a submodule:
 
-If it can be tested without a window, it belongs in the model.
+- **`applecat.windows`**: the windows, and what only Windows has.
+- **`applecat.core`**: everything AppleCat does apart from its windows: conversations, settings, history, commands, sounds, what is spoken and in what words. No interface code and no code for only one system.
+- **`applecat.irc`**: IRC itself. It knows nothing about AppleCat.
+
+If it can be tested without a window, it belongs in the core. If any IRC program could use it, it belongs in the IRC library.
+
+A change in a library is committed in the library first, on its `dev`. Then the new commit of the submodule is committed in the repository that uses it.
 
 ## Branches
 
