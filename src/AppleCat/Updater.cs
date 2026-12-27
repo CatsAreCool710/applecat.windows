@@ -62,6 +62,9 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     /// <summary>Whether this copy came from the installer or is a portable one. Others, such as those built from source, can't be replaced.</summary>
     public static bool CanInstall => Portable.IsPortable || File.Exists(Path.Combine(Portable.ProgramFolder, Portable.Uninstaller));
 
+    /// <summary>Where it keeps an installer until the next start.</summary>
+    internal string Place { get; init; } = Path.GetTempPath();
+
     /// <summary>Asks GitHub. Returns what went wrong, or null.</summary>
     public async Task<string?> CheckAsync()
     {
@@ -109,7 +112,7 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     /// <summary>Gets the installer of a version. Returns where it is.</summary>
     public async Task<string> GetAsync(Release release, IProgress<int> progress, CancellationToken stop)
     {
-        var folder = Directory.CreateTempSubdirectory(FolderStart).FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(Place, FolderStart + Guid.NewGuid().ToString("N"))).FullName;
         var path = Path.Combine(folder, "AppleCat-setup.exe");
         try
         {
@@ -119,7 +122,7 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
         }
         catch
         {
-            Clean();
+            Delete(folder);
             throw;
         }
     }
@@ -173,26 +176,51 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
         }
     }
 
-    /// <summary>Deletes installers from before that aren't in use.</summary>
-    public static void Clean()
+    /// <summary>
+    /// Deletes what earlier updates left. The installer that started this copy may still be ending, so
+    /// it tries for a while. What is downloaded from now on isn't touched.
+    /// </summary>
+    public static async Task CleanAsync(string? place = null, TimeSpan? pause = null)
     {
         try
         {
-            foreach (var folder in Directory.EnumerateDirectories(Path.GetTempPath(), FolderStart + "*"))
+            var left = Directory.GetDirectories(place ?? Path.GetTempPath(), FolderStart + "*").ToList();
+            for (var tries = 0; left.Count > 0 && tries < 12; tries++)
             {
-                try
-                {
-                    Directory.Delete(folder, recursive: true);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    // It is still running, or another AppleCat is getting it.
-                }
+                await Task.Delay(tries == 0 ? TimeSpan.Zero : pause ?? TimeSpan.FromSeconds(5));
+                left.RemoveAll(Delete);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // The next time will do.
+        }
+    }
+
+    /// <summary>Deletes an installer that won't be used after all.</summary>
+    public static void Discard(string? setup)
+    {
+        if (Path.GetDirectoryName(setup) is { } folder && Path.GetFileName(folder).StartsWith(FolderStart, StringComparison.Ordinal))
+        {
+            Delete(folder);
+        }
+    }
+
+    /// <summary>False when something in it is in use.</summary>
+    private static bool Delete(string folder)
+    {
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 

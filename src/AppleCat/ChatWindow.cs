@@ -974,6 +974,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         SystemEvents.PowerModeChanged -= OnPowerChanged;
         NetworkChange.NetworkAddressChanged -= OnAddressChanged;
+        _updater?.Dispose();
+        if (_main is null)
+        {
+            HelpFile.Close();
+        }
+
         _outside?.Dispose();
     }
 
@@ -1059,11 +1065,20 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
             // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
             await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
-
-            // Last, as a sound device that hangs holds this up.
-            Dispose();
         }
 #pragma warning disable CA1031 // Whatever goes wrong, a program without a window must not stay behind.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            ErrorLog.Write(e);
+        }
+
+        try
+        {
+            // Last, as a sound device that hangs holds this up. The icon beside the clock goes too.
+            Dispose();
+        }
+#pragma warning disable CA1031 // As above.
         catch (Exception e)
 #pragma warning restore CA1031
         {

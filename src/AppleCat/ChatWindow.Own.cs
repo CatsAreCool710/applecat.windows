@@ -394,11 +394,8 @@ internal sealed partial class ChatWindow
         }
     }
 
-    private void ShowUpdate(Release found) => new UpdateWindow(this, _app, Main._updater!, found, setup =>
-    {
-        Updater.Install(setup, startsAgain: _folder == Program.Read([]).Folder);
-        return Main.ExitAsync();
-    }).ShowDialog();
+    private void ShowUpdate(Release found) => new UpdateWindow(this, _app, Main._updater!, found,
+        setup => Updater.Install(setup, startsAgain: _folder == Program.Read([]).Folder), Main.ExitAsync).ShowDialog();
 
     protected override void OnClosing(CancelEventArgs e)
     {

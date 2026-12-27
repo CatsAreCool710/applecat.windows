@@ -28,16 +28,18 @@ internal sealed class UpdateWindow : Dialog
     private readonly ChatApp _app;
     private readonly Updater _updater;
     private readonly Release _release;
-    private readonly Func<string, Task> _install;
+    private readonly Action<string> _install;
+    private readonly Func<Task> _exit;
     private readonly ProgressBar _progress = new() { Height = 16, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Button _update;
     private readonly CancellationToken _stop;
 
-    /// <param name="install">Is given the installer once it is there, and ends AppleCat.</param>
-    public UpdateWindow(Window? owner, ChatApp app, Updater updater, Release release, Func<string, Task> install)
+    /// <param name="install">Starts the installer once it is there.</param>
+    /// <param name="exit">Ends AppleCat, which the installer waits for.</param>
+    public UpdateWindow(Window? owner, ChatApp app, Updater updater, Release release, Action<string> install, Func<Task> exit)
         : base(owner, "Update AppleCat", canResize: true)
     {
-        (_app, _updater, _release, _install) = (app, updater, release, install);
+        (_app, _updater, _release, _install, _exit) = (app, updater, release, install, exit);
         Size(720, 600);
         AutomationProperties.SetName(_progress, "Download");
         _update = MakeButton("_Update and restart", Update, isDefault: true);
@@ -66,23 +68,30 @@ internal sealed class UpdateWindow : Dialog
     private async void Update()
     {
         var stop = _stop;
+        string? setup = null;
         _update.IsEnabled = false;
         _progress.Visibility = Visibility.Visible;
         _app.Announcer.Answer($"Downloading AppleCat {_release.Version}");
         try
         {
-            var setup = await _updater.GetAsync(_release, new Progress<int>(p => _progress.Value = p), stop);
+            setup = await _updater.GetAsync(_release, new Progress<int>(p => _progress.Value = p), stop);
             stop.ThrowIfCancellationRequested();
+
+            // This window stays until the installer runs, to tell when it can't.
+            _install(setup);
             Close();
-            await _install(setup);
+            await _exit();
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
+            Updater.Discard(setup);
+
             // The window was closed.
             _app.Announcer.Answer("Update canceled");
         }
         catch (Exception e) when (Download.IsTrouble(e) || e is System.ComponentModel.Win32Exception)
         {
+            Updater.Discard(setup);
             _progress.Visibility = Visibility.Collapsed;
             _update.IsEnabled = true;
             MessageBox.Show(this, $"AppleCat couldn't be updated: {Download.WordsOf(e)}.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);

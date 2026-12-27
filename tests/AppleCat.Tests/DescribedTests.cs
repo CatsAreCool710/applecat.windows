@@ -236,7 +236,7 @@ public class DescribedTests
             ("Files", new FilesWindow(null!, app)),
             ("Scripts", new ScriptsWindow(null!, app)),
             ("Get scripts and plugins", new CatalogWindow(null, app)),
-            ("Update", new UpdateWindow(null, app, new Updater(app, "0.1.0"), new("0.2.0", false, "## New\n- **More**", new("https://example.org/"), new("https://example.org/a"), 5, ""), _ => Task.CompletedTask)),
+            ("Update", new UpdateWindow(null, app, new Updater(app, "0.1.0"), new("0.2.0", false, "## New\n- **More**", new("https://example.org/"), new("https://example.org/a"), 5, ""), _ => { }, () => Task.CompletedTask)),
             ("Install", new InstallWindow(null, app, Package())),
             ("Levels", new LevelsWindow(null!, "Levels", Levels.All, asksName: true)),
             ("Go to", new GoToWindow(null!, app)),

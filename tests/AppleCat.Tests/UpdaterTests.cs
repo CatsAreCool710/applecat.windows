@@ -100,4 +100,42 @@ public sealed class UpdaterTests
         Assert.Equal("Updates can't be looked for: the site's answer can't be read", await bad.CheckAsync());
         Assert.Null(bad.Found);
     });
+
+    [Fact]
+    public void Nothing_that_was_downloaded_stays() => OneThread.Run(async () =>
+    {
+        var place = Directory.CreateTempSubdirectory("applecat-tests-").FullName;
+        try
+        {
+            // What arrives isn't what GitHub said, so it goes at once.
+            await using var t = new TestApp();
+            using var updater = new Updater(t.App, "0.1.0", new Answers("other")) { Place = place };
+            var release = new Release("0.2.0", false, "", new("https://github.com/x"), new("https://github.com/x/setup.exe"), 5, new string('0', 64));
+            await Assert.ThrowsAnyAsync<Exception>(() => updater.GetAsync(release, new Progress<int>(), TestContext.Current.CancellationToken));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(place));
+
+            // Neither does one that isn't used after all, but nothing else goes with it.
+            var unused = Path.Combine(Directory.CreateDirectory(Path.Combine(place, "applecat-update-2")).FullName, "setup.exe");
+            await File.WriteAllTextAsync(unused, "", TestContext.Current.CancellationToken);
+            Updater.Discard(Path.Combine(place, "setup.exe"));
+            Assert.True(File.Exists(unused));
+            Updater.Discard(unused);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(place));
+
+            // The installer that started this copy goes as soon as it has ended. Other folders stay.
+            var other = Directory.CreateDirectory(Path.Combine(place, "other")).FullName;
+            var old = Directory.CreateDirectory(Path.Combine(place, "applecat-update-1")).FullName;
+            var running = new FileStream(Path.Combine(old, "AppleCat-setup.exe"), FileMode.Create, FileAccess.Write, FileShare.None);
+            var cleaning = Updater.CleanAsync(place, TimeSpan.FromMilliseconds(50));
+            await Task.Delay(120, TestContext.Current.CancellationToken);
+            Assert.True(Directory.Exists(old));
+            await running.DisposeAsync();
+            await cleaning;
+            Assert.Equal([other], Directory.EnumerateFileSystemEntries(place));
+        }
+        finally
+        {
+            Directory.Delete(place, recursive: true);
+        }
+    });
 }

@@ -30,7 +30,14 @@ namespace AppleCat;
 internal static partial class Program
 {
     [STAThread]
-    private static int Main(string[] args)
+    private static void Main(string[] args)
+    {
+        // Everything is saved and closed by now. Returning would wait for threads that a plugin left
+        // behind, and AppleCat would go on without a window.
+        Environment.Exit(Run(args));
+    }
+
+    private static int Run(string[] args)
     {
         if (args is [var only] && Serve(only) is { } result)
         {
@@ -205,7 +212,7 @@ internal static partial class Program
         _ = instance.ListenAsync(text => window.Called(text));
         window.ShowFirst(isQuiet);
         window.Begin(store.Problem, store.IsOlder, problem, link);
-        _ = Task.Run(Updater.Clean);
+        _ = Task.Run(() => Updater.CleanAsync());
     }
 
     private static ChatApp? _chat;

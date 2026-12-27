@@ -54,6 +54,9 @@ internal sealed class HelpWindow : Dialog
 /// <summary>AppleCat's help file: the guides, every command and the keyboard shortcuts.</summary>
 internal static class HelpFile
 {
+    /// <summary>The viewers that were opened.</summary>
+    private static readonly List<Process> _viewers = [];
+
     private static string FilePath { get; } = Path.Combine(AppContext.BaseDirectory, "AppleCat.chm");
 
     /// <summary>Opens it. False when this copy came without it.</summary>
@@ -65,12 +68,34 @@ internal static class HelpFile
         }
 
         // In a program of its own, so that nothing in it can hold up the chat.
-        using var _ = Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "hh.exe"))
+        var viewer = Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "hh.exe"))
         {
             UseShellExecute = false,
             ArgumentList = { FilePath },
         });
+        if (viewer is not null)
+        {
+            _viewers.Add(viewer);
+        }
+
         return true;
+    }
+
+    /// <summary>Closes the viewers. While one is open, an update can't replace the help file.</summary>
+    public static void Close()
+    {
+        foreach (var viewer in _viewers)
+        {
+            using (viewer)
+            {
+                if (!viewer.HasExited && viewer.CloseMainWindow())
+                {
+                    viewer.WaitForExit(1000);
+                }
+            }
+        }
+
+        _viewers.Clear();
     }
 }
 

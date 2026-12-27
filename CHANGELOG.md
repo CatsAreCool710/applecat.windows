@@ -30,7 +30,7 @@ The first version.
 - **Files:** sent to servers that take them, or straight to a person.
 - **Commands:** everything is one, settings included. Short ones such as `/j` are aliases that you can change or remove, and keys can run commands.
 - **Scripts and plugins:** in JavaScript and C#, with commands, settings pages, variables and keys. They come in packages that open with Enter in File Explorer, or from Get more in Scripts and plugins.
-- **Help:** a help file with F1, all commands with Ctrl+Shift+/, all keyboard shortcuts with Ctrl+/, and `/help` for each command.
+- **Help:** a help file with F1, all commands with Ctrl+Shift+/, all keyboard shortcuts with Ctrl+/, and `/help` for each command, with examples and what else to look at.
 - **Updates:** stable versions or development builds from GitHub, as often as you like, with what's new before you update, as a page with headings. The portable copy updates too.
 - **Installer and portable copy:** the installer sets up `irc:` links and `.applecat` packages, and asks about starting with Windows. The uninstaller asks whether your settings and history go too.
 - **Backup:** settings, scripts and history in one file, with passwords only if you protect it with one.
