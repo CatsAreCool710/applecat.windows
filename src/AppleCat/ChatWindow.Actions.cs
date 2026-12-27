@@ -230,8 +230,8 @@ internal sealed partial class ChatWindow : IClientActions
         Add("previous", "Pre_vious conversation", "Ctrl+Shift+Tab", () => Go(_app.Neighbor(-1)), HasShown);
         Add("new-window", "_New window…", "", MakeWindow, () => _app.Networks.Count > 0);
         Add("last-window", "L_ast viewed conversation", "", () => Go(_app.Previous), () => _app.Previous is not null);
-        Add("next-network", "Next ser_ver", "Ctrl+Page down", () => GoToNetwork(1), HasShown);
-        Add("previous-network", "Previo_us server", "Ctrl+Page up", () => GoToNetwork(-1), HasShown);
+        Add("next-network", "Next _server", "Ctrl+Page down", () => GoToNetwork(1), HasShown);
+        Add("previous-network", "Previous serve_r", "Ctrl+Page up", () => GoToNetwork(-1), HasShown);
         Add("last-query", "Last private c_hat", "Ctrl+Q", () =>
         {
             if (_app.NextQuery() is { } query)

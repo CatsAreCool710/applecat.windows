@@ -452,9 +452,46 @@ public class DescribedTests
         Is(null, list.Selected, "commands are about the newest after sending");
         Is("line 30", list.Step(-1)?.Text, "and reading starts at the newest again");
 
+        // Screen readers only know from Windows' own characters where a word ends.
+        app.Current = dogs;
+        var box = new WriteBox(app);
+        using (var window = new HwndSource(new HwndSourceParameters("Box", 300, 100) { ParentWindow = -3, WindowStyle = 0 }) { RootVisual = box })
+        {
+            List<nint> told = [];
+            var arrived = 0;
+            void See(ref MSG message, ref bool isHandled)
+            {
+                if (message.message == 0x0102)
+                {
+                    told.Add(message.wParam);
+                }
+            }
+
+            ComponentDispatcher.ThreadFilterMessage += See;
+            window.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
+            {
+                arrived += message == 0x0102 ? 1 : 0;
+                return 0;
+            });
+            box.Show(dogs);
+            box.Text = "/echo hi";
+            foreach (var key in new[] { Key.A, Key.Space, Key.Back, Key.Enter })
+            {
+                box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, window, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            }
+
+            box.Dispatcher.Invoke(() => { }, DispatcherPriority.SystemIdle);
+            ComponentDispatcher.ThreadFilterMessage -= See;
+            Is("", box.Text, "Enter empties the box");
+            Is("32 8 13", string.Join(' ', told), "space, backspace and Enter are told");
+            Is("0", $"{arrived}", "and never become text");
+        }
+
         // What divides messages is a row to go to, but none of those that count.
         app.Current = app.Networks[0].Server;
         app.Networks[0].Handle(new MessageEvent { Sender = AppleCat.Irc.Protocol.IrcSource.Parse("ann!u@h"), Conversation = "#cats", Kind = MessageKind.Message, Text = "new", Time = new DateTimeOffset(2026, 12, 27, 12, 0, 0, TimeSpan.Zero) });
+        list.UpdateLayout();
+        list.ScrollIntoView(cats.Lines[^1]);
         list.UpdateLayout();
         var peer = UIElementAutomationPeer.CreatePeerForElement(list);
         var rows = peer.GetChildren().Where(c => c.GetAutomationControlType() is AutomationControlType.ListItem or AutomationControlType.Separator).TakeLast(4).ToList();

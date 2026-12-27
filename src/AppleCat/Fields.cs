@@ -103,6 +103,15 @@ internal class FieldText : TextBox
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (!IsReadOnly && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift && TypedKeys.Of(e.Key, AcceptsReturn) is { } key)
+        {
+            TypedKeys.Tell(this, key);
+        }
+    }
+
     private sealed class Peer(TextBox owner) : TextBoxAutomationPeer(owner)
     {
         protected override string GetAccessKeyCore() => Fields.Keys(base.GetAccessKeyCore());

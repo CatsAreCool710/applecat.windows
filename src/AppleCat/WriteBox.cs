@@ -31,7 +31,6 @@ namespace AppleCat;
 /// </summary>
 internal sealed class WriteBox : FieldText
 {
-
     private readonly ChatApp _app;
     private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromSeconds(5) };
     private Conversation? _conversation;
@@ -307,6 +306,10 @@ internal sealed class WriteBox : FieldText
             (Key.Down, ModifierKeys.None) => CaretLine() >= LineCount - 1 && GoBack(-1),
             _ => false,
         };
+        if (e is { Handled: true, Key: Key.Tab })
+        {
+            TypedKeys.Tell(this, '\t');
+        }
     }
 
     private static bool IsChannelName(string text) => text.Length > 0 && text[0] is '#' or '&';
