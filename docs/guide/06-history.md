@@ -18,7 +18,11 @@ Saved history, in the Tools menu, lists every conversation with history, also th
 
 These are plain files for other programs to read. They are off until you turn them on. You choose which conversations share a file, when a new one starts, and how files and folders are named. An example shows the result as you change it.
 
-More logs can take only some lines, such as mentions from everywhere in one file.
+More logs can take only some lines, such as mentions from everywhere in one file. Log files that nothing was written to for some days can be deleted by themselves.
+
+## Exporting
+
+`/export` writes the history of a conversation to a text file and says where it is. `/export cats.txt` puts it in your own folder. `-days 7` takes only the last week, `-messages` only what people said, `-nohosts` leaves out where they connect from, and `-all` writes every conversation of the network.
 
 ## Backup
 

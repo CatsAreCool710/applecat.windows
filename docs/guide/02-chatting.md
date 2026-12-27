@@ -4,7 +4,7 @@
 
 Enter sends, and Shift+Enter starts a new line. Text that starts with a / is a command, and all of them are on the [commands](commands) page. Start with // to send a / as text. A command leaves the message box when you press Enter, also when it can't be done. Up brings it back to change it. What you typed and didn't send is kept when AppleCat closes.
 
-Tab finishes what you began: a nick, a channel, a command, one of its options, or an emoji's name such as `:cat`. Press it again for the next one.
+Tab finishes what you began: a nick, a channel, a command, one of its options, or an emoji's name such as `:cat`. Press it again for the next one. After `/topic `, it puts in the topic there is, so that you can change a part of it.
 
 AppleCat also suggests these as you type:
 
@@ -57,6 +57,10 @@ Show picture in a message's menu, or `/picture`, opens the picture of its link i
 
 Some links pretend to go to another site. The name can have a letter of another alphabet that looks and sounds like an ordinary one, or a well-known name stands in front of an @, where it means nothing. AppleCat asks before it opens such a link. It says where the link really goes and what is wrong with it, and No is the default. When you copy one, it says the same after "Copied". Ordinary names in other alphabets are left alone. The setting is under Messages, Highlights and filters.
 
+It asks the same about addresses that are only numbers, about names such as `example.com.other.net`, where the real site is the one at the end, and about files that can run as a program. Under Privacy and security in Settings, you can turn that off, list sites that you trust, and list sites to always be asked about.
+
+### Links from everywhere
+
 Links in the Go menu has every link that was sent here, or everywhere. Enter opens one, and Go to message shows what was said about it.
 
 ## Long texts
@@ -72,6 +76,20 @@ F4 opens the selected message by itself, in a box where you can read it by lette
 ### Message requests
 
 Private messages from strangers can wait until you accept them. Turn that on under Messages, Private chats in Settings. You hear once that someone wrote. Message requests in the Tools menu, or `/requests`, shows who is waiting, and there you accept, refuse or ignore them. Friends and people you wrote to aren't strangers.
+
+### Spam and scams
+
+Spam protection, under Privacy and security in Settings or with `/spam on`, is off at first. With it on, a message that comes again and again, or that names many people at once, isn't read out and makes no sound. It is still in the list, unless you choose otherwise. You also set how many times it takes. People you know are never taken for spam, and `/spam` shows what was caught.
+
+AppleCat warns you when a stranger's nick passes for NickServ or a friend of yours, and when someone wants you to type a command that could give them your account.
+
+### Read receipts
+
+Privacy in Settings has read receipts for private chats. They are off at first, and work both ways: you see whether others have read your messages when they see that of you. The other side needs a program that knows them.
+
+### Your profile
+
+On networks that keep profiles, Your profile in the AppleCat menu has your pronouns, status and more for others to see. Look up in a nick's menu shows theirs.
 
 ## Being away
 

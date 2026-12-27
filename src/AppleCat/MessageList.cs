@@ -146,7 +146,17 @@ internal sealed class MessageRow(MessageList list) : Row
         }
 
         body.FlowDirection = Fields.DirectionOf(line.ShownPlainText);
-        whole.Children.Add(body);
+        if (preferences.FitsArt && line is { IsChat: true, IsDeleted: false } && TextArt.Is(line.ShownPlainText))
+        {
+            body.TextWrapping = TextWrapping.NoWrap;
+            body.FontFamily = MessageList.FixedFont;
+            whole.Children.Add(new Viewbox { Child = body, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left });
+        }
+        else
+        {
+            whole.Children.Add(body);
+        }
+
         if (!preferences.HasDividers)
         {
             return whole;
@@ -356,11 +366,11 @@ internal sealed class MessageRow(MessageList list) : Row
             SendState.Sending => " (sending)",
             SendState.Failed => $" (not sent{(line.Trouble.Length > 0 ? ": " + line.Trouble : "")})",
             SendState.Unknown => " (may not have been sent)",
-            _ => null,
+            _ => line.IsRead ? " (read)" : null,
         };
         if (state is not null)
         {
-            to.Add(Colored(state, line.SendState == SendState.Sending ? Theme.Dim : Theme.Chat("error")));
+            to.Add(Colored(state, line.SendState is SendState.Failed or SendState.Unknown ? Theme.Chat("error") : Theme.Dim));
         }
     }
 
@@ -479,11 +489,12 @@ internal sealed class MessageRow(MessageList list) : Row
     /// <summary>The text in pieces that look the same, cut again where links begin and end.</summary>
     private void AddText(InlineCollection inlines, ChatLine line, Preferences preferences)
     {
-        var links = Links.Find(FormattedText.Strip(line.ShownText), list.Rules);
+        var shown = line.VisibleText;
+        var links = Links.Find(FormattedText.Strip(shown), list.Rules, preferences.LinksMail);
         var at = 0;
         var link = 0;
         Hyperlink? open = null;
-        foreach (var span in FormattedText.Parse(line.ShownText))
+        foreach (var span in FormattedText.Parse(shown))
         {
             var text = span.Text;
             while (text.Length > 0)
@@ -534,6 +545,15 @@ internal sealed class MessageRow(MessageList list) : Row
                 at += length;
                 text = text[length..];
             }
+        }
+
+        if (line.IsFolded)
+        {
+            var more = new Hyperlink(new Run("Show more")) { Focusable = false, OverridesDefaultStyle = true, Cursor = Cursors.Hand, TextDecorations = TextDecorations.Underline };
+            Tint(more, Theme.Chat("link"));
+            more.Click += (_, _) => line.Unfold();
+            inlines.Add(" ");
+            inlines.Add(more);
         }
     }
 

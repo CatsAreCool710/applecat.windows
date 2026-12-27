@@ -58,6 +58,7 @@ internal sealed class FoundWindow : Dialog
         _list.Chosen += _ => Use(isOpened: _isLinks);
         _list.ContextMenu = ChatWindow.MakeContextMenu(_list, FillMenu);
         _filter.TextChanged += (_, _) => Refresh();
+        WhenTypingPauses(_filter, () => _app.Announcer.Answer(Count));
         Button[] buttons = isLinks
             ? [MakeButton("_Open link", () => Use(isOpened: true)), MakeButton("_Go to message", () => Use(isOpened: false)), MakeButton("_Copy link", Copy), MakeButton("Close", Close, isCancel: true)]
             : [MakeButton("_Go to message", () => Use(isOpened: false)), MakeButton("_Copy message", Copy), MakeButton("Close", Close, isCancel: true)];

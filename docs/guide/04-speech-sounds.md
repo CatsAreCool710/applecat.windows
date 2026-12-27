@@ -28,7 +28,7 @@ There are 58 events with a sound. Each can be turned off or have a file of your 
 
 A sound profile says which sounds are on: Default, Essentials, Conversations, Channels, Comings and goings, or Everything. Change a sound in one of them on the Events tab, and it becomes Custom. Save as keeps what is on as a profile of your own, and changes to that are kept in it. `/soundprofile Night` switches to one from the message box.
 
-A sound theme says what the sounds sound like, and goes with any profile.
+A sound theme says what the sounds sound like, and goes with any profile. Sounds can play on a device of their own, such as a headset.
 
 When a lot happens at once, sounds are held back. The Flood protection tab has the numbers for that: the time between two sounds, and how many mentions in how many seconds are too many. For mentions you missed while you were away, you choose one sound, every sound or none.
 

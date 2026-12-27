@@ -34,7 +34,7 @@ internal sealed class ListWindow : Dialog
     private readonly TextBlock _state = new() { Margin = new Thickness(8, 4, 8, 0) };
     private readonly List<(ListCommand Command, Button Button)> _buttons;
 
-    public ListWindow(Window? owner, ListContent content)
+    public ListWindow(Window? owner, ListContent content, Action<string>? say = null)
         : base(owner, content.Title, canResize: true)
     {
         Content = content;
@@ -51,7 +51,12 @@ internal sealed class ListWindow : Dialog
         var body = Stack(top.Children.Count > 0 ? top : null, _list, _state);
         Fill(body, [.. _buttons.Select(b => b.Button), MakeButton("Close", Close, isCancel: true)]);
         Size(680, 460);
-        _filter?.TextChanged += (_, _) => Refresh();
+        if (_filter is not null)
+        {
+            _filter.TextChanged += (_, _) => Refresh();
+            WhenTypingPauses(_filter, () => say?.Invoke(_state.Text));
+        }
+
         _list.SelectionChanged += (_, _) => ShowSelected();
         _list.Chosen += _ =>
         {

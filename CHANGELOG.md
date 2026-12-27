@@ -10,6 +10,21 @@ The first version.
 
 ### Added
 
+- **Extras menu:** scripts and plugins can put what they add in a menu of its own. It is only there when something is in it.
+- **Script editor:** New script and Edit, under Scripts and plugins, or `/script new` and `/script edit`. F5 saves a script and loads it again, and a mistake is read out with its line.
+- **Topic:** Tab after `/topic ` puts the topic in the message box, so that you can change a part of it. Changing it no longer loses its colors.
+- **Spam protection**, once you turn it on, keeps messages silent that are repeated or name many people at once, or doesn't show them at all. AppleCat also warns about strangers who pass for NickServ or a friend, or want you to type a dangerous command. That can be turned off.
+- **Fake links:** also numbers for addresses, names such as `example.com.other.net`, dangerous kinds of files and e-mail addresses. You can list sites that you trust, and sites to always be asked about.
+- **Joins, parts and quits** in a row can be one line, if you turn that on. Enter shows each of them.
+- **Long messages** can show only their start, with Show more. That is off at first.
+- **Space:** compact, normal or relaxed, in one choice under Appearance, and compact lists and bars for more messages on the screen. Text art is made to fit the window.
+- **Your profile:** pronouns, status and more, on networks that keep them.
+- **Read receipts** in private chats, if both sides turn them on.
+- **Logging in:** when NickServ asks who you are, AppleCat offers to log in and remember it. It logs in to QuakeNet without sending your password.
+- **Ignoring** can also be left to the server, so that private messages from someone don't even reach you.
+- **Previous unread:** Ctrl+Shift+E goes back through conversations with something new, as Ctrl+Shift+A goes on.
+- **More settings:** the device that sounds play on, whether the computer stays awake while connected, asking before a pasted command runs, notifications for errors and for friends who go offline, deleting old log files, and what happens to the history of a conversation that you close.
+- **Pinned conversations** can be put in an order, and `/export` can take only some days or only messages, leave out addresses, or write every conversation.
 - **Sounds for what you do:** giving or taking op and voice, banning, lifting a ban, changing the topic, inviting someone and changing your nick each have a sound of their own.
 - **Fake links:** AppleCat asks before it opens a link that may go somewhere else than it seems, such as one with lookalike letters, and says where it really goes. Copying one tells you too.
 - **Number keys do more:** Ctrl and a number three times copies the link in that message. Ctrl+Shift and a number copies it in another format, goes to it, or opens its link. Settings has what each press does.
@@ -83,10 +98,16 @@ The first version.
 
 ### Changed
 
+- **New sounds** for kicks, failed file transfers and what you do yourself, which are easier to tell apart.
+- **Settings:** what is about reading is under Speech now, also for timestamps. Links, spam, encryption and privacy have a page together.
+- **Keyboard shortcuts** list commands of scripts and plugins that a key is handy for.
+- **Get more** opens on the tab that you came from.
 - **Speech:** Read messages from, on the Speech page, chooses between the current conversation, that and server windows, all conversations, and all except server windows.
 
 ### Fixed
 
+- **Filters** of Mentions, Links and the lists of plugins say how many are left once you stop typing.
+- **Export:** `/export cats.txt` writes to your own folder, and not beside the program, and says where the file is.
 - **Scripts use your proxy:** what a script gets from the web goes through the network's proxy, so sites don't see the address that you hide.
 - **Commands** always leave the message box when you press Enter, also when they don't exist. Up brings them back.
 - **Certificates:** the question about one that can't be trusted can't be answered by accident while you type.

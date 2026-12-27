@@ -37,7 +37,7 @@ internal sealed class CatalogWindow : Dialog
     private string _state = "Getting the list…";
     private bool _isBusy;
 
-    public CatalogWindow(Window? owner, ChatApp app)
+    public CatalogWindow(Window? owner, ChatApp app, bool isAtScripts = false)
         : base(owner, "Get scripts and plugins")
     {
         _app = app;
@@ -52,7 +52,7 @@ internal sealed class CatalogWindow : Dialog
             list.ContextMenu = ChatWindow.MakeContextMenu(list, FillMenu);
         }
 
-        _tabs.SelectedIndex = 0;
+        _tabs.SelectedIndex = isAtScripts ? 1 : 0;
         _tabs.SelectionChanged += (_, e) =>
         {
             if (e.OriginalSource == _tabs)

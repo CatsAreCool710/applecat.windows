@@ -587,6 +587,7 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "_Ask whether to join channels when invited", "invite_ask");
         Own(f, "_Rejoin a channel after being kicked", "rejoin_after_kick");
         Own(f, "Show hosts in joins, parts and _quits", "show_hosts");
+        Own(f, "Group joins, _parts and quits in a row into one line", "group_traffic");
         Own(f, "Show in channels when people go away and come bac_k", "show_away");
         Own(f, "Show the _topic when you join a channel", "show_topic_on_join");
         Own(f, "_Ban by default", "ban_type", ChannelWindow.BanKinds);
@@ -657,6 +658,7 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "When you are _kicked", "notify_kicks");
         Own(f, "When a _connection is lost", "notify_connection");
         Own(f, "When it is connected _again", "notify_reconnect");
+        Own(f, "Errors from ser_vers and connections", "notify_errors");
         Own(f, "When a _login fails", "notify_login");
         Own(f, "When fri_ends come online", "notify_friends");
         Own(f, "_Reactions to your messages", "notify_reactions");

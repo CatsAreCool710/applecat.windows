@@ -1,0 +1,383 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using AppleCat.Core;
+using AppleCat.Core.Extensions;
+
+namespace AppleCat;
+
+/// <summary>Changes a script, checks it and loads it again. Tab leaves the text, as everywhere else.</summary>
+internal sealed class ScriptEditor : Dialog
+{
+    private static readonly List<ScriptEditor> _open = [];
+
+    private readonly ChatApp _app;
+    private readonly string _name;
+    private readonly string _path;
+    private readonly FieldText _text = new()
+    {
+        AcceptsReturn = true,
+        FontFamily = MessageList.FixedFont,
+        FlowDirection = FlowDirection.LeftToRight,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        MinHeight = 200,
+    };
+
+    private readonly TextBox _state;
+    private readonly TextBlock _place = new() { Margin = new Thickness(8, 0, 8, 0) };
+
+    /// <summary>The text as it is in the file, and when that was written.</summary>
+    private string _saved = "";
+    private DateTime _writtenAt;
+    private string _ending = "\n";
+    private string _sought = "";
+    private bool _isDone;
+
+    public ScriptEditor(Window? owner, ChatApp app, string name)
+        : base(owner, $"Edit {name}", canResize: true)
+    {
+        Size(820, 640);
+        (_app, _name, _path) = (app, name, app.Extensions.ScriptPath(name));
+        Read();
+        var state = new Form();
+        _state = state.AddText("_Problems", "None", hasLines: true);
+        _state.IsReadOnly = true;
+        _state.TextWrapping = TextWrapping.Wrap;
+        _state.MinLines = 2;
+        AutomationProperties.SetName(_text, "Script");
+        var label = new FieldLabel { Content = "Sc_ript:", Target = _text, Margin = new Thickness(8, 8, 8, 0), Padding = new Thickness(0, 0, 0, 2) };
+        _text.Margin = new Thickness(8, 0, 8, 4);
+        Fill(
+            Stack(label, _text, new StackPanel { Children = { _place, state } }),
+            Tip(MakeButton("_Save", () => Save()), "Ctrl+S"),
+            Tip(MakeButton("Save and _load", () => SaveAndLoad()), "F5"),
+            Tip(MakeButton("_Go to line…", GoToLine), "Ctrl+G"),
+            Tip(MakeButton("_Find…", Find), "Ctrl+F, and F3 for the next one"),
+            MakeButton("Close", Close, isCancel: true));
+        _text.PreviewKeyDown += OnTextKey;
+        _text.SelectionChanged += (_, _) => ShowPlace();
+        ShowPlace();
+        if (File.Exists(Draft))
+        {
+            _state.Text = "This has the changes from last time, which weren't saved";
+        }
+        else if (app.Catalog.Find(name, isPlugin: false) is not null)
+        {
+            _state.Text = "This script is from AppleCat's site, and an update to it replaces your changes. To keep them, copy it into a new script";
+        }
+
+        _open.Add(this);
+        Closed += (_, _) => _open.Remove(this);
+        Loaded += (_, _) => _text.Focus();
+    }
+
+    /// <summary>Changes that weren't saved when AppleCat closed are kept beside the script.</summary>
+    private string Draft => _path + ".unsaved";
+
+    private bool IsChanged => _text.Text.ReplaceLineEndings("\n") != _saved;
+
+    internal TextBox Text => _text;
+
+    internal string State => _state.Text;
+
+    /// <summary>Opens a script, or brings its window up when it is open already.</summary>
+    public static void Open(Window owner, ChatApp app, string name)
+    {
+        if (_open.Find(e => e._name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } open)
+        {
+            BringUp(open);
+            return;
+        }
+
+        new ScriptEditor(owner, app, name).Show();
+    }
+
+    /// <summary>AppleCat closes: what isn't saved is there again the next time, and nothing is asked.</summary>
+    public static void KeepAll()
+    {
+        foreach (var editor in _open)
+        {
+            if (editor.IsChanged)
+            {
+                try
+                {
+                    File.WriteAllText(editor.Draft, editor.WithEndings());
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    ErrorLog.Write(e.ToString());
+                }
+            }
+
+            editor._isDone = true;
+        }
+    }
+
+    private static Button Tip(Button button, string keys)
+    {
+        button.ToolTip = keys;
+        return button;
+    }
+
+    private string WithEndings() => _text.Text.ReplaceLineEndings(_ending);
+
+    private void Read()
+    {
+        try
+        {
+            var text = File.ReadAllText(_path);
+            _ending = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+            _saved = text.ReplaceLineEndings("\n");
+            _writtenAt = File.GetLastWriteTimeUtc(_path);
+            _text.Text = File.Exists(Draft) ? File.ReadAllText(Draft) : text;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e.ToString());
+            _text.Text = _saved;
+        }
+
+        // Undo would go back to an empty text.
+        (_text.IsUndoEnabled, _text.CaretIndex) = (false, 0);
+        _text.IsUndoEnabled = true;
+    }
+
+    // ---- Saving.
+
+    /// <summary>Saves it, and says what is wrong with it. It is saved all the same, to go on with later.</summary>
+    internal bool Save(bool isQuiet = false)
+    {
+        if (File.Exists(_path) && File.GetLastWriteTimeUtc(_path) != _writtenAt
+            && MessageBox.Show(this, $"Another program changed {_name} since you opened it. Replace it with what you have here?", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            return false;
+        }
+
+        var text = WithEndings();
+        if (_app.Extensions.Save(_name, text) is { } problem)
+        {
+            _state.Text = problem;
+            MessageBox.Show(this, problem, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+
+        (_saved, _writtenAt) = (text.ReplaceLineEndings("\n"), File.GetLastWriteTimeUtc(_path));
+        Forget();
+        if (ExtensionList.FindMistake(_saved) is { } mistake)
+        {
+            _state.Text = $"Line {mistake.Line}, column {mistake.Column}: {mistake.What}";
+            _app.Announcer.Answer($"Saved. {_state.Text}");
+            GoTo(mistake.Line, mistake.Column);
+            return false;
+        }
+
+        _state.Text = "None";
+        if (!isQuiet)
+        {
+            _app.Announcer.Answer("Saved");
+        }
+
+        return true;
+    }
+
+    internal void SaveAndLoad()
+    {
+        if (!Save(isQuiet: true))
+        {
+            return;
+        }
+
+        if (_app.Extensions.Load(_name, isPlugin: false) is { } problem)
+        {
+            _state.Text = problem;
+            _app.Announcer.Answer($"Saved, and not loaded. {problem}");
+        }
+        else
+        {
+            _app.Announcer.Answer(_app.Extensions.Greeting(_name));
+        }
+    }
+
+    private void Forget()
+    {
+        try
+        {
+            File.Delete(Draft);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e.ToString());
+        }
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_isDone || !IsChanged)
+        {
+            return;
+        }
+
+        switch (MessageBox.Show(this, $"Save the changes to {_name}?", Title, MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
+        {
+            case MessageBoxResult.Yes:
+                // With a mistake in it, it is saved and closes. Only when it couldn't be saved it stays.
+                _ = Save(isQuiet: true);
+                e.Cancel = IsChanged;
+                break;
+            case MessageBoxResult.No:
+                Forget();
+                break;
+            default:
+                e.Cancel = true;
+                break;
+        }
+    }
+
+    // ---- Moving around.
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        Action? run = (e.Key, Keyboard.Modifiers) switch
+        {
+            (Key.S, ModifierKeys.Control) => () => Save(),
+            (Key.F5, ModifierKeys.None) => SaveAndLoad,
+            (Key.G, ModifierKeys.Control) => GoToLine,
+            (Key.F, ModifierKeys.Control) => Find,
+            (Key.F3, ModifierKeys.None) => () => FindNext(1),
+            (Key.F3, ModifierKeys.Shift) => () => FindNext(-1),
+            _ => null,
+        };
+        if (run is not null)
+        {
+            e.Handled = true;
+            run();
+        }
+
+        base.OnPreviewKeyDown(e);
+    }
+
+    /// <summary>A new line begins as far in as the one before.</summary>
+    private void OnTextKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None)
+        {
+            return;
+        }
+
+        var text = _text.Text;
+        var at = _text.SelectionStart;
+        var start = text.LastIndexOf('\n', Math.Max(0, at - 1), Math.Max(0, at - 1) + (text.Length > 0 ? 1 : 0)) + 1;
+        var end = start;
+        while (end < at && text[end] is ' ' or '\t')
+        {
+            end++;
+        }
+
+        if (end > start)
+        {
+            e.Handled = true;
+            _text.SelectedText = Environment.NewLine + text[start..end];
+            _text.Select(_text.SelectionStart + _text.SelectionLength, 0);
+        }
+    }
+
+    /// <summary>The line and column of the caret, which start at 1.</summary>
+    internal (int Line, int Column) Place()
+    {
+        var before = _text.Text.AsSpan(0, _text.CaretIndex);
+        return (before.Count('\n') + 1, before.Length - before.LastIndexOf('\n'));
+    }
+
+    private void ShowPlace()
+    {
+        var (line, column) = Place();
+        _place.Text = $"Line {line}, column {column}";
+    }
+
+    internal void GoTo(int line, int column = 1)
+    {
+        var text = _text.Text;
+        var at = 0;
+        for (var i = 1; i < line && text.IndexOf('\n', at) is >= 0 and var end; i++)
+        {
+            at = end + 1;
+        }
+
+        var length = text.AsSpan(at).IndexOfAny('\r', '\n');
+        _text.Focus();
+        _text.Select(at + Math.Min(column - 1, length < 0 ? text.Length - at : length), 0);
+        if (_text.IsLoaded && _text.GetLineIndexFromCharacterIndex(_text.CaretIndex) is >= 0 and var shown)
+        {
+            _text.ScrollToLine(shown);
+        }
+    }
+
+    private void GoToLine()
+    {
+        var last = _text.Text.AsSpan().Count('\n') + 1;
+        static int? Number(string text) => int.TryParse(text, NumberStyles.None, CultureInfo.CurrentCulture, out var number) && number > 0 ? number : null;
+        if (FieldsWindow.For(this, "Go to line", null, new Field($"_Line (1 to {last})", $"{Place().Line}") { WhyNot = t => Number(t) is null ? "Type a number" : null }) is [var typed])
+        {
+            GoTo(Math.Min(Number(typed)!.Value, last));
+        }
+    }
+
+    private void Find()
+    {
+        var selected = _text.SelectedText;
+        if (FieldsWindow.For(this, "Find in the script", null, new Field("Find _what", selected.Length is > 0 and < 100 && !selected.Contains('\n', StringComparison.Ordinal) ? selected : _sought) { WhyNot = Field.Needed }) is [var text])
+        {
+            _sought = text;
+            FindNext(1);
+        }
+    }
+
+    /// <summary>Goes to the next place with the text, and from the last on to the first.</summary>
+    internal void FindNext(int step)
+    {
+        if (_sought.Length == 0)
+        {
+            Find();
+            return;
+        }
+
+        const StringComparison How = StringComparison.CurrentCultureIgnoreCase;
+        var text = _text.Text;
+        var start = _text.SelectionStart;
+        var at = step > 0 ? text.IndexOf(_sought, Math.Min(text.Length, start + _text.SelectionLength), How)
+            : start == 0 ? -1 : text.LastIndexOf(_sought, start - 1, How);
+        at = at >= 0 ? at : step > 0 ? text.IndexOf(_sought, How) : text.LastIndexOf(_sought, How);
+        if (at < 0)
+        {
+            _app.Announcer.Answer($"{_sought} not found");
+            return;
+        }
+
+        _text.Focus();
+        _text.Select(at, _sought.Length);
+        var line = Place().Line;
+        _app.Announcer.Answer($"Line {line}: {text.Split('\n')[line - 1].Trim()}");
+    }
+}

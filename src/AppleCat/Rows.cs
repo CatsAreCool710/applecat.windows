@@ -50,7 +50,7 @@ internal abstract class Row : ListBoxItem
         OverridesDefaultStyle = true;
         Template = Frame;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        Padding = new Thickness(6, 2, 6, 2);
+        SetResourceReference(PaddingProperty, Theme.RowPadding);
         BorderThickness = new Thickness(4, 0, 0, 0);
         BorderBrush = System.Windows.Media.Brushes.Transparent;
         SetResourceReference(ForegroundProperty, Theme.Text);

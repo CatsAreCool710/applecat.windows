@@ -39,20 +39,8 @@ internal sealed class FindSettingWindow : Dialog
         _go = MakeButton("_Go to setting", () => DialogResult = true, isDefault: true);
         Fill(form, _go, MakeButton("Cancel", () => { }, isCancel: true));
 
-        // What was found is told once typing pauses, because the list isn't where focus is.
-        var pause = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-        pause.Tick += (_, _) =>
-        {
-            pause.Stop();
-            say?.Invoke(_list.Items.Count == 0 ? "Nothing found" : $"{_list.SelectedItem}{(_list.Items.Count > 1 ? $", and {_list.Items.Count - 1} more" : "")}");
-        };
-        Closed += (_, _) => pause.Stop();
-        _text.TextChanged += (_, _) =>
-        {
-            Refresh();
-            pause.Stop();
-            pause.Start();
-        };
+        _text.TextChanged += (_, _) => Refresh();
+        WhenTypingPauses(_text, () => say?.Invoke(_list.Items.Count == 0 ? "Nothing found" : $"{_list.SelectedItem}{(_list.Items.Count > 1 ? $", and {_list.Items.Count - 1} more" : "")}"));
         _text.PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Down && _list.Items.Count > 0)

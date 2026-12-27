@@ -43,6 +43,7 @@ internal static class Theme
 
     /// <summary>The least height of what can be clicked in a list.</summary>
     public const string Target = "AppleCat.Target";
+    public const string RowPadding = "AppleCat.RowPadding";
 
     private static Preferences _preferences = new();
     private static bool _isDark;
@@ -71,6 +72,9 @@ internal static class Theme
 
     /// <summary>The least height of what can be clicked, or 0 for what it has by itself.</summary>
     public static double TargetSize => _preferences.HasLargeTargets ? 44 : 0;
+
+    /// <summary>What is above and below the rows of lists that aren't messages.</summary>
+    public static double RowSpace => _preferences.IsCompact ? 0 : 2;
 
     /// <summary>The contrast that text has at least.</summary>
     public static double Contrast => _preferences.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough;
@@ -145,6 +149,7 @@ internal static class Theme
         PaintChat(resources, _preferences);
         resources[Focus] = FocusStyle();
         resources[Target] = TargetSize;
+        resources[RowPadding] = new Thickness(6, RowSpace, 6, RowSpace);
         Changed?.Invoke();
     }
 

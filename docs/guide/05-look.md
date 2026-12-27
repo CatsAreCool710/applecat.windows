@@ -5,9 +5,12 @@ Under Appearance in Settings:
 - **Theme:** light, dark or like Windows. A contrast theme of Windows is always followed.
 - **Zoom:** Ctrl+Plus, Ctrl+Minus, or Ctrl with the mouse wheel. The View menu has the default zoom. The text size in Windows' settings counts too.
 - **Font:** any that Windows has, or Atkinson Hyperlegible, which was made for people with low vision.
+- **Space:** compact, normal or relaxed. It sets how far apart messages and lines are, and how much room lists and bars take. Each of these has a setting of its own too.
 - **Layout:** four ways to show messages, one of them your own, with a format for each part.
 - **Colors, icons and spacing:** for each part of the chat. Roles such as op and bot can be signs, words or icons.
 - **Timestamps:** before or after a message, in a format of your own.
+
+Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Enter on it shows each of them. Long messages can show only their start: Enter, or Show more, opens the rest. Both are off until you turn them on in Settings, and `/unfold` opens the newest one.
 
 ## With the mouse
 

@@ -146,6 +146,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             if (_main is null)
             {
                 _app.Tick();
+                StayAwake(_app.Preferences.KeepsAwake && _app.Networks.Any(n => n.IsConnected));
                 _updater!.Tick();
                 OpenWaiting();
                 _outside!.Clean();
@@ -221,7 +222,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 FollowCurrent();
             }
         };
-        _app.WhoisArrived += (_, whois) => Front.ShowText(whois.User.Nick, string.Join(Environment.NewLine, Wording.Whois(whois, _app.Clock.GetUtcNow())));
+        _app.WhoisArrived += (network, whois) => Front.ShowText(whois.User.Nick, string.Join(Environment.NewLine, network.DescribeWhois(whois)));
         _app.WindowAsked += (request, conversation, text) => Front.OnWindowAsked(request, conversation, text);
         _app.Client = this;
         _app.Alerted += alert =>
@@ -683,6 +684,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
         ShowTopic();
         ShowState();
         ShowBar();
+        _topic.Margin = new Thickness(p.IsCompact ? 1 : 4);
+        _status.Margin = new Thickness(8, p.IsCompact ? 0 : 2, 8, p.IsCompact ? 0 : 2);
         _people.LayoutTransform = p.NickListSize == 100 ? Transform.Identity : new ScaleTransform(p.NickListSize / 100.0, p.NickListSize / 100.0);
     }
 
@@ -1269,8 +1272,27 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Native.ShutdownBlockReasonDestroy(window);
     }
 
+    private bool _isKeptAwake;
+
+    /// <summary>Asks Windows not to go to sleep by itself, or that it may again. The screen can go off all the same.</summary>
+    private void StayAwake(bool isWanted)
+    {
+        // It gives 0 when it couldn't, and then it is tried again.
+        if (_isKeptAwake != isWanted && Native.SetThreadExecutionState(isWanted ? Native.Continuous | Native.NeedsSystem : Native.Continuous) != 0)
+        {
+            _isKeptAwake = isWanted;
+        }
+    }
+
     private static partial class Native
     {
+        public const uint Continuous = 0x80000000;
+        public const uint NeedsSystem = 1;
+
+        [LibraryImport("kernel32.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static partial uint SetThreadExecutionState(uint state);
+
         [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
         [return: MarshalAs(UnmanagedType.Bool)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -1303,6 +1325,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         {
             Exiting?.Invoke();
             KeepPlaces();
+            ScriptEditor.KeepAll();
             _clock.Stop();
             foreach (var window in All.ToList())
             {

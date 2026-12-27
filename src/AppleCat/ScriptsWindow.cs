@@ -40,6 +40,8 @@ internal sealed class ScriptsWindow : Dialog
     private readonly Action<string, Window>? _openSettings;
     private readonly Button _updateAll;
     private readonly Button _remove;
+    private readonly Button _edit;
+    private readonly Button _new;
     private bool _isBusy;
 
     /// <param name="openSettings">Opens the settings at a page.</param>
@@ -67,7 +69,9 @@ internal sealed class ScriptsWindow : Dialog
         _update = MakeButton("_Update", UpdateSelected);
         _news = MakeButton("What's _new…", ShowNews);
         _remove = MakeButton("Re_move…", Remove);
-        form.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { _load, _reload, _update, _news, _remove } });
+        _edit = MakeButton("_Edit…", Edit);
+        _new = MakeButton("Ne_w script…", Make);
+        form.Children.Add(new WrapPanel { Children = { _load, _reload, _update, _news, _edit, _remove, _new } });
         _updateAll = MakeButton("Update _all", () => _ = UpdateAsync(_app.Catalog.Updates));
         var whole = new StackPanel { Children = { _tabs, form } };
         Fill(whole, _updateAll, MakeButton("_Get more…", GetMore), MakeButton("_Install from file…", Install), MakeButton("Open _folder", OpenFolder), MakeButton("Close", Close, isCancel: true));
@@ -155,7 +159,7 @@ internal sealed class ScriptsWindow : Dialog
     private void ShowSelected()
     {
         var row = Selected;
-        var (hadFocus, isLoaded) = (new[] { _load, _reload, _update, _news, _updateAll, _remove }.Any(b => b.IsKeyboardFocused), row?.IsLoaded == true);
+        var (hadFocus, isLoaded) = (new[] { _load, _reload, _update, _news, _updateAll, _remove, _edit }.Any(b => b.IsKeyboardFocused), row?.IsLoaded == true);
         _load.IsEnabled = row is not null;
         _load.Content = isLoaded ? "Un_load" : "_Load";
         _reload.IsEnabled = isLoaded;
@@ -163,6 +167,8 @@ internal sealed class ScriptsWindow : Dialog
         _updateAll.IsEnabled = !_isBusy && _app.Catalog.Updates.Count > 0;
         _news.IsEnabled = row is not null && (row.Update is not null || !_app.Extensions.InfoOf(row.Name, row.IsPlugin).Changes.IsEmpty);
         _remove.IsEnabled = row is not null;
+        _edit.IsEnabled = row is { IsPlugin: false };
+        _edit.Visibility = _new.Visibility = _tabs.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
         if (hadFocus && Keyboard.FocusedElement is not Button { IsEnabled: true })
         {
             // Focus would be nowhere once the button is off.
@@ -237,7 +243,39 @@ internal sealed class ScriptsWindow : Dialog
             Add("Open _web page", () => UpdateWindow.Browse(Catalog.PageOf(item.Info)));
         }
 
+        if (!row.IsPlugin)
+        {
+            Add("_Edit…", Edit);
+        }
+
         Add("Re_move…", Remove);
+    }
+
+    private void Edit()
+    {
+        if (Selected is { IsPlugin: false } row)
+        {
+            new ScriptEditor(this, _app, row.Name).ShowDialog();
+            Refresh();
+        }
+    }
+
+    private void Make()
+    {
+        if (FieldsWindow.For(this, "New script", null, new Field("_Name") { WhyNot = n => ExtensionInfo.IsName(n) ? null : "Use letters, digits, - and _" }) is not [var name])
+        {
+            return;
+        }
+
+        if (_app.Extensions.Make(name) is { } problem)
+        {
+            MessageBox.Show(this, problem, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        Refresh();
+        List.SelectedItem = List.Rows<Row>().FirstOrDefault(r => r.Name == name);
+        Edit();
     }
 
     private async Task UpdateAsync(IReadOnlyList<CatalogItem> items)
@@ -316,7 +354,7 @@ internal sealed class ScriptsWindow : Dialog
 
     private void GetMore()
     {
-        new CatalogWindow(this, _app).ShowDialog();
+        new CatalogWindow(this, _app, isAtScripts: _tabs.SelectedIndex == 1).ShowDialog();
         Refresh();
     }
 

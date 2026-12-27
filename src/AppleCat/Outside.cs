@@ -72,8 +72,12 @@ internal sealed partial class Outside : IDisposable
         app.FileSounded += OnFileSound;
         app.PreferencesChanged += ShowIcon;
         app.PreferencesChanged += ForgetSounds;
+        app.PreferencesChanged += ChooseDevice;
+        ChooseDevice();
         ShowIcon();
     }
+
+    private void ChooseDevice() => _player.Device = _app.Preferences.SoundDevice;
 
     /// <summary>Where Windows lets the user choose AppleCat for irc: links.</summary>
     public static void OpenLinkSettings(ChatApp app)

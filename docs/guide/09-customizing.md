@@ -43,3 +43,11 @@ Everything in Settings has a name for `/set`, and everything with a name is in a
 That window has a tab for plugins and one for scripts. Each tab tells how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Their settings are in Settings, on a page for each. What one has for a single channel or private chat, such as announcing new tracks there, is on its page in Conversation settings, which Alt+Enter opens.
 
 Scripts are written in JavaScript. [How to write one](scripting) has everything they can do.
+
+New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`.
+
+- Ctrl+S saves. F5 saves the script and loads it again, so that you can try it at once.
+- If something is wrong with it, AppleCat says what and in which line, and puts the caret there. Problems keeps the message.
+- Ctrl+G goes to a line, Ctrl+F finds a text, and F3 and Shift+F3 go to the next and previous place with it.
+- A new line begins as far in as the one before. Tab goes to the buttons.
+- If AppleCat closes before you have saved, your changes are there again when you open the script.

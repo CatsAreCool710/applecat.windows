@@ -17,6 +17,7 @@
 
 using System.Collections.Concurrent;
 using AppleCat.Core;
+using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 
@@ -39,6 +40,7 @@ internal sealed class SoundPlayer : IDisposable
     private readonly Thread _thread;
     private MixingSampleProvider? _mixer;
     private WasapiPlayer? _output;
+    private string _device = "";
 
     public SoundPlayer()
     {
@@ -48,6 +50,38 @@ internal sealed class SoundPlayer : IDisposable
 
     /// <summary>The file of AppleCat's own sound for something.</summary>
     public static string FileOf(SoundEvent sound) => Path.Combine(AppContext.BaseDirectory, "Sounds", Sounds.Of(sound).File + ".wav");
+
+    /// <summary>What plays the sounds, by its name, or empty for what Windows uses.</summary>
+    public string Device { get; set; } = "";
+
+    /// <summary>The names of what can play sounds now.</summary>
+    public static IReadOnlyList<string> Devices()
+    {
+        try
+        {
+            using var all = new MMDeviceEnumerator();
+            return [.. all.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).Select(d => d.FriendlyName).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCulture)];
+        }
+#pragma warning disable CA1031 // Without a sound service there are none, whatever it fails with.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            ErrorLog.Write(e);
+            return [];
+        }
+    }
+
+    /// <summary>The device that was chosen, or null when it isn't there now.</summary>
+    private static MMDevice? Find(string name)
+    {
+        if (name.Length == 0)
+        {
+            return null;
+        }
+
+        using var all = new MMDeviceEnumerator();
+        return all.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).FirstOrDefault(d => d.FriendlyName.Equals(name, StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>Plays the user's file for something if there is one, and AppleCat's if not.</summary>
     public void Play(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files, int volume) => Play(files.GetValueOrDefault(sound), FileOf(sound), volume);
@@ -118,11 +152,14 @@ internal sealed class SoundPlayer : IDisposable
 
             try
             {
-                if (_output is null || _output.PlaybackState != PlaybackState.Playing)
+                var wanted = Device;
+                if (_output is null || _output.PlaybackState != PlaybackState.Playing || _device != wanted)
                 {
                     Release();
                     _mixer = new MixingSampleProvider(Format) { ReadFully = true };
-                    _output = new WasapiPlayerBuilder().WithSharedMode().WithLatency(60).Build();
+                    _device = wanted;
+                    var builder = new WasapiPlayerBuilder().WithSharedMode().WithLatency(60);
+                    _output = (Find(wanted) is { } device ? builder.WithDevice(device) : builder).Build();
                     _output.Init(_mixer.ToWaveProvider());
                     _output.Play();
                 }

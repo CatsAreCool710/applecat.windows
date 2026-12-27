@@ -140,6 +140,27 @@ internal class Dialog : Window
         return button;
     }
 
+    /// <summary>
+    /// Says something once typing in a box pauses, such as how many rows a filter leaves. The list
+    /// isn't where focus is, so nothing else would tell. Whoever has gone on to it hears its rows.
+    /// </summary>
+    protected void WhenTypingPauses(TextBox box, Action say)
+    {
+        var pause = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        pause.Tick += (_, _) =>
+        {
+            pause.Stop();
+            say();
+        };
+        box.TextChanged += (_, _) =>
+        {
+            pause.Stop();
+            pause.Start();
+        };
+        box.LostKeyboardFocus += (_, _) => pause.Stop();
+        Closed += (_, _) => pause.Stop();
+    }
+
     /// <summary>Says what is wrong and puts focus where to mend it.</summary>
     protected void Refuse(string text, Control where)
     {
@@ -904,14 +925,14 @@ internal sealed class ChannelListWindow : Dialog
         var form = new Form();
         _filter = form.AddText("_Find", text);
         _order = form.AddChoice("_Sort by", ["Users", "Name"], 0);
-        _filter.TextChanged += (_, _) =>
+        _filter.TextChanged += (_, _) => Filter();
+        WhenTypingPauses(_filter, () =>
         {
             if (!_isWaiting)
             {
-                Filter();
                 app.Announcer.Answer(_count.Text);
             }
-        };
+        });
         _order.SelectionChanged += (_, _) => Filter();
         _channels.Chosen += _ => Join();
         Fill(Stack(form, _channels, _count), MakeButton("_Join", Join), MakeButton("_Refresh", Ask), MakeButton("Close", Close, isCancel: true));

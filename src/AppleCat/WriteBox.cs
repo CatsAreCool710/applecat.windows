@@ -188,6 +188,7 @@ internal sealed class WriteBox : FieldText
     private void OnPaste(object sender, DataObjectPastingEventArgs e)
     {
         var data = e.SourceDataObject;
+        _pasted = Text.Length == SelectionLength && data.GetData(DataFormats.UnicodeText) is string text && text.TrimStart() is ['/', not '/', ..] command ? command[..Math.Min(command.Length, 40)].TrimEnd() : null;
         if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files)
         {
             e.CancelCommand();
@@ -368,9 +369,28 @@ internal sealed class WriteBox : FieldText
             text = how == LongMessage.Way.InOneLine ? Uploads.JoinLines(text) : text;
         }
 
+        if (IsCommand(text) && _pasted is { } pasted && _app.Preferences.AsksAboutPastedCommands && text.TrimStart().StartsWith(pasted, StringComparison.Ordinal))
+        {
+            switch (MessageBox.Show(Window.GetWindow(this)!, $"You pasted this command:\n\n{Wording.Shorten(text, 300)}\n\nRun it? No sends it as a message.", "Pasted command",
+                MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel))
+            {
+                case MessageBoxResult.Yes:
+                    break;
+                case MessageBoxResult.No:
+                    text = "/" + text;
+                    break;
+                default:
+                    return true;
+            }
+        }
+
+        _pasted = null;
         _ = SendAsync(conversation, text);
         return true;
     }
+
+    /// <summary>The start of a command that was pasted into the empty box, which nobody typed.</summary>
+    private string? _pasted;
 
     /// <summary>The text stays where it is until its file is at the server.</summary>
     private async Task UploadAsync(Conversation conversation, string text)
@@ -497,7 +517,8 @@ internal sealed class WriteBox : FieldText
         }
         else if (known.Count == 1)
         {
-            known = null;
+            // After the only choice comes what follows it, such as the topic after /topic.
+            known = known.HasNext ? Completion.Start(_conversation, Text, CaretIndex) : null;
         }
 
         if (known is null)

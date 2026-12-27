@@ -171,6 +171,61 @@ public class DescribedTests
         return list;
     }
 
+    private static ScriptEditor Editor(ChatApp app)
+    {
+        app.Extensions.Make("hello");
+        return new ScriptEditor(null, app, "hello");
+    }
+
+    /// <summary>A mistake is saved and gone to, and without one the script loads.</summary>
+    private static IEnumerable<string> LookAtEditor(ScriptEditor editor, ChatApp app)
+    {
+        var first = editor.Text.Text;
+        editor.Text.Text = "let a = 1;\r\nlet b ! 2;";
+        editor.SaveAndLoad();
+        if (editor.Place() != (2, 7) || !editor.State.StartsWith("Line 2, column 7: ", StringComparison.Ordinal) || app.Extensions.Find("hello") is not null
+            || File.ReadAllText(app.Extensions.ScriptPath("hello")) != "let a = 1;\nlet b ! 2;")
+        {
+            yield return $"The editor is at {editor.Place()} and says {editor.State}";
+        }
+
+        editor.Text.Text = first;
+        editor.SaveAndLoad();
+        if (editor.State != "None" || app.Extensions.Find("hello") is null)
+        {
+            yield return $"The script doesn't load: {editor.State}";
+        }
+
+        app.Extensions.TurnOff("hello");
+    }
+
+    private static ScreenContent SampleScreen()
+    {
+        var screen = new ScreenContent("Dice");
+        var rolls = 0;
+        void Draw() => screen.Set(
+        [
+            new("about", "", "Roll until you like it."),
+            new("last", "Last roll", $"{rolls}") { IsLive = true, Buttons = [new("_Roll", () => { rolls++; Draw(); }), new("_Undo", () => { }) { IsEnabled = rolls > 0 }] },
+        ]);
+        Draw();
+        return screen;
+    }
+
+    /// <summary>A button of a screen changes its text and the other button, and stays the same button.</summary>
+    private static IEnumerable<string> LookAtScreen(ScreenWindow window)
+    {
+        static IEnumerable<T> All<T>(DependencyObject of) where T : DependencyObject =>
+            LogicalTreeHelper.GetChildren(of).OfType<DependencyObject>().SelectMany(c => All<T>(c)).Concat(of is T own ? [own] : []);
+        var roll = All<Button>(window).First(b => (string)b.Content == "_Roll");
+        roll.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        var texts = All<TextBox>(window).Select(t => t.Text).ToList();
+        if (!texts.SequenceEqual(["Roll until you like it.", "1"]) || !All<Button>(window).Contains(roll) || All<Button>(window).First(b => (string)b.Content == "_Undo") is { IsEnabled: false })
+        {
+            yield return $"The screen shows {string.Join(" | ", texts)} after a roll";
+        }
+    }
+
     /// <summary>Choosing a preset puts its formats in the fields.</summary>
     private static IEnumerable<string> LookAtPresets()
     {
@@ -313,9 +368,11 @@ public class DescribedTests
             ("Restore", new RestoreWindow(null, new BackupContents(true, true, true))),
             ("Files", new FilesWindow(null!, app)),
             ("Scripts", new ScriptsWindow(null!, app)),
+            ("Edit script", Editor(app)),
             ("What's new", new NewsWindow(null, "Example", "You have 1.0.0. 1.1.0 is available.", [new("1.1.0", ["Something new"])], canUpdate: true)),
             ("Get scripts and plugins", new CatalogWindow(null, app)),
             ("List", new ListWindow(null, SampleList())),
+            ("Screen", new ScreenWindow(null, SampleScreen())),
             ("Empty list", new ListWindow(null, new ListContent("Rolls") { Empty = "No rolls yet" })),
             ("Question", new QuestionWindow(null, app, new Question("Search for files", "Several words can be in any order.",
             [
@@ -357,6 +414,16 @@ public class DescribedTests
             if (AutomationProperties.GetIsDialog(dialog) || dialog.ReadLocalValue(AutomationProperties.IsDialogProperty) == DependencyProperty.UnsetValue)
             {
                 wrong.Add($"{name} says that it is a dialog, so screen readers read all of it when it opens");
+            }
+
+            if (dialog is ScriptEditor editor)
+            {
+                wrong.AddRange(LookAtEditor(editor, app));
+            }
+
+            if (dialog is ScreenWindow screen)
+            {
+                wrong.AddRange(LookAtScreen(screen));
             }
 
             // WPF tells nothing about what has no window, so it gets one that can't be shown.
@@ -410,7 +477,54 @@ public class DescribedTests
             dialog.Close();
         }
 
+        wrong.AddRange(LookAtFilters(app, channel));
         Directory.Delete(data, recursive: true);
+    }
+
+    /// <summary>What a filter leaves is said once, when typing has paused.</summary>
+    private static IEnumerable<string> LookAtFilters(ChatApp app, Conversation channel)
+    {
+        foreach (var what in new[] { "naps", "naps and treats" })
+        {
+            channel.Add(new ChatLine(app.Wording) { Kind = LineKind.Message, Sender = "ann", Text = $"me: {what}", Time = DateTimeOffset.UtcNow, IsMention = true });
+        }
+
+        List<string> said = [];
+        void Pass(Func<bool> isEnough)
+        {
+            for (var since = Environment.TickCount64; !isEnough() && Environment.TickCount64 - since < 4000;)
+            {
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Thread.Sleep(10);
+            }
+        }
+
+        var making = FoundWindow.MakeAsync(null, app, channel, isLinks: false);
+        Pass(() => making.IsCompleted);
+        app.Announcer.Answered += said.Add;
+        foreach (var (window, steps) in new (Window, (string, string)[])[]
+        {
+            (making.Result, [("treats", "1 mention"), ("naps", "2 mentions"), ("dogs", "0 mentions")]),
+            (new ListWindow(null, SampleList(), said.Add), [("music", "1 of 2"), ("dogs", "Nothing found")]),
+        })
+        {
+            var box = LogicalTree(window).OfType<TextBox>().First(b => !b.IsReadOnly);
+            foreach (var (typed, wanted) in steps)
+            {
+                said.Clear();
+                box.Text = typed[..2];
+                box.Text = typed;
+                Pass(() => said.Count > 0);
+                if (!said.SequenceEqual([wanted]))
+                {
+                    yield return $"{window.Title} says \"{string.Join(" | ", said)}\" for {typed}, and not {wanted}";
+                }
+            }
+
+            window.Close();
+        }
+
+        app.Announcer.Answered -= said.Add;
     }
 
     /// <summary>Every setting can be found by its name, and a plugin's presets fill in its text.</summary>
@@ -422,12 +536,28 @@ public class DescribedTests
             yield return $"A {field.Field.GetType().Name} in {field.Place} can't be found, because it has no name";
         }
 
-        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Encryption"), ("typing background", "In the background, speak who is typing in the current conversation, in Speech, Background and busy channels") })
+        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("typing background", "In the background, speak who is typing in the current conversation, in Speech, Background and busy channels") })
         {
             if (FindSettingWindow.Matching(all, text).FirstOrDefault()?.ToString() is var found && found != first)
             {
                 yield return $"\"{text}\" finds {found}";
             }
+        }
+
+        // One choice moves the settings behind it, and shows when they are no longer its own.
+        T Of<T>(string name) where T : class => (T)(object)all.Single(f => f.Name == name).Field;
+        var space = Of<ComboBox>("Space");
+        space.SelectedIndex = (int)Density.Compact;
+        var isCompact = Of<CheckBox>("Compact lists and bars").IsChecked == true && Of<ComboBox>("Spacing").SelectedIndex == (int)MessageSpacing.Tight;
+        Of<ComboBox>("Spacing").SelectedIndex = (int)MessageSpacing.Relaxed;
+        if (!isCompact || space.SelectedIndex != (int)Density.Custom)
+        {
+            yield return $"Space is {space.SelectedItem} for relaxed spacing with compact lists";
+        }
+
+        if (!Of<RowList>("Keyboard shortcuts").Rows<object>().Any(r => r.ToString()!.StartsWith("/names -count, ", StringComparison.Ordinal)))
+        {
+            yield return "Commands that are worth a key aren't among the shortcuts";
         }
 
         var preset = (ComboBox)all.Single(f => f.Name == "Format of what it says: preset").Field;
