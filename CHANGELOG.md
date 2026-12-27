@@ -17,13 +17,24 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - Forgotten history is wiped from the file, not only taken off its lists.
 - A portable copy can't be made inside the data folder, and one that couldn't be finished is started over.
 
+### Changed
+
+- Speech is on or off for each conversation, with separate choices for the background and for when another conversation is open. `/ftts` turns speech on or off, `/ftts here` only in this conversation, and `/ftts background` only while AppleCat is in the background. Shift+F5 and Ctrl+F5 do the last two.
+- Speaking incoming messages in the background now does what it says for the current conversation too.
+- "Alerts for" is gone. Speech, sounds and notifications each have a switch, and Mute everything also silences mentions.
+- Message and event sounds are for the current conversation or all of them, with one switch for the background.
+- Settings that were "Default, Yes or No" are plain checkboxes that show what applies.
+
 ### Added
+
+- Speech formats: choose the words, the order and where the time goes, such as "ann on #cats: hello" or "ann says hello", for all networks or for one. There are sets to start from.
+- Emoji in speech can be counted or skipped, and links can be read as only their site.
 
 - CTCP replies are your own texts: VERSION, TIME, PING, USERINFO, FINGER and any other, for all networks or one, in Settings, with `/set ctcp_version_reply` or with `/ctcpreplies`. An empty one isn't sent. TIME, USERINFO and FINGER are empty until you set them.
 - Quit, part, kick and away messages, for all networks or one. They, CTCP replies and aliases can have variables, such as `$N` for your nick. `/variables` lists them.
 - The message list remembers the line you were on, also after AppleCat was closed, and AppleCat opens the conversation that was open last. Loading older messages leaves you on the line you were on.
 - History and logging: names and folders for text logs with `{network}`, `{name}`, `{year}`, `{month}` and `{day}`, the time before each line, which lines go in, and marks for opening, closing and new days.
-- Networks have settings of their own for speech, notifications, sounds, highlight words, filters, history, logs and more. Channels have highlight words too: `/hilight -network` and `/hilight -channel`. A `*` or `?` in one stands for anything.
+- Networks have settings of their own for speech, notifications, sounds, highlight words, filters, history, logs and more. Channels have highlight words too: `/hilight -network` and `/hilight -channel`. A `*` in one stands for anything.
 - A conversation is spoken with its network when that isn't the one you are in. Each network can have a spoken name.
 - Chat layout: messages in one line, in columns or under the nick, with your choice of spacing, line height, what is around nicks, and colors. The time can have a color and marks of its own, or show only when it changes.
 - Joins, parts and quits of those who haven't said anything lately can be hidden.
@@ -37,7 +48,7 @@ What people using AppleCat would notice, in the style of [Keep a Changelog](http
 - ZNC's networks are listed, like soju's, and `/bouncer add` and `/bouncer remove` work with ZNC.
 - Do not disturb, with Ctrl+Shift+D or `/dnd 2h`. It holds back speech and sounds, and Windows notifications unless you let them through, and can mark you away.
 - Filters for words that you don't want to see, everywhere or in one conversation, with `/filter`.
-- Speech, sounds and notifications can be turned off or on for each conversation, for a while or for good. Alt+Enter opens all of a conversation's settings, and Shift+F5 changes its speech.
+- Speech, sounds and notifications can be turned off or on for each conversation, for a while or for good. Alt+Enter opens all of a conversation's settings.
 - The Up key goes back to what you sent in that conversation.
 - Joining a channel says who is there, the topic and who set it.
 - Settings and the network editor have a list of pages at the side instead of tabs.

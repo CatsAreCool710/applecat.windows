@@ -266,13 +266,28 @@ internal sealed class AskWindow : Dialog
     private readonly TextBox _first;
     private readonly TextBox? _second;
 
-    internal AskWindow(Window owner, string title, string label, string value, string? secondLabel)
+    internal AskWindow(Window owner, string title, string label, string value, string? secondLabel, Func<string, string?>? whyNot = null)
         : base(owner, title)
     {
         var form = new Form();
         _first = form.AddText(label, value);
         _second = secondLabel is null ? null : form.AddText(secondLabel, "");
-        Fill(form, MakeButton("OK", () => DialogResult = true, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Fill(form, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+
+        // It stays open on a mistake, so that only that has to be typed again.
+        void Accept()
+        {
+            if (whyNot?.Invoke(_first.Text.Trim()) is { } problem)
+            {
+                MessageBox.Show(this, problem + ".", title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                _first.Focus();
+                _first.SelectAll();
+                return;
+            }
+
+            DialogResult = true;
+        }
+
         Loaded += (_, _) =>
         {
             _first.Focus();
@@ -281,11 +296,11 @@ internal sealed class AskWindow : Dialog
     }
 
     /// <summary>What was typed, or null when it was cancelled.</summary>
-    public static string? For(Window owner, string title, string label, string value = "") => For(owner, title, label, value, null)?.First;
+    public static string? For(Window owner, string title, string label, string value = "", Func<string, string?>? whyNot = null) => For(owner, title, label, value, null, whyNot)?.First;
 
-    public static (string First, string Second)? For(Window owner, string title, string label, string value, string? secondLabel)
+    public static (string First, string Second)? For(Window owner, string title, string label, string value, string? secondLabel, Func<string, string?>? whyNot = null)
     {
-        var window = new AskWindow(owner, title, label, value, secondLabel);
+        var window = new AskWindow(owner, title, label, value, secondLabel, whyNot);
         return window.ShowDialog() == true ? (window._first.Text, window._second?.Text.Trim() ?? "") : null;
     }
 }

@@ -35,9 +35,9 @@ internal sealed partial class MainWindow : IClientActions
     [
         ("Apple_Cat", ["networks", "connect", "disconnect", "log-in", "bouncer-networks", "", "settings", "do-not-disturb", "", "portable-copy", "raw", "", "exit"]),
         ("Co_nversation", ["join", "chat", "channels", "new-window", "", "go-to", "next", "previous", "last-window", "last-query", "activity", "", "topic", "change-topic",
-            "history", "search", "read-as-text", "clear", "", "notices", "sounds-here", "notifications-here", "pinned", "encryption", "conversation-settings", "", "close"]),
+            "history", "search", "read-as-text", "clear", "", "speech-here", "sounds-here", "notifications-here", "mute-here", "pinned", "encryption", "conversation-settings", "", "close"]),
         ("_Message", ["reply", "react", "copy", "link", "delete", "send-file", "send-to-person", "files", "", "message-up", "message-down", "message-first", "message-last"]),
-        ("_View", ["next-area", "previous-area", "messages", "", "nick-list", "topic-bar", "status-bar", "", "speech", "speech-here", "repeat", "status", "", "larger", "smaller", "default-size"]),
+        ("_View", ["next-area", "previous-area", "messages", "", "nick-list", "topic-bar", "status-bar", "", "speech", "speech-background", "repeat", "status", "", "larger", "smaller", "default-size"]),
         ("_Scripts", ["scripts"]),
         ("_Help", ["commands", "shortcuts", "about"]),
     ];
@@ -203,14 +203,16 @@ internal sealed partial class MainWindow : IClientActions
         Add("speech", "_Speech", "Ctrl+Shift+S", () => Toggle("Speech", p => p.Speaks = !p.Speaks), isOn: () => _app.Preferences.Speaks);
         Add("speech-here", "Speech in t_his conversation", "Shift+F5", () =>
         {
-            _shown!.Speech = _shown.Speech switch
-            {
-                SpeechChoice.Default => SpeechChoice.On,
-                SpeechChoice.On => SpeechChoice.Off,
-                _ => SpeechChoice.Default,
-            };
+            _shown!.Speaks = !_shown.Speaks;
             Announce(_shown.SpeechText);
-        }, HasShown, () => _shown is { Speech: not SpeechChoice.Off });
+        }, HasShown, () => _shown?.Speaks == true);
+        Add("speech-background", "Speech in the bac_kground", "Ctrl+F5", () => Toggle("Speech in the background", p => p.SpeaksInBackground = !p.SpeaksInBackground),
+            isOn: () => _app.Preferences.SpeaksInBackground);
+        Add("mute-here", "Mute everything here", "", () =>
+        {
+            _shown!.IsMuted = !_shown.IsMuted;
+            Announce($"{_shown.Title} {(_shown.IsMuted ? "muted" : "not muted")}");
+        }, HasShown, () => _shown?.IsMuted == true);
         Add("sounds-here", "_Mute sounds here", "", () =>
         {
             _shown!.SoundsMutedUntil = _shown.SoundsMutedUntil is null ? DoNotDisturb.Always : null;
@@ -302,21 +304,6 @@ internal sealed partial class MainWindow : IClientActions
                 if (id.Length == 0)
                 {
                     menu.Items.Add(new Separator());
-                    continue;
-                }
-
-                if (id == "notices")
-                {
-                    var notices = new MenuItem { Header = "Noti_fy about" };
-                    notices.Items.Add(new MenuItem());
-                    notices.SubmenuOpened += (_, _) => FillNotices(notices, _shown!);
-                    refresh.Add(() => notices.IsEnabled = _shown is not null);
-                    var speech = new MenuItem { Header = "Spea_k this conversation" };
-                    speech.Items.Add(new MenuItem());
-                    speech.SubmenuOpened += (_, _) => FillSpeech(speech, _shown!);
-                    refresh.Add(() => speech.IsEnabled = _shown is not null);
-                    menu.Items.Add(speech);
-                    menu.Items.Add(notices);
                     continue;
                 }
 
@@ -539,12 +526,7 @@ internal sealed partial class MainWindow : IClientActions
             }
         }
 
-        var speech = new MenuItem { Header = "Spea_k" };
-        FillSpeech(speech, conversation);
-        menu.Items.Add(speech);
-        var notices = new MenuItem { Header = "Noti_fy about" };
-        FillNotices(notices, conversation);
-        menu.Items.Add(notices);
+        menu.Items.Add(Item("Spea_k", () => Told(() => conversation.Speaks = !conversation.Speaks, () => conversation.SpeechText), conversation.Speaks));
         var areSoundsOff = conversation.SoundsMutedUntil is not null;
         menu.Items.Add(Item("Mute so_unds", () => conversation.SoundsMutedUntil = areSoundsOff ? null : DoNotDisturb.Always, areSoundsOff));
         var areNoticesOff = conversation.NotificationsMutedUntil is not null;
@@ -585,29 +567,11 @@ internal sealed partial class MainWindow : IClientActions
         }
     }
 
-    private static void FillSpeech(MenuItem menu, Conversation conversation)
+    /// <summary>Does something and says how it is now.</summary>
+    private void Told(Action action, Func<string> text)
     {
-        menu.Items.Clear();
-        foreach (var (title, choice) in new[]
-        {
-            ("_While it is open", SpeechChoice.Default), ("_Always, also in the background", SpeechChoice.On), ("_Never, except mentions", SpeechChoice.Off),
-        })
-        {
-            menu.Items.Add(Item(title, () => conversation.Speech = choice, conversation.Speech == choice));
-        }
-    }
-
-    private static void FillNotices(MenuItem menu, Conversation conversation)
-    {
-        menu.Items.Clear();
-        foreach (var (title, level) in new[]
-        {
-            ("As in the _settings", NoticeLevel.Default), ("_Everything", NoticeLevel.Everything),
-            ("_Mentions only", NoticeLevel.Mentions), ("_Nothing", NoticeLevel.Nothing),
-        })
-        {
-            menu.Items.Add(Item(title, () => conversation.Notices = level, conversation.Notices == level));
-        }
+        action();
+        Announce(text());
     }
 
     private void SendFile()
@@ -932,7 +896,7 @@ internal sealed partial class MainWindow : IClientActions
 
     private void ChangeSettings()
     {
-        if (new SettingsWindow(this, _app.Preferences, _actions, _outside.Play).ShowDialog() == true)
+        if (new SettingsWindow(this, _app.Preferences, _actions, _outside.Play, Announce).ShowDialog() == true)
         {
             _app.ApplyPreferences();
         }

@@ -30,13 +30,13 @@ internal sealed class ConversationWindow : Dialog
     private readonly Pages _pages;
 
     public ConversationWindow(Window owner, Conversation conversation)
-        : base(owner, $"Settings of {conversation.Title}", canResize: true)
+        : base(owner, $"{conversation.Title} settings", canResize: true)
     {
         Size(760, 520);
         _conversation = conversation;
-        _pages = new Pages("Settings");
+        _pages = new Pages("Categories");
         _pages.Add("Speech and alerts", Alerts());
-        _pages.Add("Lines", Lines());
+        _pages.Add("Messages", Lines());
         if (conversation.IsTalk)
         {
             _pages.Add("History", History());
@@ -46,50 +46,36 @@ internal sealed class ConversationWindow : Dialog
         Loaded += (_, _) => _pages.FocusName();
     }
 
-    private void Choice(Form form, string label, string[] choices, int value, Action<int> keep)
+    private void Check(Form form, string label, bool value, Action<bool> keep)
     {
-        var box = form.AddChoice(label, choices, value);
+        var box = form.AddCheck(label, value);
         _apply.Add(() =>
         {
-            // Leave what wasn't touched, such as something that is off until a time.
-            if (box.SelectedIndex != value)
+            // What wasn't touched goes on following the network and the settings.
+            if ((box.IsChecked == true) != value)
             {
-                keep(box.SelectedIndex);
+                keep(!value);
             }
         });
     }
 
-    private void Muted(Form form, string label, DateTimeOffset? until, Action<DateTimeOffset?> keep)
-    {
-        var now = DateTimeOffset.UtcNow;
-        List<string> choices = ["On", "Off", "Off for 1 hour", "Off for 8 hours"];
-        var value = until is null ? 0 : 1;
-        if (until is { } time && time != DoNotDisturb.Always)
-        {
-            value = choices.Count;
-            choices.Add("Off until " + Wording.Until(time, now));
-        }
-
-        Choice(form, label, [.. choices], value, v => keep(v switch
-        {
-            0 => null,
-            1 => DoNotDisturb.Always,
-            2 => DateTimeOffset.UtcNow.AddHours(1),
-            _ => DateTimeOffset.UtcNow.AddHours(8),
-        }));
-    }
+    /// <summary>On or off. One that is off for a while says until when.</summary>
+    private void Muted(Form form, string label, DateTimeOffset? until, Action<DateTimeOffset?> keep) => Check(
+        form, until is { } time && time != DoNotDisturb.Always ? $"{label} (off until {Wording.Until(time, DateTimeOffset.UtcNow)})" : label,
+        until is null, isOn => keep(isOn ? null : DoNotDisturb.Always));
 
     private Form Alerts()
     {
         var (f, c) = (new Form(), _conversation);
-        Choice(f, "_Speech", [c.Kind != ConversationKind.Window && c.Network.Config.Speech != SpeechChoice.Default ? $"As set for {c.Network.Title}" : "While it is open", "Always, also in the background", "Never, except mentions"], (int)c.Speech, v => c.Speech = (SpeechChoice)v);
+        Check(f, "_Speech", c.Speaks, v => c.Speaks = v);
+        Check(f, "Don't speak in the _background", !c.SpeaksInBackground, v => c.SpeaksInBackground = !v);
+        Check(f, "Speak while _another conversation is open", c.SpeaksWhenNotOpen, v => c.SpeaksWhenNotOpen = v);
         Muted(f, "S_ounds", c.SoundsMutedUntil, v => c.SoundsMutedUntil = v);
         Muted(f, "_Notifications", c.NotificationsMutedUntil, v => c.NotificationsMutedUntil = v);
-        NoticeLevel[] levels = [NoticeLevel.Default, NoticeLevel.Everything, NoticeLevel.Mentions, NoticeLevel.Nothing];
-        Choice(f, "_Which messages", [c.Kind != ConversationKind.Window && c.Network.Config.Notices != NoticeLevel.Default ? $"As set for {c.Network.Title}" : "As in the settings", "Everything", "Mentions only", "Nothing"], Array.IndexOf(levels, c.Notices), v => c.Notices = levels[v]);
+        Check(f, "_Mute everything, including mentions", c.IsMuted, v => c.IsMuted = v);
         if (c.Kind == ConversationKind.Channel)
         {
-            var words = f.AddText("_Highlight words here, besides those of the network and the settings, one on each line",
+            var words = f.AddText("Extra _highlight words, one per line (* is a wildcard)",
                 string.Join(Environment.NewLine, c.MentionWords), hasLines: true);
             _apply.Add(() => c.MentionWords = SettingsWindow.Lines(words.Text));
         }
@@ -102,26 +88,21 @@ internal sealed class ConversationWindow : Dialog
         var (f, c) = (new Form(), _conversation);
         if (c.Kind == ConversationKind.Channel)
         {
-            var texts = f.AddText("_Hide messages with these texts, one on each line. With a * in it, a text is what the whole message is like. Mentions still show",
+            var texts = f.AddText("Message _filters, one per line (* is a wildcard, mentions still show)",
                 string.Join(Environment.NewLine, c.Filters), hasLines: true);
             _apply.Add(() => c.Filters = SettingsWindow.Lines(texts.Text));
         }
 
-        _levels.Add((LevelsWindow.AddField(this, f, "Lines that _aren't shown here", c.Hidden), v => c.Hidden = v));
-        _levels.Add((LevelsWindow.AddField(this, f, "_Lines it takes besides its own", c.Levels), v => c.Levels = v));
+        _levels.Add((LevelsWindow.AddField(this, f, "Hidden _levels", c.Hidden), v => c.Hidden = v));
+        _levels.Add((LevelsWindow.AddField(this, f, "_Window levels (lines from elsewhere shown here)", c.Levels), v => c.Levels = v));
         return f;
     }
 
     private Form History()
     {
         var (f, c) = (new Form(), _conversation);
-        foreach (var (name, label) in new[] { ("history", "_Keep its messages on this computer"), ("log", "_Write it to a text file") })
-        {
-            var setting = Options.Here.First(s => s.Name == name);
-            string[] choices = ["default", "on", "off"];
-            Choice(f, label, ["As in the settings", "Yes", "No"], Array.IndexOf(choices, setting.Read(c)), v => setting.Write(c, choices[v]));
-        }
-
+        Check(f, "_Save message history", c.IsKept, v => c.IsKept = v);
+        Check(f, "_Log to a text file", c.IsLogged, v => c.IsLogged = v);
         return f;
     }
 

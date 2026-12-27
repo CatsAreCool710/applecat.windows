@@ -177,6 +177,9 @@ internal class RowList : ListBox
     /// <summary>Enter was pressed on a row, or it was double-clicked.</summary>
     public event Action<object>? Chosen;
 
+    /// <summary>Space was pressed on a row, as on a check box.</summary>
+    public event Action<object>? Toggled;
+
     /// <summary>The row to go to when focus comes from outside.</summary>
     protected virtual object? RowToFocus => SelectedItem ?? (Items.Count > 0 ? Items[0] : null);
 
@@ -248,6 +251,13 @@ internal class RowList : ListBox
         {
             e.Handled = true;
             Choose(item);
+            return;
+        }
+
+        if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None && Toggled is { } toggled && SelectedItem is { } row)
+        {
+            e.Handled = true;
+            toggled(row);
             return;
         }
 

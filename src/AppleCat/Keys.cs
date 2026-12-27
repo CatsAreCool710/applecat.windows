@@ -25,9 +25,14 @@ internal readonly record struct KeyChord(Key Key, ModifierKeys Modifiers)
 {
     private static readonly (string Name, Key Key)[] Names =
     [
-        ("+", Key.OemPlus), ("-", Key.OemMinus), (",", Key.OemComma), (".", Key.OemPeriod), (";", Key.OemSemicolon),
-        ("Page up", Key.PageUp), ("Page down", Key.PageDown), ("Escape", Key.Escape), ("Enter", Key.Enter),
-        ("Backspace", Key.Back), ("Numpad +", Key.Add), ("Numpad -", Key.Subtract),
+        // The first name of a key is the one that is shown. Screen readers may skip a sign by itself.
+        ("Plus", Key.OemPlus), ("Minus", Key.OemMinus), ("Comma", Key.OemComma), ("Period", Key.OemPeriod), ("Semicolon", Key.OemSemicolon),
+        ("Slash", Key.OemQuestion), ("Backslash", Key.OemPipe), ("Quote", Key.OemQuotes), ("Grave", Key.OemTilde),
+        ("Left bracket", Key.OemOpenBrackets), ("Right bracket", Key.OemCloseBrackets),
+        ("+", Key.OemPlus), ("=", Key.OemPlus), ("-", Key.OemMinus), (",", Key.OemComma), (".", Key.OemPeriod), (";", Key.OemSemicolon),
+        ("/", Key.OemQuestion), ("\\", Key.OemPipe), ("'", Key.OemQuotes), ("`", Key.OemTilde), ("[", Key.OemOpenBrackets), ("]", Key.OemCloseBrackets),
+        ("Page up", Key.PageUp), ("Page down", Key.PageDown), ("PageUp", Key.PageUp), ("PageDown", Key.PageDown), ("Escape", Key.Escape), ("Enter", Key.Enter),
+        ("Backspace", Key.Back), ("Numpad plus", Key.Add), ("Numpad minus", Key.Subtract), ("Numpad +", Key.Add), ("Numpad -", Key.Subtract),
     ];
 
     /// <summary>What was pressed, or null for a key that only goes with others.</summary>
@@ -53,9 +58,13 @@ internal readonly record struct KeyChord(Key Key, ModifierKeys Modifiers)
         !Modifiers.HasFlag(ModifierKeys.Windows)
         && !Modifiers.HasFlag(ModifierKeys.Control | ModifierKeys.Alt)
         && (Modifiers.HasFlag(ModifierKeys.Control) || Modifiers.HasFlag(ModifierKeys.Alt) || Key is >= Key.F1 and <= Key.F24)
-        && !(Modifiers == ModifierKeys.Control && Key is Key.A or Key.C or Key.V or Key.X or Key.Y or Key.Z)
-        && MessageNumber == 0 && WindowNumber == 0
-        && this is not ({ Key: Key.F4, Modifiers: ModifierKeys.Alt } or { Key: Key.Tab or Key.Space or Key.Escape, Modifiers: ModifierKeys.Alt });
+        && !IsReserved(this);
+
+    /// <summary>True for keys that already do something that can't be moved: editing, windows and messages by number, and Windows' own.</summary>
+    public static bool IsReserved(KeyChord keys) =>
+        keys is { Modifiers: ModifierKeys.Control, Key: Key.A or Key.C or Key.V or Key.X or Key.Y or Key.Z }
+            or { Modifiers: ModifierKeys.Alt, Key: Key.F4 or Key.Tab or Key.Space or Key.Escape }
+        || keys.MessageNumber != 0 || keys.WindowNumber != 0;
 
     /// <summary>1 to 10 for Ctrl+1 to Ctrl+0, which read the newest messages, and 0 for other keys.</summary>
     public int MessageNumber => Modifiers == ModifierKeys.Control ? Array.IndexOf(WindowKeys, Key, 0, 10) + 1 : 0;

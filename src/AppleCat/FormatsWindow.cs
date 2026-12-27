@@ -1,0 +1,172 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Windows;
+using System.Windows.Controls;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>How spoken messages are put together, for every network or for one.</summary>
+internal sealed class FormatsWindow : Dialog
+{
+    private readonly SpeechFormats? _inherited;
+    private readonly List<(SpeechFormat Format, TextBox Box)> _boxes = [];
+    private readonly ComboBox _presets;
+    private readonly TextBox _examples;
+    private readonly List<SpeechFormats?> _sets;
+    private SpeechFormats _own;
+    private bool _isFilling;
+
+    internal FormatsWindow(Window? owner, SpeechFormats formats, SpeechFormats? inherited)
+        : base(owner, "Speech formats")
+    {
+        (_inherited, _own) = (inherited, formats.Copy());
+        var f = new Form();
+        var names = new List<string> { "Custom" };
+        _sets = [null];
+        if (inherited is not null)
+        {
+            names.Add("Same as in the settings");
+            _sets.Add(inherited);
+        }
+
+        foreach (var (name, set) in SpeechFormats.Presets)
+        {
+            names.Add(name);
+            _sets.Add(set);
+        }
+
+        _presets = f.AddChoice("_Preset", names, 0);
+        foreach (var format in SpeechFormats.All)
+        {
+            var box = f.AddText(Labels[format.Name], SpeechFormats.InUse(format, formats, inherited));
+            box.TextChanged += (_, _) => Changed();
+            _boxes.Add((format, box));
+        }
+
+        f.Children.Add(new TextBlock
+        {
+            Text = "Use {nick}, {channel}, {network}, {time} and {message}. Text in [square brackets] is left out when its name has nothing to say.",
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 480,
+            Margin = new Thickness(0, 0, 0, 8),
+            HorizontalAlignment = HorizontalAlignment.Left,
+        });
+        _examples = f.AddText("E_xamples", "", hasLines: true);
+        _examples.IsReadOnly = true;
+        _examples.IsReadOnlyCaretVisible = true;
+        _examples.MaxLines = 8;
+        _presets.SelectedIndex = Math.Max(0, _sets.FindIndex(s => s is not null && _boxes.TrueForAll(b => b.Box.Text == Shown(b.Format, s))));
+        _presets.SelectionChanged += (_, _) => FillIn();
+        ShowExamples();
+        Fill(f, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Loaded += (_, _) => _presets.Focus();
+    }
+
+    private static Dictionary<string, string> Labels { get; } = new()
+    {
+        ["message"] = "C_urrent conversation",
+        ["channel"] = "Other _channels, and in the background",
+        ["private"] = "P_rivate messages from elsewhere",
+        ["action"] = "_Actions",
+        ["notice"] = "_Notices",
+        ["event"] = "_Joins, parts and other events",
+    };
+
+    /// <summary>A button that opens this, and hands on what was chosen.</summary>
+    public static Button Button(Window owner, Func<SpeechFormats> read, Action<SpeechFormats> keep, SpeechFormats? inherited)
+    {
+        var button = MakeButton("Speech fo_rmats…", () =>
+        {
+            var window = new FormatsWindow(owner, read(), inherited);
+            if (window.ShowDialog() == true)
+            {
+                keep(window._own);
+            }
+        });
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.Margin = new Thickness(0, 0, 0, 8);
+        return button;
+    }
+
+    /// <summary>What a set has for one of them. The presets are the same whatever the settings have.</summary>
+    private static string Shown(SpeechFormat format, SpeechFormats set) => SpeechFormats.InUse(format, set, null);
+
+    private SpeechFormats Typed()
+    {
+        var typed = new SpeechFormats();
+        foreach (var (format, box) in _boxes)
+        {
+            // What is the same anyway goes on following the settings.
+            var text = box.Text.Trim();
+            format.Write(typed, text == SpeechFormats.InUse(format, new(), _inherited) ? "" : text);
+        }
+
+        return typed;
+    }
+
+    private void Changed()
+    {
+        if (!_isFilling)
+        {
+            _own = Typed();
+            _isFilling = true;
+            _presets.SelectedIndex = 0;
+            _isFilling = false;
+            ShowExamples();
+        }
+    }
+
+    private void FillIn()
+    {
+        if (_isFilling || _presets.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        // Custom brings back what was typed.
+        var set = _sets[_presets.SelectedIndex];
+        _isFilling = true;
+        foreach (var (format, box) in _boxes)
+        {
+            box.Text = set is null ? SpeechFormats.InUse(format, _own, _inherited) : Shown(format, set);
+        }
+
+        _isFilling = false;
+        ShowExamples();
+    }
+
+    private void ShowExamples() => _examples.Text = SpeechFormats.Examples(Typed(), _inherited);
+
+    private void Accept()
+    {
+        foreach (var (_, box) in _boxes)
+        {
+            if (SpeechFormats.WhyNot(box.Text.Trim()) is { } problem)
+            {
+                MessageBox.Show(this, problem + ".", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                box.Focus();
+                box.SelectAll();
+                return;
+            }
+        }
+
+        _own = Typed();
+        DialogResult = true;
+    }
+}

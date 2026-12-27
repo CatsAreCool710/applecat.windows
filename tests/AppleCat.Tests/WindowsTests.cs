@@ -96,12 +96,12 @@ public sealed class WindowsTests : IDisposable
 
     [Theory]
     [InlineData("Ctrl+Shift+A", Key.A, ModifierKeys.Control | ModifierKeys.Shift)]
-    [InlineData("Ctrl++", Key.OemPlus, ModifierKeys.Control)]
-    [InlineData("Ctrl+-", Key.OemMinus, ModifierKeys.Control)]
-    [InlineData("Ctrl+,", Key.OemComma, ModifierKeys.Control)]
+    [InlineData("Ctrl+Plus", Key.OemPlus, ModifierKeys.Control)]
+    [InlineData("Ctrl+Minus", Key.OemMinus, ModifierKeys.Control)]
+    [InlineData("Ctrl+Comma", Key.OemComma, ModifierKeys.Control)]
     [InlineData("Alt+Page up", Key.PageUp, ModifierKeys.Alt)]
     [InlineData("Shift+F6", Key.F6, ModifierKeys.Shift)]
-    [InlineData("Ctrl+;", Key.OemSemicolon, ModifierKeys.Control)]
+    [InlineData("Ctrl+Semicolon", Key.OemSemicolon, ModifierKeys.Control)]
     [InlineData("F1", Key.F1, ModifierKeys.None)]
     public void Keys_are_written_as_people_say_them(string text, Key key, ModifierKeys modifiers)
     {
