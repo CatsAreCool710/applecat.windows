@@ -52,7 +52,7 @@ internal sealed partial class ChatWindow : IClientActions
     private readonly List<AppAction> _actions = [];
     private readonly List<(string Title, string[] Ids)> _menus =
     [
-        ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "exit"]),
+        ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
         ("_View", ["full_screen", "own_window", "new_window", "", "nick_list", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         ("Co_nversation", ["join", "ask_for_invite", "chat", "channels", "look_up", "", "topic", "change_topic", "channel_modes", "", "send_file", "send_to_person", "direct_chat", "", "mark_read", "mark_all_read", "history", "clear", "",
@@ -286,6 +286,7 @@ internal sealed partial class ChatWindow : IClientActions
         bool HasMessage() => Message is not null;
 
         Add("networks", "_Networks…", "Ctrl+N", ShowNetworks);
+        Add("network_settings", "Ne_twork settings…", "", () => NetworkEditor.Edit(this, _app, _shown!.Network), HasShown);
         Add("connect", "_Connect", "", () => _ = _shown!.Network.ConnectAsync(),
             () => _shown?.Network.State is ConnectionState.Disconnected or ConnectionState.WaitingToReconnect);
         Add("disconnect", "_Disconnect", "", () => _ = _shown!.Network.DisconnectAsync(),
@@ -1291,7 +1292,6 @@ internal sealed partial class ChatWindow : IClientActions
                 menu.Items.Add(Item("_Disconnect", () => _ = network.DisconnectAsync()));
             }
 
-            menu.Items.Add(Item("Edit networ_k…", () => NetworkEditor.Edit(this, _app, network)));
             menu.Items.Add(Item("C_hannel list", () => new ChannelListWindow(this, _app, network).Show()));
         }
         else
@@ -1335,6 +1335,11 @@ internal sealed partial class ChatWindow : IClientActions
 
         menu.Items.Add(Item("_Levels…", () => ChangeLevels(conversation)));
         menu.Items.Add(Item("Conversation s_ettings…", () => new ConversationWindow(this, conversation).ShowDialog()));
+        if (conversation.Kind == ConversationKind.Server)
+        {
+            menu.Items.Add(Item("Ne_twork settings…", () => NetworkEditor.Edit(this, _app, network)));
+        }
+
         if (conversation.Kind != ConversationKind.Server)
         {
             menu.Items.Add(new Separator());

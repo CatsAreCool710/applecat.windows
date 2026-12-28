@@ -539,21 +539,41 @@ internal sealed class SettingsWindow : Dialog
         var f = new Form();
         Number(f, "A text is _long from this many messages on (0 for never)", _p.PasteAsksFrom, 0, 1000, v => _p.PasteAsksFrom = v);
         Choice(f, "_What to do with a long text", ["Ask", "Upload it to the server or your upload site", "Join it into one line", "Send it as it is", "Put it on the paste site"], (int)_p.LongPaste, v => _p.LongPaste = (LongPaste)Math.Max(0, v));
-        string[] sites = [.. PasteSite.Known, "Another", "None"];
+        string[] sites = [.. PasteSite.Known, "Another that runs PrivateBin", "Another", "None"];
+        var (privateBin, another) = (sites.Length - 3, sites.Length - 2);
         var isNone = _p.PasteSite is "" or PasteSite.None;
-        var at = isNone ? sites.Length - 1 : Array.FindIndex(sites, s => s.Equals(_p.PasteSite, StringComparison.OrdinalIgnoreCase)) is >= 0 and var known ? known : sites.Length - 2;
+        var at = isNone ? sites.Length - 1 : Array.FindIndex(sites, s => s.Equals(_p.PasteSite, StringComparison.OrdinalIgnoreCase)) is >= 0 and var known ? known
+            : PasteSite.OwnPrivateBin(_p.PasteSite) is not null ? privateBin : another;
         var site = f.AddChoice("_Paste site", sites, at);
-        var own = f.AddText("_Address of another site, which starts with https://", at == sites.Length - 2 ? _p.PasteSite : "");
-        bool IsOwn() => site.SelectedIndex == sites.Length - 2;
-        _checks.Add((own, t => !IsOwn() ? null : t.Trim().Length == 0 ? "Type an address that starts with https://" : PasteSite.WhyNot(t)));
-        _apply.Add(() => _p.PasteSite = IsOwn() ? own.Text.Trim() : site.SelectedIndex == sites.Length - 1 ? PasteSite.None : sites[site.SelectedIndex]);
+        var own = f.AddText("_Address of another site, which starts with https://", PasteSite.OwnPrivateBin(_p.PasteSite) ?? (at == another ? _p.PasteSite : ""));
+        bool IsOwn() => site.SelectedIndex == privateBin || site.SelectedIndex == another;
+        string Typed(string address) => site.SelectedIndex == privateBin ? $"{PasteSite.PrivateBinWord} {address.Trim()}" : address.Trim();
+        _checks.Add((own, t => !IsOwn() ? null : t.Trim().Length == 0 ? "Type an address that starts with https://" : PasteSite.WhyNot(Typed(t))));
+        _apply.Add(() => _p.PasteSite = IsOwn() ? Typed(own.Text) : site.SelectedIndex == sites.Length - 1 ? PasteSite.None : sites[site.SelectedIndex]);
         var field = Text(f, "What that site calls the text in its _form (blank when it takes the text as it is)", _p.PasteField, v => _p.PasteField = v);
-        void Changed() => own.IsEnabled = field.IsEnabled = IsOwn();
+        var keyBefore = _app?.Secrets.Find(Secrets.PasteKey) ?? "";
+        var key = f.AddPassword($"Your API _key from {PasteSite.WithKey}", keyBefore);
+        _apply.Add(() =>
+        {
+            if (key.Password.Trim() != keyBefore)
+            {
+                _app?.Secrets.Keep(Secrets.PasteKey, key.Password.Trim());
+            }
+        });
+        void Changed()
+        {
+            own.IsEnabled = IsOwn();
+            field.IsEnabled = site.SelectedIndex == another;
+            Form.Show(key, sites[Math.Max(0, site.SelectedIndex)] == PasteSite.WithKey);
+        }
+
         site.SelectionChanged += (_, _) => Changed();
         Changed();
         Number(f, "Have the site _delete it after this many days", _p.PasteDays, 1, 365, v => _p.PasteDays = v);
+        Text(f, "_End of a message that goes on in the next one, such as ...", _p.SplitLineEnd, v => _p.SplitLineEnd = v, Options.WhyNotMark);
+        Text(f, "Sta_rt of that next one", _p.SplitLineStart, v => _p.SplitLineStart = v, Options.WhyNotMark);
         Check(f, "Ask before a pasted _command runs", _p.AsksAboutPastedCommands, v => _p.AsksAboutPastedCommands = v);
-        f.AddNote("Anyone who has the link can read what is on a paste site. The site sees your address, or that of your proxy. dpaste.org keeps texts for 7 or 30 days, and paste.rs decides itself.");
+        f.AddNote("Anyone who has the link can read what is on a paste site. The site sees your address, or that of your proxy. Sites that run PrivateBin get the text encrypted, and the key is only in the link. Sites that have only certain times take the next longer one, and paste.rs decides itself.");
         return f;
     }
 

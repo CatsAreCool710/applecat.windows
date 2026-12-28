@@ -10,7 +10,9 @@ The first version.
 
 ### Added
 
-- **Paste sites:** a long text can go to dpaste.com, dpaste.org, paste.rs or a site of your own, for one link in place of many messages. AppleCat offers that when it asks about a long text, and `/paste` does it with a file. Everything about long texts has a tab of its own in Settings, under Writing.
+- **Paste sites:** a long text can go to dpaste.com, dpaste.org, paste.rs or a site of your own, for one link in place of many messages. AppleCat offers that when it asks about a long text, and `/paste` does it with a file. Everything about long texts has a tab of its own in Settings, under Writing. Sites that run PrivateBin, such as privatebin.net, get the text encrypted, and pastebin.com works with your own API key.
+- **Marks for long messages:** choose what shows where a message too long for one line goes on, such as ..., on the Long pastes tab of Writing.
+- **Network settings** are in the AppleCat menu for the network you are in, and next to Conversation settings when you press Shift+F10 on a server.
 - **Sending speed:** choose how fast many lines go out, for all networks or one, on the Sending speed tab of the Connection page.
 - **Floods:** spam protection can take many messages of one person in a short time for spam, and ignore who sent it for some minutes. Both are off at first.
 - **Stop a program that sends too much:** `/exec -close` ends every program that `/exec` runs, and sends no more of what it wrote. `/exec -o -limit 10 ipconfig` sends only the first 10 lines.
