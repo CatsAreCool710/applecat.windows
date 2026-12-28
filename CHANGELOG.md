@@ -10,6 +10,9 @@ The first version.
 
 ### Added
 
+- **Several servers for a network:** its settings have a list of them, with a password, port and kind of address for each. They are tried in turn, and you can choose which is the first.
+- **Commands for networks:** `/network add -nick ann Example irc.example.org` adds a network with all that goes with it, and `/server` and `/channel` do so for its servers and channels. Add, modify, remove and list work with all three. A server can be typed in any usual way, such as `irc.example.org:+6697`. With `-wizard`, the window opens with what you typed.
+- **Channels of a network** can have commands to run after joining, only when a certain bot is there if you like, and can be kept without joining them.
 - **Paste sites:** a long text can go to dpaste.com, dpaste.org, paste.rs or a site of your own, for one link in place of many messages. AppleCat offers that when it asks about a long text, and `/paste` does it with a file. Everything about long texts has a tab of its own in Settings, under Writing. Sites that run PrivateBin, such as privatebin.net, get the text encrypted, and pastebin.com works with your own API key.
 - **Marks for long messages:** choose what shows where a message too long for one line goes on, such as ..., on the Long pastes tab of Writing.
 - **Network settings** are in the AppleCat menu for the network you are in, and next to Conversation settings when you press Shift+F10 on a server.

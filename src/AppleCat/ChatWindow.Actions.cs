@@ -191,6 +191,24 @@ internal sealed partial class ChatWindow : IClientActions
         return true;
     }
 
+    bool IClientActions.StartWizard(NetworkDraft draft)
+    {
+        // The command is still running, and its answer comes first.
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            var (config, secrets) = draft.Filled();
+            if (draft.Network is { } network)
+            {
+                NetworkEditor.Edit(this, _app, network, config, secrets);
+            }
+            else if (NetworkEditor.Add(this, _app, config, typed: secrets) is { } added)
+            {
+                _app.Announcer.Answer($"Added {added.Title} to your networks");
+            }
+        });
+        return true;
+    }
+
     bool IClientActions.ShowPicture(ShownPicture picture)
     {
         _ = Dispatcher.BeginInvoke(() =>
