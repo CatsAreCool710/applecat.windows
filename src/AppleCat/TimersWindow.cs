@@ -18,7 +18,6 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -32,7 +31,6 @@ internal sealed class TimersWindow : Dialog
     private readonly Conversation _where;
     private readonly RowList _list = new("Timers") { Height = 220 };
     private readonly Button _stop;
-    private readonly DispatcherTimer _look = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public TimersWindow(Window? owner, ChatApp app, Conversation where)
         : base(owner, "Timers")
@@ -46,14 +44,10 @@ internal sealed class TimersWindow : Dialog
         Refresh();
 
         // They run and end by themselves.
-        _look.Tick += (_, _) => Refresh();
+        app.TimersChanged += Refresh;
         _stop.LostKeyboardFocus += (_, _) => Refresh();
-        Closed += (_, _) => _look.Stop();
-        Loaded += (_, _) =>
-        {
-            _list.FocusRow();
-            _look.Start();
-        };
+        Closed += (_, _) => app.TimersChanged -= Refresh;
+        Loaded += (_, _) => _list.FocusRow();
     }
 
     /// <summary>What to fill in for a new one.</summary>
@@ -88,7 +82,6 @@ internal sealed class TimersWindow : Dialog
 
         var every = TimeSpan.FromSeconds(int.Parse(after, CultureInfo.InvariantCulture) * (double)Units[int.Parse(unit, CultureInfo.InvariantCulture)].Seconds);
         _app.StartTimer(name, text, every, int.Parse(times, CultureInfo.InvariantCulture), _where);
-        Refresh();
         _list.FocusRow(_list.Rows<object>().LastOrDefault());
     }
 
@@ -96,9 +89,8 @@ internal sealed class TimersWindow : Dialog
     {
         if (_list.SelectedItem is Row row)
         {
-            _app.Timers.Remove(row.Timer);
+            _app.StopTimer(row.Timer.Name);
             _app.Announcer.Answer($"{row.Timer.Name} is stopped");
-            Refresh();
             _list.FocusRow();
         }
         else

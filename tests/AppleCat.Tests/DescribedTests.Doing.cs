@@ -322,15 +322,13 @@ public partial class DescribedTests
         var list = LogicalTree(window).OfType<RowList>().First();
         list.SelectedIndex = 0;
         app.Timers[0].Left = 1;
-        app.Timers.RemoveAt(1);
-        window.Refresh();
+        app.StopTimer("cake");
         if (list.Rows<object>().Select(r => r.ToString()).ToList() is not [{ } only] || !only.Contains("once more", StringComparison.Ordinal) || list.SelectedIndex != 0)
         {
             yield return $"The timers shown are {string.Join("|", list.Rows<object>())}";
         }
 
-        app.Timers.Clear();
-        window.Refresh();
+        app.StopTimers();
         if (list.Items.Count > 0 || ButtonOf(window, "Stop").IsEnabled)
         {
             yield return "A timer that ended is still shown";
