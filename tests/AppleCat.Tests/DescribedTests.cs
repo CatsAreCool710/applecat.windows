@@ -433,6 +433,7 @@ public class DescribedTests
             ("Search", new SearchWindow(null!, app, channel, "")),
             ("Timers", new TimersWindow(null, app, channel)),
             ("Add sound of a person", new PersonSoundWindow(null, null, "", app.DataFolder, ["Net"], _ => { }, _ => null)),
+            ("Manage people sounds", new PeopleSoundsWindow(null, app.DataFolder, _ => { }, _ => { }, _ => ["ann"], (_, _) => { })),
             ("Change sound of a person", new PersonSoundWindow(null, new() { Who = "ann", Sound = @"C:\ann.wav", Place = PersonPlace.Channels, Channels = "#a,#b", Network = "Net" }, "", app.DataFolder, ["Net"], _ => { }, _ => null)),
             ("Add timer", new FieldsWindow(null!, "Add timer", null, TimersWindow.Fields("timer1"))),
             ("Bookmarks", new BookmarksWindow(null, app)),

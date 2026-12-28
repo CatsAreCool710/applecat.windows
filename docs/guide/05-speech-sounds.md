@@ -40,9 +40,9 @@ Someone can have a sound of their own for their messages. The People tab of Soun
 
 Space turns one off without removing it. The same person can have different sounds in different places. The tab also has whether you hear them from conversations that aren't open, and what plays when one of them mentions you.
 
-The Your sounds tab imports sounds: wav, mp3, ogg, flac, m4a and opus files, several at once if you like, or a zip file with many. AppleCat keeps copies, so they still play when the files are gone, and a backup has them too.
+Manage people sounds on that tab is where you import sounds of your own for them: wav, mp3, ogg, flac, m4a and opus files, several at once if you like, or a zip file with many. AppleCat keeps copies, so they still play when the files are gone, and a backup has them too. It also plays, renames and removes them, and says who has which.
 
-`/personsound` and `/own_sounds` do the same as both tabs. In `/personsound ann meow -private`, meow is the sound, and `-private` is where you hear it.
+`/personsound` and `/own_sounds` do the same. In `/personsound ann meow -private`, meow is the sound, and `-private` is where you hear it.
 
 A sound theme says what the sounds sound like, and goes with any profile. Sounds can play on a device of their own, such as a headset.
 

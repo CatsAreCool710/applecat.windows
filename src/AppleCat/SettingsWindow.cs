@@ -75,7 +75,7 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels", Places()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
         _pages.Add("Speech", ("What is spoken", Speech()), ("When it is spoken", WhenSpoken()), ("How it is spoken", Spoken()), ("What you missed", Missed()), ("Lists", ReadLists()));
-        _pages.Add("Sounds", ("When playing", SoundsPage()), ("Flood protection", Floods()), ("Profiles", Profiles()), ("Events", SoundEvents()), ("People", SoundsOfPeople()), ("Your sounds", YourSounds()), ("Themes", Themes()));
+        _pages.Add("Sounds", ("When playing", SoundsPage()), ("Flood protection", Floods()), ("Profiles", Profiles()), ("Events", SoundEvents()), ("People", SoundsOfPeople()), ("Themes", Themes()));
         _pages.Add("Notifications", ("Windows notifications", Notifications()), ("Do not disturb", Quiet()));
         _pages.Add("Default messages", ("Quit, part and kick", Defaults()), ("Away", Away()), ("Away limits", AwayLimits()), ("CTCP replies", Replies()));
         _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
@@ -1147,6 +1147,7 @@ internal sealed class SettingsWindow : Dialog
         buttons.Children.Add(MakeButton("_Remove", RemovePerson));
         buttons.Children.Add(MakeButton("Turn on or o_ff", TurnPerson));
         buttons.Children.Add(MakeButton("_Hear", () => WithPerson(p => HearSound(p.Sound))));
+        buttons.Children.Add(MakeButton("Mana_ge people sounds…", ManagePeopleSounds));
         f.Children.Add(buttons);
         Check(f, "Hear them from _every conversation, also when other sounds only play for the current one", _p.PersonSoundsEverywhere, v => _p.PersonSoundsEverywhere = v);
         Check(f, "Hear them where I _turned sounds off too", _p.PersonSoundsWhereMuted, v => _p.PersonSoundsWhereMuted = v);
@@ -1237,102 +1238,22 @@ internal sealed class SettingsWindow : Dialog
         }
     }
 
-    private readonly RowList _ownSounds = new("Your sounds") { Height = 260 };
-
-    /// <summary>What the user imported. All of it is done at once, as it is about files.</summary>
-    private Form YourSounds()
+    /// <summary>The sounds that people can have. What is done with them is done at once, as it is about files.</summary>
+    private void ManagePeopleSounds()
     {
-        var f = new Form();
-        f.Add("_Your sounds", _ownSounds);
-        FillOwnSounds();
-        _ownSounds.Chosen += _ => WithOwnSound(s => HearSound(s.Name));
-        _ownSounds.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Delete)
+        new PeopleSoundsWindow(this, _folder, HearSound, _say,
+            sound => _soundsOfPeople.Concat(_p.SoundsOfPeople).Where(p => Has(p, sound)).Select(p => p.Who),
+            (sound, name) =>
             {
-                e.Handled = true;
-                RemoveOwnSound();
-            }
-        };
-        var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-        var import = MakeButton("_Import…", () =>
-        {
-            if (SoundPicker.Import(this, _folder) is { Count: > 0 } added)
-            {
-                FillOwnSounds(added[0].Name);
-                _say($"{Wording.Count(added.Count, "sound", "sounds")} imported");
-            }
-        });
-        import.Margin = new Thickness(0);
-        buttons.Children.Add(import);
-        buttons.Children.Add(MakeButton("_Hear", () => WithOwnSound(s => HearSound(s.Name))));
-        buttons.Children.Add(MakeButton("Re_name…", RenameOwnSound));
-        buttons.Children.Add(MakeButton("_Remove", RemoveOwnSound));
-        f.Children.Add(buttons);
-        f.AddNote("AppleCat keeps a copy of each, so they still play when the files are gone. A zip file can bring many at once.");
-        return f;
+                // The file has its new name even when Settings is canceled, so what is saved gets it at once.
+                OwnSounds.Rename(_folder, _p, sound, name);
+                _soundsOfPeople = [.. _soundsOfPeople.Select(p => Has(p, sound) ? p with { Sound = name } : p)];
+                _app?.SaveSoon();
+                FillPeople();
+            }).ShowDialog();
+
+        static bool Has(PersonSound person, OwnSound sound) => person.Sound.Equals(sound.Name, StringComparison.OrdinalIgnoreCase);
     }
-
-    private void FillOwnSounds(string? at = null)
-    {
-        var rows = OwnSounds.List(_folder);
-        _ownSounds.Refill([.. rows.Select(s => new OwnSoundRow(s))], r => r.Sound.Name);
-        if (at is not null && _ownSounds.Rows<OwnSoundRow>().FirstOrDefault(r => r.Sound.Name.Equals(at, StringComparison.OrdinalIgnoreCase)) is { } row)
-        {
-            _ownSounds.FocusRow(row);
-        }
-    }
-
-    private sealed record OwnSoundRow(OwnSound Sound)
-    {
-        public override string ToString() => Sound.Name;
-    }
-
-    private void WithOwnSound(Action<OwnSound> act)
-    {
-        if (_ownSounds.SelectedItem is not OwnSoundRow row)
-        {
-            _say("No sound is selected");
-            return;
-        }
-
-        try
-        {
-            act(row.Sound);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show(this, e.Message, "Your sounds", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
-    private void RenameOwnSound() => WithOwnSound(sound =>
-    {
-        if (AskWindow.For(this, "Rename sound", "_Name", sound.Name, t => OwnSounds.WhyNot(_folder, t.Trim(), sound.Name)) is { } typed && typed.Trim() is var name && name != sound.Name)
-        {
-            // The file has its new name even when Settings is canceled, so what is saved gets it at once.
-            OwnSounds.Rename(_folder, _p, sound, name);
-            _soundsOfPeople = [.. _soundsOfPeople.Select(p => p.Sound.Equals(sound.Name, StringComparison.OrdinalIgnoreCase) ? p with { Sound = name } : p)];
-            _app?.SaveSoon();
-            FillPeople();
-            FillOwnSounds(name);
-        }
-    });
-
-    private void RemoveOwnSound() => WithOwnSound(sound =>
-    {
-        var people = _soundsOfPeople.Concat(_p.SoundsOfPeople).Where(p => p.Sound.Equals(sound.Name, StringComparison.OrdinalIgnoreCase)).Select(p => p.Who).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (people.Count > 0)
-        {
-            MessageBox.Show(this, $"{Phrases.Join(people)} {(people.Count == 1 ? "has" : "have")} this sound. Give them another one first, and choose OK in Settings.", "Your sounds", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        else if (MessageBox.Show(this, $"Delete AppleCat's copy of {sound.Name}?", "Your sounds", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
-        {
-            var at = _ownSounds.SelectedIndex;
-            OwnSounds.Remove(sound);
-            FillOwnSounds(OwnSounds.List(_folder) is { Length: > 0 } left ? left[Math.Min(at, left.Length - 1)].Name : null);
-        }
-    });
 
     private Form Floods()
     {
