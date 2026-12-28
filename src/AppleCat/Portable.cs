@@ -55,6 +55,9 @@ internal static class Portable
         bool Meets(string folder) => target.StartsWith(Whole(folder), StringComparison.OrdinalIgnoreCase) || Whole(folder).StartsWith(target, StringComparison.OrdinalIgnoreCase);
         return Meets(programFolder) ? "AppleCat runs from there. Choose another folder"
             : Meets(dataFolder) ? "AppleCat keeps its data there. Choose another folder"
+            : File.Exists(Path.Combine(to, Uninstaller)) || (File.Exists(Path.Combine(to, "AppleCat.exe")) && DataBeside(to) is null)
+            // A Data folder there would hide the settings that it has.
+            ? "An AppleCat that isn't portable is in that folder. Choose another folder"
             : Directory.Exists(to) && Directory.EnumerateFileSystemEntries(to).Any() && !File.Exists(Path.Combine(to, "AppleCat.exe"))
             ? "There are other files in that folder. Choose an empty one, or one with a portable AppleCat to update"
             : null;
@@ -67,69 +70,97 @@ internal static class Portable
     /// </summary>
     public static async Task MakeAsync(string programFolder, string to, string? dataFolder, string profile, HistoryStore history)
     {
-        // The data gets its name last, so that half of it is never taken for all of it. Until then its
-        // name is one that nobody else has, so that nothing of theirs is in the way.
+        // All of it is written beside what is there, and changes places with it when it is complete.
+        // Until then the names are ones that nobody else has, so that nothing of theirs is in the way.
+        var mark = Guid.NewGuid().ToString("N");
         var finished = Path.Combine(to, DataName);
-        var data = $"{finished}.{Guid.NewGuid():N}";
+        var (data, fresh, before) = ($"{finished}.{mark}", Path.Combine(to, $"new.{mark}"), Path.Combine(to, $"old.{mark}"));
         var isNew = !Directory.Exists(finished) || !Directory.EnumerateFileSystemEntries(finished).Any();
-        var wasEmpty = !Directory.Exists(to) || !Directory.EnumerateFileSystemEntries(to).Any();
         var files = await Task.Run(() => ProgramFiles(programFolder, profile));
+        IReadOnlyList<string> older = [.. Listed(to) ?? [], List];
+        List<(string From, string To)> moved = [];
         try
         {
-            await CopyAsync();
-        }
-        catch
-        {
-            // Half a copy would look like one that can be used.
-            Try(() => Directory.Delete(data, recursive: true));
-            if (wasEmpty)
-            {
-                Remove(to, files);
-            }
-
-            throw;
-        }
-
-        async Task CopyAsync()
-        {
-            await Task.Run(() =>
-            {
-                var old = Listed(to) ?? [];
-                foreach (var file in files)
-                {
-                    var target = Path.Combine(to, file);
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    File.Copy(Path.Combine(programFolder, file), target, overwrite: true);
-                }
-
-                // What the older program had and this one doesn't.
-                Remove(to, old.Except(files, StringComparer.OrdinalIgnoreCase));
-                if (!isNew)
-                {
-                    return;
-                }
-
-                Directory.CreateDirectory(data);
-                if (dataFolder is not null)
-                {
-                    CopyAll(dataFolder, data, name => !_notCopied.Any(n => name.StartsWith(n, StringComparison.OrdinalIgnoreCase)));
-                    if (File.Exists(Path.Combine(data, "settings.json")))
-                    {
-                        // This one runs, but the copy never did.
-                        var store = new SettingsStore(data);
-                        var settings = store.Load();
-                        settings.IsRunning = false;
-                        store.Save(settings);
-                    }
-                }
-            });
+            await Task.Run(Prepare);
             if (isNew && dataFolder is not null)
             {
                 await history.CopyToAsync(Path.Combine(data, "history.db"));
             }
 
+            await Task.Run(Switch);
+        }
+        catch
+        {
+            foreach (var (from, where) in moved.AsEnumerable().Reverse())
+            {
+                Try(() => File.Move(where, from));
+            }
+
+            Try(() => Directory.Delete(data, recursive: true));
+            Try(() => Directory.Delete(fresh, recursive: true));
+            RemoveFolders(to, files);
+            // What couldn't go back is still in it, and then it stays.
+            RemoveFolders(before, older.Concat(files));
+            Try(() => Directory.Delete(before));
+            throw;
+        }
+
+        // What the older program had and this one doesn't is in there too.
+        Try(() => Directory.Delete(before, recursive: true));
+        Try(() => Directory.Delete(fresh, recursive: true));
+        RemoveFolders(to, older);
+
+        void Prepare()
+        {
+            foreach (var file in files)
+            {
+                var target = Path.Combine(fresh, file);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(Path.Combine(programFolder, file), target);
+            }
+
+            if (!isNew)
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(data);
+            if (dataFolder is not null)
+            {
+                CopyAll(dataFolder, data, name => !_notCopied.Any(n => name.StartsWith(n, StringComparison.OrdinalIgnoreCase)));
+                if (File.Exists(Path.Combine(data, "settings.json")))
+                {
+                    // This one runs, but the copy never did.
+                    var store = new SettingsStore(data);
+                    var settings = store.Load();
+                    settings.IsRunning = false;
+                    store.Save(settings);
+                }
+            }
+        }
+
+        void Switch()
+        {
+            List<string> replaced = [.. older.Union(files, StringComparer.OrdinalIgnoreCase).Where(f => File.Exists(Path.Combine(to, f)))];
+            foreach (var file in replaced)
+            {
+                // A program that runs could be moved, but not deleted.
+                using var isFree = new FileStream(Path.Combine(to, file), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+
+            foreach (var file in replaced)
+            {
+                Move(Path.Combine(to, file), Path.Combine(before, file));
+            }
+
+            foreach (var file in files)
+            {
+                Move(Path.Combine(fresh, file), Path.Combine(to, file));
+            }
+
             if (isNew)
             {
+                // Last, so that half of the data is never taken for all of it.
                 if (Directory.Exists(finished))
                 {
                     Directory.Delete(finished);
@@ -137,6 +168,13 @@ internal static class Portable
 
                 Directory.Move(data, finished);
             }
+        }
+
+        void Move(string from, string where)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(where)!);
+            File.Move(from, where);
+            moved.Add((from, where));
         }
     }
 
@@ -182,11 +220,11 @@ internal static class Portable
                 && !l.StartsWith(DataName + '\\', StringComparison.OrdinalIgnoreCase))];
     }
 
-    private static void Remove(string folder, IEnumerable<string> files)
+    /// <summary>Takes the folders that these files were in away, when nothing is in them any more.</summary>
+    private static void RemoveFolders(string folder, IEnumerable<string> files)
     {
         foreach (var file in files)
         {
-            Try(() => File.Delete(Path.Combine(folder, file)));
             for (var inner = Path.GetDirectoryName(file); !string.IsNullOrEmpty(inner); inner = Path.GetDirectoryName(inner))
             {
                 // Only one that is empty goes.

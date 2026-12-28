@@ -72,6 +72,8 @@ Var ListFile
 Var Entry
 Var IsFolder
 Var Went
+; 1 when the version from before couldn't be put back, so that parts of both are there.
+Var Broken
 ; 1 when another program still uses a file that was to be cleaned up.
 Var Left
 
@@ -91,7 +93,7 @@ Var Left
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckFolder
 !insertmacro MUI_PAGE_DIRECTORY
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipComponents
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenItself
@@ -336,6 +338,7 @@ FunctionEnd
 ; couldn't be done either. Everything stays then, for the next time.
 Function ${un}Recover
   StrCpy $Went 1
+  StrCpy $Broken 0
   ${If} ${FileExists} "$INSTDIR\applecat-old\begun"
     DetailPrint "Putting the version from before back"
     StrCpy $Job "take out"
@@ -348,6 +351,7 @@ Function ${un}Recover
     StrCpy $ListFile "$INSTDIR\applecat-old\files.lst"
     Call ${un}EachIn
     ${If} $Went == 0
+      StrCpy $Broken 1
       Return
     ${EndIf}
     ${If} ${FileExists} "$INSTDIR\applecat-old\files.lst"
@@ -355,6 +359,7 @@ Function ${un}Recover
       CopyFiles /SILENT "$INSTDIR\applecat-old\files.lst" "$INSTDIR\files.lst"
       ${If} ${Errors}
         StrCpy $Went 0
+        StrCpy $Broken 1
         Return
       ${EndIf}
     ${Else}
@@ -400,7 +405,26 @@ Function IsFolderFree
   FindClose $1
 FunctionEnd
 
+; Sets $Portable to 1 when a portable copy is in the folder whose update was cut short. Setup
+; finishes that, and it stays a portable copy. One that is installed has an uninstaller.
+Function NoticePortable
+  ${If} ${FileExists} "$INSTDIR\applecat-old\begun"
+  ${AndIf} ${FileExists} "$INSTDIR\Data\*.*"
+  ${AndIfNot} ${FileExists} "$INSTDIR\uninstall.exe"
+    StrCpy $Portable 1
+  ${EndIf}
+FunctionEnd
+
 Function CheckFolder
+  ; Another folder may have been chosen before.
+  StrCpy $Portable 0
+  Call NoticePortable
+  ${If} $Portable == 1
+    MessageBox MB_OKCANCEL|MB_ICONINFORMATION "An update of the portable ${APP} in $INSTDIR was cut short. Setup finishes it now. It stays a portable copy and keeps its settings and history." /SD IDOK IDOK finish
+    Abort
+    finish:
+    Return
+  ${EndIf}
   Call IsFolderFree
   ${If} $0 == 0
     MessageBox MB_OK|MB_ICONEXCLAMATION "There are other files in $INSTDIR. Choose an empty folder or a new one, such as $INSTDIR\${APP}." /SD IDOK
@@ -409,7 +433,7 @@ Function CheckFolder
 FunctionEnd
 
 ; Writes the new version beside the old one, and then has them change places. $Went is 0
-; when that failed, and the old version is as it was.
+; when that failed. The old version is as it was then, unless $Broken is 1.
 Function PutInPlace
   Call Recover
   ${If} $Went == 0
@@ -497,6 +521,15 @@ Function SkipWhenUpdating
   ${EndIf}
 FunctionEnd
 
+; A portable copy gets no shortcuts.
+Function SkipComponents
+  ${If} $Installed != ""
+  ${OrIf} $Updating == 1
+  ${OrIf} $Portable == 1
+    Abort
+  ${EndIf}
+FunctionEnd
+
 Section "${APP} (required)" SecMain
   SectionIn RO
   ${If} $Updating == 1
@@ -513,6 +546,7 @@ Section "${APP} (required)" SecMain
       IntOp $3 $3 + 1
     ${Loop}
   ${EndIf}
+  Call NoticePortable
   ; A silent install shows no page to choose another one.
   Call IsFolderFree
   ${If} $0 == 0
@@ -523,7 +557,11 @@ Section "${APP} (required)" SecMain
   Call CloseRunning
   Call PutInPlace
   ${If} $Went == 0
-    ${If} $Updating != 1
+    ${If} $Updating == 1
+      ; .onInstFailed tells it.
+    ${ElseIf} $Broken == 1
+      MessageBox MB_OK|MB_ICONSTOP "Not every file could be written to $INSTDIR, and the version from before couldn't be put back whole. Another program may be using a file there. Close it or restart the computer, then run Setup again, which puts that right. Your settings, history and passwords are kept." /SD IDOK
+    ${Else}
       MessageBox MB_OK|MB_ICONSTOP "Not every file could be written to $INSTDIR, so nothing was changed there. Another program may be using one of them. Try again later." /SD IDOK
     ${EndIf}
     SetErrorLevel 3
@@ -654,6 +692,10 @@ FunctionEnd
 
 Function .onInstFailed
   ${If} $Updating == 1
+  ${AndIf} $Broken == 1
+    ; Half of one version and half of another must not run.
+    MessageBox MB_OK|MB_ICONSTOP "${APP} couldn't be updated, and the version from before couldn't be put back whole. Another program may be using a file in $INSTDIR. Close it or restart the computer, then run Setup again, which puts that right. It is on https://github.com/CatsAreCool710/applecat.windows/releases. Your settings, history and passwords are kept." /SD IDOK
+  ${ElseIf} $Updating == 1
     MessageBox MB_OK|MB_ICONSTOP "${APP} couldn't be updated, so you still have the version from before. The page https://github.com/CatsAreCool710/applecat.windows/releases has the installer and the portable copy." /SD IDOK
     Call IsRunning
     ${If} $NoStart != 1

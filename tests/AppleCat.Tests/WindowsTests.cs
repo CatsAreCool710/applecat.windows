@@ -147,8 +147,55 @@ public sealed class WindowsTests : IDisposable
             Assert.Equal("mine", File.ReadAllText(Path.Combine(own, "mine.txt")));
             Assert.Equal("its own", File.ReadAllText(Path.Combine(copy, "settings.json")));
             Assert.Equal("2", File.ReadAllText(Path.Combine(to, "AppleCat.exe")));
+            Assert.Equal(["AppleCat.exe", "Data", "Data.new", "Sounds", "files.lst"], NamesIn(to));
+
+            // One that breaks off leaves the program as it was, whole.
+            File.WriteAllText(Path.Combine(program, "AppleCat.exe"), "3");
+            File.WriteAllText(Path.Combine(program, "Sounds", "a.wav"), "b");
+            foreach (var inUse in new[] { Path.Combine(to, "Sounds", "a.wav"), Path.Combine(program, "Sounds", "a.wav") })
+            {
+                await using (new FileStream(inUse, FileMode.Open, FileAccess.Read, FileShare.None))
+                {
+                    await Assert.ThrowsAnyAsync<IOException>(() => Portable.MakeAsync(program, to, null, data, history));
+                }
+
+                Assert.Equal("2", File.ReadAllText(Path.Combine(to, "AppleCat.exe")));
+                Assert.Equal("a", File.ReadAllText(Path.Combine(to, "Sounds", "a.wav")));
+                Assert.Equal(["AppleCat.exe", "Data", "Data.new", "Sounds", "files.lst"], NamesIn(to));
+            }
+
+            // A folder that has the name of one of the files only shows when the old ones are away already.
+            Directory.CreateDirectory(Path.Combine(to, "new.dll"));
+            File.WriteAllText(Path.Combine(program, "new.dll"), "new");
+            File.AppendAllLines(Path.Combine(program, "files.lst"), ["new.dll"]);
+            await Assert.ThrowsAnyAsync<IOException>(() => Portable.MakeAsync(program, to, null, data, history));
+            Assert.Equal("2", File.ReadAllText(Path.Combine(to, "AppleCat.exe")));
+            Assert.Equal("a", File.ReadAllText(Path.Combine(to, "Sounds", "a.wav")));
+            Assert.Equal(["AppleCat.exe", "Data", "Data.new", "Sounds", "files.lst", "new.dll"], NamesIn(to));
+            Directory.Delete(Path.Combine(to, "new.dll"));
+            await Portable.MakeAsync(program, to, null, data, history);
+            Assert.Equal("3", File.ReadAllText(Path.Combine(to, "AppleCat.exe")));
+            Assert.Equal("its own", File.ReadAllText(Path.Combine(copy, "settings.json")));
+            Assert.Equal(["AppleCat.exe", "Data", "Data.new", "Sounds", "files.lst", "new.dll"], NamesIn(to));
         }
     });
+
+    private static IEnumerable<string> NamesIn(string folder) =>
+        Directory.EnumerateFileSystemEntries(folder).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal);
+
+    [Fact]
+    public void A_portable_copy_does_not_go_where_AppleCat_is_installed()
+    {
+        var (program, data, to) = (Path.Combine(_folder, "program"), Path.Combine(_folder, "profile"), Path.Combine(_folder, "installed"));
+        Directory.CreateDirectory(to);
+        Assert.Null(Portable.WhyNot(program, data, to));
+        File.WriteAllText(Path.Combine(to, "AppleCat.exe"), "1");
+        Assert.NotNull(Portable.WhyNot(program, data, to));
+        Directory.CreateDirectory(Path.Combine(to, "Data"));
+        Assert.Null(Portable.WhyNot(program, data, to));
+        File.WriteAllText(Path.Combine(to, Portable.Uninstaller), "1");
+        Assert.NotNull(Portable.WhyNot(program, data, to));
+    }
 
     [Fact]
     public void A_copy_that_fails_leaves_nothing_and_deletes_nothing() => OneThread.Run(async () =>

@@ -184,6 +184,8 @@ The first version.
 
 ### Fixed
 
+- **Portable copies:** updating one with Create portable copy changes all of it or nothing, and an AppleCat that is installed is never made into one.
+- **Setup** also finishes the update of a portable copy that was cut short, and tells you when it couldn't put the version from before back.
 - **Blank lines** in the message box, the message viewer and the script editor are read as blank. Windows gave screen readers the line after it instead, which was then read twice.
 - **Connecting:** some networks take IPv6 addresses away every few minutes, and AppleCat lost its connections each time. It uses IPv4 after that has happened once, and connects again sooner.
 - **A ban behind your bouncer** no longer cuts AppleCat off from the bouncer. You see the message and stay connected.
