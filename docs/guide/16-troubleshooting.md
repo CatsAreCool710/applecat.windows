@@ -60,6 +60,10 @@ If something odd started after you added one, turn it off in Scripts and plugins
 ## Finding out more
 
 - **Raw log,** in the Tools menu, has each line as it goes to the server and comes back. Passwords are hidden in it. Messages aren't, so look through it before you show it to anyone.
+- **`/rawlog open`** writes the same lines to a file, which goes on when the window is closed. `/rawlog close` ends it.
+- **`/debug sounds`** shows each sound, and why it didn't play.
+- **`/debug line`** tells all about the newest line, such as its levels and hidden characters.
+- **`/debug errors`** lists the mistakes of scripts and plugins.
 - **`/cap`** lists what a server can do and what of that is used.
 - **Debug report,** in About AppleCat or with `/debugreport`, has versions, the settings that you changed and the latest errors. It leaves out nicks, channels, networks, addresses, messages and passwords.
 

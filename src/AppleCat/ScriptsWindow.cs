@@ -248,7 +248,33 @@ internal sealed class ScriptsWindow : Dialog
             Add("_Edit…", Edit);
         }
 
+        Add("Chec_k for mistakes…", () => Check(row));
+        var isWatched = _app.Extensions.Watched(row.IsPlugin).Contains(row.Name);
+        var watch = ChatWindow.Item("Reload when sa_ved", () => Watch(row, !isWatched));
+        (watch.IsCheckable, watch.IsChecked) = (true, isWatched);
+        menu.Items.Add(watch);
         Add("Re_move…", Remove);
+    }
+
+    /// <summary>For whoever makes it: what to mend before others get it.</summary>
+    private void Check(Row row)
+    {
+        var found = _app.Extensions.Check(row.Name, row.IsPlugin);
+        new TextWindow(this, $"Check of {row.Name}", found.Count == 0 ? "Nothing to mend." : string.Join(Environment.NewLine, found.Select(f => f + ".")), false).ShowDialog();
+    }
+
+    private void Watch(Row row, bool isOn)
+    {
+        if (!isOn)
+        {
+            _app.Extensions.Unwatch(row.Name, row.IsPlugin);
+        }
+        else if (_app.Current is { } where)
+        {
+            _app.Extensions.Watch(row.Name, row.IsPlugin, where);
+        }
+
+        _app.Announcer.Answer(isOn ? $"{row.Name} is loaded again each time that its file changes, until AppleCat closes" : $"{row.Name} isn't watched any more");
     }
 
     private void Edit()

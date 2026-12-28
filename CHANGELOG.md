@@ -10,6 +10,9 @@ The first version.
 
 ### Added
 
+- **Finding faults:** `/debug` shows why a sound didn't play, all about a message, hidden characters, and what scripts do. `/rawlog` writes the raw log to a file, and `/recv` acts as if the server had sent a line.
+- **For script and plugin makers:** check for mistakes and reload when saved, in the menu of a script or plugin or with `/script` and `/plugin`. `/plugin new` begins a plugin.
+- **For sound theme makers:** `/soundtheme` can begin a theme, check it, play all of its sounds and pack it. The Themes tab has a Check button.
 - **Running programs:** `/exec` runs a command and reads you what it writes, such as `/exec ipconfig`. `/exec -o` sends that to the open channel or chat, and `/exec -msg` to anyone. The General page of Settings has a tab for it.
 - **When timestamps are spoken:** always, only while AppleCat is in the foreground, or only in the background.
 - **Roles and notes from scripts and plugins:** they can say what someone is on a network that AppleCat doesn't know well, such as a subscriber, and add a note to a message. They can also make a new password before each connection.

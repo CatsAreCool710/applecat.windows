@@ -62,6 +62,8 @@ What they add to the [variables](variables) starts with their name, such as `$no
 
 Scripts are written in JavaScript. [How to write one](scripting) has everything they can do.
 
+If you use another editor, `/script watch hello` loads the script again each time that you save it. `/script check hello` says what to mend before you give it to others. Both are in the menu on Shift+F10 too. For plugins, `/plugin new Hello` begins one.
+
 New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`.
 
 - Ctrl+S saves. F5 saves the script and loads it again, so that you can try it at once.

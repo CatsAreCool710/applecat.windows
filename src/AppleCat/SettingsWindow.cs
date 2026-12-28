@@ -1414,6 +1414,7 @@ internal sealed class SettingsWindow : Dialog
         add.Margin = new Thickness(0);
         buttons.Children.Add(add);
         buttons.Children.Add(MakeButton("_Hear", HearTheme));
+        buttons.Children.Add(MakeButton("Chec_k…", CheckTheme));
         buttons.Children.Add(MakeButton("_Remove", RemoveTheme));
         buttons.Children.Add(MakeButton("_Save your sounds as a theme…", SaveTheme));
         f.Children.Add(buttons);
@@ -1448,6 +1449,18 @@ internal sealed class SettingsWindow : Dialog
         {
             MessageBox.Show(this, e.Message + ".", "Sound theme", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>For whoever makes one: what is missing, misnamed or too loud.</summary>
+    private void CheckTheme()
+    {
+        if ((_themes.SelectedItem as ThemeEntry)?.Theme is not { } theme)
+        {
+            MessageBox.Show(this, "These are AppleCat's own sounds. Choose a theme that you added.", "Sound theme", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        new TextWindow(this, $"Check of {theme.Name}", string.Join(Environment.NewLine, SoundThemeCheck.Of(SoundThemes.FolderOf(_folder, theme)).Select(l => l + ".")), false).ShowDialog();
     }
 
     /// <summary>Plays a sound that the theme has, and most of them have a mention.</summary>
