@@ -46,7 +46,7 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
 
     private static readonly Uri _list = new($"https://api.github.com/repos/{Repository}/releases?per_page=30");
 
-    private readonly HttpClient _web = Download.Client(handler);
+    private readonly HttpClient _web = Download.Client(handler ?? app.Web);
     private string _told = "";
     private bool _isChecking;
     private DateTimeOffset _retryAt;

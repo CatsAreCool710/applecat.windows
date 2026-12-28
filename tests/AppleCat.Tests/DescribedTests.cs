@@ -372,7 +372,7 @@ public class DescribedTests
         wrong.AddRange(LookAtRefilling());
         wrong.AddRange(LookAtHelp());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
-        var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, UseProxy = true, AcceptedCertificates = ["x"] };
+        var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, ProxyUse = ProxyUse.On, AcceptedCertificates = ["x"] };
         var data = Directory.CreateTempSubdirectory("applecat-test-").FullName;
         var app = new TestApp(config, folder: data).App;
         Directory.CreateDirectory(app.Extensions.ScriptFolder);

@@ -346,7 +346,6 @@ internal sealed class NetworkEditor : Dialog
     private readonly CheckBox _sharesMutes;
     private readonly CheckBox _sharesPins;
     private readonly TextBox _others;
-    private readonly TextBox _local;
     private readonly TextBox _delay;
     private readonly TextBox _account;
     private readonly PasswordBox _password;
@@ -367,7 +366,7 @@ internal sealed class NetworkEditor : Dialog
     private readonly TextBox _userName;
     private readonly TextBox _realName;
     private readonly PasswordBox _serverPassword;
-    private readonly CheckBox _usesProxy;
+    private readonly ComboBox _usesProxy;
     private readonly ComboBox _proxyKind;
     private readonly TextBox _proxyHost;
     private readonly TextBox _proxyPort;
@@ -394,11 +393,10 @@ internal sealed class NetworkEditor : Dialog
         _trustedBefore = string.Join(' ', config.AcceptedCertificates);
         _trusted = server.AddText("_Trust the certificate with this fingerprint (blank to need a valid one)", _trustedBefore);
         _connects = server.AddCheck("Auto-_connect at startup", config.ConnectAtStart);
-        Check(server, "_Reconnect after losing the connection", config.Reconnects, v => config.Reconnects = v);
         _others = server.AddText("_Other servers, one per line, such as irc2.example.org 6697", string.Join(Environment.NewLine, config.OtherServers), hasLines: true);
 
         var proxy = new Form();
-        _usesProxy = proxy.AddCheck("Use pro_xy", config.UseProxy);
+        _usesProxy = proxy.AddChoice("Pro_xy", ["As in Settings", "One of its own", "None"], (int)config.ProxyUse);
         _proxyKind = proxy.AddChoice("Proxy _type", ["SOCKS5", "HTTP"], (int)config.ProxyKind);
         _proxyHost = proxy.AddText("Proxy a_ddress", config.ProxyHost);
         _proxyPort = proxy.AddText("Proxy po_rt", config.ProxyPort.ToString(CultureInfo.InvariantCulture));
@@ -406,15 +404,24 @@ internal sealed class NetworkEditor : Dialog
         _proxyPassword = proxy.AddPassword("Proxy pa_ssword", Secret(Secrets.Proxy(config.Id)));
 
         var advanced = new Form();
-        Choice(advanced, "_IP version", ["Automatic", "IPv4 only", "IPv6 only"], (int)config.AddressKind, v => config.AddressKind = (AddressKind)v);
-        _local = advanced.AddText("_Local address (blank for any)", config.LocalAddress);
+        Own(advanced, "_IP version", "ip_version", SettingsWindow.AddressKinds);
+        Own(advanced, "Go over to IP_v4 when a connection over IPv6 broke, until AppleCat is closed", "ipv4_fallback");
+        Own(advanced, "_Local address (blank for any)", "local_address");
+        Own(advanced, "Seconds that a server has to _take the connection", "connect_timeout");
         Choice(advanced, "_Sending speed", ["Normal", "Slow", "Fast", "Unlimited (your own server)"], (int)config.Pace, v => config.Pace = (NetworkPace)v);
         _encoding = advanced.AddText("Fallback encodin_g, such as windows-1251", config.OldEncoding);
         Check(advanced, "_Write in that encoding too", config.SendsOldEncoding, v => config.SendsOldEncoding = v);
         // Not Click, which doesn't come when a screen reader or voice control changes the box.
-        _usesProxy.Checked += (_, _) => ShowProxy();
-        _usesProxy.Unchecked += (_, _) => ShowProxy();
-        _pages.Add("Connection", ("Server", server), ("Proxy", proxy), ("Advanced", advanced), ("Server features", Capabilities()));
+        _usesProxy.SelectionChanged += (_, _) => ShowProxy();
+        var again = new Form();
+        Check(again, "_Reconnect after losing the connection", config.Reconnects, v => config.Reconnects = v);
+        Own(again, "_Seconds before connecting again (each try after waits twice as long)", "reconnect_seconds");
+        Own(again, "_Most seconds between two tries", "reconnect_longest");
+        Own(again, "_Give up after this many tries that failed (0 to go on for ever)", "reconnect_tries");
+        Own(again, "_Channels to join again", "rejoin_channels", SettingsWindow.RejoinKinds);
+        Own(again, "Seconds _between two checks that the server is still there", "ping_seconds");
+        Own(again, "Seconds that the server has to _answer such a check", "ping_timeout");
+        _pages.Add("Connection", ("Server", server), ("Reconnecting", again), ("Proxy", proxy), ("Advanced", advanced), ("Server features", Capabilities()));
 
         var identity = new Form();
         _nick = identity.AddText("Ni_ck", config.Nick.Length > 0 ? config.Nick : app.UsualNick);
@@ -476,7 +483,6 @@ internal sealed class NetworkEditor : Dialog
         _commands = channels.AddText("_Commands to run on connect, one per line", string.Join(Environment.NewLine, config.CommandsOnConnect), hasLines: true);
         channels.AddVariables(app.AllVariables, hasPlace: false, "_Variables for commands");
         _delay = channels.AddText("_Wait before commands and joins (seconds)", config.JoinDelay.ToString(CultureInfo.CurrentCulture));
-        Own(channels, "Seconds before connecting a_gain (each try after waits twice as long)", "reconnect_seconds");
         _pages.Add("On connect", channels);
 
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels", Places()), ("Private chats", Chats()), ("Routing", Routes()));
@@ -794,7 +800,7 @@ internal sealed class NetworkEditor : Dialog
     {
         foreach (var control in new Control[] { _proxyKind, _proxyHost, _proxyPort, _proxyUser, _proxyPassword })
         {
-            Form.Show(control, _usesProxy.IsChecked == true);
+            Form.Show(control, _usesProxy.SelectedIndex == (int)ProxyUse.On);
         }
     }
 
@@ -903,7 +909,6 @@ internal sealed class NetworkEditor : Dialog
         c.SharesMutes = _sharesMutes.IsChecked == true;
         c.SharesPins = _sharesPins.IsChecked == true;
         c.OtherServers = SettingsWindow.Lines(_others.Text);
-        c.LocalAddress = _local.Text.Trim();
         if (!int.TryParse(_delay.Text.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out var delay) || delay > 600)
         {
             _pages.GoTo(_delay);
@@ -916,10 +921,10 @@ internal sealed class NetworkEditor : Dialog
         c.CommandsOnConnect = [.. _commands.Text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
         c.RealName = _realName.Text.Trim();
         c.UserName = _userName.Text.Trim();
-        c.UseProxy = _usesProxy.IsChecked == true;
+        c.ProxyUse = (ProxyUse)_usesProxy.SelectedIndex;
         c.ProxyKind = (ProxyKind)_proxyKind.SelectedIndex;
         c.ProxyHost = _proxyHost.Text.Trim();
-        c.ProxyPort = c.UseProxy || Port(_proxyPort) > 0 ? Port(_proxyPort) : c.ProxyPort;
+        c.ProxyPort = c.ProxyUse == ProxyUse.On || Port(_proxyPort) > 0 ? Port(_proxyPort) : c.ProxyPort;
         c.ProxyUser = _proxyUser.Text.Trim();
         c.OldEncoding = _encoding.Text.Trim();
         if (NetworkEdits.WhyNot(c, _password.Password.Length > 0, _app.DataFolder) is { } problem)
@@ -934,7 +939,6 @@ internal sealed class NetworkEditor : Dialog
                 nameof(c.BouncerUser) => _bouncerUser,
                 nameof(c.CertificateFile) => _certificate,
                 nameof(c.OtherServers) => _others,
-                nameof(c.LocalAddress) => _local,
                 nameof(c.NickServName) => _service,
                 nameof(c.NickServCommand) => _command,
                 _ => _password,

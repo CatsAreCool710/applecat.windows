@@ -22,6 +22,17 @@ Register account, in the AppleCat menu, makes an account on the network you are 
 
 AppleCat connects with TLS unless you turn that off for a network. If a server's certificate has expired, is for another server or isn't signed by anyone your computer trusts, AppleCat doesn't connect. It tells you why, and asks whether to trust that one certificate. You can also enter its fingerprint yourself, under Connection, Server in the network's settings, or with `/certificate trust FINGERPRINT`. AppleCat then accepts that certificate and no other.
 
+## How it connects
+
+The page Connection in Settings is for all networks. A network that needs something else can have its own, under Connection in its settings.
+
+- **IP version:** AppleCat takes the address that answers first. You can prefer IPv4 or IPv6, or use only one.
+- **Go over to IPv4:** when a connection over IPv6 broke because your computer lost its address or got no answer, AppleCat uses IPv4 for that network until you close it. This is on at first. The message about the lost connection says when it happens.
+- **Reconnecting:** how long to wait, when to give up, which channels to join again, and how soon a silent server counts as gone.
+- **Proxy:** one SOCKS5 or HTTP proxy for all networks, and for what AppleCat gets from the web. A network can have another one, or none.
+
+Changes count from the next connection. `/help connecting` has the commands.
+
 ## Several networks
 
 They can all be connected at once. Ctrl+Page down and Ctrl+Page up go from network to network. The lag of the one you are in is in the status bar, and Ctrl+Shift+G says it.

@@ -65,6 +65,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private GridSplitter? _treeSplitter;
     private readonly ColumnDefinition _peopleColumn = new();
     private readonly TextBlock _status = new();
+
+    /// <summary>What plugins and scripts have in the status bar. All of it is in the tooltip when it is too long.</summary>
+    private readonly TextBlock _added = new() { TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 500 };
     private readonly TextBlock _answer = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _caption = new();
     private long _answerAt;
@@ -257,6 +260,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
             Announce($"The link is in the message box{(where == _app.Current ? "" : " of " + where.Title)}");
         };
         _app.LineAsked += (_, line) => Front.GoToLine(line);
+        // What is said in a dialog answers no command, so it isn't a line in the messages.
+        System.Windows.Interop.ComponentDispatcher.EnterThreadModal += (_, _) => _app.HasDialog = true;
+        System.Windows.Interop.ComponentDispatcher.LeaveThreadModal += (_, _) => _app.HasDialog = false;
         _app.Announcer.Answered += text =>
         {
             if (Dispatcher.CheckAccess())
@@ -426,6 +432,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         var isWanted = _app.Preferences.ShowsStatusBar;
         Show(_status, isWanted);
+        Show(_added, isWanted && _added.Text.Length > 0);
         Show(_bar, isWanted || _caption.Text.Length > 0 || _answer.Text.Length > 0);
     }
 
@@ -598,6 +605,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         DockPanel.SetDock(_menu, Dock.Top);
         _whole.Children.Add(_menu);
         _bar.Items.Add(new StatusBarItem { Content = _status });
+        _bar.Items.Add(new StatusBarItem { Content = _added });
         _bar.Items.Add(new StatusBarItem { Content = _answer });
         _bar.Items.Add(new StatusBarItem { Content = _caption, HorizontalAlignment = HorizontalAlignment.Right });
         AutomationProperties.SetName(_bar, "Status");
@@ -903,7 +911,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         Title = _shown is null ? "AppleCat"
             : _shown.IsTalk ? $"{_shown.Title}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
-        _status.Text = string.Join(". ", [_shown is null ? "Not connected" : Wording.StateOf(_shown.Network), .. _app.Quiet.IsOn ? (string[])[_app.Quiet.Text] : [], .. _app.Extensions.StatusTexts]);
+        _status.Text = string.Join(". ", [_shown is null ? "Not connected" : Wording.StateOf(_shown.Network), .. _app.Quiet.IsOn ? (string[])[_app.Quiet.Text] : []]);
+        _added.Text = string.Join(". ", _app.Extensions.StatusTexts);
+        _added.ToolTip = _added.Text.Length > 0 ? _added.Text : null;
+        ShowBar();
     }
 
     // ---- Moving around.

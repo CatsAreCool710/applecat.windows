@@ -23,6 +23,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
+using AppleCat.Irc.Net;
 
 namespace AppleCat;
 
@@ -69,6 +70,7 @@ internal sealed class SettingsWindow : Dialog
         _keys = new Dictionary<string, string>(preferences.Keys);
         _commandKeys = new Dictionary<string, string>(preferences.CommandKeys);
         _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()), ("Scrolling and mouse", Scrolling()), ("Running programs", Programs()), ("Updates", Updates()));
+        _pages.Add("Connection", ("Connecting", Connecting()), ("Reconnecting", Reconnecting()), ("Proxy", Proxy()));
         _pages.Add("Appearance", ("Window", Look()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels", Places()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
@@ -393,8 +395,12 @@ internal sealed class SettingsWindow : Dialog
     private void LevelsField(Form form, string label, Levels value, Action<Levels> keep) =>
         _levels.Add((LevelsWindow.AddField(this, form, label, value), keep));
 
-    private void Number(Form form, string label, int value, int least, int most, Action<int> keep) => _numbers.Add((
-        form.AddText(label, value.ToString(CultureInfo.CurrentCulture)), label.Replace("_", "", StringComparison.Ordinal), least, most, keep));
+    private TextBox Number(Form form, string label, int value, int least, int most, Action<int> keep)
+    {
+        var box = form.AddText(label, value.ToString(CultureInfo.CurrentCulture));
+        _numbers.Add((box, label.Replace("_", "", StringComparison.Ordinal), least, most, keep));
+        return box;
+    }
 
     /// <summary>Links were turned on, though Windows may still give them to another program.</summary>
     public bool WantsLinks { get; private set; }
@@ -412,14 +418,71 @@ internal sealed class SettingsWindow : Dialog
         });
     }
 
+    /// <summary>What a kind of internet address is called, in the order of <see cref="AddressKind"/>. A network's settings have them too.</summary>
+    internal static readonly string[] AddressKinds = ["Automatic, whichever answers first", "IPv4 only", "IPv6 only", "Prefer IPv4", "Prefer IPv6"];
+
+    /// <summary>The same for <see cref="RejoinKind"/>.</summary>
+    internal static readonly string[] RejoinKinds = ["All that you were in", "Only those that are joined on connecting", "None"];
+
+    private Form Connecting()
+    {
+        var f = new Form();
+        f.AddNote("These are for all networks. A network can have its own, under Connection in its settings.");
+        Check(f, "_Connect when AppleCat starts, to the networks that are set to", _p.ConnectsAtStart, v => _p.ConnectsAtStart = v);
+        Choice(f, "_IP version", AddressKinds, (int)_p.AddressKind, v => _p.AddressKind = (AddressKind)v);
+        Check(f, "_Go over to IPv4 when a connection over IPv6 broke, until AppleCat is closed", _p.FallsBackToIPv4, v => _p.FallsBackToIPv4 = v);
+        f.AddNote("Some routers make a computer lose its IPv6 address every few minutes, and the connection with it. AppleCat then connects over IPv4 where the server has that.");
+        Text(f, "_Local address to connect from (blank for any)", _p.LocalAddress, v => _p.LocalAddress = v,
+            static t => t.Length > 0 && !System.Net.IPAddress.TryParse(t, out _) ? "Type one of this computer's IP addresses, or nothing for any" : null);
+        Number(f, "_Seconds that a server has to take the connection", _p.ConnectTimeout, 5, 300, v => _p.ConnectTimeout = v);
+        return f;
+    }
+
+    private Form Reconnecting()
+    {
+        var f = new Form();
+        Number(f, "_Seconds before connecting again (each try after waits twice as long)", _p.ReconnectSeconds, 5, 600, v => _p.ReconnectSeconds = v);
+        Number(f, "_Most seconds between two tries", _p.LongestReconnectSeconds, 5, 3600, v => _p.LongestReconnectSeconds = v);
+        Number(f, "_Give up after this many tries that failed (0 to go on for ever)", _p.ReconnectTries, 0, 1000, v => _p.ReconnectTries = v);
+        Choice(f, "_Channels to join again", RejoinKinds, (int)_p.Rejoins, v => _p.Rejoins = (RejoinKind)v);
+        Number(f, "Seconds _between two checks that the server is still there", _p.PingSeconds, 10, 600, v => _p.PingSeconds = v);
+        Number(f, "Seconds that the server has to _answer such a check", _p.PingTimeout, 5, 600, v => _p.PingTimeout = v);
+        return f;
+    }
+
+    private Form Proxy()
+    {
+        var f = new Form();
+        f.AddNote("For all networks that have none of their own, and for what AppleCat gets from the web.");
+        var uses = f.AddCheck("_Use a proxy", _p.UsesProxy);
+        _apply.Add(() => _p.UsesProxy = uses.IsChecked == true);
+        List<Control> its = [Choice(f, "Proxy _type", ["SOCKS5", "HTTP"], (int)_p.ProxyKind, v => _p.ProxyKind = (ProxyKind)v)];
+        its.Add(Text(f, "Proxy a_ddress", _p.ProxyHost, v => _p.ProxyHost = v, t => uses.IsChecked == true && (t.Length == 0 || t.Any(char.IsWhiteSpace)) ? "Type the proxy's address" : null));
+        its.Add(Number(f, "Proxy po_rt", _p.ProxyPort, 1, 65535, v => _p.ProxyPort = v));
+        its.Add(Text(f, "Proxy user_name", _p.ProxyUser, v => _p.ProxyUser = v));
+        var before = _app?.Secrets.Find(Secrets.UsualProxy) ?? "";
+        var password = f.AddPassword("Proxy pa_ssword", before);
+        its.Add(password);
+        _apply.Add(() =>
+        {
+            if (password.Password != before)
+            {
+                _app?.KeepProxyPassword(password.Password);
+            }
+        });
+        void Look() => its.ForEach(c => Form.Show(c, uses.IsChecked == true));
+        uses.Checked += (_, _) => Look();
+        uses.Unchecked += (_, _) => Look();
+        Look();
+        return f;
+    }
+
     private Form Program()
     {
         var f = new Form();
         Text(f, "Your _usual nick, for new networks", _p.UsualNick, v => _p.UsualNick = v, static t => t.Length > 0 && Field.Word(t) is { } wrong ? wrong : null);
         Check(f, "_Keep running in the notification area when closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
         Check(f, "_Ask before exiting while connected", _p.AsksBeforeExit, v => _p.AsksBeforeExit = v);
-        Check(f, "_Connect when AppleCat starts, to the networks that are set to", _p.ConnectsAtStart, v => _p.ConnectsAtStart = v);
-        Number(f, "Seconds before connecting a_gain after losing the connection (each try after waits twice as long)", _p.ReconnectSeconds, 5, 600, v => _p.ReconnectSeconds = v);
         Check(f, "Keep the co_mputer awake while connected", _p.KeepsAwake, v => _p.KeepsAwake = v);
         InWindows(f, "Start with W_indows", Registration.Own.StartsWithWindows, Registration.Own.StartWithWindows);
         InWindows(f, "Open irc: _links with AppleCat", Registration.Own.OpensLinks, v =>
