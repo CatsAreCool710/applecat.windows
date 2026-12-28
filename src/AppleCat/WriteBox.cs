@@ -394,6 +394,13 @@ internal sealed class WriteBox : FieldText
         if (_conversation is not { } conversation)
         {
             _app.Announcer.Answer("Connect to a network first");
+            if (IsCommand(Text))
+            {
+                // As anywhere else, it leaves the box, and Up brings it back.
+                _nowhere = Commands.HasSecret(Text) ? null : Text;
+                SetText("");
+            }
+
             return true;
         }
 
@@ -457,6 +464,9 @@ internal sealed class WriteBox : FieldText
 
     /// <summary>Whether the command that is here now is one that was pasted.</summary>
     internal bool IsPasted => _pasted is { } its && its.Line == _back && IsCommand(Text) && NameIn(Text).Equals(its.Command, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The command that was typed while there was no network at all, for Up.</summary>
+    private string? _nowhere;
 
     private static string NameIn(string text) => text.TrimStart().Split((char[]?)null, 2)[0];
 
@@ -632,6 +642,12 @@ internal sealed class WriteBox : FieldText
 
     private bool GoBack(int step)
     {
+        if (_conversation is null && step == 1 && _nowhere is { } last && Text != last)
+        {
+            SetText(last);
+            return true;
+        }
+
         if (_conversation is null || _app.SentFrom(_conversation) is not { Count: > 0 } sent || _back + step < 0 || _back + step > sent.Count)
         {
             return false;

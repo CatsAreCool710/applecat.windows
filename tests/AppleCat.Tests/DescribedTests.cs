@@ -1238,6 +1238,26 @@ public partial class DescribedTests
                 Is(left, box.Text, "what is left after sending " + typed);
             }
 
+            // Without any network too, and Up brings it back, but no password.
+            var empty = new WriteBox(app);
+            void Press(Key key)
+            {
+                empty.RaiseEvent(new KeyEventArgs(new Held(), window, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                empty.Dispatcher.Invoke(() => { }, DispatcherPriority.SystemIdle);
+            }
+
+            foreach (var (typed, left, back) in new[] { ("/join #cats", "", "/join #cats"), ("hello", "hello", ""), ("/msg NickServ identify hunter2", "", "") })
+            {
+                empty.Text = typed;
+                Press(Key.Enter);
+                Is(left, empty.Text, "what is left without a network after sending " + typed);
+                if (left.Length == 0)
+                {
+                    Press(Key.Up);
+                    Is(back, empty.Text, "what Up brings back without a network after sending " + typed);
+                }
+            }
+
             // A pasted command stays one while more is pasted or written after its name.
             void Paste(string text)
             {
