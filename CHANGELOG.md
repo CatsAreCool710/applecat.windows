@@ -188,6 +188,13 @@ The first version.
 
 ### Fixed
 
+- **Your files stay yours:** Setup, the uninstaller and Create portable copy only touch files that AppleCat's own list names in the usual way. They never touch the `Data` folder, what is behind a link to another folder, or what another program's list names.
+- **Portable copies** are not made when settings and history are in the same folder as the program and nothing tells them apart, so they can't go along by mistake.
+- **Pasted commands** are asked about also when you pasted or wrote something after them.
+- **Changing a shortcut** no longer shows a password in your command when it asks about keys that something else has.
+- **Setup in the Help menu** says how often AppleCat, scripts and plugins are checked for updates when that isn't once a day for both, and leaves it so unless you change it.
+- **Updating with a data folder of your own:** AppleCat says that it exits and that you start it again, and no longer promises to restart.
+- **One AppleCat for each data folder,** also when two are started at the same moment by different paths.
 - **Off-the-Record that doesn't start:** when the other person didn't answer, the first message you write after that isn't sent, since you may have meant it to be encrypted. Send it again to send it without.
 - **Passwords** for NickServ, and those in commands on connecting, don't go to another server of a network without encryption when the first one has it.
 - **People you haven't accepted** also wait when they wrote while you were away.

@@ -2,7 +2,7 @@
 
 ## Updates
 
-AppleCat looks for a new version once a day, or as often as you choose on the Updates page of Settings. It shows what is new, with a heading for each part, and asks before it installs anything. A portable copy updates itself in the same way.
+AppleCat looks for a new version once a day, or as often as you choose on the Updates page of Settings. It shows what is new, with a heading for each part, and asks before it installs anything. A portable copy updates itself in the same way. If you started AppleCat with `--data` and another folder, it exits to update. Start it with that folder again when Setup is done.
 
 The new version is written completely before it takes the place of the old one. When something goes wrong, you still have the version from before. If the computer goes off at the very moment they change places and AppleCat doesn't start, run Setup again. It puts that right.
 
@@ -11,6 +11,8 @@ For a portable copy, choose its folder in Setup. Setup finishes the update, and 
 A development build updates to the next development build, and a finished release to the next release. Update AppleCat to, on the same page, changes that, and so does `/set update_channel dev` or `stable`. `/update` looks for a new version right away, as Check for updates in the Help menu does. `/update -install` installs it, and `/update -skip` leaves that version out.
 
 Scripts and plugins have a check of their own there: never, when AppleCat starts, every day or every week. When some of yours have a newer version, you are told which. Update them in Scripts and plugins, or with `/script update` and `/plugin update`.
+
+Setup in the Help menu has one check box for both, once a day or never. When you chose something else in Settings, the check box says what, and nothing changes unless you change it there.
 
 You can choose stable versions, or development builds, which have the newest changes and are less tested.
 
