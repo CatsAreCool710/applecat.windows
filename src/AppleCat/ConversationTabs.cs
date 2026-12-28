@@ -145,7 +145,7 @@ internal sealed class ConversationTabRow : Row
 /// The conversations beside each other, for those who want them above or below the messages. Moving
 /// through them only looks, as in the list of conversations. Enter, Space or a click opens one.
 /// </summary>
-internal sealed class ConversationTabs : RowList
+internal sealed partial class ConversationTabs : RowList
 {
     private readonly ChatApp _app;
     private readonly ObservableCollection<ConversationTab> _tabs = [];

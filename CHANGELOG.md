@@ -20,6 +20,8 @@ The first version.
 - **Emoji in color** in messages, topics, lists, nick cards and the message box, and larger in messages that are nothing but a few. The settings are `color_emoji` and `large_emoji`.
 - **Words you search for are marked** in the messages, until Escape, another conversation or `/find -clear`. The setting is `mark_found`.
 - **Marks beside the scroll bar** for mentions, bookmarks, found messages and the first unread one. Point at one to read what it is, and click to go there. The setting is `scroll_marks`.
+- **Conversations beside each other:** up to four in one window, or one below the other, each with its messages and message box. Splits in the View menu opens them, Ctrl+F6 goes to the next, and they come back after a restart.
+- **Drag conversations** into another order with the mouse, in the list and in the tabs. Ctrl+Shift+Page up and Page down now do the same: they move a conversation in the list, and not only its number.
 - **Packages by command:** `/open_packages` has Windows open `.applecat` packages with AppleCat, or no longer.
 - **Presets keep your own text:** after looking through the presets of a script or plugin, choosing Custom brings your own text back.
 - **ZNC modules:** when a command needs one that isn't loaded, you hear how to load it. The guide says more about ZNC and soju.

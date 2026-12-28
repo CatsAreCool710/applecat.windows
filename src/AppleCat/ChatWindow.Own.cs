@@ -62,9 +62,9 @@ internal sealed partial class ChatWindow
             return;
         }
 
-        if (_shown is not null)
+        if ((_main is null ? _app.Splits.Here.Shown : _shown) is { } shown)
         {
-            _app.Current = _shown;
+            _app.Current = shown;
         }
 
         // After that, or the conversation of another window would count as read.
@@ -79,12 +79,8 @@ internal sealed partial class ChatWindow
     private void FollowCurrent()
     {
         var next = _app.Current;
+        ShowSplits();
         var its = OwnWindowOf(next) ?? this;
-        if (its == this && next != _shown)
-        {
-            ShowConversation(next);
-        }
-
         if (_app.IsActive && !its.IsActive && All.Any(w => w.IsActive))
         {
             its.ComeBack();
@@ -149,7 +145,7 @@ internal sealed partial class ChatWindow
     /// <summary>What the main window shows when a conversation leaves it.</summary>
     private Conversation? Another(Conversation than)
     {
-        bool IsHere(Conversation? c) => c is not null && c != than && !_app.HasOwnWindow(c) && _app.Conversations.Contains(c);
+        bool IsHere(Conversation? c) => c is not null && c != than && PaneOf(c) is null && !_app.HasOwnWindow(c) && _app.Conversations.Contains(c);
         return IsHere(_app.Previous) ? _app.Previous : IsHere(than.Network.Server) ? than.Network.Server : _app.Conversations.FirstOrDefault(IsHere);
     }
 
@@ -205,7 +201,11 @@ internal sealed partial class ChatWindow
 
         if (_app.Conversations.Contains(its))
         {
-            Main.ShowConversation(its);
+            if (_app.Splits.Of(its) is null)
+            {
+                Main.ShowConversation(its);
+            }
+
             _app.Current = its;
             if (_app.IsActive)
             {
@@ -356,7 +356,7 @@ internal sealed partial class ChatWindow
 
     private void KeepPlace()
     {
-        _box.KeepDraft();
+        _panes.ForEach(p => p.Box.KeepDraft());
         if (!_isRestored)
         {
             return;
