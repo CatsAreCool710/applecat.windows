@@ -15,7 +15,8 @@ The first version.
 - **Conversation settings** have what is spoken there: everything, only mentions or nothing, your own messages, and whether many at once are summarized. They also show the pictures of links, or not.
 - **Hidden lines:** something that Settings hides everywhere can still be shown in one conversation.
 - **What you missed** can be told when you come back from another program, with who wrote and how many mention you. `/missed` does it at any time.
-- **Sounds of people:** which conversations you hear them from, and what plays when that person mentions you.
+- **Sounds of people:** give someone a sound of their own, for all their messages or only for private ones, some channels or a network. The People tab of Sounds in Settings lists them, and Sound in the menu of a nick adds one. You also choose what plays when that person mentions you.
+- **Your sounds:** import sound files, or a zip file with many, and use them for people. AppleCat keeps copies, and backups have them too.
 - **Server features:** what a server offers and what of it is used, in the Tools menu or with `/cap`. The settings of a network turn each one on or off.
 - **Mouse and scrolling:** choose what a double click on a nick and a middle click on a conversation do. Page up and Page down can scroll the messages from the message box, or go half a page.
 - **Several pictures:** all pictures of a message are shown, as wide as you like. Click one to see it larger, or hide it.

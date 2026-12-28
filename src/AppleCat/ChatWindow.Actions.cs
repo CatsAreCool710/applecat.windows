@@ -1130,6 +1130,7 @@ internal sealed partial class ChatWindow : IClientActions
             network.SetFriend(nick, !isFriend);
             Announce(isFriend ? $"{nick} is no longer a friend" : $"{nick} is a friend");
         }, isFriend));
+        items.Add(Item("So_und…", () => ChooseSoundOf(network, nick)));
         var isIgnored = network.HasIgnored(nick);
         items.Add(Item("I_gnore", () =>
         {
@@ -1171,6 +1172,37 @@ internal sealed partial class ChatWindow : IClientActions
         power.Items.Add(Item("_More…", () => new ChannelWindow(this, where, nick).ShowDialog()));
         items.Add(power);
         AddFromScripts(items, ActionPlace.Nick, new(where, nick));
+    }
+
+    /// <summary>A sound of their own for someone. The one for all places is changed when there is one.</summary>
+    private void ChooseSoundOf(ChatNetwork network, string nick)
+    {
+        var all = _app.Preferences.SoundsOfPeople;
+        var old = all.Find(p => p is { Place: PersonPlace.Anywhere, Network: "" } && network.Names.Equals(p.Who, nick));
+        var window = new PersonSoundWindow(this, old, nick, _app.DataFolder, _app.Networks.Select(n => n.Title), sound =>
+        {
+            if (Sounds.All.FirstOrDefault(s => s.File == sound) is { } known)
+            {
+                Main._outside!.Play(known.Event, SoundThemes.FilesOf(_app.DataFolder, _app.Preferences.SoundTheme, _app.Preferences.SoundFiles), _app.Preferences.SoundVolume);
+            }
+            else if (PersonSounds.FileOf(_app.DataFolder, sound) is { } file)
+            {
+                Main._outside!.Play(SoundEvent.Message, new Dictionary<SoundEvent, string> { [SoundEvent.Message] = file }, _app.Preferences.SoundVolume);
+            }
+        }, its => all.Exists(p => p != old && p.IsAbout(its)) ? $"{its.Who} has a sound for that already. The People tab of Sounds in Settings has it" : null);
+        if (window.ShowDialog() != true || window.Its is not { } now)
+        {
+            return;
+        }
+
+        if (old is not null)
+        {
+            all.Remove(old);
+        }
+
+        PersonSounds.Set(all, now);
+        _app.ApplyPreferences();
+        Announce(now.ToString());
     }
 
     /// <summary>The channels that we are in and none of them is.</summary>

@@ -28,7 +28,19 @@ More than 60 events have a sound. Each can be turned off or have a file of your 
 
 A sound profile says which sounds are on: Default, Essentials, Conversations, Channels, Comings and goings, or Everything. Change a sound in one of them on the Events tab, and it becomes Custom. Save as keeps what is on as a profile of your own, and changes to that are kept in it. `/soundprofile Night` switches to one from the message box.
 
-Someone can have a sound of their own, on the Sounds of people tab or with `/personsound ann private`. You choose whether you also hear it from conversations that aren't open, and what plays when that person mentions you.
+### Sounds of people
+
+Someone can have a sound of their own for their messages. The People tab of Sounds in Settings lists them all, and Sound in the menu of a nick adds or changes one. You choose:
+
+- **who:** a nick, or a mask such as `*!*@example.org`
+- **the sound:** one of AppleCat's, one of yours, or any file on your computer
+- **where you hear it:** everywhere, only in private messages, only in channels, or only in some channels, and on all networks or one
+
+Space turns one off without removing it. The same person can have different sounds in different places. The tab also has whether you hear them from conversations that aren't open, and what plays when one of them mentions you.
+
+The Your sounds tab imports sounds: wav, mp3, ogg, flac, m4a and opus files, several at once if you like, or a zip file with many. AppleCat keeps copies, so they still play when the files are gone, and a backup has them too.
+
+`/personsound` and `/own_sounds` do the same as both tabs. In `/personsound ann meow -private`, meow is the sound, and `-private` is where you hear it.
 
 A sound theme says what the sounds sound like, and goes with any profile. Sounds can play on a device of their own, such as a headset.
 
