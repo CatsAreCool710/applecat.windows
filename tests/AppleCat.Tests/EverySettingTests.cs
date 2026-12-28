@@ -31,7 +31,7 @@ public sealed partial class EverySettingTests
         ["NickListWidth"] = "dragged with the mouse",
         ["Bridges"] = "the menu of a nick",
         ["TrustedSenders"] = "Ignored, friends, relay bots and nick colors, through SetTrustedSender",
-        ["Number"] = "the settings of a conversation, through SetNumber",
+        ["Number"] = "the settings of a buffer, through SetNumber",
         ["UpdateChannel"] = "Update AppleCat to, as TakesDevBuilds",
         ["UnwantedCapabilities"] = "Server features of a network, through ServerCapabilities",
         ["SpeaksOtherChannels"] = "Also read messages from, as SpokenPlaces",

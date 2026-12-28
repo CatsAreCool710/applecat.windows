@@ -21,9 +21,9 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 
 ## By number
 
-- **Alt+1 to Alt+0**: Conversations 1 to 10
-- **Alt+Q to Alt+P**: Conversations 11 to 20
-- **Alt+A to Alt+Semicolon**: Conversations 21 to 30
+- **Alt+1 to Alt+0**: Buffers 1 to 10
+- **Alt+Q to Alt+P**: Buffers 11 to 20
+- **Alt+A to Alt+Semicolon**: Buffers 21 to 30
 - **Ctrl+1 to Ctrl+0**: The last ten messages, the newest first. Once: read it. Twice: copy it. Three times: copy its link
 - **Ctrl+Shift+1 to Ctrl+Shift+0**: The same messages. Once: copy it in the other format. Twice: go to it in the message list. Three times: open its link
 
@@ -65,7 +65,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+Plus**: Zoom in
 - **Ctrl+Minus**: Zoom out
 
-## Conversation menu
+## Buffer menu
 
 - **Ctrl+J**: Join channel
 - **Ctrl+P**: Private chat
@@ -79,18 +79,19 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Shift+F5**: Speech here
 - **Ctrl+Shift+Page up**: Move up
 - **Ctrl+Shift+Page down**: Move down
-- **Alt+Enter**: Conversation settings
+- **Alt+Enter**: Buffer settings
 - **Ctrl+W**: Close
 
 ## Go menu
 
-- **Ctrl+G**: Go to conversation
-- **Ctrl+Tab**: Next conversation
-- **Ctrl+Shift+Tab**: Previous conversation
+- **Ctrl+G**: Go to buffer
+- **Ctrl+Tab**: Next buffer
+- **Ctrl+Shift+Tab**: Previous buffer
 - **Ctrl+Page down**: Next server
 - **Ctrl+Page up**: Previous server
-- **Ctrl+Shift+Q**: Last viewed conversation
+- **Ctrl+Shift+Q**: Last viewed buffer
 - **Ctrl+Q**: Last private chat
+- **Ctrl+Shift+K**: Type to next channel
 - **Ctrl+Shift+A**: Next unread
 - **Ctrl+Shift+E**: Previous unread
 - **Ctrl+Shift+N**: First unread message

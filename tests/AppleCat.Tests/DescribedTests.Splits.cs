@@ -38,6 +38,56 @@ public partial class DescribedTests
         content.UpdateLayout();
     }
 
+    /// <summary>Several channels in one buffer of the user's, of which they type to one.</summary>
+    private static IEnumerable<string> LookAtOwnBuffers()
+    {
+        var app = new TestApp().App;
+        var network = app.Networks[0];
+        var (ants, bees, cats) = (network.Open("#ants", ConversationKind.Channel), network.Open("#bees", ConversationKind.Channel), network.Open("#cats", ConversationKind.Channel));
+        app.Current = cats;
+        var window = ChatWindow.Unseen(app);
+        app.Splits.Changed += window.ShowSplits;
+        app.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatApp.Current))
+            {
+                window.ShowSplits();
+            }
+        };
+        window.ShowSplits();
+        var made = app.AddWindow("insects", Levels.None)!;
+        app.Hold(made, ants);
+        app.Hold(made, bees);
+        app.Current = made;
+        var pane = window.Split.Active;
+        string Now() => $"{pane.Shown?.Title} in {pane.Messages.Conversation?.Title}, {NameOf(pane.Box)}, {NameOf(pane.Messages)}, {window.Title}, \"{pane.Box.Text}\"";
+        if (Now() != "#ants in insects, Message to #ants, insects messages, #ants in insects, Net - AppleCat, \"\"")
+        {
+            yield return $"A buffer with two channels shows {Now()}";
+        }
+
+        // What is written stays when the user goes to the other one, and not when they go elsewhere.
+        pane.Box.Text = "buzz";
+        app.Current = app.NeighborPart(1);
+        if (app.Current != bees || !Now().StartsWith("#bees in insects, Message to #bees", StringComparison.Ordinal) || pane.Box.Text != "buzz" || ants.Draft.Length > 0)
+        {
+            yield return $"After going to the next channel, it is {Now()}, with \"{ants.Draft}\" kept for the one before";
+        }
+
+        app.Current = cats;
+        if (pane.Shown != cats || pane.Box.Text.Length > 0 || bees.Draft != "buzz" || pane.Messages.Conversation != cats)
+        {
+            yield return $"After going to another buffer, it is {Now()}, with \"{bees.Draft}\" kept";
+        }
+
+        app.Current = made;
+        app.CloseWindow(made);
+        if (made.Parts.Count > 0 || !app.Conversations.Contains(ants) || pane.Shown == made)
+        {
+            yield return $"After the buffer was closed, it is {Now()}";
+        }
+    }
+
     private static IEnumerable<string> LookAtSplits()
     {
         var app = new TestApp().App;
@@ -57,7 +107,7 @@ public partial class DescribedTests
         string Now() => string.Join("|", window.Split.Panes.Select(p => $"{p.Shown?.Title}{(p == window.Split.Active ? "*" : "")}"));
         if (Now() != "#ants*" || NameOf(window.Split.Active.Box) != "Message" || NameOf(window.Split.Active.Topic) != "Topic")
         {
-            yield return $"A window with one conversation has {Now()}, with {NameOf(window.Split.Active.Box)} and {NameOf(window.Split.Active.Topic)}";
+            yield return $"A window with one buffer has {Now()}, with {NameOf(window.Split.Active.Box)} and {NameOf(window.Split.Active.Topic)}";
         }
 
         var first = window.Split.Active;
@@ -83,7 +133,7 @@ public partial class DescribedTests
 
         if (FocusManager.GetFocusedElement(window) != second.Box)
         {
-            yield return "The keyboard isn't in the conversation that was opened beside another";
+            yield return "The keyboard isn't in the buffer that was opened beside another";
         }
 
         // A click takes the user into a pane, and what is written stays in each.
@@ -97,7 +147,7 @@ public partial class DescribedTests
         PassUntil(() => FocusManager.GetFocusedElement(window) == first.Box);
         if (FocusManager.GetFocusedElement(window) != first.Box)
         {
-            yield return "A click on what takes no focus leaves the keyboard in the other conversation";
+            yield return "A click on what takes no focus leaves the keyboard in the other buffer";
         }
 
         app.Splits.Swap();

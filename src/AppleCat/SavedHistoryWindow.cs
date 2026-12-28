@@ -25,7 +25,7 @@ namespace AppleCat;
 internal sealed class SavedHistoryWindow : Dialog
 {
     private readonly ChatApp _app;
-    private readonly RowList _list = new("Conversations") { Height = 300, MinWidth = 560 };
+    private readonly RowList _list = new("Buffers") { Height = 300, MinWidth = 560 };
     private readonly Button _export;
     private readonly Button _delete;
 
@@ -34,7 +34,7 @@ internal sealed class SavedHistoryWindow : Dialog
     {
         _app = app;
         var form = new Form();
-        form.Add("_Conversations", _list);
+        form.Add("_Buffers", _list);
         _export = MakeButton("_Export…", () => _ = ExportAsync(this, app, Selected!.Saved.NetworkId, Selected.Saved.Name, Selected.Network, Selected.Name));
         _delete = MakeButton("_Delete…", Delete);
         Fill(form, _export, _delete, MakeButton("Close", Close, isCancel: true));

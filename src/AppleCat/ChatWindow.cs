@@ -266,7 +266,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         };
         _app.Uploads.Finished += (where, link) =>
         {
-            var pane = All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p is not null);
+            var pane = All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p?.Shown == where);
             if (pane is not null)
             {
                 pane.Box.AddText(link);
@@ -336,7 +336,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private void ShowWaiting()
     {
         var count = _app.Preferences.ShowsWaitingOnTaskbar
-            ? _app.Conversations.Where(c => !c.IsMuted).Sum(c => c.IsPrivate ? c.Unread : c.Mentions) : 0;
+            ? _app.AllConversations.Where(c => c.Parts.Count == 0 && !c.IsMuted).Sum(c => c.IsPrivate ? c.Unread : c.Mentions) : 0;
         if (count == _waiting)
         {
             return;
@@ -468,7 +468,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>The buttons over the messages are only there while they lead somewhere.</summary>
     private void ShowJumps()
     {
-        if (_messages.IsUnreadAway && _shown?.FirstUnread is { } first)
+        if (_messages.IsUnreadAway && _shown?.Buffer.FirstUnread is { } first)
         {
             _toUnread.Content = first.ShownTime is { Length: > 0 } time ? $"Jump to first unread, from {time}" : "Jump to first unread";
         }
@@ -490,7 +490,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         var isByKeyboard = InputManager.Current.MostRecentInputDevice is KeyboardDevice;
         _messages.GoToEnd();
-        if (isByKeyboard && _shown?.Lines.LastOrDefault() is { } newest)
+        if (isByKeyboard && _shown?.Buffer.Lines.LastOrDefault() is { } newest)
         {
             _messages.FocusRow(newest);
         }
@@ -662,7 +662,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Row(_topic);
         _toUnread.Click += (_, _) =>
         {
-            if (_shown is { FirstUnread: { } first })
+            if (_shown?.Buffer is { FirstUnread: { } first })
             {
                 GoToLine(first);
             }
@@ -879,9 +879,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
 
         _box.Show(next);
-        _pane.OnMessage?.Hide();
-        _messages.Show(next);
-        _marks.Show(next);
+        if (next?.Buffer is not { } buffer || _messages.Conversation != buffer)
+        {
+            _pane.OnMessage?.Hide();
+            _messages.Show(next?.Buffer);
+            _marks.Show(next?.Buffer);
+        }
+
         ShowTopic();
         ShowTyping();
         ShowReply();
@@ -1008,7 +1012,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
 
         Title = _shown is null ? "AppleCat"
-            : _shown.IsTalk ? $"{_shown.Title}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
+            : _shown.IsTalk ? $"{_shown.Title}{(_shown.IsPart ? $" in {_shown.Buffer.Title}" : "")}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
         _status.Text = string.Join(". ", [_shown is null ? "Not connected" : Wording.StateOf(_shown.Network), .. _app.Quiet.IsOn ? (string[])[_app.Quiet.Text] : []]);
         _added.Text = string.Join(". ", _app.Extensions.StatusTexts);
         _added.ToolTip = _added.Text.Length > 0 ? _added.Text : null;
@@ -1037,6 +1041,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             return;
         }
 
+        conversation = conversation.Talk;
         if (focusesBox)
         {
             // In the pane that has it, or a screen reader would read where the user was too.
@@ -1046,8 +1051,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (conversation != _app.Current)
         {
             // Taken before it is opened, which marks it as read.
-            Main._arriving = said ?? conversation.Spoken;
-            Main._unread = UnreadOf(conversation);
+            Main._arriving = said ?? SpokenOf(conversation);
+            Main._unread = UnreadOf(conversation.Buffer);
             _app.Current = conversation;
 
             // A window that shows it already didn't take it, and it isn't for the next one.

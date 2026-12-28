@@ -516,7 +516,7 @@ internal sealed partial class SettingsWindow : Dialog
     private Form Bouncers()
     {
         var f = new Form();
-        Check(f, "_Show bouncers themselves in the conversation list, also when all is well", _p.ShowsBouncers, v => _p.ShowsBouncers = v);
+        Check(f, "_Show bouncers themselves in the buffer list, also when all is well", _p.ShowsBouncers, v => _p.ShowsBouncers = v);
         Check(f, "_Add networks that were added to my bouncer elsewhere, without asking", _p.AddsBouncerNetworks, v => _p.AddsBouncerNetworks = v);
         f.AddNote("Otherwise soju or ZNC itself is only in the list while you are at it, or while it can't connect. Ctrl+Shift+B opens its window from anywhere.");
         return f;
@@ -660,7 +660,7 @@ internal sealed partial class SettingsWindow : Dialog
         Choice(f, "Emoji s_kin tone", [.. Enum.GetValues<SkinTone>().Select(t => t == SkinTone.None ? "None" : $"{SkinTones.NameOf(t)} {SkinTones.Apply("\U0001F44B", t)}")], (int)_p.SkinTone, v => _p.SkinTone = (SkinTone)Math.Max(0, v));
         Check(f, "Start _replies with the nick they are for", _p.NamesInReplies, v => _p.NamesInReplies = v);
         Check(f, "_Quote the message in replies (for older clients)", _p.QuotesReplies, v => _p.QuotesReplies = v);
-        Check(f, "_Separate input history for each conversation", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
+        Check(f, "_Separate input history for each buffer", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
         Check(f, "Show how formatted text looks, abo_ve the message box", _p.ShowsFormatPreview, v => _p.ShowsFormatPreview = v);
         Check(f, "Show buttons for formattin_g, color and emoji", _p.ShowsFormatBar, v => _p.ShowsFormatBar = v);
         Check(f, "Sh_ow who is typing", _p.ShowsTyping, v => _p.ShowsTyping = v);
@@ -689,7 +689,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Show _Jump to first unread while that message is out of sight", _p.JumpsToUnread, v => _p.JumpsToUnread = v);
         Check(f, "Ctrl with the mouse _wheel changes the zoom", _p.ZoomsWithWheel, v => _p.ZoomsWithWheel = v);
         Choice(f, "A _double click or Enter on a nick", ["Opens a private chat", "Looks them up (WHOIS)", "Writes the nick in the message box"], (int)_p.NickClick, v => _p.NickClick = (NickAction)Math.Max(0, v));
-        Choice(f, "The _middle button on a conversation", ["Does nothing", "Closes it", "Opens it in a window of its own, or puts it back"], (int)_p.MiddleClick, v => _p.MiddleClick = (MiddleClick)Math.Max(0, v));
+        Choice(f, "The _middle button on a buffer", ["Does nothing", "Closes it", "Opens it in a window of its own, or puts it back"], (int)_p.MiddleClick, v => _p.MiddleClick = (MiddleClick)Math.Max(0, v));
         return f;
     }
 
@@ -697,8 +697,8 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "_Speech", _p.Speaks, v => _p.Speaks = v);
-        Check(f, "Messages in the _current conversation", _p.SpeaksOpenConversation, v => _p.SpeaksOpenConversation = v);
-        Choice(f, "Also _read messages from", ["Nowhere else", "Server windows", "All other conversations", "All other conversations except server windows"], (int)_p.SpokenPlaces,
+        Check(f, "Messages in the _current buffer", _p.SpeaksOpenConversation, v => _p.SpeaksOpenConversation = v);
+        Choice(f, "Also _read messages from", ["Nowhere else", "Server windows", "All other buffers", "All other buffers except server windows"], (int)_p.SpokenPlaces,
             v => _p.SpokenPlaces = (SpokenPlaces)Math.Max(0, v));
         Check(f, "_Mentions", _p.SpeaksMentions, v => _p.SpeaksMentions = v);
         Check(f, "_Private messages", _p.SpeaksPrivateMessages, v => _p.SpeaksPrivateMessages = v);
@@ -723,9 +723,9 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "Speak incoming messages when AppleCat is in the _background", _p.SpeaksInBackground, v => _p.SpeaksInBackground = v);
         Check(f, "_Only mentions, private messages and notices to me", _p.SpeaksOnlyPersonalInBackground, v => _p.SpeaksOnlyPersonalInBackground = v);
-        Check(f, "Who is _typing in the current conversation", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
+        Check(f, "Who is _typing in the current buffer", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
         Check(f, "Speak while the computer is _locked", _p.SpeaksWhenLocked, v => _p.SpeaksWhenLocked = v);
-        f.AddNote("Otherwise it is the same as on the first tab, also for the conversations that are read.");
+        f.AddNote("Otherwise it is the same as on the first tab, also for the buffers that are read.");
         return f;
     }
 
@@ -880,9 +880,9 @@ internal sealed partial class SettingsWindow : Dialog
     private Form Routes()
     {
         var f = new Form();
-        string[] routes = ["Server window", "Server window and current conversation", "All conversations"];
+        string[] routes = ["Server window", "Server window and current buffer", "All buffers"];
         Choice(f, "Show _errors in", routes, (int)_p.ErrorsGo, v => _p.ErrorsGo = (RoutePlace)v);
-        Choice(f, "Also show _channel errors in", ["None", "Current conversation", "All conversations"], (int)_p.ChannelErrorsGo, v => _p.ChannelErrorsGo = (RoutePlace)v);
+        Choice(f, "Also show _channel errors in", ["None", "Current buffer", "All buffers"], (int)_p.ChannelErrorsGo, v => _p.ChannelErrorsGo = (RoutePlace)v);
         Choice(f, "Show _invites in", routes, (int)_p.InvitesGo, v => _p.InvitesGo = (RoutePlace)v);
         Choice(f, "Show _wallops in", routes, (int)_p.WallopsGo, v => _p.WallopsGo = (RoutePlace)v);
         Check(f, "Show message of the _day (MOTD)", _p.ShowsMessageOfTheDay, v => _p.ShowsMessageOfTheDay = v);
@@ -960,7 +960,7 @@ internal sealed partial class SettingsWindow : Dialog
         Tick(f, "Emoji in color", _p.ColorsEmoji, (p, v) => p.ColorsEmoji = v);
         Tick(f, "Larger emoji in messages of only emoji", _p.EnlargesEmoji, (p, v) => p.EnlargesEmoji = v);
         Check(f, "Mark the words that you search for", _p.MarksFound, v => _p.MarksFound = v);
-        Tick(f, "_Icons for events, encrypted messages and conversations", _p.ShowsIcons, (p, v) => p.ShowsIcons = v);
+        Tick(f, "_Icons for events, encrypted messages and buffers", _p.ShowsIcons, (p, v) => p.ShowsIcons = v);
         Tick(f, "Show forma_tting (bold, italics, underline)", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
         var emphasis = f.AddCheck("Show typed *_bold* and underscores as bold and underlined", _p.ShowsEmphasis);
         Keep(p => p.ShowsEmphasis = emphasis.IsChecked == true);
@@ -1177,7 +1177,7 @@ internal sealed partial class SettingsWindow : Dialog
         Tick(f, "Color rol_es", _p.ColorsRoles, (p, v) => p.ColorsRoles = v);
         Tick(f, "Color _joins, parts and quits", _p.ColorsEvents, (p, v) => p.ColorsEvents = v);
         Tick(f, "Show colors that others _put in messages", _p.ShowsColors, (p, v) => p.ShowsColors = v);
-        Tick(f, "Color conversations with _unread messages", _p.ColorsActivity, (p, v) => p.ColorsActivity = v);
+        Tick(f, "Color buffers with _unread messages", _p.ColorsActivity, (p, v) => p.ColorsActivity = v);
         f.AddNote("Unread messages, private messages and mentions each have a color, which the color manager has too. A nick that you gave a color yourself, with Nick color in its menu, has it even when nicks aren't colored. The color of a network is in its settings.");
         return f;
     }
@@ -1288,7 +1288,7 @@ internal sealed partial class SettingsWindow : Dialog
             _apply.Add(() => keep(IsOwn() ? copied.Text.Trim() : copies.SelectedIndex < 0 || copies.SelectedIndex == usual ? "" : ways[copies.SelectedIndex].Format));
         }
 
-        Check(f, "Open conversations at the first _unread message", _p.OpensAtUnread, v => _p.OpensAtUnread = v);
+        Check(f, "Open buffers at the first _unread message", _p.OpensAtUnread, v => _p.OpensAtUnread = v);
         Check(f, "Marks beside the scroll bar", _p.ShowsScrollMarks, v => _p.ShowsScrollMarks = v);
         f.AddNote("They show where mentions, bookmarks, found messages and the first unread one are. A click goes there.");
         Choice(f, "_Return to the list at", ["Last position", "Newest message"], _p.ListStartsAtNewest ? 1 : 0, v => _p.ListStartsAtNewest = v == 1);
@@ -1307,15 +1307,15 @@ internal sealed partial class SettingsWindow : Dialog
         _zoom = Amount(f, "_Zoom", [80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400], Percentage, (int)Math.Round(_p.TextScale * 100), v => _p.TextScale = v / 100d, out _);
         Percent(f, "Text size of _messages", _partSizes, _p.MessageSize, (p, v) => p.MessageSize = v);
         Percent(f, "Text size of the message _box", _partSizes, _p.BoxSize, (p, v) => p.BoxSize = v);
-        Percent(f, "Text size of the conversation l_ist", _partSizes, _p.TreeSize, (p, v) => p.TreeSize = v);
+        Percent(f, "Text size of the buffer l_ist", _partSizes, _p.TreeSize, (p, v) => p.TreeSize = v);
         AddDensity(f);
         Check(f, "Sho_w topic bar", _p.ShowsTopic, v => _p.ShowsTopic = v);
-        Check(f, "Show _conversation list", _p.ShowsConversations, v => _p.ShowsConversations = v);
-        Choice(f, "Conversation _tabs", ["None", "Above the messages", "Below the messages"], (int)_p.ConversationTabs, v => _p.ConversationTabs = (TabPlace)Math.Max(0, v));
+        Check(f, "Show buffe_r list", _p.ShowsConversations, v => _p.ShowsConversations = v);
+        Choice(f, "Buffer _tabs", ["None", "Above the messages", "Below the messages"], (int)_p.ConversationTabs, v => _p.ConversationTabs = (TabPlace)Math.Max(0, v));
         Check(f, "Show stat_us bar", _p.ShowsStatusBar, v => _p.ShowsStatusBar = v);
         Number(f, "Lag in the status bar only above, in hundredths of a second (0 for always)", _p.LeastLag, 0, 6000, v => _p.LeastLag = v);
         Check(f, "_Always on top of other programs", _p.StaysOnTop, v => _p.StaysOnTop = v);
-        Check(f, "Pictures of netw_orks in the conversation list", _p.ShowsNetworkIcons, v => _p.ShowsNetworkIcons = v);
+        Check(f, "Pictures of netw_orks in the buffer list", _p.ShowsNetworkIcons, v => _p.ShowsNetworkIcons = v);
         f.AddNote("The sites that have these pictures can see your IP address.");
         AddFrame(f);
         AddEffects(f);
@@ -1498,10 +1498,10 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "_Sounds", _p.PlaysSounds, v => _p.PlaysSounds = v);
         _volume = Amount(f, "_Volume", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], Percentage, _p.SoundVolume, v => _p.SoundVolume = v, out _volumes);
-        Choice(f, "_Play message and event sounds for", ["Current conversation", "All conversations"], (int)_p.SoundPlace, v => _p.SoundPlace = (SoundPlace)Math.Max(0, v));
+        Choice(f, "_Play message and event sounds for", ["Current buffer", "All buffers"], (int)_p.SoundPlace, v => _p.SoundPlace = (SoundPlace)Math.Max(0, v));
         Check(f, "Play sounds when AppleCat is in the bac_kground", _p.PlaysSoundsInBackground, v => _p.PlaysSoundsInBackground = v);
         Check(f, "Pla_y the typing sound when AppleCat is in the background", _p.PlaysTypingInBackground, v => _p.PlaysTypingInBackground = v);
-        Check(f, "Play sounds of mentions and private messages in the conversation I'm _reading", _p.PlaysWhenReading, v => _p.PlaysWhenReading = v);
+        Check(f, "Play sounds of mentions and private messages in the buffer I'm _reading", _p.PlaysWhenReading, v => _p.PlaysWhenReading = v);
         Check(f, "Play sounds of _joins, parts and quits that aren't shown", _p.SoundsHiddenEvents, v => _p.SoundsHiddenEvents = v);
         var devices = SoundPlayer.Devices();
         devices = _p.SoundDevice.Length > 0 && !devices.Contains(_p.SoundDevice, StringComparer.OrdinalIgnoreCase) ? [.. devices, _p.SoundDevice] : devices;
@@ -1544,7 +1544,7 @@ internal sealed partial class SettingsWindow : Dialog
         buttons.Children.Add(MakeButton("_Hear", () => WithPerson(p => HearSound(p.Sound))));
         buttons.Children.Add(MakeButton("Mana_ge people sounds…", ManagePeopleSounds));
         f.Children.Add(buttons);
-        Check(f, "Hear them from _every conversation, also when other sounds only play for the current one", _p.PersonSoundsEverywhere, v => _p.PersonSoundsEverywhere = v);
+        Check(f, "Hear them from _every buffer, also when other sounds only play for the current one", _p.PersonSoundsEverywhere, v => _p.PersonSoundsEverywhere = v);
         Check(f, "Hear them where I _turned sounds off too", _p.PersonSoundsWhereMuted, v => _p.PersonSoundsWhereMuted = v);
         Choice(f, "When one of them _mentions me, play", ["The mention sound", "Their sound", "Both"], (int)_p.PersonSoundsOnMention, v => _p.PersonSoundsOnMention = (MentionSound)Math.Max(0, v));
         _apply.Add(() => _p.SoundsOfPeople = _soundsOfPeople);
@@ -2059,7 +2059,7 @@ internal sealed partial class SettingsWindow : Dialog
         Choice(f, "_OTR requests", ["Accept from verified nicks, ask about others", "Accept all", "Ignore all"], (int)_p.OtrAnswer, v => _p.OtrAnswer = (OtrAnswer)v);
         Check(f, "_Save encrypted messages, as text that anyone with your files can read", _p.KeepsEncrypted, v => _p.KeepsEncrypted = v);
         Check(f, "Show the text of encrypted messages in _notifications", _p.NotifiesEncrypted, v => _p.NotifiesEncrypted = v);
-        Check(f, "Let scripts and _plugins read encrypted conversations", _p.ScriptsReadEncrypted, v => _p.ScriptsReadEncrypted = v);
+        Check(f, "Let scripts and _plugins read encrypted buffers", _p.ScriptsReadEncrypted, v => _p.ScriptsReadEncrypted = v);
         Check(f, "Read FiSH messages in the older, weaker _ECB form", _p.ReadsFishEcb, v => _p.ReadsFishEcb = v);
         var keys = _app?.Networks.Where(n => n.Otr.Fingerprint.Length > 0).Select(n => $"{n.Title}: {n.Otr.Fingerprint}").ToList() ?? [];
         var own = f.AddText("Your OTR _fingerprints", keys.Count > 0 ? string.Join(Environment.NewLine, keys) : "None yet. A key is made with your first OTR chat", hasLines: true);
@@ -2083,10 +2083,10 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Save _joins, parts, quits and other events", _p.KeepsEvents, v => _p.KeepsEvents = v);
         Number(f, "Keep those _events for (days, 0 for as long as messages)", _p.EventDays, 0, 36500, v => _p.EventDays = v);
         Number(f, "Largest history (_megabytes, 0 for no limit)", _p.HistoryMegabytes, 0, 1000000, v => _p.HistoryMegabytes = v);
-        Choice(f, "When a _conversation is closed", ["Keep its history", "Delete its history", "Ask"], (int)_p.ClosedHistory, v => _p.ClosedHistory = (ClosedHistory)Math.Max(0, v));
+        Choice(f, "_When a chat or channel is closed", ["Keep its history", "Delete its history", "Ask"], (int)_p.ClosedHistory, v => _p.ClosedHistory = (ClosedHistory)Math.Max(0, v));
         Check(f, "Load only messages when going bac_k, without joins, parts and quits", _p.LoadsOnlyMessages, v => _p.LoadsOnlyMessages = v);
-        Number(f, "Messages to _get from the server after being away (for each conversation, 0 for none)", _p.HistoryFetch, 0, 10000, v => _p.HistoryFetch = v);
-        Number(f, "_Lines to keep in each open conversation", _p.ScrollbackLines, 200, 100000, v => _p.ScrollbackLines = v);
+        Number(f, "Messages to _get from the server after being away (for each buffer, 0 for none)", _p.HistoryFetch, 0, 10000, v => _p.HistoryFetch = v);
+        Number(f, "_Lines to keep in each open buffer", _p.ScrollbackLines, 200, 100000, v => _p.ScrollbackLines = v);
         return f;
     }
 
@@ -2113,9 +2113,9 @@ internal sealed partial class SettingsWindow : Dialog
     private void LogNames(Form f)
     {
         var way = LogStyle.WayOf(_p.LogName);
-        var split = f.AddChoice("Separate log f_iles for each", ["Conversation", "Network", "None (everything in one file)", "Custom"], way is null ? 3 : (int)way.Value.Split);
+        var split = f.AddChoice("Separate log f_iles for each", ["Buffer", "Network", "None (everything in one file)", "Custom"], way is null ? 3 : (int)way.Value.Split);
         var period = f.AddChoice("Start a _new file", ["Never", "Yearly", "Monthly", "Weekly", "Daily", "Hourly"], (int)(way?.Period ?? LogPeriod.Never));
-        var folders = f.AddChoice("Fol_ders", ["One per network", "One per network and conversation", "None"], (int)(way?.Folders ?? LogFolders.Network));
+        var folders = f.AddChoice("Fol_ders", ["One per network", "One per network and buffer", "None"], (int)(way?.Folders ?? LogFolders.Network));
         var name = f.AddText($"File name _pattern, with {LogStyle.AllWords}", _p.LogName);
         var example = f.AddText("E_xample", "");
         example.IsReadOnly = true;
@@ -2224,9 +2224,9 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         string[] held = ["Alt", "Ctrl", "Alt+Shift", "Ctrl+Shift", "None"];
         void Does(string label, MessageAction now, Action<MessageAction> keep) => Choice(f, label, [.. MessageActions.Names], (int)now, v => keep((MessageAction)Math.Max(0, v)));
-        var conversations = Choice(f, "_Go to conversations with a number and", held, (int)_p.ConversationKeys, v => _p.ConversationKeys = (NumberKeys)Math.Max(0, v));
+        var conversations = Choice(f, "_Go to buffers with a number and", held, (int)_p.ConversationKeys, v => _p.ConversationKeys = (NumberKeys)Math.Max(0, v));
         var messages = Choice(f, "The newest _messages with a number and", held, (int)_p.MessageKeys, v => _p.MessageKeys = (NumberKeys)Math.Max(0, v));
-        Check(f, "/3 goes to conversation 3, an_d so on", _p.HasNumberCommands, v => _p.HasNumberCommands = v);
+        Check(f, "/3 goes to buffer 3, an_d so on", _p.HasNumberCommands, v => _p.HasNumberCommands = v);
         Does("P_ressed once", _p.MessageOnce, v => _p.MessageOnce = v);
         Does("Pressed _twice", _p.MessageTwice, v => _p.MessageTwice = v);
         Does("Pressed three t_imes", _p.MessageThrice, v => _p.MessageThrice = v);
@@ -2234,7 +2234,7 @@ internal sealed partial class SettingsWindow : Dialog
         Does("Those pressed _once", _p.OtherMessageOnce, v => _p.OtherMessageOnce = v);
         Does("Those pressed t_wice", _p.OtherMessageTwice, v => _p.OtherMessageTwice = v);
         Does("Those pressed t_hree times", _p.OtherMessageThrice, v => _p.OtherMessageThrice = v);
-        KeepApart((conversations, "Conversations"), (messages, "The newest messages"), (more, "More with the same messages"));
+        KeepApart((conversations, "Buffers"), (messages, "The newest messages"), (more, "More with the same messages"));
         f.AddNote("Two of them can't have the same keys. When you choose what another one has, they change places. Each press does its own thing at once, so pressing three times does all three. They count together when they come as quickly as a double click, which Windows has a setting for.");
         return f;
     }

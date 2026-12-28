@@ -51,7 +51,7 @@ internal sealed partial class ChatWindow
     /// <summary>A window came to the front.</summary>
     public event Action<ChatWindow>? CameForward;
 
-    private ChatWindow? OwnWindowOf(Conversation? conversation) => conversation is null ? null : _own.Find(w => w._shown == conversation);
+    private ChatWindow? OwnWindowOf(Conversation? conversation) => conversation is null ? null : _own.Find(w => w._shown?.Buffer == conversation.Buffer);
 
     /// <summary>The user is in this window now, and so at its conversation.</summary>
     private void OnFront()
@@ -106,13 +106,13 @@ internal sealed partial class ChatWindow
     {
         if (!_isExiting && _isRestored && _app.HasOwnWindow(conversation) && OwnWindowOf(conversation) is null && _app.Conversations.Contains(conversation))
         {
-            Open(conversation, _app.GiveOwnWindow(conversation), isAsked: false);
+            Open(conversation.Talk, _app.GiveOwnWindow(conversation), isAsked: false);
         }
     }
 
     private void Open(Conversation conversation, WindowPlace place, bool isAsked)
     {
-        if (_shown == conversation)
+        if (_shown?.Buffer == conversation.Buffer)
         {
             // It lets go first, which keeps what was being written.
             ShowConversation(Another(conversation), isQuiet: true);
@@ -125,7 +125,7 @@ internal sealed partial class ChatWindow
         {
             window._box.Focus();
         }
-        else if (_app.Current == conversation)
+        else if (_app.IsAt(conversation))
         {
             // The user is still at the main window.
             _app.Current = _shown;
@@ -145,7 +145,7 @@ internal sealed partial class ChatWindow
     /// <summary>What the main window shows when a conversation leaves it.</summary>
     private Conversation? Another(Conversation than)
     {
-        bool IsHere(Conversation? c) => c is not null && c != than && PaneOf(c) is null && !_app.HasOwnWindow(c) && _app.Conversations.Contains(c);
+        bool IsHere(Conversation? c) => c is not null && c.Buffer != than.Buffer && PaneOf(c) is null && !_app.HasOwnWindow(c) && _app.Conversations.Contains(c.Buffer);
         return IsHere(_app.Previous) ? _app.Previous : IsHere(than.Network.Server) ? than.Network.Server : _app.Conversations.FirstOrDefault(IsHere);
     }
 
@@ -158,12 +158,12 @@ internal sealed partial class ChatWindow
         }
 
         var all = _app.Conversations.ToList();
-        foreach (var window in _own.Where(w => w._shown is { } its && !all.Contains(its)).ToList())
+        foreach (var window in _own.Where(w => w._shown is { } its && !all.Contains(its.Buffer)).ToList())
         {
             window.Close();
         }
 
-        if (_shown is not null && !all.Contains(_shown))
+        if (_shown is not null && !all.Contains(_shown.Buffer))
         {
             ShowConversation(OwnWindowOf(_app.Current) is null ? _app.Current : Another(_shown));
         }
@@ -199,7 +199,7 @@ internal sealed partial class ChatWindow
             _app.Client = Main;
         }
 
-        if (_app.Conversations.Contains(its))
+        if (_app.Conversations.Contains(its.Buffer))
         {
             if (_app.Splits.Of(its) is null)
             {

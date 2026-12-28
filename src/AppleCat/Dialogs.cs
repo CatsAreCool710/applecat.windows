@@ -795,14 +795,14 @@ internal sealed class TextWindow : Dialog
 /// <summary>Finds a conversation by part of its name.</summary>
 internal sealed class GoToWindow : Dialog
 {
-    private readonly RowList _found = new("Conversations") { Height = 260 };
+    private readonly RowList _found = new("Buffers") { Height = 260 };
 
     public GoToWindow(Window owner, ChatApp app)
-        : base(owner, "Go to conversation")
+        : base(owner, "Go to buffer")
     {
         var form = new Form();
         var text = form.AddText("_Name", "");
-        form.Add("_Conversations", _found);
+        form.Add("_Buffers", _found);
         void Search()
         {
             var found = app.Search(text.Text);

@@ -91,7 +91,7 @@ internal sealed class ConversationWindow : Dialog
         Check(f, "Speak my o_wn messages", c.SpeaksOwn, v => c.SpeaksOwn = v);
         Check(f, "S_ummarize when many messages come at once", c.SumsUp, v => c.SumsUp = v);
         Check(f, "Don't speak in the _background", !c.SpeaksInBackground, v => c.SpeaksInBackground = !v);
-        Check(f, "Speak while _another conversation is open", c.SpeaksWhenNotOpen, v => c.SpeaksWhenNotOpen = v);
+        Check(f, "Speak while _another buffer is open", c.SpeaksWhenNotOpen, v => c.SpeaksWhenNotOpen = v);
         if (c.IsTalk)
         {
             var typing = f.AddChoice("When someone _types", ["As in Settings", "Nothing", "Sound", "Speech", "Sound and speech"], (int)c.Typing);
@@ -159,7 +159,7 @@ internal sealed class ConversationWindow : Dialog
             _apply.Add(() => c.Filters = SettingsWindow.Lines(texts.Text));
         }
 
-        Check(f, "_Pin above other conversations", c.IsPinned, v => c.IsPinned = v);
+        Check(f, "_Pin above other buffers", c.IsPinned, v => c.IsPinned = v);
         if (c.IsTalk)
         {
             Check(f, "Show the pictu_res of links", c.ShowsPictures, v => c.ShowsPictures = v);

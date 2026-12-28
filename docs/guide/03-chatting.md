@@ -29,7 +29,7 @@ A message mentions you when your nick is in it as a word of its own. "apples" do
 
 Highlight words count as mentions too. They can be for everywhere, one network or one channel, and a `*` in one stands for any letters.
 
-Alt+Shift+Up and Alt+Shift+Down read the mentions of you in the open conversation. Mentions of you in the Go menu, or Ctrl+Shift+H, has all of them, from every conversation. Enter goes to one, and the next time it starts where you were. `/mentions` lists the latest ones here instead, with numbers, and `/mentions goto 2` goes to the second newest.
+Alt+Shift+Up and Alt+Shift+Down read the mentions of you in the open buffer. Mentions of you in the Go menu, or Ctrl+Shift+H, has all of them, from every buffer. Enter goes to one, and the next time it starts where you were. `/mentions` lists the latest ones here instead, with numbers, and `/mentions goto 2` goes to the second newest.
 
 ## Copying
 
@@ -73,7 +73,7 @@ Find their messages, in the same menu, goes to the message before that one from 
 
 ## What you missed
 
-`/missed` says what came while you were away from a conversation: how many messages, who wrote, and how many mention you. AppleCat can say it by itself when you come back from another program, after a number of minutes you choose. That and what it says are under Speech, What you missed in Settings.
+`/missed` says what came while you were away from a buffer: how many messages, who wrote, and how many mention you. AppleCat can say it by itself when you come back from another program, after a number of minutes you choose. That and what it says are under Speech, What you missed in Settings.
 
 ## Long texts
 

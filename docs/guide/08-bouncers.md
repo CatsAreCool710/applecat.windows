@@ -18,7 +18,7 @@ If the bouncer can't connect to a network because its certificate has expired or
 
 ### Where the bouncer itself is
 
-Its networks are in the conversation list, and the bouncer itself usually isn't: it has nothing to talk in. It is there while you are at it, while it can't connect, and while it is the only one you have. Its services, such as BouncerServ or `*status`, are left out in the same way.
+Its networks are in the buffer list, and the bouncer itself usually isn't: it has nothing to talk in. It is there while you are at it, while it can't connect, and while it is the only one you have. Its services, such as BouncerServ or `*status`, are left out in the same way.
 
 - **To see it,** press Ctrl+Shift+B and choose Messages from the bouncer.
 - **To always have it in the list,** turn that on in Settings under Connection, Bouncers, or type `/set show_bouncers on`. In a network's settings, under Bouncer, it is for one of them.
@@ -28,6 +28,8 @@ You hear about what goes wrong anyway. If the bouncer can't reach one of its net
 ### Networks that you add elsewhere
 
 If you add a network to your bouncer from another program or your phone, AppleCat tells you once and how to add it here. To have them added without being asked, type `/set bouncer_add_networks on`. One that you removed here isn't offered or added again, but you can still bring it in from the Bouncer window.
+
+A network that is in your list already isn't added a second time. It goes through the bouncer from then on, and keeps its name, history and settings. While it is connected without the bouncer, AppleCat leaves it alone and tells you how to change it over: `/bouncer import NAME`.
 
 ## The Bouncer window
 
@@ -84,7 +86,7 @@ Under Identity and login, Bouncer in the network's settings:
 - **Playback** is how much to get: what you missed, everything, or nothing.
 - **Clear playback once received** has ZNC forget it. Leave this off if you use other programs too, because they can't get it afterwards.
 
-`/playback` asks again for what was said in the open conversation.
+`/playback` asks again for what was said in the open buffer.
 
 ZNC keeps notices to you, such as answers from NickServ, only while none of your programs is connected. The first one that connects gets them. With the playback module they are lost: ZNC holds them back, and forgets them.
 
@@ -101,15 +103,15 @@ These are the same in all programs that use your soju, if the program knows them
 - your channels and networks
 - what you send, whichever program it is from
 - how far you have read
-- muted and pinned conversations
+- muted and pinned buffers
 
-The last can be turned off for this computer: Share muted conversations and Share pinned conversations, under Identity and login, Bouncer, or `/network set share_mutes off` and `share_pins off`.
+The last can be turned off for this computer: Share muted buffers and Share pinned buffers, under Identity and login, Bouncer, or `/network set share_mutes off` and `share_pins off`.
 
-These stay here: the order of conversations, layouts, which private chats are open, highlight words, sounds and all other settings.
+These stay here: the order of buffers, layouts, which private chats are open, highlight words, sounds and all other settings.
 
 **History:** soju keeps messages for as long as whoever runs it has set. Going up past the oldest message gets older ones from there. The search (`/search`) has "What the bouncer keeps, too", if your soju can do that. It also finds what was said before you used AppleCat.
 
-**Muting:** a conversation that you mute for a time, such as two hours, is only muted here. One that stays muted is muted in your other programs too.
+**Muting:** a buffer that you mute for a time, such as two hours, is only muted here. One that stays muted is muted in your other programs too.
 
 **Detached channels:** under Channels in the Bouncer window you choose which messages of a channel still come in while it is detached, what brings it back, and after how long without messages soju detaches it by itself. `/help bouncer` has the commands.
 

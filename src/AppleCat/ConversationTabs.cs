@@ -151,7 +151,7 @@ internal sealed partial class ConversationTabs : RowList
     private readonly ObservableCollection<ConversationTab> _tabs = [];
 
     public ConversationTabs(ChatApp app)
-        : base("Conversation tabs", () => new ConversationTabRow())
+        : base("Buffer tabs", () => new ConversationTabRow())
     {
         _app = app;
         var panel = new FrameworkElementFactory(typeof(StackPanel));

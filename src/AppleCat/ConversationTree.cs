@@ -133,7 +133,7 @@ internal sealed partial class ConversationTree : TreeView
     public ConversationTree(ChatApp app)
     {
         _app = app;
-        AutomationProperties.SetName(this, "Conversations");
+        AutomationProperties.SetName(this, "Buffers");
         SetResourceReference(StyleProperty, typeof(TreeView));
         foreach (var network in app.Networks)
         {

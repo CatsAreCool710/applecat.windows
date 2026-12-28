@@ -17,15 +17,15 @@ Setup asks for your nick, how AppleCat looks, and what it speaks and plays. Noth
 
 ## Joining a network
 
-Networks (Ctrl+N) lists the well-known ones. Choose one and press Enter to connect. For one that isn't there, choose Add.
+Networks (Ctrl+N) lists the well-known ones. Choose one and press Enter to connect. For one that isn't there, choose Add. When the list is too long for you, Only networks that I use leaves out the rest, and so does `/set networks_used_only on`.
 
-Then join a channel with Ctrl+J, or by typing `/join #channel`. If you don't know any, the channel list in the Conversation menu shows what the network has.
+Then join a channel with Ctrl+J, or by typing `/join #channel`. If you don't know any, the channel list in the Buffer menu shows what the network has.
 
 ## Finding your way
 
-The main window has the list of conversations, the messages, the message box and the nick list. F6 and Shift+F6 go from one to the next. Typing in the message list goes on in the message box, and Escape goes there too.
+The main window has the list of buffers, which are the servers, channels and private chats that you have open, the messages, the message box and the nick list. F6 and Shift+F6 go from one to the next. Typing in the message list goes on in the message box, and Escape goes there too.
 
-Alt+1 opens the first conversation, Alt+2 the second and so on. The [keyboard shortcuts](keys) have all of them.
+Alt+1 opens the first buffer, Alt+2 the second and so on. The [keyboard shortcuts](keys) have all of them.
 
 ## Your account
 

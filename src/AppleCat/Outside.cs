@@ -147,7 +147,7 @@ internal sealed partial class Outside : IDisposable
     private void OnAlert(Alert alert)
     {
         var p = _app.Preferences;
-        if (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || alert.Conversation == _app.Current)))
+        if (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || _app.IsAt(alert.Conversation))))
         {
             return;
         }
@@ -170,7 +170,7 @@ internal sealed partial class Outside : IDisposable
 
     private void Open(Conversation? where)
     {
-        if (where is not null && _app.Conversations.Contains(where))
+        if (where is not null && _app.Conversations.Contains(where.Buffer))
         {
             _app.Current = where;
         }

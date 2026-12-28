@@ -2,7 +2,7 @@
 
 ## Connecting
 
-**It can't connect.** The server's own conversation says why. Check the address and the port in the network's settings: 6697 is usual with TLS, and 6667 without. If other networks work, this one may be down.
+**It can't connect.** The server's own buffer says why. Check the address and the port in the network's settings: 6697 is usual with TLS, and 6667 without. If other networks work, this one may be down.
 
 **The certificate can't be trusted.** AppleCat says what is wrong with it. If it has expired or the server signed it itself, ask the people who run the network for its fingerprint. When it is the one that AppleCat shows, you can trust that certificate and no other. If you can't ask anyone, don't. Also check the date on your computer: with a wrong one, every certificate looks expired.
 
@@ -41,7 +41,7 @@
 **Nothing is spoken.** Check these in turn:
 
 1. Is speech on? Ctrl+Shift+S turns it on or off and says which.
-2. Is it on here? Shift+F5 does the same for the open conversation.
+2. Is it on here? Shift+F5 does the same for the open buffer.
 3. Is AppleCat in the background? Ctrl+F5 is for that.
 4. Is Do not disturb on? Ctrl+Shift+D turns it on or off, and it can turn itself on at the hours you chose.
 

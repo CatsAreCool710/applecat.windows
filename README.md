@@ -29,7 +29,7 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Getting started:** the first start asks for your nick, look, speech and sounds, all in one window.
 - **Networks:** the common ones are in the list from the start. Several at once, with password or certificate login, SOCKS5 and HTTP proxies, and reconnecting by itself. Each has its own settings for nearly everything, from encoding and speed of sending to speech, sounds and logs.
 - **Bouncers:** Bouncer, in the AppleCat menu, looks after soju and ZNC: their networks, channels, playback, certificates, modules and users.
-- **Conversations:** channels and private chats, each with its own unsent text, unread count and notification choice.
+- **Buffers:** channels, private chats, servers and buffers of your own, each with its own unsent text, unread count and notification choice.
 - **Messages:** replies, reactions, deleting, formatting, links and typing notices, where the server has them. Replies can name and quote what they answer for those whose programs don't show it.
 - **Typing:** suggestions for commands, @nicks, #channels and :emoji, and tab completion for nearly everything.
 - **Notifications:** from Windows, with a box to reply, Mark as read and Mute for 1 hour. For mentions and private messages, and if you want for kicks, friends, reactions, lost connections or every message in a channel.
@@ -38,17 +38,17 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Windows and levels:** every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a window of your own can collect the lines of any of them.
 - **Times:** before or after each line, in your own format, on screen and in speech.
 - **Sounds:** 67 events, each with a sound that can be turned off or replaced, protection against floods, sound profiles, your own too, and sound themes.
-- **History and logs:** kept on this computer and searchable, and written to text files if you want: one for each conversation, network or everything, in folders and with names of your choice, starting anew by the hour, day, week, month, year or size. More logs can take only some lines, such as mentions. AppleCat starts where you left off. Servers and bouncers that keep messages fill in what was missed.
-- **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken and in which words and order, also for each network and conversation. Everything is, except in channels that aren't open. The Windows voice speaks only if you turn it on.
+- **History and logs:** kept on this computer and searchable, and written to text files if you want: one for each buffer, network or everything, in folders and with names of your choice, starting anew by the hour, day, week, month, year or size. More logs can take only some lines, such as mentions. AppleCat starts where you left off. Servers and bouncers that keep messages fill in what was missed.
+- **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken and in which words and order, also for each network and buffer. Everything is, except in channels that aren't open. The Windows voice speaks only if you turn it on.
 - **Encryption:** FiSH keys for channels and private chats, and Off-the-Record (OTR) for private chats, with proof of who is there. What is said there stays out of files, notifications and scripts unless you choose otherwise.
 - **Files:** sent to servers that take them, by pasting, dropping or from the menu. Or straight to a person and from one (DCC), going on where a broken transfer stopped.
-- **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each conversation.
+- **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each buffer.
 - **Scripts and plugins:** in [JavaScript and C#](applecat.core/docs/scripting.md), with commands, settings, variables, menu items and keys of their own. They live in the `scripts` and `plugins` folders beside the settings. Packages of them, which end in `.applecat`, open with Enter in File Explorer: AppleCat shows what is in one, who made it and its license, and asks before it installs it. Some are ready in [applecat-plugins](https://github.com/CatsAreCool710/applecat-plugins), with `/np` and `/sysinfo`, and [applecat-scripts](https://github.com/CatsAreCool710/applecat-scripts).
 - **Backup:** settings, scripts and history in one file, with passwords only if you protect it with one.
 - **Accessibility:** a page of its own in the settings, with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names in the status bar, a frame around the window for mentions, and the Windows voice. There is a font for low vision too, and sounds that remind you of what waits.
 - **Look:** light, dark, or the Windows contrast theme, with zoom from 50% to 400%, four layouts for messages, one of them your own, and your choice of spacing, icons and colors.
 
-Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+Semicolon go to windows 1 to 30, Ctrl+Shift+W gives a conversation its own window, F11 is full screen, Ctrl+1 to Ctrl+0 say the newest ten messages, copy them when pressed twice, and copy their link when pressed three times, and Ctrl+Q goes to the last private chat.
+Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+Semicolon go to windows 1 to 30, Ctrl+Shift+W gives a buffer its own window, F11 is full screen, Ctrl+1 to Ctrl+0 say the newest ten messages, copy them when pressed twice, and copy their link when pressed three times, and Ctrl+Q goes to the last private chat.
 
 F1 opens the help file, Ctrl+Shift+/ lists the commands and Ctrl+/ the keyboard shortcuts, which can be changed in the settings.
 

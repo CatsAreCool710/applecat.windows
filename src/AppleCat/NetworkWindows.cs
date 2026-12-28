@@ -35,6 +35,7 @@ internal sealed class NetworksWindow : Dialog
     private readonly ChatApp _app;
     private readonly RowList _list = new("Networks") { MinHeight = 260, MinWidth = 460 };
     private readonly CheckBox _atStart = new FieldCheckBox { Content = "Auto-connect at _startup", Margin = new Thickness(0, 4, 0, 0) };
+    private readonly CheckBox _onlyUsed = new FieldCheckBox { Content = "On_ly networks that I use", Margin = new Thickness(0, 8, 0, 0) };
 
     public NetworksWindow(Window owner, ChatApp app)
         : base(owner, "Networks")
@@ -64,6 +65,10 @@ internal sealed class NetworksWindow : Dialog
         Side("Move _up", () => Move(-1));
         Side("Move do_wn", () => Move(1));
         side.Children.Add(_atStart);
+        _onlyUsed.IsChecked = app.Preferences.ListsOnlyUsedNetworks;
+        _onlyUsed.Checked += (_, _) => ListOnlyUsed(true);
+        _onlyUsed.Unchecked += (_, _) => ListOnlyUsed(false);
+        side.Children.Add(_onlyUsed);
         var body = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
         Grid.SetColumn(side, 1);
         body.Children.Add(_list);
@@ -139,11 +144,25 @@ internal sealed class NetworksWindow : Dialog
 
     private void Refill(ChatNetwork? selected)
     {
-        _list.Refill([.. _app.Networks.Select(n => new Entry(n, $"{n.Title}, {n.StateText}{(n.Config.ConnectAtStart ? ", auto-connect" : "")}"))], e => e.Network);
+        _list.Refill([.. _app.ListedNetworks.Select(n => new Entry(n, $"{n.Title}, {n.StateText}{(n.Config.ConnectAtStart ? ", auto-connect" : "")}"))], e => e.Network);
         if (_list.Rows<Entry>().FirstOrDefault(e => e.Network == selected) is { } entry)
         {
             _list.SelectedItem = entry;
         }
+    }
+
+    private void ListOnlyUsed(bool isWanted)
+    {
+        var p = _app.Preferences;
+        p.ListsOnlyUsedNetworks = isWanted;
+        _app.SaveSoon();
+        Refill(Selected);
+        if (_list.SelectedItem is null && _list.Items.Count > 0)
+        {
+            _list.SelectedIndex = 0;
+        }
+
+        _app.Announcer.Answer(Wording.Count(_list.Items.Count, "network", "networks"));
     }
 
     private void With(Action<ChatNetwork> action)
@@ -173,9 +192,10 @@ internal sealed class NetworksWindow : Dialog
     /// <summary>The order here is that of the conversations too.</summary>
     private void Move(int by) => With(network =>
     {
-        var hasMoved = _app.MoveNetwork(network, by);
+        var hasMoved = _app.MoveListedNetwork(network, by);
         Refill(network);
-        _app.Announcer.Answer(hasMoved ? $"{network.Title} is {_app.Networks.IndexOf(network) + 1} of {_app.Networks.Count}" : $"{network.Title} is {(by < 0 ? "first" : "last")} already");
+        var all = _app.ListedNetworks.ToList();
+        _app.Announcer.Answer(hasMoved ? $"{network.Title} is {all.IndexOf(network) + 1} of {all.Count}" : $"{network.Title} is {(by < 0 ? "first" : "last")} already");
     });
 
     private void SetAtStart(ChatNetwork network)
@@ -274,7 +294,8 @@ internal sealed class NetworksWindow : Dialog
         }
 
         network.PropertyChanged -= OnNetworkChanged;
-        var next = _app.Networks.ElementAtOrDefault(_list.SelectedIndex + 1) ?? _app.Networks.ElementAtOrDefault(_list.SelectedIndex - 1);
+        var all = _app.ListedNetworks.ToList();
+        var next = all.ElementAtOrDefault(_list.SelectedIndex + 1) ?? all.ElementAtOrDefault(_list.SelectedIndex - 1);
         var removing = _app.RemoveNetworkAsync(network, forgetsHistory);
         Refill(next);
         _list.FocusRow();
@@ -412,7 +433,7 @@ internal sealed class NetworkEditor : Dialog
         servers.Children.Add(MakeButton("Ma_ke it the first", MakeFirst));
         server.Children.Add(servers);
         _others.Chosen += r => ChangeServer(r as ServerRow);
-        var color = server.AddText("Co_lor of its mark in the conversation list, such as blue (blank for none)", config.Color);
+        var color = server.AddText("Co_lor of its mark in the buffer list, such as blue (blank for none)", config.Color);
         server.Children.Add(ColorFields.Buttons(this, color, app.Announcer.Answer, "C_hoose a color…"));
         _checks.Add((color, NickColors.WhyNot));
         _apply.Add(() => config.Color = NickColors.Kept(color.Text));
@@ -477,9 +498,9 @@ internal sealed class NetworkEditor : Dialog
         _playback = bouncer.AddChoice("_Playback", ["Missed messages", "All", "None"], (int)config.Playback);
         _clearsPlayback = bouncer.AddCheck("_Clear playback once received (affects your other clients)", config.ClearsPlayback);
         _usesPinned = bouncer.AddCheck("Log in with the _certificate instead of the password", config.UsesBouncerCertificate);
-        _sharesMutes = bouncer.AddCheck("Share _muted conversations with your other clients", config.SharesMutes);
-        _sharesPins = bouncer.AddCheck("Share pinned conversations with your _other clients", config.SharesPins);
-        Own(bouncer, "_Show the bouncer itself in the conversation list, also when all is well", "show_bouncers");
+        _sharesMutes = bouncer.AddCheck("Share _muted buffers with your other clients", config.SharesMutes);
+        _sharesPins = bouncer.AddCheck("Share pinned buffers with your _other clients", config.SharesPins);
+        Own(bouncer, "_Show the bouncer itself in the buffer list, also when all is well", "show_bouncers");
 
         var certificate = new Form();
         _certificate = certificate.AddText("Certificate _file (blank for none)", config.CertificateFile);
@@ -695,9 +716,9 @@ internal sealed class NetworkEditor : Dialog
     private Form Routes()
     {
         var f = new Form();
-        string[] routes = ["Server window", "Server window and current conversation", "All conversations"];
+        string[] routes = ["Server window", "Server window and current buffer", "All buffers"];
         Own(f, "Show _errors in", "route_errors", routes);
-        Own(f, "Also show _channel errors in", "route_channel_errors", "None", "Current conversation", "All conversations");
+        Own(f, "Also show _channel errors in", "route_channel_errors", "None", "Current buffer", "All buffers");
         Own(f, "Show _invites in", "route_invites", routes);
         Own(f, "Show _wallops in", "route_wallops", routes);
         Own(f, "Show message of the _day (MOTD)", "show_motd");
@@ -713,9 +734,9 @@ internal sealed class NetworkEditor : Dialog
         var (f, c) = (new Form(), _config);
         var formats = c.SpeechFormats;
         Check(f, "_Speech", c.Spoken.IsOn ?? true, v => c.Spoken.IsOn = v ? null : false);
-        Own(f, "Messages in the _current conversation", "speech_open");
+        Own(f, "Messages in the _current buffer", "speech_open");
         Maybe(f, "Messages in _other channels", c.Spoken.WhenNotOpen, _app.Preferences.SpeaksOtherChannels, v => c.Spoken.WhenNotOpen = v);
-        Own(f, "What ser_vers say while another conversation is open", "speech_servers");
+        Own(f, "What ser_vers say while another buffer is open", "speech_servers");
         Own(f, "_Mentions", "speech_mentions");
         Own(f, "_Private messages", "speech_private");
         Own(f, "Your o_wn messages", "speech_own");

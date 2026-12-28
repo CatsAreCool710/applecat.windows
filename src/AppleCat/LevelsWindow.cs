@@ -46,18 +46,16 @@ internal sealed class LevelsWindow : Dialog
         return text;
     }
 
-    private readonly TextBox? _name;
     private readonly TextBox _text;
     private readonly RowList _list = new("Levels to choose") { Height = 300 };
     private Levels _levels;
     private bool _isFilling;
 
-    internal LevelsWindow(Window owner, string title, Levels levels, bool asksName)
+    internal LevelsWindow(Window owner, string title, Levels levels)
         : base(owner, title)
     {
         _levels = levels;
         var form = new Form();
-        _name = asksName ? form.AddText("_Name", "") : null;
         _text = form.AddText("_Levels", LevelText.Write(levels));
         form.Add("L_evels to choose", _list);
         Refill();
@@ -77,9 +75,8 @@ internal sealed class LevelsWindow : Dialog
         Fill(form, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
         Loaded += (_, _) =>
         {
-            var first = _name ?? _text;
-            first.Focus();
-            first.SelectAll();
+            _text.Focus();
+            _text.SelectAll();
         };
     }
 
@@ -105,18 +102,10 @@ internal sealed class LevelsWindow : Dialog
     /// <summary>The levels, or null when it was cancelled.</summary>
     public static Levels? For(Window owner, string title, Levels levels)
     {
-        var window = new LevelsWindow(owner, title, levels, asksName: false);
+        var window = new LevelsWindow(owner, title, levels);
         return window.ShowDialog() == true ? window._levels : null;
     }
 
-    /// <summary>The name and levels of a new window, or null when it was cancelled.</summary>
-    public static (string Name, Levels Levels)? ForNew(Window owner)
-    {
-        var window = new LevelsWindow(owner, "New window", Levels.None, asksName: true);
-        return window.ShowDialog() == true ? (window._name!.Text.Trim(), window._levels) : null;
-    }
-
-    /// <summary>Says so when a word isn't a level, and goes back to it. True when all are.</summary>
     /// <summary>What is wrong with levels as they were typed, or null.</summary>
     public static string? WhyNot(string text)
     {
@@ -124,6 +113,7 @@ internal sealed class LevelsWindow : Dialog
         return LevelText.Change(text, ref levels) is { } wrong ? $"There is no level {wrong}" : null;
     }
 
+    /// <summary>Says so when a word isn't a level, and goes back to it. True when all are.</summary>
     public static bool Check(Window owner, TextBox text, out Levels levels)
     {
         levels = Levels.None;
@@ -140,12 +130,7 @@ internal sealed class LevelsWindow : Dialog
 
     private void Accept()
     {
-        if (_name is { } name && name.Text.Trim().Length == 0)
-        {
-            MessageBox.Show(this, "The window needs a name.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
-            name.Focus();
-        }
-        else if (Check(this, _text, out _levels))
+        if (Check(this, _text, out _levels))
         {
             DialogResult = true;
         }

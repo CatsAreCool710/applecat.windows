@@ -102,7 +102,7 @@ internal sealed partial class ChatWindow
 
     private void InEach(Action action) => _panes.ForEach(p => In(p, action));
 
-    private ChatPane? PaneOf(Conversation? conversation) => conversation is null ? null : _panes.Find(p => p.Shown == conversation);
+    private ChatPane? PaneOf(Conversation? conversation) => conversation is null ? null : _panes.Find(p => p.Shown?.Buffer == conversation.Buffer);
 
     /// <summary>One more, ready for a conversation.</summary>
     private ChatPane AddPane(Split split)
@@ -222,7 +222,7 @@ internal sealed partial class ChatWindow
         _active = _panes[splits.At];
 
         // Whoever loses a conversation gives up what was being written before another one shows it.
-        var changed = _panes.Where(p => p.Shown != p.Split!.Shown).ToList();
+        var changed = _panes.Where(p => p.Shown?.Buffer != p.Split!.Shown).ToList();
         var gone = old.Except(_panes).ToList();
         foreach (var pane in changed.Concat(gone))
         {
@@ -239,17 +239,22 @@ internal sealed partial class ChatWindow
         _area.Show(_panes, _active);
         foreach (var pane in changed.Where(p => p != _active))
         {
-            In(pane, () => ShowConversation(pane.Split!.Shown, isQuiet: true));
+            In(pane, () => ShowConversation(pane.Split!.Shown?.Talk, isQuiet: true));
         }
 
         // A screen reader reads the name of a pane that the user comes into, which says it all.
         var isMoving = focused is not null && focused != _active;
         var isEntered = _active != before && _active.IsKeyboardFocusWithin;
         var isNamed = splits.IsSplit && (isMoving || isEntered);
-        var isQuiet = _app.Current != splits.Here.Shown || isNamed;
+        var isQuiet = _app.Current?.Buffer != splits.Here.Shown || isNamed;
         if (changed.Contains(_active))
         {
-            ShowConversation(splits.Here.Shown, isQuiet);
+            ShowConversation(splits.Here.Shown?.Talk, isQuiet);
+        }
+        else if (_active.Shown != splits.Here.Shown?.Talk)
+        {
+            // Another channel in the same buffer, which the core tells of.
+            ShowConversation(splits.Here.Shown?.Talk, isQuiet: _active == before || isQuiet);
         }
         else if (_active != before)
         {
@@ -275,13 +280,16 @@ internal sealed partial class ChatWindow
         }
     }
 
+    /// <summary>What to say of one that is opened. In a buffer with several, that is also which of them the user types to.</summary>
+    private static string SpokenOf(Conversation conversation) => conversation.IsPart ? $"{conversation.Buffer.Spoken}. To {conversation.Title}" : conversation.Spoken;
+
     /// <summary>Everything around the panes is about the open conversation.</summary>
     private void ShowOpen(bool isQuiet)
     {
         if (_tree is not null)
         {
-            _tree.Shown = _shown;
-            _tabs!.Shown = _shown;
+            _tree.Shown = _shown?.Buffer;
+            _tabs!.Shown = _shown?.Buffer;
         }
 
         _people.ItemsSource = _shown?.People;
@@ -290,7 +298,7 @@ internal sealed partial class ChatWindow
         Measure();
         if (_shown is { } open && !isQuiet && IsLoaded && IsActive)
         {
-            Announce(_arriving ?? open.Spoken);
+            Announce(_arriving ?? SpokenOf(open));
         }
 
         _arriving = null;
@@ -301,7 +309,7 @@ internal sealed partial class ChatWindow
     {
         foreach (var pane in _panes)
         {
-            var its = pane.Split?.Shown ?? pane.Shown;
+            var its = pane.Split?.Shown ?? pane.Shown?.Buffer;
             var whole = its is null ? "" : its.IsTalk ? $"{its.Title}, {its.Network.Title}" : its.Title;
             pane.Call(_panes.Count < 2 || its is null ? "" : _panes.Exists(p => p != pane && p.Split?.Shown is { } other && other.Title == its.Title) ? whole : its.Title, whole, pane == _active);
         }
@@ -318,7 +326,7 @@ internal sealed partial class ChatWindow
 
     private void OpenSplit(Conversation conversation, bool isBelow)
     {
-        var wasOpen = _app.Current == conversation;
+        var wasOpen = _app.IsAt(conversation);
         if (_app.Splits.Open(conversation, isBelow) is { } problem)
         {
             Announce(problem);

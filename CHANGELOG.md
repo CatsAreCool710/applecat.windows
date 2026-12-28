@@ -10,26 +10,30 @@ The first version.
 
 ### Added
 
+- **Buffer** is the word for everything in the list now: servers, channels, private chats and what you make yourself. The command is `/buffer`. `/window`, `/w` and `/wc` still work.
+- **Buffers of your own can show several channels and private chats together,** with each message saying where it is from. Ctrl+Shift+K goes to the next one to type to. New buffer in the View menu makes one, and so does `/buffer new pets #cats #dogs`.
+- **A long list of networks:** 86 well-known ones, each tried in December 2026. Only networks that I use, in the Networks window, leaves out the others.
+- **No network twice:** one that comes from your bouncer and is in the list already goes through the bouncer from then on, with its name, history and settings, instead of being added again.
 - **More color themes:** 16 new ones, among them Lilac and Twilight in purple with pink and blue, Cotton candy, Berry, Sky, Ocean and Forest.
 - **Bouncers stay out of the way:** soju or ZNC itself is only in the list while you are at it or while it can't connect. Ctrl+Shift+B opens its window from anywhere, with a button for its messages, and `/soju`, `/znc` and `/bouncer` work on any network. To have it in the list as before, type `/set show_bouncers on`.
 - **Networks window:** it says why a network isn't connected, also when the bouncer is what can't reach it.
 - **Networks added elsewhere:** AppleCat tells you once about a network that you added to your bouncer from another program, or adds it by itself with `/set bouncer_add_networks on`.
 - **soju's message about channels and users on the bouncer connection** no longer comes after connecting.
-- **Examples of color themes:** the Colors tab and the list of themes show conversations, messages and a button in the colors of a theme before you use it, and say in words what it looks like. `/colortheme show Twilight` does it in a conversation.
+- **Examples of color themes:** the Colors tab and the list of themes show buffers, messages and a button in the colors of a theme before you use it, and say in words what it looks like. `/colortheme show Twilight` does it in a buffer.
 - **Color manager:** it has the same example, says each color in words and how well it can be read, makes colors lighter or darker, and saves them as a theme. The colors of a theme can be changed too.
 - **Accent color:** that of the theme, the same as in Windows, or one that you choose (`/set accent purple`).
 - **Day and night:** one color theme for when Windows uses light colors, and one for when it uses dark ones (`/colortheme day Lilac`, `/colortheme night Twilight`).
-- **Colors for people and networks:** Nick color, in the menu of a nick, or `/nick_color ann purple` gives someone a color of your choice. A network can have a color that marks its conversations in the list and tabs, in its settings or with `/network modify -color blue NAME`.
-- **Colors for what is new:** conversations with new messages, private messages and mentions each have a color in the list and tabs. `/set activity_colors off` turns them off, and the color manager has all three.
+- **Colors for people and networks:** Nick color, in the menu of a nick, or `/nick_color ann purple` gives someone a color of your choice. A network can have a color that marks its buffers in the list and tabs, in its settings or with `/network modify -color blue NAME`.
+- **Colors for what is new:** buffers with new messages, private messages and mentions each have a color in the list and tabs. `/set activity_colors off` turns them off, and the color manager has all three.
 - **Emoji in color** in messages, topics, lists, nick cards and the message box, and larger in messages that are nothing but a few. The settings are `color_emoji` and `large_emoji`.
-- **Words you search for are marked** in the messages, until Escape, another conversation or `/find -clear`. The setting is `mark_found`.
+- **Words you search for are marked** in the messages, until Escape, another buffer or `/find -clear`. The setting is `mark_found`.
 - **Marks beside the scroll bar** for mentions, bookmarks, found messages and the first unread one. Point at one to read what it is, and click to go there. The setting is `scroll_marks`.
-- **Conversations beside each other:** up to four in one window, or one below the other, each with its messages and message box. Splits in the View menu opens them, Ctrl+F6 goes to the next, and they come back after a restart.
-- **Drag conversations** into another order with the mouse, in the list and in the tabs. Ctrl+Shift+Page up and Page down now do the same: they move a conversation in the list, and not only its number.
+- **Buffers beside each other:** up to four in one window, or one below the other, each with its messages and message box. Splits in the View menu opens them, Ctrl+F6 goes to the next, and they come back after a restart.
+- **Drag buffers** into another order with the mouse, in the list and in the tabs. Ctrl+Shift+Page up and Page down now do the same: they move a buffer in the list, and not only its number.
 - **Title bar in the colors of the theme**, in every window. On Windows 10 it is only light or dark.
 - **A font for the window:** lists, menus, dialogs and the status bar can have another one than messages.
 - **Buttons on the message under the mouse:** Reply, React, Copy and More. They never cover words, and the menu of a message has the same for the keyboard.
-- **A picture behind the messages**, for all conversations or for one, a see-through window, and moving pictures that move. All three are off until you turn them on under Appearance, Window. A picture is always made faint enough to read on.
+- **A picture behind the messages**, for all buffers or for one, a see-through window, and moving pictures that move. All three are off until you turn them on under Appearance, Window. A picture is always made faint enough to read on.
 - **The Speech page is easier to find your way in:** each tab answers one question: what is spoken, how it is spoken, what is different in the background, what is summarized, and how lists are read. The presets are right there instead of behind a button, also for each network.
 - **More presets for speech:** the word "mention" before or after a message, a short form, only the message, or the time last. The message list has more too, such as without the word "mention".
 - **No more "period comma":** what is added after a message that ends a sentence no longer makes screen readers say its period.
@@ -46,7 +50,7 @@ The first version.
 - **For channel ops:** `/kick`, `/op` and the like take wildcards such as `ann*`, bans can go by the parts you choose, `/kickban` can kick first, and `/wall` writes to the other ops. The settings are on the For ops tab of Channels.
 - **Private chats go along** when someone writes from another nick, but the same address. You hear when that happens.
 - **What channels show:** accounts and real names of those who join, who logs in or out, your own new nick only once, and who is away only in the channel you have open.
-- **Your own sign for commands:** with `/set cmdchars /.`, `.help` works like `/help`. And `/3` goes to conversation 3.
+- **Your own sign for commands:** with `/set cmdchars /.`, `.help` works like `/help`. And `/3` goes to buffer 3.
 - **Typed emphasis:** `*this*` is bold and `_this_` underlined. Slashes for italics, several words, and leaving out the signs are settings too.
 - **A quit only once:** someone's quit can be shown in one channel, with the names of all they were in.
 - **Lag in the status bar** shows when it is more than a second. You can change that, on the Window tab of Appearance.
@@ -60,7 +64,7 @@ The first version.
 - **Channels of a network** can have commands to run after joining, only when a certain bot is there if you like, and can be kept without joining them.
 - **Paste sites:** a long text can go to dpaste.com, dpaste.org, paste.rs or a site of your own, for one link in place of many messages. AppleCat offers that when it asks about a long text, and `/paste` does it with a file. Everything about long texts has a tab of its own in Settings, under Writing. Sites that run PrivateBin, such as privatebin.net, get the text encrypted, and pastebin.com works with your own API key.
 - **Marks for long messages:** choose what shows where a message too long for one line goes on, such as ..., on the Long pastes tab of Writing.
-- **Network settings** are in the AppleCat menu for the network you are in, and next to Conversation settings when you press Shift+F10 on a server.
+- **Network settings** are in the AppleCat menu for the network you are in, and next to Buffer settings when you press Shift+F10 on a server.
 - **Sending speed:** choose how fast many lines go out, for all networks or one, on the Sending speed tab of the Connection page.
 - **Stop a program that sends too much:** `/exec -close` ends every program that `/exec` runs, and sends no more of what it wrote. `/exec -o -limit 10 ipconfig` sends only the first 10 lines.
 - **Color themes:** six to choose from, such as Paper, Midnight and two that are friendly to color blind people. Save your own, and share them as files. They are on the Colors tab of Appearance in Settings, or use `/colortheme`.
@@ -70,10 +74,10 @@ The first version.
 - **Formatting buttons** for the mouse, above the message box.
 - **Emoji:** Ctrl+Shift+J finds one by name, also for reactions. Those you used last come first.
 - **Typed styles:** `*this*` can be shown in bold and `_this_` underlined.
-- **Conversation tabs** along the top or the bottom of the window, besides the conversation list or in place of it.
+- **Buffer tabs** along the top or the bottom of the window, besides the buffer list or in place of it.
 - **Details of people** when you point at a nick, away people dimmed in the nick list, and pictures of people and networks. The pictures are off at first, since the sites that have them can see your address.
 - **Keyboard shortcuts** lists only what has a shortcut. Add takes an action or a command, which you can type or choose from a list of everything, and the shortcut, which you can type or press. `/bind -list` shows every action.
-- **More shortcuts:** Alt+Shift+Up and Alt+Shift+Down go through the mentions of you, Ctrl+Shift+H lists all of them, Ctrl+Shift+R marks everything as read, Ctrl+Shift+Q goes to the last viewed conversation, and F2 changes the topic.
+- **More shortcuts:** Alt+Shift+Up and Alt+Shift+Down go through the mentions of you, Ctrl+Shift+H lists all of them, Ctrl+Shift+R marks everything as read, Ctrl+Shift+Q goes to the last viewed buffer, and F2 changes the topic.
 - **More text styles:** strikethrough (Ctrl+Shift+X), monospace and reverse, under Format in the Edit menu. Ctrl+O goes back to plain text.
 - **Menu items of scripts as commands:** what a script puts into the menu of messages or nicks can be told which one, such as `/read_thread 3` for the third last message, or `/edit_note bob`.
 - **Connection settings** have a page of their own: prefer IPv4 or IPv6, how to connect again, which channels to join then, and one proxy for all networks. Each network can differ.
@@ -88,17 +92,17 @@ The first version.
 - **More guides:** the words and commands of IRC, bouncers and Ergo, what AppleCat does with a screen reader, making a sound theme, and troubleshooting. F1 opens them.
 - **Who wants to write to you:** when you only take messages from people you accept, AppleCat tells you who else tries, and how to let them.
 - **More services:** `/as` and `/x3` ask AuthServ and X3, on the networks that have them.
-- **Text sizes** of their own for messages, the message box and the conversation list, as the nick list has. They are under Appearance, Window. The setting for the zoom is called `zoom` now, not `text_size`.
+- **Text sizes** of their own for messages, the message box and the buffer list, as the nick list has. They are under Appearance, Window. The setting for the zoom is called `zoom` now, not `text_size`.
 - **Safer updates:** a new version is written completely before it takes the place of the old one, and the old one comes back when that fails. Setup no longer installs into a folder with other files in it.
 - **Bookmarks:** keep a message for later, with a note. They are in the Go menu.
-- **Layouts:** move conversations up and down with Ctrl+Shift+Page up and Page down, and save the whole order, with pins and windows, to go back to it.
-- **Conversation settings** have what is spoken there: everything, only mentions or nothing, your own messages, and whether many at once are summarized. They also show the pictures of links, or not.
-- **Hidden lines:** something that Settings hides everywhere can still be shown in one conversation.
+- **Layouts:** move buffers up and down with Ctrl+Shift+Page up and Page down, and save the whole order, with pins and windows, to go back to it.
+- **Buffer settings** have what is spoken there: everything, only mentions or nothing, your own messages, and whether many at once are summarized. They also show the pictures of links, or not.
+- **Hidden lines:** something that Settings hides everywhere can still be shown in one buffer.
 - **What you missed** can be told when you come back from another program, with who wrote and how many mention you. `/missed` does it at any time.
 - **Sounds of people:** give someone a sound of their own, for all their messages or only for private ones, some channels or a network. The People tab of Sounds in Settings lists them, and Sound in the menu of a nick adds one. You also choose what plays when that person mentions you.
 - **Manage people sounds:** import sound files, or a zip file with many, and use them for people. AppleCat keeps copies, and backups have them too. It is a button on the People tab of Sounds in Settings.
 - **Server features:** what a server offers and what of it is used, in the Tools menu or with `/cap`. The settings of a network turn each one on or off.
-- **Mouse and scrolling:** choose what a double click on a nick and a middle click on a conversation do. Page up and Page down can scroll the messages from the message box, or go half a page.
+- **Mouse and scrolling:** choose what a double click on a nick and a middle click on a buffer do. Page up and Page down can scroll the messages from the message box, or go half a page.
 - **Several pictures:** all pictures of a message are shown, as wide as you like. Click one to see it larger, or hide it.
 - **Find their messages** goes back through what one person said.
 - **Do not disturb** can turn itself on every day, in hours you choose.
@@ -117,9 +121,9 @@ The first version.
 - **Read receipts** in private chats, if both sides turn them on.
 - **Logging in:** when NickServ asks who you are, AppleCat offers to log in and remember it. It logs in to QuakeNet without sending your password.
 - **Ignoring** can also be left to the server, so that private messages from someone don't even reach you.
-- **Previous unread:** Ctrl+Shift+E goes back through conversations with something new, as Ctrl+Shift+A goes on.
-- **More settings:** the device that sounds play on, whether the computer stays awake while connected, asking before a pasted command runs, notifications for errors and for friends who go offline, deleting old log files, and what happens to the history of a conversation that you close.
-- **Pinned conversations** can be put in an order, and `/export` can take only some days or only messages, leave out addresses, or write every conversation.
+- **Previous unread:** Ctrl+Shift+E goes back through buffers with something new, as Ctrl+Shift+A goes on.
+- **More settings:** the device that sounds play on, whether the computer stays awake while connected, asking before a pasted command runs, notifications for errors and for friends who go offline, deleting old log files, and what happens to the history of a buffer that you close.
+- **Pinned buffers** can be put in an order, and `/export` can take only some days or only messages, leave out addresses, or write every buffer.
 - **Sounds for what you do:** giving or taking op and voice, banning, lifting a ban, changing the topic, inviting someone and changing your nick each have a sound of their own.
 - **Fake links:** AppleCat asks before it opens a link that may go somewhere else than it seems, such as one with lookalike letters, and says where it really goes. Copying one tells you too.
 - **Number keys do more:** Ctrl and a number three times copies the link in that message. Ctrl+Shift and a number copies it in another format, goes to it, or opens its link. Settings has what each press does.
@@ -130,7 +134,7 @@ The first version.
 - **Many more settings:** what is spoken in the background, which events notify you, every number of the sound flood protection, how large the history gets, what to hold with a number key, whether Enter sends, and more. All of them are in Settings and in `/set`.
 - **More for scripts and plugins:** they can show lists, ask questions, show pages, fill every menu and put a text in the status bar.
 - **Ban search:** `/bans ann` shows the bans that keep ann out.
-- **Conversation list** in the View menu shows or hides it.
+- **Buffer list** in the View menu shows or hides it.
 - **Get more** has a tab for plugins and one for scripts.
 - **Wide `/names`:** as many columns as fit in the window.
 - **Speech filters:** messages that contain a text of your choice stay in the list and aren't spoken, everywhere, on one network or in one channel.
@@ -138,8 +142,8 @@ The first version.
 - **Development builds** are offered the next one by themselves. `/set update_channel stable` keeps to finished releases.
 - **Import**, in Networks, brings your networks over from the settings file of another IRC program or a phone's backup.
 - **Direct chats:** DCC chat, in the menu of a nick, talks straight to someone without the server. Chats and files over DCC can be encrypted.
-- **Jump to latest** and **Jump to first unread** are buttons over the messages, in every conversation. They show only when you are far enough up, or when the first unread message is out of sight. Tab reaches them after the messages.
-- **Mentions and links** have a window each in the Go menu, from every conversation. Enter goes to a mention, or opens a link.
+- **Jump to latest** and **Jump to first unread** are buttons over the messages, in every buffer. They show only when you are far enough up, or when the first unread message is out of sight. Tab reaches them after the messages.
+- **Mentions and links** have a window each in the Go menu, from every buffer. Enter goes to a mention, or opens a link.
 - **Finding:** F3 and Shift+F3 go to the next older or newer message with the same words, and Ctrl+Shift+N to the first one you haven't read. Search can ask your bouncer too.
 - **Selecting several:** messages to copy at once, and nicks to mention, invite, ignore, op or kick together.
 - **Long texts** can go out as a file with one link, or joined into one line, in place of many messages.
@@ -147,37 +151,37 @@ The first version.
 - **Link titles:** a message's menu can look up what its link goes to, and Privacy and security, Links in Settings can have it done for all new links, with pictures if you like.
 - **Server notices** for IRCops can be sorted by kind, each into a window of its own, or hidden.
 - **Timers** in the Tools menu run a command after a time, once or again and again.
-- **Conversation menu:** Ask for an invite, and Look up someone, also who had a nick before.
+- **Buffer menu:** Ask for an invite, and Look up someone, also who had a nick before.
 - **Server's own lists** of who is silenced, and who may write to you, beside the people you ignore.
-- **Menus:** Invite to channel for a nick, Detach for a channel on soju or ZNC, and items from scripts and plugins for messages, nicks and conversations.
+- **Menus:** Invite to channel for a nick, Detach for a channel on soju or ZNC, and items from scripts and plugins for messages, nicks and buffers.
 - **Away:** sending a message can mark you back, and people who write to you privately can get one answer each while you are away. Settings has the limits, under Default messages.
 - **Command output,** such as that of `/help` and `/names`, is read with its timestamps, as it stands in the list. Speech settings can skip them.
 - **Status bar:** shows what screen readers are told, such as why a command didn't work.
 - **Drafts:** what you typed and didn't send is still there after AppleCat was closed.
 - **Right to left:** Arabic, Hebrew and the like are laid out that way.
-- **Conversation settings** have a page for each script and plugin that has something to set for one channel or private chat.
+- **Buffer settings** have a page for each script and plugin that has something to set for one channel or private chat.
 - **Message viewer:** F4 opens the selected message by itself, to read by letter and word and to copy a part.
 - **Lists** that change while you are in them keep your place. Space on a sound event says only what changed.
 - **Away:** for a time with `/away -time 30m`, while the computer is locked, and told to the channels that you choose with `/awaytell`. People going away and coming back have sounds.
 - **Certificates:** expired and unsigned ones are refused, with the reason. You can trust one by its fingerprint, here and on soju or ZNC.
 - **Accounts:** Register account in the AppleCat menu makes one on the network, and logs in to it from then on.
 - **Ignored, friends and relay bots:** one window for all of them, with levels and times for who is ignored.
-- **Saved history:** a list of every conversation with history, to export or delete one at a time.
+- **Saved history:** a list of every buffer with history, to export or delete one at a time.
 - **Settings:** Ctrl+F finds any setting by its name.
 - **Netsplits:** everyone who leaves or comes back in one is told in one line.
 - **Leaving:** a channel can stay open after you leave it, and you choose for each whether it is joined on connecting.
-- **Message list:** new messages and new days are separators of their own, which screen readers announce as such. New messages moves on when you read elsewhere, and goes when you leave the conversation.
+- **Message list:** new messages and new days are separators of their own, which screen readers announce as such. New messages moves on when you read elsewhere, and goes when you leave the buffer.
 - **Networks:** the common ones are in the list from the start. Several at once, with login by password, certificate or key, proxies, and settings of their own for nearly everything.
 - **Bouncers:** Add bouncer in Networks connects to soju or ZNC, also before it has any networks, and its window adds them. It looks after networks, channels, playback, certificates and users. A server that turns out to be a bouncer can be set up as one. Missed messages are fetched, each once.
 - **Messages:** replies, reactions, deleting, formatting, links and typing notifications, where the server has them. Replies can quote what they answer, for people with older clients.
 - **Typing:** screen readers read words as you type them. There are suggestions for commands, @nicks, #channels and :emoji, which say how to choose them, tab completion, spelling, and a question when a message was all in capitals.
-- **Speech:** through NVDA, JAWS and others, or Narrator. You choose what is spoken, in which words and order, and where the network's name and the word mention go. A Windows voice can read when no screen reader is running, with its own speed and volume. Typing in the current conversation is heard in the background too, unless you turn that off.
+- **Speech:** through NVDA, JAWS and others, or Narrator. You choose what is spoken, in which words and order, and where the network's name and the word mention go. A Windows voice can read when no screen reader is running, with its own speed and volume. Typing in the current buffer is heard in the background too, unless you turn that off.
 - **Accessibility:** a page in the settings with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names, and a frame around the window for mentions.
 - **Look:** light, dark or your contrast theme, four message layouts, one of them your own, and your choice of colors, fonts, icons and spacing. Zoom with Ctrl+Plus, Ctrl+Minus or Ctrl and the mouse wheel.
-- **Windows:** full screen with F11, and a window of its own for any conversation with Ctrl+Shift+W, on any screen. Everything comes back in its place.
+- **Windows:** full screen with F11, and a window of its own for any buffer with Ctrl+Shift+W, on any screen. Everything comes back in its place.
 - **Mouse:** a button to the newest messages, middle-click to close, files dropped anywhere, and whole dates and addresses when you point at them. The taskbar button shows how many mentions and private messages wait.
 - **Sounds and notifications:** 58 sound events with profiles, your own too, and themes, protection against floods, and Windows notifications with Reply, Mark as read and Mute for 1 hour.
-- **Quiet:** Do not disturb, for a time or until you turn it off, and speech, sounds, notifications and filters for each conversation.
+- **Quiet:** Do not disturb, for a time or until you turn it off, and speech, sounds, notifications and filters for each buffer.
 - **Mentions:** your nick counts when it is a word of its own, and highlight words can have wildcards.
 - **Away:** how long people have been away, in the nick list, WHOIS and private chats, and Away for you by yourself or after a while.
 - **Channel and IRCop tools:** bans by nick, host, account or domain, for a time or for good, modes, topic, server bans, announcements and statistics.
@@ -197,8 +201,8 @@ The first version.
 - Alternate nicks can be set once for all networks, beside your usual nick (`/set alternate_nick ann_`). A network can still have its own.
 - Drawing with the graphics card can be turned off, for a driver that makes trouble (`/set graphics_acceleration off`).
 - Jump to latest shows once 50 newer messages are below you, instead of 10. You can set another number, or never. Jump to first unread says from which time, goes away when you write something, and can be turned off.
-- Reading a few lines back no longer stops the list from following new messages, also when you go to another conversation and come back.
-- **Conversation tabs** show in words what isn't joined, not connected or away, and a scroll bar when there are more tabs than fit.
+- Reading a few lines back no longer stops the list from following new messages, also when you go to another buffer and come back.
+- **Buffer tabs** show in words what isn't joined, not connected or away, and a scroll bar when there are more tabs than fit.
 - **Large text:** lists in windows such as Search keep their room at a high zoom, buttons go on in a second row, and tooltips grow too. What has the focus has an outline that shows on every color.
 - **Get more** says how many scripts, plugins or sound themes it found when you stop typing.
 - What a command answers is in the message list, and no longer only spoken. That goes for scripts and plugins too, such as `/np -me`.
@@ -212,15 +216,16 @@ The first version.
 - **Settings:** what is about reading is under Speech now, also for timestamps. Links, spam, encryption and privacy have a page together.
 - **Keyboard shortcuts** list commands of scripts and plugins that a key is handy for.
 - **Get more** opens on the tab that you came from.
-- **Speech:** Read messages from, on the Speech page, chooses between the current conversation, that and server windows, all conversations, and all except server windows.
+- **Speech:** Read messages from, on the Speech page, chooses between the current buffer, that and server windows, all buffers, and all except server windows.
 
 ### Fixed
 
+- **EFnet, QuakeNet and Undernet** connect now. They were in the list with encryption, which their servers don't have or have without a valid certificate.
 - **How long someone is away** goes by the server's clock, is never said longer than it is, and goes on counting when AppleCat was closed for a short time, as for an update.
 - **No blank before the message box:** while nobody is typing, screen readers no longer find an empty line there.
 - **What a command lists** ends with a line that says how many there are. That was only spoken before.
 - **`/mentions`** has the same mentions as the Mentions window, also after `/clear`, and names the network when two have the same channel.
-- **Encrypted conversations:** a name that differs only in the case of its letters, in any script, can no longer get your message unencrypted.
+- **Encrypted buffers:** a name that differs only in the case of its letters, in any script, can no longer get your message unencrypted.
 - **Passwords and keys** of the proxy and paste site stay out of aliases, shortcuts and logs, and the login for a service with a name of its own is hidden from scripts.
 - **Backups:** certificates whose key isn't protected are only in backups with a password, and restoring leaves other folders alone.
 - **Waits** in the commands to run on connecting stay the same each time you save them. More than 300 means milliseconds.
@@ -277,5 +282,5 @@ The first version.
 - **Search** says which network a message is from, and goes to old messages at once.
 - **Large text and several screens:** long labels and rows of buttons go on in the next line, and dialogs fit the screen that they are on. Zoom changes open ones too.
 - **Contrast themes:** who is away can be read in the selected row of the nick list.
-- **Speech:** a server window can be kept from being read while another conversation is open, in its own settings.
+- **Speech:** a server window can be kept from being read while another buffer is open, in its own settings.
 - **Notes** in dialogs can be read line by line with the arrows.

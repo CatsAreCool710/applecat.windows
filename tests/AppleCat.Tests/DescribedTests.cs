@@ -536,6 +536,7 @@ public partial class DescribedTests
         wrong.AddRange(LookAtFit());
         wrong.AddRange(LookAtTabs());
         wrong.AddRange(LookAtSplits());
+        wrong.AddRange(LookAtOwnBuffers());
         wrong.AddRange(LookAtDragging());
         wrong.AddRange(LookAtHiddenBouncer());
         wrong.AddRange(LookAtChannelTools());
@@ -582,7 +583,7 @@ public partial class DescribedTests
             ("Emoji", new EmojiWindow(null, "Emoji", SkinTone.None)),
             ("Speech formats of a network", new FormatsWindow(null, SpeechFormats.Speech, new(), app.Preferences.SpeechFormats)),
             ("Remove network", new RemoveWindow(null!, "Libera", "Remove Libera and its saved passwords?")),
-            ("Conversation", new ConversationWindow(null!, channel)),
+            ("Buffer", new ConversationWindow(null!, channel)),
             ("Encryption", new EncryptionWindow(null!, network.OpenChat("ann"))),
             ("Back up", new BackupWindow(null)),
             ("Restore", new RestoreWindow(null, new BackupContents(true, true, true))),
@@ -604,7 +605,8 @@ public partial class DescribedTests
             ("Update", new UpdateWindow(null, app, new Updater(app, "0.1.0"), new("0.2.0", false, "## New\n- **More**", new("https://example.org/"), new("https://example.org/a"), 5, ""), _ => { }, () => Task.CompletedTask)),
             ("Install", new InstallWindow(null, app, Package())),
             ("Import networks", new ImportWindow(null, app, Importing.Read("N=Example\nI=ann\nP=secret\nL=6\nF=4\nS=irc.example.org/6697\nJ=#cats\n\nN=Other\nS=irc.other.example\n"))),
-            ("Levels", new LevelsWindow(null!, "Levels", Levels.All, asksName: true)),
+            ("Your buffer", new OwnBufferWindow(null!, app, null, channel)),
+            ("Levels", new LevelsWindow(null!, "Levels", Levels.All)),
             ("Go to", new GoToWindow(null!, app)),
             ("Search", new SearchWindow(null!, app, channel, "")),
             ("Timers", new TimersWindow(null, app, channel)),
@@ -660,7 +662,7 @@ public partial class DescribedTests
             dialog.Content = null;
             using var source = new HwndSource(new HwndSourceParameters(name, 1000, 4000) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = content };
             var pages = Under(content).OfType<Pages>().FirstOrDefault();
-            if (name == "Conversation")
+            if (name == "Buffer")
             {
                 wrong.AddRange(LookAtFilled(pages!, name, "It is fine"));
             }
@@ -829,7 +831,7 @@ public partial class DescribedTests
             yield return $"A {field.Field.GetType().Name} in {field.Place} can't be found, because it has no name";
         }
 
-        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("typing current", "Who is typing in the current conversation, in Speech, In the background") })
+        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("typing current", "Who is typing in the current buffer, in Speech, In the background") })
         {
             if (FindSettingWindow.Matching(all, text).FirstOrDefault()?.ToString() is var found && found != first)
             {
@@ -1217,10 +1219,10 @@ public partial class DescribedTests
             box.Undo();
             Is("True /echo 1 two", $"{box.IsPasted} {box.Text}", "Undo brings it back, as the pasted one");
             box.Show(cats);
-            Is(false, box.IsPasted, "another conversation has none");
+            Is(false, box.IsPasted, "another buffer has none");
             box.Insert("/echo mine");
             box.Show(dogs);
-            Is(true, box.IsPasted, "it is still known in its own conversation");
+            Is(true, box.IsPasted, "it is still known in its own buffer");
             box.SelectAll();
             Paste("hello");
             Is(false, box.IsPasted, "a message in its place is none");

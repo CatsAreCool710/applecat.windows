@@ -77,10 +77,22 @@ internal sealed class WriteBox : FieldText
 
     public void Show(Conversation? conversation)
     {
-        KeepDraft();
+        var isSameBuffer = conversation is not null && conversation != _conversation && conversation.Buffer == _conversation?.Buffer;
+        if (!isSameBuffer)
+        {
+            KeepDraft();
+        }
+
         if (_conversation is not null)
         {
             Tell(TypingState.Done);
+        }
+
+        if (isSameBuffer)
+        {
+            // Another channel to type to, with the same messages above. What is written goes there then.
+            (_conversation!.Draft, _conversation) = ("", conversation);
+            return;
         }
 
         _conversation = conversation;

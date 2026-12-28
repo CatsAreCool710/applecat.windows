@@ -126,7 +126,7 @@ public partial class DescribedTests
             foreach (var dialog in new Dialog[]
             {
                 new SettingsWindow(null!, app.Preferences, [], (_, _, _) => { }, app: app), new ConversationWindow(null!, channel), new NetworksWindow(null!, app), new TimersWindow(null, app, channel),
-                new ChannelWindow(null!, channel), new LevelsWindow(null!, "Levels", Levels.All, asksName: true), new FormatsWindow(null, SpeechFormats.Speech, new(), null),
+                new ChannelWindow(null!, channel), new LevelsWindow(null!, "Levels", Levels.All), new FormatsWindow(null, SpeechFormats.Speech, new(), null),
             })
             {
                 var content = (FrameworkElement)dialog.Content!;
@@ -413,14 +413,14 @@ public partial class DescribedTests
                 channel.BackgroundPicture = "";
                 if (list.Background is ImageBrush)
                 {
-                    yield return "A conversation without a picture has one";
+                    yield return "A buffer without a picture has one";
                 }
 
                 channel.BackgroundPicture = file;
                 PassUntil(() => list.Background is ImageBrush);
                 if (list.Background is not ImageBrush)
                 {
-                    yield return "A conversation with a picture of its own has none";
+                    yield return "A buffer with a picture of its own has none";
                 }
 
                 channel.BackgroundPicture = null;

@@ -74,7 +74,7 @@ internal sealed class FormatsWindow : Dialog
 
     private static Dictionary<string, string> Labels { get; } = new()
     {
-        ["message"] = "C_urrent conversation",
+        ["message"] = "C_urrent buffer",
         ["channel"] = "Other _channels, and in the background",
         ["private"] = "P_rivate messages from elsewhere",
         ["action"] = "_Actions",
@@ -85,7 +85,7 @@ internal sealed class FormatsWindow : Dialog
     private static Dictionary<string, string> ListLabels { get; } = new()
     {
         ["message"] = "_Messages",
-        ["channel"] = "Messages from other _conversations",
+        ["channel"] = "Messages from other _buffers",
         ["action"] = "_Actions",
         ["notice"] = "_Notices",
         ["event"] = "_Joins, parts and other events",
