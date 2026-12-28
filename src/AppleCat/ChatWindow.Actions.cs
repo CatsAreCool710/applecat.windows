@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -598,12 +599,13 @@ internal sealed partial class ChatWindow : IClientActions
             return;
         }
 
+        var usual = Backup.UsualPath(_app);
         var picker = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Save backup",
-            FileName = $"AppleCat backup {DateTime.Now:yyyy-MM-dd}.zip",
+            FileName = Path.GetFileName(usual),
             Filter = "AppleCat backup|*.zip",
-            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            InitialDirectory = Path.GetDirectoryName(usual),
         };
         if (picker.ShowDialog(this) != true)
         {
@@ -642,8 +644,7 @@ internal sealed partial class ChatWindow : IClientActions
                 }
 
                 Announce("Restoring");
-                await Backup.PrepareAsync(picker.FileName, _folder, ask.Password, f => new WindowsSecretStore(f));
-                Program.StartsAgain = true;
+                await PrepareRestoreAsync(picker.FileName, ask.Password);
                 await Main.ExitAsync();
                 return;
             }
@@ -686,9 +687,7 @@ internal sealed partial class ChatWindow : IClientActions
         Announce("Copying");
         try
         {
-            _app.SaveNow();
-            await Portable.MakeAsync(Portable.ProgramFolder, picker.FolderName, takesData == MessageBoxResult.Yes ? _folder : null, _folder, _app.History);
-            Announce("Portable copy created in " + picker.FolderName + (Portable.HasRuntime ? "" : ". It needs .NET 11 on the computer it runs on"));
+            Announce(await CopyToAsync(picker.FolderName, takesData == MessageBoxResult.Yes));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -923,10 +922,9 @@ internal sealed partial class ChatWindow : IClientActions
             }
         }
 
-        if (line is { IsOwn: true, SendState: SendState.Failed or SendState.Unknown })
+        if (ChatApp.CanSendAgain(line))
         {
-            menu.Items.Add(Item("Send a_gain", () => _ = ChatApp.HomeOf(shown, line).Network.SayAsync(ChatApp.HomeOf(shown, line), line.Text,
-                line.Kind switch { LineKind.Action => MessageKind.Action, LineKind.Notice => MessageKind.Notice, _ => MessageKind.Message })));
+            menu.Items.Add(Item("Send a_gain", () => _ = ChatApp.SendAgainAsync(shown, line)));
         }
 
         if (line.IsFolded)

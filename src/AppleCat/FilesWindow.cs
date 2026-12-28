@@ -44,7 +44,7 @@ internal sealed class FilesWindow : Dialog
         _app = app;
         _accept = MakeButton("_Accept", Accept);
         _stop = MakeButton("_Decline", Stop);
-        _show = MakeButton("Show in _folder", () => Show(Transfer!));
+        _show = MakeButton("Show in _folder", () => Show(Transfer!.Path));
         _clear = MakeButton("_Clear finished", _app.Files.Clear);
         Fill(_list, _accept, _stop, _show, _clear, MakeButton("Close", Close, isCancel: true));
         Size(620, 400);
@@ -119,7 +119,7 @@ internal sealed class FilesWindow : Dialog
         _accept.IsEnabled = isOffered;
         _stop.IsEnabled = isGoing;
         _stop.Content = isOffered || !isGoing ? "_Decline" : "_Stop";
-        _show.IsEnabled = transfer is { Path.Length: > 0 } && (transfer.IsSending || transfer.State == TransferState.Done);
+        _show.IsEnabled = transfer?.IsHere == true;
         _clear.IsEnabled = _app.Files.All.Any(t => t.IsOver);
         if (isLeft)
         {
@@ -140,14 +140,14 @@ internal sealed class FilesWindow : Dialog
         }
         else if (_show.IsEnabled)
         {
-            Show(Transfer!);
+            Show(Transfer!.Path);
         }
     }
 
     /// <summary>Shows a file where it is. What someone sent isn't opened from here.</summary>
-    private static void Show(FileTransfer transfer)
+    internal static void Show(string path)
     {
-        var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false, Arguments = $"/select,\"{transfer.Path}\"" };
+        var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false, Arguments = $"/select,\"{path}\"" };
         using var _ = Process.Start(start);
     }
 

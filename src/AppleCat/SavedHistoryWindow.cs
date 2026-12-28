@@ -55,14 +55,13 @@ internal sealed class SavedHistoryWindow : Dialog
 
     private async Task RefreshAsync()
     {
-        var saved = await _app.History.ListAsync();
+        var saved = await _app.KeptAsync();
         if (!IsLoaded)
         {
             return;
         }
 
-        List<Row> rows = [.. saved.Select(s => new Row(s, _app.NetworkOf(s) ?? "a removed network", _app.NameOf(s)))
-            .OrderBy(r => r.Network, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)];
+        List<Row> rows = [.. saved.Select(s => new Row(s, _app.NetworkOf(s) ?? ChatApp.RemovedNetwork, _app.NameOf(s), _app.Describe(s)))];
         _list.Refill(rows, r => (r.Saved.NetworkId, r.Saved.Name));
         if (rows.Count == 0)
         {
@@ -114,8 +113,8 @@ internal sealed class SavedHistoryWindow : Dialog
         return true;
     }
 
-    private sealed record Row(SavedConversation Saved, string Network, string Name)
+    private sealed record Row(SavedConversation Saved, string Network, string Name, string About)
     {
-        public override string ToString() => $"{Name} on {Network}, {Wording.Count(Saved.Count, "line", "lines")}, last {Wording.Moment(Saved.Last)}";
+        public override string ToString() => About;
     }
 }

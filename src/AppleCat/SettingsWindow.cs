@@ -1609,7 +1609,7 @@ internal sealed class SettingsWindow : Dialog
             return;
         }
 
-        if (AskWindow.For(this, "Save sound theme", "_Name", "", "_Author", static n => n.Length is 0 or > 80 ? "Type a name of up to 80 characters" : null) is not var (name, author))
+        if (AskWindow.For(this, "Save sound theme", "_Name", "", "_Author", static n => n.Length is 0 or > SoundThemes.LongestName ? $"Type a name of up to {SoundThemes.LongestName} characters" : null) is not var (name, author))
         {
             return;
         }

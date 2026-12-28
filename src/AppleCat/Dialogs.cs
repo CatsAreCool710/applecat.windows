@@ -861,15 +861,19 @@ internal sealed class SearchWindow : Dialog
     {
         var hasName = _conversation.IsTalk;
         var scope = _where.SelectedIndex + (hasName ? 0 : 1);
-        var found = await _app.History.SearchAsync(
-            _text.Text,
-            scope < 2 ? _conversation.Network.Config.Id : null,
-            scope == 0 ? _conversation.Network.HistoryKey(_conversation.Name) : null,
-            _sender.Text.Trim() is { Length: > 0 } sender ? sender : null);
-        if (_onBouncer.IsChecked == true && _text.Text.Trim() is { Length: > 0 } text)
+        var network = scope < 2 ? _conversation.Network : null;
+        var asksBouncer = _onBouncer.IsChecked == true && _text.Text.Trim().Length > 0;
+        if (asksBouncer && !_app.Finding.CanAskBouncer(network))
         {
-            found = await WithBouncerAsync(found, text, scope);
+            _app.Announcer.Answer("This bouncer can't search");
         }
+        else if (asksBouncer)
+        {
+            _count.Text = "Asking the bouncer…";
+        }
+
+        var found = await _app.Finding.SearchAsync(
+            _text.Text, network, scope == 0 ? _conversation.Name : null, _sender.Text.Trim() is { Length: > 0 } sender ? sender : null, asksBouncer);
 
         // Two networks can both have a #cats.
         var networks = scope == 2 ? _app.Networks.ToDictionary(n => n.Config.Id, n => n.Title) : [];
@@ -885,28 +889,6 @@ internal sealed class SearchWindow : Dialog
         {
             _found.FocusRow(_found.Items[0]);
         }
-    }
-
-    /// <summary>What the bouncers of the searched networks found, with what is here, each message once.</summary>
-    private async Task<System.Collections.Immutable.ImmutableArray<FoundLine>> WithBouncerAsync(System.Collections.Immutable.ImmutableArray<FoundLine> here, string text, int scope)
-    {
-        var networks = _app.Networks.Where(n => n.CanSearch && (scope == 2 || n == _conversation.Network)).ToList();
-        if (networks.Count == 0)
-        {
-            _app.Announcer.Answer("This bouncer can't search");
-            return here;
-        }
-
-        _count.Text = "Asking the bouncer…";
-        var known = here.Select(f => (f.NetworkId, f.Line.MessageId ?? $"{f.Line.Time.ToUnixTimeMilliseconds()} {f.Line.Sender} {f.Line.Text}")).ToHashSet();
-        var all = here.ToList();
-        foreach (var network in networks)
-        {
-            var more = await network.SearchBouncerAsync(text, scope == 0 ? _conversation.Name : null, _sender.Text.Trim() is { Length: > 0 } sender ? sender : null);
-            all.AddRange((more ?? []).Where(f => known.Add((f.NetworkId, f.Line.MessageId ?? $"{f.Line.Time.ToUnixTimeMilliseconds()} {f.Line.Sender} {f.Line.Text}"))));
-        }
-
-        return [.. all.OrderByDescending(f => f.Line.Time)];
     }
 
     private void Open(object item) => Opened?.Invoke(((Hit)item).Found);

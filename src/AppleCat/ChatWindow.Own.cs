@@ -183,6 +183,7 @@ internal sealed partial class ChatWindow
         _app.Extensions.StatusChanged -= ShowState;
         _app.Avatars.Came -= OnPictureCame;
         _app.Sounded -= OnSounded;
+        _app.SoundTried -= OnSoundTried;
         _app.FileSounded -= OnFileSounded;
         Theme.Changed -= OnThemeChanged;
         _clock.Stop();
@@ -400,7 +401,7 @@ internal sealed partial class ChatWindow
         }
         else if (updater.Found is not { } found)
         {
-            Announce(_app.Preferences.TakesDevBuilds ? $"AppleCat {updater.Version} is the newest version" : $"There is no stable release newer than AppleCat {updater.Version}");
+            Announce(updater.NoneNewer);
         }
         else if (IsVisible)
         {
@@ -409,7 +410,9 @@ internal sealed partial class ChatWindow
     }
 
     private void ShowUpdate(Release found) => new UpdateWindow(this, _app, Main._updater!, found,
-        setup => Updater.Install(setup, startsAgain: _folder == Program.Read([]).Folder), Main.ExitAsync).ShowDialog();
+        Install, Main.ExitAsync).ShowDialog();
+
+    private void Install(string setup) => Updater.Install(setup, startsAgain: _folder == Program.Read([]).Folder);
 
     protected override void OnClosing(CancelEventArgs e)
     {

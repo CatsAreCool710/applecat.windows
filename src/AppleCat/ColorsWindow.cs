@@ -60,7 +60,7 @@ internal sealed class ColorsWindow : Dialog
             _texts.Clear();
             Fill();
             _list.Redraw();
-            _say?.Invoke(_now.ColorTheme is { } theme ? $"All colors are those of {theme.Name}" : "All colors are the default ones");
+            _say?.Invoke(ChatColors.WhichAreAll(_now));
         }));
         form.Children.Add(buttons);
         _list.SelectionChanged += (_, _) => Fill();

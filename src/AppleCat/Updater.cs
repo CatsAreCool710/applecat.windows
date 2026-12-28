@@ -66,6 +66,17 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     /// <summary>Where it keeps an installer until the next start: a folder of its own with the user's data, as other copies have theirs.</summary>
     private readonly string _place = Path.Combine(app.DataFolder, FolderName);
 
+    /// <summary>What to say when nothing newer was found.</summary>
+    public string NoneNewer => app.Preferences.TakesDevBuilds ? $"AppleCat {version} is the newest version" : $"There is no stable release newer than AppleCat {version}";
+
+    /// <summary>Doesn't tell of a version again. Gives what to say about that.</summary>
+    public string Skip(Release release)
+    {
+        app.Settings.SkippedVersion = release.Version;
+        app.SaveSoon();
+        return $"You won't be told of {release.Version} again. Check for updates still has it";
+    }
+
     /// <summary>Asks GitHub. Returns what went wrong, or null.</summary>
     public async Task<string?> CheckAsync()
     {

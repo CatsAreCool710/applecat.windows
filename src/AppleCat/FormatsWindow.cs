@@ -65,7 +65,7 @@ internal sealed class FormatsWindow : Dialog
         _examples = f.AddText("E_xamples", "", hasLines: true);
         _examples.IsReadOnly = true;
         _examples.MaxLines = 8;
-        _presets.SelectedIndex = Math.Max(0, _sets.FindIndex(s => s is not null && _boxes.TrueForAll(b => b.Box.Text == Shown(b.Format, s))));
+        _presets.SelectedIndex = Math.Max(0, _sets.FindIndex(s => s is not null && SpeechFormats.Is(set, formats, inherited, s)));
         _presets.SelectionChanged += (_, _) => FillIn();
         ShowExamples();
         Fill(f, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));

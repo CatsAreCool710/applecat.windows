@@ -65,9 +65,8 @@ internal sealed class RestoreWindow : Dialog
     public RestoreWindow(Window? owner, BackupContents contents)
         : base(owner, "Restore")
     {
-        var what = "settings" + (contents.HasScripts ? ", scripts" : "") + (contents.HasHistory ? ", history" : "");
         var form = new Form();
-        var note = form.AddNote($"This replaces: {what}. AppleCat restarts to do it. What you have now is kept in the folder {Backup.Replaced}, beside your settings, until the next time you restore.");
+        var note = form.AddNote(contents.Replaces + " AppleCat restarts to do it.");
         if (contents.HasPasswords)
         {
             _password = form.AddPassword("_Password of the backup (blank to leave saved passwords as they are)", null);

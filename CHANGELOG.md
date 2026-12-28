@@ -10,6 +10,10 @@ The first version.
 
 ### Added
 
+- **Commands for what only windows could do:** `/backup create` and `/backup restore`, `/portable_copy`, `/update -install`, `/history list`, `/format` for the presets of how messages look and are spoken, `/soundtheme save`, `/soundprofile rename`, `/resend` for a message that didn't go out, and `/bind -reset -all` and `/colors -reset`. Type `/help` and the name for examples.
+- **One word of a list:** `/set -add spelling_words purr` adds to a setting that is a list, and `-remove` takes out. It works for networks and channels too.
+- **Copy and search with options:** `/copy -last 5` copies several messages, with `-words`, `-time` or `-nick`. `/gsearch` takes a nick, network and channel, and asks your bouncer with `-server`.
+- **Numbers for mentions and links:** `/mentions` and `/urls` show them, and `/mentions goto 2` and `/url goto 2` go there.
 - **Several servers for a network:** its settings have a list of them, with a password, port and kind of address for each. They are tried in turn, and you can choose which is the first.
 - **Commands for networks:** `/network add -nick ann Example irc.example.org` adds a network with all that goes with it, and `/server` and `/channel` do so for its servers and channels. Add, modify, remove and list work with all three. A server can be typed in any usual way, such as `irc.example.org:+6697`. With `-wizard`, the window opens with what you typed.
 - **Channels of a network** can have commands to run after joining, only when a certain bot is there if you like, and can be kept without joining them.
