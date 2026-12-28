@@ -124,12 +124,12 @@ In a narrow window or with large text, they are below each other when there is n
 
 ### Your own buffers
 
-New buffer, in the View menu, makes a buffer of your own. It can be empty, show several channels and private chats together, collect lines of some kinds from elsewhere, such as notices, or do all of that.
+New buffer, in the Buffer menu, makes a buffer of your own. It can be empty, show several channels and private chats together, collect lines of some kinds from elsewhere, such as notices, or do all of that.
 
 - **Channels and chats in it:** choose them in a list, where Space puts one in or takes it out. You can also use Put in buffer in the menu of a channel or chat, or type `/buffer new pets #cats #dogs`, and later `/buffer add #birds` and `/buffer remove #birds`.
 - **Reading:** their messages are in one list, by time, and each says which channel it is from.
 - **Writing:** what you type goes to one of them at a time. Ctrl+Shift+K goes to the next, says which it is, and keeps what you have written so far. The name of the message box and the title of the window have it too. The nick list, the topic and commands are about that one.
-- **In the list,** the buffer is there once, in place of its channels, with what is unread in all of them. Its menu has Type to, for going to one of them right away, and Change buffer, for everything above.
+- **In the list,** the buffer is there once, in place of its channels, with what is unread in all of them. Its menu has Type to, for going to one of them right away, and Change buffer, for everything above. The Buffer menu has both too while it is open.
 - **Closing it** with Ctrl+W doesn't leave any channel. They go back to their own places in the list.
 - **Lines from elsewhere:** the levels say which. `/buffer new notices NOTICES` makes a buffer for all notices. `/help levels` has all of them.
 
@@ -143,4 +143,4 @@ Window order, in the Buffer menu, has the same, and Layouts. A layout keeps the 
 
 Pins that soju keeps for all your programs stay as they are when you load a layout.
 
-A window of its own can also collect lines from everywhere, such as all notices: see New window in the View menu, and `/help levels`.
+A buffer of your own can also collect lines from everywhere, such as all notices: see New buffer in the Buffer menu, and `/help levels`.

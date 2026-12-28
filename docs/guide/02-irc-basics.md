@@ -41,6 +41,8 @@ A message that starts with `/` is a command. Type `/` to have them suggested. To
 
 `/help` and a command's name explains it. Everything has a place in the menus too.
 
+The Buffer menu, Alt+B, is about what is open, and has only what makes sense there. On a server it has the connection and the server's settings, in a channel the topic and channel tools, and in a private chat Whois and sending files.
+
 ## When you can't join or talk
 
 A channel's modes keep people out or quiet. The letters differ a little between networks.

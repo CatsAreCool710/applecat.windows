@@ -47,6 +47,22 @@ internal sealed partial class ChatWindow : IClientActions
 
     private const string MuteMenu = "_Mute";
 
+    /// <summary>The menu of what is open, which has only what makes sense there.</summary>
+    private const string BufferMenu = "_Buffer";
+
+    /// <summary>The connection of a server. In a menu of its own, as its letters are taken in that of the buffer.</summary>
+    private const string ConnectionMenu = "_Connection";
+
+    /// <summary>Not an action but a menu, with the channels and chats in a buffer of the user's.</summary>
+    private const string TypeTo = "type_to";
+
+    private static readonly string[] ConnectionIds = ["connect", "disconnect", "reconnect", "log_in", "change_nick", "away"];
+
+    /// <summary>What is about a channel or a person.</summary>
+    private static readonly string[] TalkIds = ["topic", "change_topic", "ask_for_invite", "channel_modes", "whois", "", "send_file", "send_to_person", "direct_chat", "encryption"];
+
+    private static readonly string[] HereIds = ["speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for"];
+
     /// <summary>The menu that is only there when a script or plugin has put something in it.</summary>
     private const string ExtrasMenu = "E_xtras";
 
@@ -55,9 +71,10 @@ internal sealed partial class ChatWindow : IClientActions
     [
         ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
-        ("_View", ["full_screen", "own_window", "new_window", "change_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "close_split", "", "conversation_list", "nick_list", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
-        ("_Buffer", ["join", "ask_for_invite", "chat", "channels", "look_up", "", "topic", "change_topic", "channel_modes", "", "send_file", "send_to_person", "direct_chat", "", "mark_read", "mark_all_read", "history", "clear", "",
-            "speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for", "pinned", "move_up", "move_down", "layouts", "encryption", "conversation_settings", "", "leave", "detach_channel", "close"]),
+        ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "close_split", "", "conversation_list", "nick_list", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
+        (BufferMenu, ["new_window", "join", "chat", "channels", "look_up", "", .. ConnectionIds, "capabilities", "", .. TalkIds, "",
+            "mark_read", "mark_all_read", "history", "clear", "", .. HereIds, "pinned", "move_up", "move_down", "layouts", "",
+            "change_window", TypeTo, "conversation_settings", "network_settings", "", "leave", "detach_channel", "close"]),
         ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
         ("_Speech", ["speech", "speech_background", "do_not_disturb", "", "repeat", "status", "lag"]),
         (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "timers", "saved_history", "operator", "capabilities", "raw", "", "backup", "restore", "portable_copy"]),
@@ -390,7 +407,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("go_to", "_Go to buffer…", "Ctrl+G", GoTo, HasShown);
         Add("next", "_Next buffer", "Ctrl+Tab", () => Go(_app.Neighbor(1)), HasShown);
         Add("previous", "Pre_vious buffer", "Ctrl+Shift+Tab", () => Go(_app.Neighbor(-1)), HasShown);
-        Add("new_window", "_New buffer…", "", MakeWindow, () => _app.Networks.Count > 0);
+        Add("new_window", "New _buffer…", "", MakeWindow, () => _app.Networks.Count > 0);
         Add("change_window", "Chan_ge buffer…", "", () => OwnBufferWindow.Change(this, _app, _shown!.Buffer), () => _shown?.Buffer.Window is not null);
         Add("next_channel", "Type to ne_xt channel", "Ctrl+Shift+K", () =>
         {
@@ -463,7 +480,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("search", "_Search history…", "Ctrl+F", () => ShowSearch(_shown!, ""), HasShown);
         Add("read_as_text", "Read as te_xt", "Ctrl+Shift+T", ReadAsText, HasShown);
         Add("clear", "Clea_r", "", () => _ = Commands.TypedAsync(_app, _shown!, "/clear"), HasShown);
-        Add("leave", "Leave _but keep open", "", () => _ = _shown!.Network.LeaveAsync(_shown, staysOpen: true), () => IsChannel() && _shown!.IsIn);
+        Add("leave", "Lea_ve but keep open", "", () => _ = _shown!.Network.LeaveAsync(_shown, staysOpen: true), () => IsChannel() && _shown!.IsIn);
         Add("close", "_Close", "Ctrl+W", () => _ = _shown!.Buffer.Network.CloseAsync(_shown.Buffer), () => _shown is { Kind: not ConversationKind.Server });
 
         Add("reply", "_Reply", "Ctrl+R", () => Reply(_shown!, Message!), () => Message is { IsChat: true });
@@ -486,6 +503,7 @@ internal sealed partial class ChatWindow : IClientActions
 
         Add("next_area", "Next _pane", "F6", () => MoveArea(1));
         Add("previous_area", "Previous pan_e", "Shift+F6", () => MoveArea(-1));
+        Add("whois", "W_hois", "", () => _ = _shown!.Network.WhoisAsync(_shown.Nick), () => _shown is { IsPrivate: true, Network.IsConnected: true });
         Add("send_to_person", "DCC _send…", "", () => FilesWindow.Send(this, _app, _shown!.Network, _shown.Nick),
             () => _shown is { IsPrivate: true, Network.IsConnected: true }, group: DirectMenu);
         Add("direct_chat", "DCC _chat", "", () => _ = Commands.DoAsync(_app, _shown!, "/dcc chat " + _shown!.Nick),
@@ -725,7 +743,7 @@ internal sealed partial class ChatWindow : IClientActions
         "Apple_Cat" => ActionPlace.Program,
         "E_dit" => ActionPlace.Edit,
         "_View" => ActionPlace.View,
-        "_Buffer" => ActionPlace.Conversation,
+        BufferMenu => ActionPlace.Conversation,
         "_Go" => ActionPlace.Go,
         "_Speech" => ActionPlace.Speech,
         ToolsMenu => ActionPlace.Tools,
@@ -766,6 +784,21 @@ internal sealed partial class ChatWindow : IClientActions
             }
 
             var menu = new MenuItem { Header = title };
+            if (title == BufferMenu)
+            {
+                FillBufferMenu(menu.Items);
+                menu.SubmenuOpened += (_, e) =>
+                {
+                    if (e.OriginalSource == menu)
+                    {
+                        FillBufferMenu(menu.Items);
+                        Theme.Size(menu);
+                    }
+                };
+                _menu.Items.Add(menu);
+                continue;
+            }
+
             var refresh = new List<Action>();
             foreach (var id in ids)
             {
@@ -776,8 +809,7 @@ internal sealed partial class ChatWindow : IClientActions
                 }
 
                 var action = _actions.Find(a => a.Id == id)!;
-                var item = new MenuItem { Header = action.Title, InputGestureText = _keys.KeysOf(action) is { } shown ? KeyText.Shown(shown) : action.Gesture, IsCheckable = action.IsOn is not null };
-                item.Click += (_, _) => action.Run();
+                var item = Item(action);
                 refresh.Add(() =>
                 {
                     item.IsEnabled = action.CanRun();
@@ -815,6 +847,138 @@ internal sealed partial class ChatWindow : IClientActions
         {
             tabs.ContextMenu ??= MakeContextMenu(tabs, m => FillConversationMenu(m, tabs.SelectedConversation));
         }
+    }
+
+    private MenuItem Item(AppAction action, string? title = null)
+    {
+        var item = new MenuItem
+        {
+            Header = title ?? action.Title,
+            InputGestureText = _keys.KeysOf(action) is { } shown ? KeyText.Shown(shown) : action.Gesture,
+            IsCheckable = action.IsOn is not null,
+            IsChecked = action.IsOn?.Invoke() ?? false,
+            IsEnabled = action.CanRun(),
+        };
+        item.Click += (_, _) => action.Run();
+        return item;
+    }
+
+    /// <summary>
+    /// What makes sense for what is open: a server, a channel, a chat or a buffer of the user's.
+    /// Everything has the same letter and is in the same order wherever it is.
+    /// </summary>
+    private void FillBufferMenu(ItemCollection items)
+    {
+        items.Clear();
+        var (shown, own) = (_shown, _shown?.Buffer.Window is null ? null : _shown.Buffer);
+        var kind = own is null ? shown?.Kind : ConversationKind.Window;
+        var part = own is not null && shown != own ? shown : null;
+        bool Fits(string id) => id switch
+        {
+            "capabilities" or "network_settings" => kind == ConversationKind.Server,
+            "ask_for_invite" => shown is { Kind: ConversationKind.Channel, IsIn: false },
+            "pinned" => kind != ConversationKind.Server,
+            "topic" or "change_topic" or "channel_modes" or "leave" or "detach_channel" => shown?.Kind == ConversationKind.Channel && (own is null || id is not ("leave" or "detach_channel")),
+            "whois" or "send_to_person" or "direct_chat" => shown?.IsPrivate == true,
+            "send_file" or "encryption" => shown?.IsTalk == true,
+            _ => true,
+        };
+        var needsLine = false;
+        void Line() => needsLine = items.Count > 0;
+        void Put(ItemCollection into, IEnumerable<string> ids, string group = "")
+        {
+            foreach (var id in ids)
+            {
+                if (id.Length == 0)
+                {
+                    if (into == items)
+                    {
+                        Line();
+                    }
+
+                    continue;
+                }
+
+                // A menu with nothing in it would never open, so the first is always there.
+                if (_actions.Find(a => a.Id == id) is not { } action || !Fits(id) || (!action.CanRun() && id != "new_window"))
+                {
+                    continue;
+                }
+
+                if (into == items && needsLine)
+                {
+                    items.Add(new Separator());
+                    needsLine = false;
+                }
+
+                GroupIn(into, group.Length > 0 ? group : action.Group).Add(Item(action, id == "conversation_settings" ? SettingsTitle(shown?.Kind) : null));
+            }
+        }
+
+        Put(items, ["new_window", "join", "chat", "channels", "look_up", ""]);
+        if (kind == ConversationKind.Server)
+        {
+            Put(items, ConnectionIds, ConnectionMenu);
+            Put(items, ["capabilities", ""]);
+        }
+
+        if (part is not null)
+        {
+            // What is about the one that the user types to, and not the whole buffer.
+            var its = new MenuItem { Header = Plain(part.Title) };
+            Put(its.Items, [.. TalkIds, .. HereIds, "conversation_settings"]);
+            Line();
+            items.Add(new Separator());
+            items.Add(its);
+            needsLine = false;
+        }
+        else
+        {
+            Put(items, [.. TalkIds, ""]);
+        }
+
+        Put(items, ["mark_read", "mark_all_read", "history", "clear", ""]);
+        Put(items, [.. part is null ? HereIds : [], "pinned", "move_up", "move_down", "layouts", "", "change_window"]);
+        if (own is { Parts.Count: > 0 })
+        {
+            items.Add(TypeToItems(own));
+        }
+
+        if (part is not null)
+        {
+            items.Add(Item(SettingsTitle(ConversationKind.Window), () => new ConversationWindow(this, own!).ShowDialog()));
+        }
+        else
+        {
+            Put(items, ["conversation_settings", "network_settings"]);
+        }
+
+        Put(items, ["", "leave", "detach_channel", "close"]);
+        Put(items, ["", .. _actions.Where(a => a.IsAdded && a.Place == ActionPlace.Conversation).Select(a => a.Id)]);
+        if (items.OfType<MenuItem>().LastOrDefault(i => (i.Header as string) == "_Close") is { } close && shown is { Kind: ConversationKind.Channel, IsIn: true } && own is null)
+        {
+            close.Header = "Leave and _close";
+        }
+    }
+
+    private static string SettingsTitle(ConversationKind? kind) => kind switch
+    {
+        ConversationKind.Server => "Server s_ettings…",
+        ConversationKind.Channel => "Channel s_ettings…",
+        ConversationKind.Window or null => "Buffer s_ettings…",
+        _ => "Chat s_ettings…",
+    };
+
+    /// <summary>The channels and chats in a buffer of the user's, to choose which one to type to.</summary>
+    private MenuItem TypeToItems(Conversation own)
+    {
+        var to = new MenuItem { Header = "_Type to" };
+        foreach (var part in own.Parts)
+        {
+            to.Items.Add(Item(Plain(part.Title), () => Go(part, focusesBox: true), part == own.Talk));
+        }
+
+        return to;
     }
 
     /// <summary>A menu for Shift+F10 and the right mouse button, which is filled each time it opens.</summary>
@@ -1327,7 +1491,7 @@ internal sealed partial class ChatWindow : IClientActions
             }
         }
 
-        // The same names, letters and order as in the Conversation menu.
+        // The same names, letters and order as in the Buffer menu.
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Own _window", () => Main.ToggleOwnWindow(conversation), _app.HasOwnWindow(conversation)));
         menu.Items.Add(SplitItems(conversation));
@@ -1355,13 +1519,7 @@ internal sealed partial class ChatWindow : IClientActions
             menu.Items.Add(Item("Chan_ge buffer…", () => OwnBufferWindow.Change(this, _app, conversation)));
             if (conversation.Parts.Count > 0)
             {
-                var to = new MenuItem { Header = "_Type to" };
-                foreach (var part in conversation.Parts)
-                {
-                    to.Items.Add(Item(part.Title.Replace("_", "__", StringComparison.Ordinal), () => Go(part, focusesBox: true), part == conversation.Talk));
-                }
-
-                menu.Items.Add(to);
+                menu.Items.Add(TypeToItems(conversation));
             }
         }
         else if (conversation.IsTalk)
@@ -1386,13 +1544,7 @@ internal sealed partial class ChatWindow : IClientActions
             menu.Items.Add(into);
         }
 
-        menu.Items.Add(Item(conversation.Kind switch
-        {
-            ConversationKind.Server => "Server s_ettings…",
-            ConversationKind.Channel => "Channel s_ettings…",
-            ConversationKind.Window => "Buffer s_ettings…",
-            _ => "Chat s_ettings…",
-        }, () => new ConversationWindow(this, conversation).ShowDialog()));
+        menu.Items.Add(Item(SettingsTitle(conversation.Kind), () => new ConversationWindow(this, conversation).ShowDialog()));
         if (conversation.Kind == ConversationKind.Server)
         {
             menu.Items.Add(Item("Ne_twork settings…", () => NetworkEditor.Edit(this, _app, network)));
@@ -1403,7 +1555,7 @@ internal sealed partial class ChatWindow : IClientActions
             menu.Items.Add(new Separator());
             if (conversation is { Kind: ConversationKind.Channel, IsIn: true })
             {
-                menu.Items.Add(Item("Leave _but keep open", () => _ = network.LeaveAsync(conversation, staysOpen: true)));
+                menu.Items.Add(Item("Lea_ve but keep open", () => _ = network.LeaveAsync(conversation, staysOpen: true)));
             }
 
             if (CanDetach(conversation))
@@ -1964,6 +2116,15 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>What every key does, by the menu that it is in.</summary>
     internal IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> KeysByMenu() =>
         KeyHelp.ByMenu(_actions, _menus, _keys, _app.Preferences.CommandKeys.Select(k => (k.Key, k.Value)), _app.Preferences);
+
+    /// <summary>The Buffer menu as it is for something that is open, for the tests.</summary>
+    internal ItemCollection BufferMenuFor(Conversation where)
+    {
+        _shown = where;
+        var menu = new MenuItem();
+        FillBufferMenu(menu.Items);
+        return menu.Items;
+    }
 
     /// <summary>What can only be done with keys and commands, for the tests.</summary>
     internal IEnumerable<string> InNoMenu => _actions.Where(a => !a.IsAdded && !_menus.Exists(m => m.Ids.Contains(a.Id))).Select(a => a.Id);

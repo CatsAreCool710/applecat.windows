@@ -236,7 +236,49 @@ public partial class DescribedTests
         var channel = app.Networks[0].Open("#cats", ConversationKind.Channel);
         var line = new ChatLine(app.Wording) { Kind = LineKind.Message, Sender = "ann", Text = "Look at https://example.org/cat.png", Time = DateTimeOffset.UtcNow };
         channel.Add(line);
-        return ChatWindow.Unseen(app).MenusFor(channel, line, "ann").SelectMany(m => Doubled(m.Name, m.Items));
+        var window = ChatWindow.Unseen(app);
+        return window.MenusFor(channel, line, "ann").SelectMany(m => Doubled(m.Name, m.Items)).Concat(LookAtBufferMenu(app, window, channel));
+
+        // The menu of what is open has what makes sense there, and nothing else.
+        static IEnumerable<string> LookAtBufferMenu(ChatApp app, ChatWindow window, Conversation channel)
+        {
+            var network = app.Networks[0];
+            var own = app.AddWindow("pets", default)!;
+            (string Name, Conversation Where, string[] Has, string[] Lacks)[] all =
+            [
+                ("server", network.Server, ["New buffer…", "Join channel…", "Connection", "Server features", "Server settings…", "Network settings…"],
+                    ["Say topic", "Channel tools…", "Whois", "Encryption…", "Pinned", "Close", "Leave and close", "Change buffer…"]),
+                ("channel", channel, ["Join channel…", "Encryption…", "Pinned", "Mute", "Window order", "Channel settings…", "Close"],
+                    ["Connection", "Server features", "Network settings…", "Whois", "Change buffer…", "Type to"]),
+                ("chat", network.Open("bob", ConversationKind.Chat), ["Encryption…", "Chat settings…", "Close"], ["Connection", "Say topic", "Channel tools…", "Leave but keep open", "Change buffer…"]),
+                ("own buffer", own, ["New buffer…", "Change buffer…", "Buffer settings…", "Close"], ["Connection", "Say topic", "Encryption…", "Whois", "Channel settings…"]),
+            ];
+            foreach (var (name, where, has, lacks) in all)
+            {
+                var menu = window.BufferMenuFor(where);
+                var there = menu.OfType<System.Windows.Controls.MenuItem>().Select(i => ((string)i.Header).Replace("_", "", StringComparison.Ordinal)).ToList();
+                foreach (var missing in has.Except(there))
+                {
+                    yield return $"The Buffer menu of a {name} lacks {missing}: {string.Join(", ", there)}";
+                }
+
+                foreach (var wrong in lacks.Intersect(there))
+                {
+                    yield return $"The Buffer menu of a {name} has {wrong}";
+                }
+
+                if (there.Distinct().Count() != there.Count || menu[0] is System.Windows.Controls.Separator || menu[^1] is System.Windows.Controls.Separator
+                    || Enumerable.Range(1, menu.Count - 1).Any(i => menu[i] is System.Windows.Controls.Separator && menu[i - 1] is System.Windows.Controls.Separator))
+                {
+                    yield return $"The Buffer menu of a {name} has something twice, or a line too many";
+                }
+
+                foreach (var doubled in Doubled($"Buffer menu of a {name}", menu))
+                {
+                    yield return doubled;
+                }
+            }
+        }
 
         static IEnumerable<string> Doubled(string name, System.Windows.Controls.ItemCollection items)
         {

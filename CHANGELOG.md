@@ -10,11 +10,12 @@ The first version.
 
 ### Added
 
+- **The Buffer menu fits what is open:** a server has its connection, features and settings there, a channel its topic and channel tools, a private chat Whois and direct connections, and a buffer of your own Change buffer and Type to. New buffer and Change buffer are in it now, and no longer in the View menu.
 - **Closing a buffer goes back to the one you used last,** and closing that to the one before it, through all networks. If you would rather go to the next in the list, choose that on the Scrolling and mouse tab of General in Settings.
 - **Plugins and scripts say where they work:** on which systems, and whether in the desktop or the terminal version. When you ask for one that doesn't work here, AppleCat says why.
 - `/import` brings the password of every server of a network, and not only of one.
 - **Buffer** is the word for everything in the list now: servers, channels, private chats and what you make yourself. The command is `/buffer`. `/window`, `/w` and `/wc` still work.
-- **Buffers of your own can show several channels and private chats together,** with each message saying where it is from. Ctrl+Shift+K goes to the next one to type to. New buffer in the View menu makes one, and so does `/buffer new pets #cats #dogs`.
+- **Buffers of your own can show several channels and private chats together,** with each message saying where it is from. Ctrl+Shift+K goes to the next one to type to. New buffer in the Buffer menu makes one, and so does `/buffer new pets #cats #dogs`.
 - **A long list of networks:** 86 well-known ones, each tried in December 2026. Only networks that I use, in the Networks window, leaves out the others.
 - **No network twice:** one that comes from your bouncer and is in the list already goes through the bouncer from then on, with its name, history and settings, instead of being added again.
 - **More color themes:** 16 new ones, among them Lilac and Twilight in purple with pink and blue, Cotton candy, Berry, Sky, Ocean and Forest.

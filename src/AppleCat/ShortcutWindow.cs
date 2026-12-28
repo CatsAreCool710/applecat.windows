@@ -138,7 +138,7 @@ internal sealed record BindChoice(string Text, string Name, string Place, string
         var inMenus = menus.SelectMany(m => m.Ids).ToHashSet();
         return
         [
-            .. menus.SelectMany(m => m.Ids.Select(id => actions.FirstOrDefault(a => a.Id == id)).OfType<AppAction>().Select(a => Of(a, m.Title.Replace("_", "", StringComparison.Ordinal) + " menu"))),
+            .. menus.SelectMany(m => m.Ids.Select(id => actions.FirstOrDefault(a => a.Id == id)).OfType<AppAction>().Select(a => Of(a, m.Title.Replace("_", "", StringComparison.Ordinal) + " menu"))).DistinctBy(c => c.Text),
             .. actions.Where(a => !a.IsAdded && !inMenus.Contains(a.Id)).Select(a => Of(a, "Not in a menu")),
             .. actions.Where(a => a.IsAdded).Select(a => Of(a, "Scripts and plugins")),
             .. (app is null ? [] : Commands.ForKeys(app)).Select(c => new BindChoice(c.Command, $"{c.Command.TrimEnd()}: {c.About}", c.From.Length > 0 ? c.From + " commands" : OfCommands, "")),
