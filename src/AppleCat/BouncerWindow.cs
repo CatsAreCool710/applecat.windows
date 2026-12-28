@@ -257,8 +257,14 @@ internal sealed class BouncerWindow : Dialog
         {
             var draft = new BouncerDraft
             {
-                Name = Filled(name), Address = host.Trim(), Port = ushort.Parse(port, CultureInfo.InvariantCulture), UsesTls = tls == "on",
-                Nick = Filled(nick), UserName = Filled(user), RealName = Filled(real), Password = password.Length > 0 ? password : null,
+                Name = Filled(name),
+                Address = host.Trim(),
+                Port = ushort.Parse(port, CultureInfo.InvariantCulture),
+                UsesTls = tls == "on",
+                Nick = Filled(nick),
+                UserName = Filled(user),
+                RealName = Filled(real),
+                Password = password.Length > 0 ? password : null,
             };
             Do(Commands.AddToBouncerAsync(_app, _network, draft, isWanted == "on"));
         }
@@ -286,8 +292,14 @@ internal sealed class BouncerWindow : Dialog
             var added = address.Length > 0 ? TypedServer.Read(address).Server : null;
             var draft = new BouncerDraft
             {
-                Nick = Filled(nick), OtherNick = Filled(other), UserName = Filled(user), RealName = Filled(real),
-                Address = added?.Host, Port = added?.Port, UsesTls = added is null ? null : added.UsesTls ?? added.Port is null or 6697, Password = added?.Password,
+                Nick = Filled(nick),
+                OtherNick = Filled(other),
+                UserName = Filled(user),
+                RealName = Filled(real),
+                Address = added?.Host,
+                Port = added?.Port,
+                UsesTls = added is null ? null : added.UsesTls ?? added.Port is null or 6697,
+                Password = added?.Password,
             };
             if (draft != new BouncerDraft())
             {

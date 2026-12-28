@@ -507,7 +507,8 @@ internal sealed class NetworkEditor : Dialog
         _delay = channels.AddText("_Wait before commands and joins (seconds)", config.JoinDelay.ToString(CultureInfo.CurrentCulture));
         _pages.Add("On connect", channels);
 
-        _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels", Places()), ("Private chats", Chats()), ("Routing", Routes()));
+        _pages.Add("Messages", ("Highlights and filters", Filters()), ("Private chats", Chats()), ("Routing", Routes()));
+        _pages.Add("Channels", ("Joining", Joining()), ("What channels show", Places()), ("For ops", Ops()));
         _pages.Add("Speech", Heard());
         _pages.Add("Sounds and notifications", Alerts());
         _pages.Add("Default messages", ("Quit, part, kick and away", Defaults()), ("CTCP replies", Replies()));
@@ -620,22 +621,51 @@ internal sealed class NetworkEditor : Dialog
         return f;
     }
 
-    private Form Places()
+    private Form Joining()
     {
         var f = new Form();
         Own(f, "_Go to a channel when you join it", "focus_joined");
+        Own(f, "Show the _topic when you join a channel", "show_topic_on_join");
         Own(f, "_List nicks when you join a channel", "names_on_join");
+        Own(f, "Only in channels with at most so many _people (0 for any number)", "names_on_join_limit");
+        Own(f, "Ask the server for addresses, accounts and more of the people in a channel you _join", "channel_sync");
+        Own(f, "In channels with at _most so many people", "channel_max_who_sync");
+        Own(f, "Join any channel when _invited", "join_on_invite");
+        Own(f, "Join a channel when invited if it is one that is joined on _connecting", "join_auto_chans_on_invite");
+        Own(f, "_Ask whether to join channels when invited", "invite_ask");
+        Own(f, "_Rejoin a channel after being kicked", "rejoin_after_kick");
+        Own(f, "Try again every five minutes when a channel is _unavailable for now, as after a netsplit", "channels_rejoin_unavailable");
+        return f;
+    }
+
+    private Form Ops()
+    {
+        var f = new Form();
+        Own(f, "_Ban by default", "ban_type", ChannelWindow.BanKinds);
+        Own(f, "With /kickban, _kick before the ban", "kick_first_on_kickban");
+        Own(f, "/kn_ockout lets someone in again after (minutes)", "knockout_time");
+        Own(f, "Most people that a _wildcard may stand for, as in /kick ann* (0 for any number)", "max_wildcard_modes");
+        Own(f, "/wall writes to other ops _as ($0 is the channel and $1- the message)", "wall_format");
+        Own(f, "Your own modes after becoming a _server operator, such as +s", "opermode");
+        return f;
+    }
+
+    private Form Places()
+    {
+        var f = new Form();
         Own(f, "Show /names in _columns", "names_columns");
         Own(f, "Most colu_mns (0 for as many as fit)", "names_max_columns");
         Own(f, "Widest li_ne of them, in characters (0 for the width of the list)", "names_max_width");
-        Own(f, "Join channels when _invited", "join_on_invite");
-        Own(f, "_Ask whether to join channels when invited", "invite_ask");
-        Own(f, "_Rejoin a channel after being kicked", "rejoin_after_kick");
         Own(f, "Show hosts in joins, parts and _quits", "show_hosts");
         Own(f, "Group joins, _parts and quits in a row into one line", "group_traffic");
+        Own(f, "Show a quit in only one channel, with the names o_f all of them", "show_quit_once");
         Own(f, "Show in channels when people go away and come bac_k", "show_away");
-        Own(f, "Show the _topic when you join a channel", "show_topic_on_join");
-        Own(f, "_Ban by default", "ban_type", ChannelWindow.BanKinds);
+        Own(f, "_Only in the open channel, and not in all that you share", "show_away_once");
+        Own(f, "Show the account and _real name of who joins", "show_extended_join");
+        Own(f, "Show who _logs in to an account or out of it", "show_account_notify");
+        Own(f, "Show _your own new nick only once", "show_own_nickchange_once");
+        Own(f, "Show a notice to you _about a channel, such as [#cats], in that channel", "notice_channel_context");
+        Own(f, "Look for who left when /_whois finds nobody", "auto_whowas");
         return f;
     }
 
@@ -643,6 +673,7 @@ internal sealed class NetworkEditor : Dialog
     {
         var (f, c) = (new Form(), _config);
         Own(f, "_Open a private chat when you use /msg", "autocreate_own_query");
+        Own(f, "_Keep the chat when someone writes from another nick, but the same address", "query_track_nick_changes");
         Own(f, "_Levels that open a private chat", "autocreate_query_level");
         var known = f.AddText("People whose messages never wait as _requests, one nick per line", string.Join(Environment.NewLine, c.Known), hasLines: true);
         _apply.Add(() => c.Known = SettingsWindow.Lines(known.Text));

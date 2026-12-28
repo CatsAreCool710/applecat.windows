@@ -121,15 +121,7 @@ internal sealed class ShortcutEdits(IReadOnlyList<AppAction> actions, Preference
     public static bool CanReset(Shortcut its) => its.Action is { } action && KeyText.Canon(action.UsualKeys) is { } usual && usual != its.Keys;
 
     /// <summary>Gives every action its usual keys, unless a command has them.</summary>
-    public void ResetAll()
-    {
-        OfActions.Clear();
-        var map = Map;
-        foreach (var taken in OfCommands.Keys.Select(map.Find).OfType<AppAction>().ToList())
-        {
-            OfActions[taken.Id] = "";
-        }
-    }
+    public void ResetAll() => Shortcuts.ResetAll(OfActions, OfCommands.Keys, keys => Map.Find(keys)?.Id);
 }
 
 /// <summary>Something that a shortcut can be for. Its text is what goes into the field.</summary>

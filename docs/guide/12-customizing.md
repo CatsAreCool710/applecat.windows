@@ -10,7 +10,7 @@ The Keyboard shortcuts page of Settings lists every shortcut there is. Add makes
     /bind Ctrl+D,A /join #cats
     /bind Ctrl+F3 /away Lunch; /disconnect Lunch
 
-The second has two keys: Ctrl+D, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does.
+The second has two keys: Ctrl+D, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. `/bind -reset -all` does so for all of them.
 
 The tab Number keys has what to hold with a number to go to a conversation or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. A shortcut of your own goes before the numbers, so you can put something else on Alt+Q, for example.
 
@@ -50,7 +50,7 @@ Ctrl+F in Settings finds a setting by any words in its name or the name of its p
 
 ## Settings by typing
 
-Everything in Settings has a name for `/set`, and everything with a name is in a window. The [settings](settings) page lists them. `/set -default NAME` puts one back as it was at first.
+Everything in Settings has a name for `/set`, and everything with a name is in a window. The [settings](settings) page lists them. `/set -default NAME` puts one back as it was at first. For a setting that is a list, `/set -add spelling_words purr` adds one word, and `-remove` takes one out.
 
 ## Scripts and plugins
 

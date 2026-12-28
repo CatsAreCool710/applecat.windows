@@ -26,7 +26,7 @@ namespace AppleCat;
 internal sealed class ChannelWindow : Dialog
 {
     /// <summary>What a ban can go by, in the order of <see cref="Irc.Protocol.BanKind"/>.</summary>
-    internal static readonly string[] BanKinds = ["Host", "Nick", "User and host", "Domain", "Account"];
+    internal static readonly string[] BanKinds = ["Host", "Nick", "User and host", "Domain", "Account", "User and domain", "Chosen parts"];
 
     private static readonly (char Mode, string Label)[] Switches =
     [
@@ -147,7 +147,7 @@ internal sealed class ChannelWindow : Dialog
         var app = _channel.Network.App;
         var by = f.AddChoice("Ban b_y", BanKinds, (int)app.Preferences.BanType);
         var time = f.AddText("T_ime, such as 30 for minutes, 2h or 1d (blank for good)", "");
-        string[] kinds = ["-host", "-nick", "-user", "-domain", "-account"];
+        string[] kinds = ["-host", "-nick", "-user", "-domain", "-account", "-normal", "-custom"];
         void Do(string command, bool hasOptions, bool hasReason, bool canBeMask = false)
         {
             var name = nick.Text.Trim();

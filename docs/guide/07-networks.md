@@ -21,7 +21,7 @@ A word says what to do, options with a dash come after it, and the name comes la
 - `/network modify -proxy_address proxy.example.org -proxy_user ann -proxy_password PASSWORD Example` gives it a proxy of its own.
 - `/network list Example` lists what is set.
 
-With `-wizard`, as in `/network add -wizard Example`, the window opens with what you typed already. `/help network`, `/help server` and `/help channel` have all options.
+`/help network`, `/help server` and `/help channel` have all options.
 
 ## Channels to join
 

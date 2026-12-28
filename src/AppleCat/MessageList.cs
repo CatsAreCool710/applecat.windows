@@ -327,6 +327,11 @@ internal sealed class MessageRow(MessageList list) : Row
             to.Add(Icons.Inline("lock", IconSize, Theme.Chat("time"), "encrypted"));
         }
 
+        if (style == RoleStyle.Signs && Wording.HasEmptyMode(line, preferences) && line.Roles.All(r => r.Sign.Length == 0))
+        {
+            to.Add(new Run(" "));
+        }
+
         foreach (var role in line.Roles)
         {
             var color = preferences.ColorsRoles ? Theme.Chat(role.Color) : null;
@@ -444,7 +449,7 @@ internal sealed class MessageRow(MessageList list) : Row
                     inlines.Add(InColor(text, preferences.ColorsRoles ? Theme.Chat(line.Roles[0].Color) : null));
                     break;
                 case "sign":
-                    inlines.Add(InColor(text, preferences.ColorsRoles ? Theme.Chat(line.Roles[0].Color) : null));
+                    inlines.Add(InColor(text, preferences.ColorsRoles && line.Roles.Length > 0 ? Theme.Chat(line.Roles[0].Color) : null));
                     break;
                 case "channel":
                     inlines.Add(Colored(text, Theme.Dim));
@@ -524,8 +529,7 @@ internal sealed class MessageRow(MessageList list) : Row
         var at = 0;
         var link = 0;
         Hyperlink? open = null;
-        var spans = FormattedText.Parse(shown);
-        foreach (var span in preferences.ShowsTypedStyles && line.IsChat && !TextArt.Is(line.ShownPlainText) ? TypedStyles.Apply(spans) : spans)
+        foreach (var span in FormattedText.Parse(shown))
         {
             var text = span.Text;
             while (text.Length > 0)

@@ -47,9 +47,7 @@ internal sealed class UpdateWindow : Dialog
         _update.IsEnabled = Updater.CanInstall;
         var skip = MakeButton("_Skip this version", () =>
         {
-            app.Settings.SkippedVersion = release.Version;
-            app.SaveSoon();
-            app.Announcer.Answer($"You won't be told of {release.Version} again. Check for updates still has it");
+            app.Announcer.Answer(updater.Skip(release));
             Close();
         });
         Button[] buttons = [_update, skip, MakeButton("Open _web page", () => Browse(release.Page)), _later = MakeButton("Later", Close, isCancel: true)];

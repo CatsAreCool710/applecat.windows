@@ -7,7 +7,7 @@ A sound theme is a zip file with sounds in it, which anyone can add to AppleCat.
 1. Under Sounds, Events in Settings, choose an event and then a file of your own for it. Do that for as many as you like.
 2. On the Themes tab, choose Save your sounds as a theme. Type a name for it and yours as the author.
 
-That makes the zip file. Give it to others, who add it with Add on the same tab, or with `/soundtheme add FILE`.
+That makes the zip file. Give it to others, who add it with Add on the same tab, or with `/soundtheme add FILE`. `/soundtheme save My sounds` makes it from the message box.
 
 ## From a folder
 
@@ -17,7 +17,7 @@ Commands help with a theme that you make outside AppleCat:
 2. Put your sounds in it, and type the name of the theme and yours in `theme.txt`.
 3. `/soundtheme check ~/Bells` says what to mend: names that no event has, sounds that are long, silent, begin late, or are much louder or quieter than the rest, and what is still missing.
 4. `/soundtheme add ~/Bells` uses it. Do that again after each change.
-5. `/soundtheme play` plays every sound after its name, and `/soundtheme play stop` ends it. `/soundtheme play Channels` plays only one group.
+5. `/soundtheme play` plays every sound after its name, and `/soundtheme play stop` ends it. `/soundtheme play Channels` plays only one group, and `/soundtheme play -theme Bells` another theme.
 6. `/soundtheme pack ~/Bells` makes the zip file for others.
 
 If a sound doesn't play when you expect it, `/debug sounds` shows each one with the reason.

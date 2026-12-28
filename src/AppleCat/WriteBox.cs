@@ -100,7 +100,7 @@ internal sealed class WriteBox : FieldText
         var start = SelectionStart;
         var before = Text[..start];
         var after = Text[(start + SelectionLength)..];
-        if (before.Length == 0 && !text.StartsWith('/') && !IsChannelName(text))
+        if (before.Length == 0 && !Commands.IsCommand(text, _app.Preferences) && !IsChannelName(text))
         {
             text += ":";
         }
@@ -195,7 +195,7 @@ internal sealed class WriteBox : FieldText
     private void OnPaste(object sender, DataObjectPastingEventArgs e)
     {
         var data = e.SourceDataObject;
-        _pasted = Text.Length == SelectionLength && data.GetData(DataFormats.UnicodeText) is string text && text.TrimStart() is ['/', not '/', ..] command ? command[..Math.Min(command.Length, 40)].TrimEnd() : null;
+        _pasted = Text.Length == SelectionLength && data.GetData(DataFormats.UnicodeText) is string text && text.TrimStart() is { Length: > 1 } command && Commands.IsCommand(command, _app.Preferences) ? command[..Math.Min(command.Length, 40)].TrimEnd() : null;
         if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files)
         {
             e.CancelCommand();
@@ -294,7 +294,7 @@ internal sealed class WriteBox : FieldText
 
         _suggestions.Show(_app.Preferences.ShowsSuggestions && _conversation is not null && IsKeyboardFocused && e.Changes.Count == 1
             ? Completion.Suggest(_conversation, Text, CaretIndex) : null);
-        var isCommand = Text.StartsWith('/') && !Text.StartsWith("//", StringComparison.Ordinal);
+        var isCommand = Commands.IsCommand(Text, _app.Preferences);
         Tell(Text.Length == 0 || isCommand ? TypingState.Done : TypingState.Active);
     }
 
@@ -377,7 +377,7 @@ internal sealed class WriteBox : FieldText
                 case MessageBoxResult.Yes:
                     break;
                 case MessageBoxResult.No:
-                    text = "/" + text;
+                    text = text[0] == '/' ? "/" + text : "/say " + text;
                     break;
                 default:
                     return true;
@@ -492,7 +492,7 @@ internal sealed class WriteBox : FieldText
         }
     }
 
-    private static bool IsCommand(string text) => text[0] == '/' && !text.StartsWith("//", StringComparison.Ordinal);
+    private bool IsCommand(string text) => Commands.IsCommand(text, _app.Preferences);
 
     /// <summary>Puts other text here, for a script.</summary>
     public void Put(string text) => SetText(text);

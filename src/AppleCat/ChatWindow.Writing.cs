@@ -95,11 +95,7 @@ internal sealed partial class ChatWindow
     {
         var preferences = _app.Preferences;
         var text = _box.Text;
-        var spans = preferences.ShowsFormatPreview && text.Length > 0 && !(text[0] == '/' && !text.StartsWith("/me ", StringComparison.OrdinalIgnoreCase)) ? FormattedText.Parse(text) : [];
-        if (preferences.ShowsTypedStyles)
-        {
-            spans = TypedStyles.Apply(spans);
-        }
+        var spans = preferences.ShowsFormatPreview && text.Length > 0 && (!Commands.IsCommand(text, preferences) || Commands.Meant(text, preferences).StartsWith("/me ", StringComparison.OrdinalIgnoreCase)) ? FormattedText.Parse(Emphasis.Apply(text, preferences)) : [];
 
         var hasLook = spans.Any(s => s.Style != default);
         if (hasLook)

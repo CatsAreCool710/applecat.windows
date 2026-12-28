@@ -10,15 +10,30 @@ The first version.
 
 ### Added
 
+- **Commands that show nothing:** with a ^ before its name, as in `/^msg NickServ …`, a command shows and speaks nothing. This works in aliases, shortcuts, timers and the commands to run on connecting. What goes wrong is told anyway.
+- **More commands:** `/foreach channel` runs a command in every channel, `/cat` shows a text file, `/beep` plays a sound, and server operators have `/sconnect`, `/squit`, `/trace` and more.
+- **Reset a part of the settings:** Reset settings in Settings lists the sections in which you changed something, and puts back the one you choose. `/set -default -section sound_flood` does the same.
+- **Ignoring floods by itself:** whoever sends you too many messages, notices, CTCPs or invitations in a few seconds can be ignored for a while. It is on the Floods tab of Privacy and security, and off at first.
+- **Joining channels:** a channel that is joined on connecting is also joined when someone invites you to it, a channel that is unavailable after a netsplit is tried again every five minutes, and you choose up to how many people a channel's nicks are listed. All of it is on the Joining tab of Channels.
+- **For channel ops:** `/kick`, `/op` and the like take wildcards such as `ann*`, bans can go by the parts you choose, `/kickban` can kick first, and `/wall` writes to the other ops. The settings are on the For ops tab of Channels.
+- **Private chats go along** when someone writes from another nick, but the same address. You hear when that happens.
+- **What channels show:** accounts and real names of those who join, who logs in or out, your own new nick only once, and who is away only in the channel you have open.
+- **Your own sign for commands:** with `/set cmdchars /.`, `.help` works like `/help`. And `/3` goes to conversation 3.
+- **Typed emphasis:** `*this*` is bold and `_this_` underlined. Slashes for italics, several words, and leaving out the signs are settings too.
+- **A quit only once:** someone's quit can be shown in one channel, with the names of all they were in.
+- **Lag in the status bar** shows when it is more than a second. You can change that, on the Window tab of Appearance.
 - **More by command:** what only windows could do. `/network` takes a proxy, a bouncer and its password, makes an account with `register`, and deletes the history too with `remove -history`. `/bouncer add` and `modify` have options as `/network` has. `/exceptions` and `/invites` add and remove, `/kick ann,bob` kicks several people, `/dcc trust` takes someone's files without asking, `/import -list` shows what a file has, and `/chanset` knows the settings of scripts and plugins.
+- **Commands for what only windows could do:** `/backup create` and `/backup restore`, `/portable_copy`, `/update -install`, `/history list`, `/format` for the presets of how messages look and are spoken, `/soundtheme save`, `/soundprofile rename`, `/resend` for a message that didn't go out, and `/bind -reset -all` and `/colors -reset`. Type `/help` and the name for examples.
+- **One word of a list:** `/set -add spelling_words purr` adds to a setting that is a list, and `-remove` takes out. It works for networks and channels too.
+- **Copy and search with options:** `/copy -last 5` copies several messages, with `-words`, `-time` or `-nick`. `/gsearch` takes a nick, network and channel, and asks your bouncer with `-server`.
+- **Numbers for mentions and links:** `/mentions` and `/urls` show them, and `/mentions goto 2` and `/url goto 2` go there.
 - **Several servers for a network:** its settings have a list of them, with a password, port and kind of address for each. They are tried in turn, and you can choose which is the first.
-- **Commands for networks:** `/network add -nick ann Example irc.example.org` adds a network with all that goes with it, and `/server` and `/channel` do so for its servers and channels. Add, modify, remove and list work with all three. A server can be typed in any usual way, such as `irc.example.org:+6697`. With `-wizard`, the window opens with what you typed.
+- **Commands for networks:** `/network add -nick ann Example irc.example.org` adds a network with all that goes with it, and `/server` and `/channel` do so for its servers and channels. Add, modify, remove and list work with all three. A server can be typed in any usual way, such as `irc.example.org:+6697`.
 - **Channels of a network** can have commands to run after joining, only when a certain bot is there if you like, and can be kept without joining them.
 - **Paste sites:** a long text can go to dpaste.com, dpaste.org, paste.rs or a site of your own, for one link in place of many messages. AppleCat offers that when it asks about a long text, and `/paste` does it with a file. Everything about long texts has a tab of its own in Settings, under Writing. Sites that run PrivateBin, such as privatebin.net, get the text encrypted, and pastebin.com works with your own API key.
 - **Marks for long messages:** choose what shows where a message too long for one line goes on, such as ..., on the Long pastes tab of Writing.
 - **Network settings** are in the AppleCat menu for the network you are in, and next to Conversation settings when you press Shift+F10 on a server.
 - **Sending speed:** choose how fast many lines go out, for all networks or one, on the Sending speed tab of the Connection page.
-- **Floods:** spam protection can take many messages of one person in a short time for spam, and ignore who sent it for some minutes. Both are off at first.
 - **Stop a program that sends too much:** `/exec -close` ends every program that `/exec` runs, and sends no more of what it wrote. `/exec -o -limit 10 ipconfig` sends only the first 10 lines.
 - **Color themes:** six to choose from, such as Paper, Midnight and two that are friendly to color blind people. Save your own, and share them as files. They are on the Colors tab of Appearance in Settings, or use `/colortheme`.
 - **Colors of everything:** the background, the accent color, and the 16 colors that others put in messages can be yours too. Text always stays readable.

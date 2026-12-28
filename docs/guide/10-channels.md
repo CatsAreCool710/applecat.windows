@@ -10,11 +10,24 @@ A ban can be for a host, a nick, an account or a whole domain, and for a time or
     /kickban ann Enough
     /unban ann
 
+`/set ban_type` says what a ban goes by when you don't, and `custom` takes the parts you name, as in `/set ban_type custom nick domain`. With `kick_first_on_kickban`, `/kickban` kicks first.
+
+A wildcard stands for everyone who fits. More than six people need `-yes`, or what `max_wildcard_modes` says.
+
+    /kick spam* Enough
+    /voice -yes *
+
+`/wall` writes to the other ops only.
+
 `/bans` lists them with numbers, and `/unban 2` removes the second. `/bans ann` shows only those that keep ann out. The lists in Channel tools tell who added each one and when, where the server says so.
+
+## Joining
+
+The Joining tab of the Channels page of Settings says what happens when you join one, or are invited. A channel that is joined on connecting is also joined when someone invites you to it. One that is unavailable for now, as after a netsplit, is tried again every five minutes. `/rmrejoins` stops that.
 
 ## Leaving
 
-Ctrl+W leaves a channel and closes it. Leave but keep open, in the Conversation menu, leaves it there to read. The Messages page of Settings can make `/part` always do that. Whether a channel is joined when you connect is in its conversation settings, Alt+Enter.
+Ctrl+W leaves a channel and closes it. Leave but keep open, in the Conversation menu, leaves it there to read. So does `/part -keep`, and the Joining tab of the Channels page of Settings can make `/part` always do that. Whether a channel is joined when you connect is in its conversation settings, Alt+Enter.
 
 ## Services
 

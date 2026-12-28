@@ -147,6 +147,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _app.Extensions.StatusChanged += ShowState;
         _app.Avatars.Came += OnPictureCame;
         _app.Sounded += OnSounded;
+        _app.SoundTried += OnSoundTried;
         _app.FileSounded += OnFileSounded;
         Theme.Changed += OnThemeChanged;
         _clock.Tick += (_, _) =>
@@ -414,6 +415,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
             ShowBar();
         }
     }
+
+    private void OnSoundTried(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files) => OnSounded(sound);
 
     private void OnFileSounded(string path, string about)
     {
@@ -1221,7 +1224,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 Outside.Browse(_app, text);
                 break;
             case WindowRequest.Copy:
-                Clipboards.Copy(_app, text, "Copied " + text);
+                Clipboards.Copy(_app, text, text.Split('\n') is { Length: > 1 } lines ? $"Copied {lines.Length} lines" : "Copied " + text);
                 break;
             case WindowRequest.View:
                 if (RecentMessages.At(conversation, int.Parse(text, System.Globalization.CultureInfo.InvariantCulture)) is { } viewed)

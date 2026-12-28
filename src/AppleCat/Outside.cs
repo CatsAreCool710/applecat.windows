@@ -69,6 +69,7 @@ internal sealed partial class Outside : IDisposable
         _icon.TextChosen += () => Open(_notifiedAbout);
         app.Alerted += OnAlert;
         app.Sounded += OnSound;
+        app.SoundTried += OnSoundTried;
         app.FileSounded += OnFileSound;
         app.PreferencesChanged += ShowIcon;
         app.PreferencesChanged += ForgetSounds;
@@ -134,6 +135,7 @@ internal sealed partial class Outside : IDisposable
     {
         _app.Alerted -= OnAlert;
         _app.Sounded -= OnSound;
+        _app.SoundTried -= OnSoundTried;
         _app.FileSounded -= OnFileSound;
         _icon.Dispose();
         _notifications.End(Portable.DataBeside(Portable.ProgramFolder) is not null);
@@ -206,6 +208,8 @@ internal sealed partial class Outside : IDisposable
 
     private void OnSound(SoundEvent sound) =>
         Play(sound, _soundFiles ??= SoundThemes.FilesOf(_app.DataFolder, _app.Preferences.SoundTheme, _app.Preferences.SoundFiles), _app.Preferences.SoundVolume);
+
+    private void OnSoundTried(SoundEvent sound, IReadOnlyDictionary<SoundEvent, string> files) => Play(sound, files, _app.Preferences.SoundVolume);
 
     private void OnFileSound(string path, string about) => _player.Play(path, _app.Preferences.SoundVolume);
 

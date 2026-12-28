@@ -115,7 +115,7 @@ public class DescribedTests
             ("/me \u0002waves", false, true, true), ("/join \u0002x", false, true, false), ("\u0002hello", false, false, false), ("", true, true, false),
         })
         {
-            (app.Preferences.ShowsTypedStyles, app.Preferences.ShowsFormatPreview) = (typedStyles, isOn);
+            (app.Preferences.ShowsEmphasis, app.Preferences.ShowsFormatPreview) = (typedStyles, isOn);
             box.Text = "";
             box.Text = typed;
             if (look.Visibility == Visibility.Visible != shown)

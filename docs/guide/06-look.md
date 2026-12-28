@@ -8,11 +8,11 @@ Under Appearance in Settings:
 - **Text sizes:** messages, the message box, the conversation list and the nick list each have their own, in percent of the zoom. 150% for messages makes only those larger. The first three are under Appearance, Window, and the last under Nick list. By command: `/set message_size 150`, `box_size`, `tree_size` and `nicklist_size`. `/set zoom 150` changes everything.
 - **Font:** any that Windows has, or Atkinson Hyperlegible, which was made for people with low vision.
 - **Space:** compact, normal or relaxed. It sets how far apart messages and lines are, and how much room lists and bars take. Each of these has a setting of its own too.
-- **Layout:** four ways to show messages, one of them your own, with a format for each part.
+- **Layout:** four ways to show messages, one of them your own, with a format for each part. `/format list` lists presets for that, for speech and for reading the list, and `/format messages 2` takes one.
 - **Icons and roles:** roles such as op and bot can be signs, words or icons, with or without colors.
 - **Timestamps:** before or after a message, in a format of your own.
 
-Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Enter on it shows each of them. Long messages can show only their start: Enter, or Show more, opens the rest. Both are off until you turn them on in Settings, and `/unfold` opens the newest one.
+Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Enter on it shows each of them. Long messages can show only their start: Enter, or Show more, opens the rest. Both are off until you turn them on in Settings, and `/unfold` opens the newest one, or `/unfold 3` that of the third last message.
 
 ## Colors
 
@@ -28,8 +28,8 @@ By command:
 
 - `/colortheme` lists the themes, and `/colortheme Midnight` uses one. `/colortheme default` goes back to the usual colors.
 - `/colortheme save My colors` keeps the colors you have now. `/colortheme export My colors` makes a file of them, and `/colortheme add` with the path of a file adds a theme.
-- `/set color.accent orange` changes one color, and `/set color` lists all of them.
-- `/colors` shows the 16 usual colors for messages with their numbers, and `/colors all` all 99.
+- `/set color.accent orange` changes one color, and `/set color` lists all of them. `/colors -reset -yes` puts all back.
+- `/colors` shows the 16 usual colors for messages with their numbers, and `/colors -all` all 99.
 
 ### In what you write
 
@@ -39,7 +39,7 @@ While there is formatting in the message box, a line above it shows how the mess
 
 Ctrl+Shift+J opens the emoji, with a field to find one by name.
 
-Some people type `*this*` for bold and `_this_` for underlined. AppleCat can show it that way: turn it on under Appearance, Message list, or with `/set typed_styles on`. The signs stay.
+Some people type `*this*` for bold and `_this_` for underlined. AppleCat shows it that way. Under Appearance, Message list, you can turn that off, or also take `/this/` for italics, several words together, and leave out the signs. The settings are `emphasis`, `emphasis_italics`, `emphasis_multiword` and `emphasis_replace`.
 
 ## Conversation tabs
 
