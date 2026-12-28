@@ -56,6 +56,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private readonly ConversationTabs? _tabs;
     private readonly TextBox _topic = new FieldText();
     private readonly MessageList _messages = new();
+    private readonly ScrollMarkBar _marks;
     private readonly TextBlock _typing = new() { Margin = new Thickness(8, 2, 8, 0) };
     private readonly DockPanel _replyBar = new() { Margin = new Thickness(8, 2, 8, 0) };
     private readonly TextBlock _replyText = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -104,6 +105,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _tabs = main is null ? new ConversationTabs(app) : null;
         _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences, () => _shown)) { SelectionMode = SelectionMode.Extended };
         _box = new WriteBox(app) { Margin = new Thickness(4) };
+        _marks = new ScrollMarkBar(_messages);
         _peopleSplitter = MakeSplitter();
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat;component/AppleCat.ico"));
         UseLayoutRounding = true;
@@ -655,12 +657,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
         };
         _toLatest.Click += (_, _) => GoToLatest();
         _messages.PlaceChanged += ShowJumps;
+        _marks.Wanted += GoToLine;
         Row(
             new Grid
             {
                 Children =
                 {
-                    _messages,
+                    _marks.Beside(),
                     new StackPanel
                     {
                         Orientation = Orientation.Horizontal,
@@ -742,6 +745,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         var p = _app.Preferences;
         _messages.Preferences = p;
+        _marks.Use(p);
         foreach (var person in _shown?.People ?? [])
         {
             person.Reword();
@@ -820,6 +824,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _tabs?.Redraw();
         _people.Redraw();
         _messages.Redraw();
+        _marks.InvalidateVisual();
     }
 
     // ---- What is shown.
@@ -848,6 +853,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
         _box.Show(next);
         _messages.Show(next);
+        _marks.Show(next);
         _people.ItemsSource = next?.People;
         ShowPeople();
         ShowTopic();
@@ -1133,6 +1139,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
             else
             {
                 _box.Focus();
+                if (_shown is not null)
+                {
+                    Finding.Unmark(_shown);
+                }
             }
         }
         else if (IsStart(keys.ToString()))

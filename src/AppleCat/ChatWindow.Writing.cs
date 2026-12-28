@@ -104,9 +104,12 @@ internal sealed partial class ChatWindow
             _look.Inlines.Clear();
             foreach (var span in spans)
             {
-                var run = new Run(span.Text);
-                MessageRow.Dress(run, span.Style, preferences);
-                _look.Inlines.Add(run);
+                ColorEmoji.Add(_look.Inlines, span.Text, preferences, t =>
+                {
+                    var run = new Run(t);
+                    MessageRow.Dress(run, span.Style, preferences);
+                    return run;
+                });
             }
         }
 

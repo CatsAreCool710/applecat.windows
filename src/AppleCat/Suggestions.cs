@@ -45,6 +45,7 @@ internal sealed class Suggestions
     {
         _app = app;
         AutomationProperties.SetName(_list, "Suggestions");
+        _list.ItemTemplate = EmojiBlock.Template();
         _list.PreviewMouseLeftButtonUp += (_, e) =>
         {
             if (ItemsControl.ContainerFromElement(_list, (DependencyObject)e.OriginalSource) is ListBoxItem item)

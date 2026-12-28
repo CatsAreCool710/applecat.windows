@@ -11,6 +11,8 @@ Under Appearance in Settings:
 - **Layout:** four ways to show messages, one of them your own, with a format for each part. `/format list` lists presets for that, for speech and for reading the list, and `/format messages 2` takes one.
 - **Icons and roles:** roles such as op and bot can be signs, words or icons, with or without colors.
 - **Timestamps:** before or after a message, in a format of your own.
+- **Emoji:** in color, and larger when a message has nothing but up to five of them. Turn these off on the Message list tab, or with `/set color_emoji off` and `/set large_emoji off`. Windows has no pictures for the flags of countries, so you see their two letters. A contrast theme shows all emoji in its own colors.
+- **What you search for:** after `/find`, F3 or going to a message from the search window, the words are marked in the messages until you press Escape, open another conversation or type `/find -clear`. F3 still goes on after Escape. `/set mark_found off` turns the marks off, and `/set color.found orange` changes their color, as Change colors does.
 
 Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Enter on it shows each of them. Long messages can show only their start: Enter, or Show more, opens the rest. Both are off until you turn them on in Settings, and `/unfold` opens the newest one, or `/unfold 3` that of the third last message.
 
@@ -70,6 +72,7 @@ The open conversations can be tabs above or below the messages, besides the list
 - **Middle-click** a conversation to close it, which leaves a channel. It can open it in its own window instead, or do nothing.
 - **Double-click** a nick for a private chat, or to look them up or write their nick.
 - **The back button** goes to the conversation before.
+- **Marks beside the scroll bar** show where things are in the messages that are loaded: a line across for the first unread message, a dash at the left for one that was found, a dot for a mention, and a ribbon at the right for a bookmark. Point at one to read what it is, and click it to go there. The keyboard has F3, the bookmarks, the mentions and First unread message for the same. `/set scroll_marks off` turns them off.
 - **Jump to latest** shows when a screen or more is below you.
 - **Jump to first unread** shows when that message is out of sight and you haven't been there.
 - **Drop files** anywhere on the window to send them.

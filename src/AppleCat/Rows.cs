@@ -177,7 +177,7 @@ internal abstract class Row : ListBoxItem
 /// <summary>A row that is only its text.</summary>
 internal sealed class TextRow : Row
 {
-    protected override UIElement Draw(object item) => new TextBlock { Text = item.ToString(), TextWrapping = TextWrapping.Wrap };
+    protected override UIElement Draw(object item) => new EmojiBlock { Shown = item.ToString() ?? "", TextWrapping = TextWrapping.Wrap };
 }
 
 /// <summary>Someone in the nick list: what they are, the nick, and what else there is to know.</summary>
