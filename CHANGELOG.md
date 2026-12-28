@@ -10,6 +10,15 @@ The first version.
 
 ### Added
 
+- **Color themes:** six to choose from, such as Paper, Midnight and two that are friendly to color blind people. Save your own, and share them as files. They are on the Colors tab of Appearance in Settings, or use `/colortheme`.
+- **Colors of everything:** the background, the accent color, and the 16 colors that others put in messages can be yours too. Text always stays readable.
+- **All 99 colors for what you write:** Ctrl+K has them by name, with a background color, or any other color.
+- **Preview line:** when your message has formatting, a line above the message box shows how it will look. It takes no Tab stop and is never spoken by itself. You can turn it off.
+- **Formatting buttons** for the mouse, above the message box.
+- **Emoji:** Ctrl+Shift+J finds one by name, also for reactions. Those you used last come first.
+- **Typed styles:** `*this*` can be shown in bold and `_this_` underlined.
+- **Conversation tabs** along the top or the bottom of the window, besides the conversation list or in place of it.
+- **Details of people** when you point at a nick, away people dimmed in the nick list, and pictures of people and networks. The pictures are off at first, since the sites that have them can see your address.
 - **Keyboard shortcuts** lists only what has a shortcut. Add takes an action or a command, which you can type or choose from a list of everything, and the shortcut, which you can type or press. `/bind -list` shows every action.
 - **More shortcuts:** Alt+Shift+Up and Alt+Shift+Down go through the mentions of you, Ctrl+Shift+H lists all of them, Ctrl+Shift+R marks everything as read, Ctrl+Shift+Q goes to the last viewed conversation, and F2 changes the topic.
 - **More text styles:** strikethrough (Ctrl+Shift+X), monospace and reverse, under Format in the Edit menu. Ctrl+O goes back to plain text.

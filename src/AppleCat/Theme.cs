@@ -46,7 +46,6 @@ internal static class Theme
     public const string RowPadding = "AppleCat.RowPadding";
 
     private static Preferences _preferences = new();
-    private static bool _isDark;
 
     /// <summary>The name of the color of a part of chat, one of <see cref="ChatColors"/>.</summary>
     public static string Chat(string name) => "AppleCat.Chat." + name;
@@ -61,7 +60,7 @@ internal static class Theme
     /// The background that text is hardest to read on: that of a selected line. A colour that can
     /// be read there can be read on the others too.
     /// </summary>
-    public static Color TextBackground { get; private set; } = Palette.Light.Selected;
+    public static Color TextBackground { get; private set; } = Readable.From(WindowColors.Light.Selected);
 
     /// <summary>A font made for people with low vision, which comes with AppleCat.</summary>
     public const string OwnFont = "Atkinson Hyperlegible";
@@ -109,7 +108,8 @@ internal static class Theme
     {
         var app = Application.Current;
         IsContrast = SystemParameters.HighContrast;
-        var isDark = _isDark = !IsContrast && (_preferences.Theme == ThemeChoice.Dark || (_preferences.Theme == ThemeChoice.System && IsWindowsDark()));
+        var colors = WindowColors.Of(_preferences, IsWindowsDark());
+        var isDark = !IsContrast && colors.IsDark;
         var mode = IsContrast ? ThemeMode.None : isDark ? ThemeMode.Dark : ThemeMode.Light;
         if (app.ThemeMode != mode)
         {
@@ -137,41 +137,80 @@ internal static class Theme
         }
         else
         {
-            var c = (isDark, _preferences.HasHighContrast) switch { (true, true) => Palette.StrongDark, (true, _) => Palette.Dark, (_, true) => Palette.StrongLight, _ => Palette.Light };
-            TextBackground = c.Selected;
-            Set(Back, c.Back);
-            Set(Text, c.Text);
-            Set(Dim, _preferences.HasFullContrast ? c.Text : c.Dim);
-            Set(Selected, c.Selected);
-            Set(SelectedText, c.Text);
-            Set(Line, c.Line);
-            Set(Accent, c.Accent);
-            Set(AccentText, c.AccentText);
-            Set(Mention, c.Mention);
-            Set(Shade, c.Shade);
+            TextBackground = Readable.From(colors.Selected);
+            PaintWindow(resources, colors);
         }
 
-        PaintChat(resources, _preferences);
+        // Buttons and check boxes have the accent color of Windows, until the user has one here.
+        var hasAccent = !IsContrast && ChatColors.OwnOf(_preferences, "accent") is not null;
+        foreach (var (name, color, part) in _accents)
+        {
+            if (hasAccent)
+            {
+                var brush = new SolidColorBrush(Readable.From(color ? colors.Accent : colors.AccentText)) { Opacity = part };
+                brush.Freeze();
+                resources[name] = brush;
+            }
+            else
+            {
+                resources.Remove(name);
+            }
+        }
+
+        PaintChat(resources, _preferences, colors);
         resources[Focus] = FocusStyle();
         resources[Target] = TargetSize;
         resources[RowPadding] = new Thickness(6, RowSpace, 6, RowSpace);
         Changed?.Invoke();
     }
 
+    private static void PaintWindow(ResourceDictionary resources, WindowColors c)
+    {
+        foreach (var (name, color) in new[]
+        {
+            (Back, c.Back), (Text, c.Text), (Dim, c.Dim), (Selected, c.Selected), (SelectedText, c.Text), (Line, c.Line),
+            (Accent, c.Accent), (AccentText, c.AccentText), (Mention, c.Mention), (Shade, c.Shade),
+        })
+        {
+            Put(resources, name, Readable.From(color));
+        }
+    }
+
+    /// <summary>Puts all colors that some preferences have among the resources of one control, to show what they look like.</summary>
+    public static void PaintPreview(ResourceDictionary resources, Preferences preferences)
+    {
+        if (!IsContrast)
+        {
+            var colors = WindowColors.Of(preferences, IsWindowsDark());
+            PaintWindow(resources, colors);
+            PaintChat(resources, preferences, colors);
+        }
+    }
+
     /// <summary>Puts the colors of chat, as some preferences have them, among the resources of the program or of one control.</summary>
-    public static void PaintChat(ResourceDictionary resources, Preferences preferences)
+    private static void PaintChat(ResourceDictionary resources, Preferences preferences, WindowColors colors)
     {
         foreach (var color in ChatColors.All)
         {
             var isDetail = color.Name is "time" or "event" or "bot";
-            var its = isDetail && preferences.HasFullContrast && !preferences.Colors.ContainsKey(color.Name) ? ChatColors.All.First(c => c.Name == "text") : color;
-            Put(resources, Chat(color.Name), !IsContrast ? Readable.From(ChatColors.Of(preferences, its, _isDark, new Rgb(TextBackground.R, TextBackground.G, TextBackground.B)))
+            var its = isDetail && preferences.HasFullContrast && ChatColors.OwnOf(preferences, color.Name) is null ? ChatColors.All.First(c => c.Name == "text") : color;
+            Put(resources, Chat(color.Name), !IsContrast ? Readable.From(ChatColors.Of(preferences, its, colors.IsDark, colors.Selected))
                 : color.Name == "link" ? SystemColors.HotTrackColor : SystemColors.WindowTextColor);
         }
     }
 
-    /// <summary>What a color is until the user chooses one.</summary>
-    public static Rgb DefaultOf(ChatColor color) => _isDark ? color.Dark : color.Light;
+    /// <summary>What a color is with some preferences: the user's own, that of their theme, or the usual one.</summary>
+    public static Rgb NowOf(ChatColor color, Preferences preferences) => ChatColors.OwnOf(preferences, color.Name)
+        ?? (WindowColors.Of(preferences, IsWindowsDark()).IsDark ? color.Dark : color.Light);
+
+    /// <summary>The names that WPF's own styles have for the accent color and what is on it: the color itself or the text, and how much of it.</summary>
+    private static readonly (string Name, bool IsAccent, double Part)[] _accents =
+    [
+        ("AccentFillColorDefaultBrush", true, 1), ("AccentFillColorSecondaryBrush", true, 0.9), ("AccentFillColorTertiaryBrush", true, 0.8),
+        ("AccentFillColorSelectedTextBackgroundBrush", true, 1), ("AccentTextFillColorPrimaryBrush", true, 1), ("AccentTextFillColorSecondaryBrush", true, 1),
+        ("AccentTextFillColorTertiaryBrush", true, 1), ("TextOnAccentFillColorPrimaryBrush", false, 1), ("TextOnAccentFillColorSecondaryBrush", false, 0.8),
+        ("TextOnAccentFillColorSelectedTextBrush", false, 1),
+    ];
 
     private static void Put(ResourceDictionary resources, string name, Color color)
     {
@@ -180,7 +219,8 @@ internal static class Theme
         resources[name] = brush;
     }
 
-    private static bool IsWindowsDark() =>
+    /// <summary>Windows is set to dark for programs.</summary>
+    internal static bool IsWindowsDark() =>
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
 
     /// <summary>Text size in Windows' accessibility settings, which WPF doesn't follow by itself.</summary>
@@ -209,22 +249,4 @@ internal static class Theme
             control.SetResourceReference(FrameworkElement.FocusVisualStyleProperty, Focus);
         }
     }
-}
-
-/// <summary>The colours of one theme.</summary>
-internal sealed record Palette(
-    Color Back, Color Text, Color Dim, Color Selected, Color Line, Color Accent, Color AccentText, Color Mention, Color Shade)
-{
-    public static Palette Light { get; } = Of(0xFFFFFF, 0x1A1A1A, 0x595959, 0xCCE4F7, 0x8A8A8A, 0x0B5CAD, 0xFFFFFF, 0xFFF3C4, 0xF2F2F2);
-
-    public static Palette Dark { get; } = Of(0x1E1E1E, 0xF2F2F2, 0xCACACA, 0x264F78, 0x808080, 0x6CB8FF, 0x101010, 0x4A3F12, 0x2B2B2B);
-
-    /// <summary>Everything at 7 to 1 or more, and lines and marks that stand out.</summary>
-    public static Palette StrongLight { get; } = Of(0xFFFFFF, 0x000000, 0x000000, 0xFFE680, 0x000000, 0x003A75, 0xFFFFFF, 0xFFF3C4, 0xF2F2F2);
-
-    public static Palette StrongDark { get; } = Of(0x000000, 0xFFFFFF, 0xFFFFFF, 0x003A75, 0xFFFFFF, 0xFFE14D, 0x000000, 0x332900, 0x141414);
-
-    private static Palette Of(params int[] c) => new(
-        Readable.Rgb(c[0]), Readable.Rgb(c[1]), Readable.Rgb(c[2]), Readable.Rgb(c[3]), Readable.Rgb(c[4]),
-        Readable.Rgb(c[5]), Readable.Rgb(c[6]), Readable.Rgb(c[7]), Readable.Rgb(c[8]));
 }

@@ -102,7 +102,8 @@ internal sealed class ConversationNode : TreeViewItem
             : c.Name + (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not joined)" : c.IsOnline == false ? " (offline)" : c.Away is not null ? " (away)" : "") + (c.Encryption is { Length: > 0 } encryption ? $" ({encryption})" : "");
         _name.ToolTip = _name.Text;
         _name.FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal;
-        _icon.Child = c.Network.App.Preferences.ShowsIcons ? Icons.Make(Icons.Of(c.Kind), Math.Round(FontSize * 0.9), Theme.Dim) : null;
+        _icon.Child = c.Kind == ConversationKind.Server ? Avatar.Of(c.Network.App.Avatars.OfNetwork(c.Network), Math.Round(FontSize * 1.2)) : null;
+        _icon.Child ??= c.Network.App.Preferences.ShowsIcons ? Icons.Make(Icons.Of(c.Kind), Math.Round(FontSize * 0.9), Theme.Dim) : null;
         _icon.Visibility = _icon.Child is null ? Visibility.Collapsed : Visibility.Visible;
         _count.Text = c.Unread == 0 ? "" : c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}";
     }

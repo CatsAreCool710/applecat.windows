@@ -53,6 +53,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private readonly FieldButton _toLatest = JumpButton("Jump to latest");
     private readonly Menu _menu = new();
     private readonly ConversationTree? _tree;
+    private readonly ConversationTabs? _tabs;
     private readonly TextBox _topic = new FieldText();
     private readonly MessageList _messages = new();
     private readonly TextBlock _typing = new() { Margin = new Thickness(8, 2, 8, 0) };
@@ -100,13 +101,15 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _main = main;
         _place = place;
         _tree = main is null ? new ConversationTree(app) : null;
-        _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences)) { SelectionMode = SelectionMode.Extended };
+        _tabs = main is null ? new ConversationTabs(app) : null;
+        _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences, () => _shown)) { SelectionMode = SelectionMode.Extended };
         _box = new WriteBox(app) { Margin = new Thickness(4) };
         _peopleSplitter = MakeSplitter();
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat;component/AppleCat.ico"));
         UseLayoutRounding = true;
         SetResourceReference(BackgroundProperty, Theme.Back);
         SetResourceReference(ForegroundProperty, Theme.Text);
+        MakeWritingBars();
         BuildLayout();
         MakeActions();
         BuildMenus();
@@ -116,6 +119,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         {
             // Those who only look at it want to know the keys too.
             _keys = new KeyMap(_actions, app.Preferences.Keys);
+            NameFormatBar();
             return;
         }
 
@@ -141,6 +145,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _app.PreferencesChanged += UsePreferences;
         _app.Extensions.Changed += UseExtensions;
         _app.Extensions.StatusChanged += ShowState;
+        _app.Avatars.Came += OnPictureCame;
         _app.Sounded += OnSounded;
         _app.FileSounded += OnFileSounded;
         Theme.Changed += OnThemeChanged;
@@ -174,6 +179,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
             _tree.Chosen += conversation => Go(conversation, focusesBox: true);
             _tree.Changed += OnConversationsChanged;
             _tree.MiddleClicked += OnMiddleClick;
+            _tree.Changed += _tabs!.Refresh;
+            _app.Layouts.Used += _tabs.Refresh;
+            _tabs.Chosen += conversation => Go(conversation, focusesBox: true);
+            _tabs.MiddleClicked += OnMiddleClick;
             _app.Layouts.Starting += OnLayoutStarting;
             _app.Layouts.Used += OnConversationsChanged;
         }
@@ -659,8 +668,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 },
             },
             fills: true);
-        Row(_typing);
+        var above = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { _typing, _formatBar } };
+        _typing.TextTrimming = TextTrimming.CharacterEllipsis;
+        Grid.SetColumn(_formatBar, 1);
+        Row(above);
         Row(_replyBar);
+        Row(_lookBar);
         Row(_box);
 
         var grid = new Grid();
@@ -675,7 +688,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
         // the people, though they are on the right on screen.
         foreach (var (index, part) in new FrameworkElement?[] { _tree, middle, _people }.OfType<FrameworkElement>().Index())
         {
-            KeyboardNavigation.SetTabIndex(part, index);
+            KeyboardNavigation.SetTabIndex(part, index + 1);
+        }
+
+        if (_tabs is not null)
+        {
+            KeyboardNavigation.SetTabIndex(_tabs, 0);
         }
 
         KeyboardNavigation.SetTabNavigation(middle, KeyboardNavigationMode.Local);
@@ -688,6 +706,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Column(middle, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
         Column(_peopleSplitter, new ColumnDefinition { Width = GridLength.Auto });
         Column(_people, _peopleColumn);
+
+        if (_tabs is not null)
+        {
+            DockPanel.SetDock(_tabs, Dock.Top);
+            _whole.Children.Add(_tabs);
+        }
 
         _whole.Children.Add(Dialog.Stack(null, grid, _bar));
     }
@@ -728,6 +752,15 @@ internal sealed partial class ChatWindow : Window, IDisposable
             Theme.Use(p);
         }
 
+        if (_tabs is not null)
+        {
+            Show(_tabs, p.ConversationTabs != TabPlace.None);
+            DockPanel.SetDock(_tabs, p.ConversationTabs == TabPlace.Bottom ? Dock.Bottom : Dock.Top);
+        }
+
+        NameFormatBar();
+        ShowLook();
+
         Topmost = p.StaysOnTop;
 
         ShowTree();
@@ -757,10 +790,30 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
     }
 
+    /// <summary>A picture of someone or of a network is there now.</summary>
+    private void OnPictureCame(ChatNetwork network)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(() => OnPictureCame(network));
+            return;
+        }
+
+        _tree?.Redraw();
+        _tabs?.Redraw();
+        if (network == _shown?.Network)
+        {
+            _people.Redraw();
+            _messages.Redraw();
+        }
+    }
+
     private void OnThemeChanged()
     {
+        _app.IsSystemDark = Theme.IsWindowsDark();
         Theme.Size(_whole);
         _tree?.Redraw();
+        _tabs?.Redraw();
         _people.Redraw();
         _messages.Redraw();
     }
@@ -779,6 +832,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (_tree is not null)
         {
             _tree.Shown = next;
+            _tabs!.Shown = next;
         }
 
         if (next is not null)
@@ -966,6 +1020,11 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (_tree is { IsVisible: true })
         {
             areas.Add((_tree, _tree.FocusSelected));
+        }
+
+        if (_tabs is { IsVisible: true })
+        {
+            areas.Add((_tabs, _tabs.FocusRow));
         }
 
         if (_topic.IsVisible)

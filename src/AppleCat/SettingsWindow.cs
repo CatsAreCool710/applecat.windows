@@ -69,7 +69,7 @@ internal sealed class SettingsWindow : Dialog
         _keys = new(actions, preferences);
         _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()), ("Scrolling and mouse", Scrolling()), ("Running programs", Programs()), ("Updates", Updates()));
         _pages.Add("Connection", ("Connecting", Connecting()), ("Reconnecting", Reconnecting()), ("Proxy", Proxy()));
-        _pages.Add("Appearance", ("Window", Look()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
+        _pages.Add("Appearance", ("Window", Look()), ("Colors", ColorsPage()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels", Places()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
         _pages.Add("Speech", ("What is spoken", Speech()), ("When it is spoken", WhenSpoken()), ("How it is spoken", Spoken()), ("What you missed", Missed()), ("Lists", ReadLists()));
@@ -275,12 +275,19 @@ internal sealed class SettingsWindow : Dialog
     private readonly List<Action<Preferences>> _looks = [];
     private readonly MessageList _preview = new() { Height = 220, IsHitTestVisible = false, Focusable = false, IsTabStop = false };
 
-    private void ShowPreview()
+    /// <summary>What was chosen up to now about how things look. It isn't in use before OK.</summary>
+    private Preferences ChosenLook()
     {
         var preferences = new Settings { Preferences = _p }.Copy().Preferences;
         _looks.ForEach(l => l(preferences));
+        return preferences;
+    }
+
+    private void ShowPreview()
+    {
+        var preferences = ChosenLook();
         _preview.Preferences = preferences;
-        Theme.PaintChat(_preview.Resources, preferences);
+        Theme.PaintPreview(_preview.Resources, preferences);
         _preview.ItemsSource = SampleLines.For(preferences);
     }
 
@@ -533,6 +540,8 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "_Separate input history for each conversation", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
         Number(f, "Ask before sending a _long text, from this many messages (0 for never)", _p.PasteAsksFrom, 0, 1000, v => _p.PasteAsksFrom = v);
         Check(f, "Ask before a _pasted command runs", _p.AsksAboutPastedCommands, v => _p.AsksAboutPastedCommands = v);
+        Check(f, "Show how formatted text looks, abo_ve the message box", _p.ShowsFormatPreview, v => _p.ShowsFormatPreview = v);
+        Check(f, "Show buttons for formattin_g, color and emoji", _p.ShowsFormatBar, v => _p.ShowsFormatBar = v);
         Check(f, "Sh_ow who is typing", _p.ShowsTyping, v => _p.ShowsTyping = v);
         Check(f, "Ask about _Caps Lock after a message in capitals", _p.ChecksCapsLock, v => _p.ChecksCapsLock = v);
         return f;
@@ -778,26 +787,82 @@ internal sealed class SettingsWindow : Dialog
         Tick(f, "_Dividers between messages", _p.HasDividers, (p, v) => p.HasDividers = v);
         Tick(f, "Shade e_very other message", _p.ShadesRows, (p, v) => p.ShadesRows = v);
         Tick(f, "_Icons for events, encrypted messages and conversations", _p.ShowsIcons, (p, v) => p.ShowsIcons = v);
+        Tick(f, "Show forma_tting (bold, italics, underline)", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
+        Tick(f, "Show typed *_bold* and underscores as bold and underlined", _p.ShowsTypedStyles, (p, v) => p.ShowsTypedStyles = v);
+        Tick(f, "Fit te_xt art to the window", _p.FitsArt, (p, v) => p.FitsArt = v);
+        Tick(f, "_Pictures of people (avatars)", _p.ShowsAvatars, (p, v) => p.ShowsAvatars = v);
+        f.AddNote("The sites that have these pictures can see your IP address.");
+        return f;
+    }
+
+    /// <summary>The colors of everything. The colors in the preview, on the next tab, follow at once.</summary>
+    private Form ColorsPage()
+    {
+        var f = new Form();
+        Pick(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)_p.Theme, (p, v) => p.Theme = (ThemeChoice)v);
+        const string none = "None (the usual colors)";
+        var theme = _p.ColorTheme;
         var colors = _p.Colors;
+        Keep(p => p.ColorTheme = theme);
         Keep(p => p.Colors = new(colors));
-        var choose = MakeButton("Message _colors…", () =>
+        List<ColorTheme> themes = [];
+        var isFilling = true;
+        var which = f.AddChoice("Color t_heme", [], -1);
+        void FillThemes()
         {
-            var window = new ColorsWindow(this, colors, _say);
+            // One that is in use stays in the list when its file is gone, or came from another computer.
+            themes = [.. ColorThemes.List(_folder)];
+            if (theme is not null && themes.All(t => !t.Name.Equals(theme.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                themes.Add(theme);
+            }
+
+            isFilling = true;
+            which.ItemsSource = themes.Select(t => t.Name).Prepend(none).ToList();
+            which.SelectedIndex = theme is null ? 0 : 1 + themes.FindIndex(t => t.Name.Equals(theme.Name, StringComparison.OrdinalIgnoreCase));
+            isFilling = false;
+        }
+
+        FillThemes();
+        which.SelectionChanged += (_, _) =>
+        {
+            if (!isFilling && which.SelectedIndex >= 0)
+            {
+                theme = which.SelectedIndex == 0 ? null : themes[which.SelectedIndex - 1];
+                ShowPreview();
+            }
+        };
+
+        void AddButton(string title, Action click)
+        {
+            var button = MakeButton(title, click);
+            button.HorizontalAlignment = HorizontalAlignment.Left;
+            button.Margin = new Thickness(0, 0, 0, 8);
+            f.Children.Add(button);
+        }
+
+        AddButton("_Manage color themes…", () =>
+        {
+            var window = new ColorThemesWindow(this, _folder, ChosenLook(), _app?.Networks.FirstOrDefault()?.Nick ?? "", _app?.IsSystemDark == true, _say);
+            window.ShowDialog();
+            theme = window.Chosen;
+            FillThemes();
+            ShowPreview();
+        });
+        AddButton("_Change colors…", () =>
+        {
+            var window = new ColorsWindow(this, ChosenLook(), _say);
             if (window.ShowDialog() == true)
             {
                 colors = window.Colors;
                 ShowPreview();
             }
         });
-        choose.HorizontalAlignment = HorizontalAlignment.Left;
-        choose.Margin = new Thickness(0, 4, 0, 8);
-        f.Children.Add(choose);
+        f.AddNote("A color theme is light or dark by itself, and goes before the theme above it. Colors that you change yourself go before both. A contrast theme of Windows is always followed. The preview is on the Message list tab.");
         Tick(f, "Color _nicks", _p.ColorsNicks, (p, v) => p.ColorsNicks = v);
         Tick(f, "Color rol_es", _p.ColorsRoles, (p, v) => p.ColorsRoles = v);
         Tick(f, "Color _joins, parts and quits", _p.ColorsEvents, (p, v) => p.ColorsEvents = v);
         Tick(f, "Show colors that others _put in messages", _p.ShowsColors, (p, v) => p.ShowsColors = v);
-        Tick(f, "Show forma_tting (bold, italics, underline)", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
-        Tick(f, "Fit te_xt art to the window", _p.FitsArt, (p, v) => p.FitsArt = v);
         return f;
     }
 
@@ -916,7 +981,6 @@ internal sealed class SettingsWindow : Dialog
     private Form Look()
     {
         var f = new Form();
-        Choice(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)_p.Theme, v => _p.Theme = (ThemeChoice)v);
         _zoom = Amount(f, "_Zoom", [80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400], Percentage, (int)Math.Round(_p.TextScale * 100), v => _p.TextScale = v / 100d, out _);
         Percent(f, "Text size of _messages", _partSizes, _p.MessageSize, (p, v) => p.MessageSize = v);
         Percent(f, "Text size of the message _box", _partSizes, _p.BoxSize, (p, v) => p.BoxSize = v);
@@ -924,8 +988,11 @@ internal sealed class SettingsWindow : Dialog
         AddDensity(f);
         Check(f, "Sho_w topic bar", _p.ShowsTopic, v => _p.ShowsTopic = v);
         Check(f, "Show _conversation list", _p.ShowsConversations, v => _p.ShowsConversations = v);
+        Choice(f, "Conversation _tabs", ["None", "Above the messages", "Below the messages"], (int)_p.ConversationTabs, v => _p.ConversationTabs = (TabPlace)Math.Max(0, v));
         Check(f, "Show stat_us bar", _p.ShowsStatusBar, v => _p.ShowsStatusBar = v);
         Check(f, "_Always on top of other programs", _p.StaysOnTop, v => _p.StaysOnTop = v);
+        Check(f, "Pictures of netw_orks in the conversation list", _p.ShowsNetworkIcons, v => _p.ShowsNetworkIcons = v);
+        f.AddNote("The sites that have these pictures can see your IP address.");
         return f;
     }
 
@@ -1051,6 +1118,8 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Show _nick list", _p.ShowsPeople, v => _p.ShowsPeople = v);
         Percent(f, "Text _size", _partSizes, _p.NickListSize, (p, v) => p.NickListSize = v);
         Choice(f, "Ro_les (op, bot and so on)", ["None", "Signs, @ann", "Words, ann (op)", "Icons"], (int)_p.NickListRoles, v => _p.NickListRoles = (RoleStyle)v);
+        Check(f, "_Dim people who are away", _p.DimsAway, v => _p.DimsAway = v);
+        Check(f, "D_etails when the mouse points at a nick", _p.ShowsNickCards, v => _p.ShowsNickCards = v);
         return f;
     }
 

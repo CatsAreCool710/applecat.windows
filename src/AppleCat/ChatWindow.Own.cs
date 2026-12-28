@@ -181,6 +181,7 @@ internal sealed partial class ChatWindow
         _app.PreferencesChanged -= UsePreferences;
         _app.Extensions.Changed -= UseExtensions;
         _app.Extensions.StatusChanged -= ShowState;
+        _app.Avatars.Came -= OnPictureCame;
         _app.Sounded -= OnSounded;
         _app.FileSounded -= OnFileSounded;
         Theme.Changed -= OnThemeChanged;

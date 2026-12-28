@@ -26,6 +26,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using AppleCat.Core;
 using AppleCat.Core.Tests;
@@ -99,6 +100,82 @@ public class DescribedTests
         if (File.ReadAllText(file).ReplaceLineEndings("\n") != text.ToString())
         {
             yield return "docs/guide/17-keys.md is out of date. Run the tests with APPLECAT_WRITE_KEYS=1 to write it anew.";
+        }
+    }
+
+    /// <summary>The line above the message box is there while there is something to show, and never in the way.</summary>
+    private static IEnumerable<string> LookAtWriting()
+    {
+        var app = new TestApp().App;
+        var (box, look, buttons) = ChatWindow.Unseen(app).Writing;
+        var text = (TextBlock)look.Child;
+        foreach (var (typed, typedStyles, isOn, shown) in new[]
+        {
+            ("hello", false, true, false), ("\u0002hello\u0002 all", false, true, true), ("a *cat*", false, true, false), ("a *cat*", true, true, true),
+            ("/me \u0002waves", false, true, true), ("/join \u0002x", false, true, false), ("\u0002hello", false, false, false), ("", true, true, false),
+        })
+        {
+            (app.Preferences.ShowsTypedStyles, app.Preferences.ShowsFormatPreview) = (typedStyles, isOn);
+            box.Text = "";
+            box.Text = typed;
+            if (look.Visibility == Visibility.Visible != shown)
+            {
+                yield return $"The preview of \"{typed}\" is {look.Visibility}";
+            }
+        }
+
+        box.Text = "\u0002hello\u0002 all";
+        app.Preferences.ShowsFormatPreview = true;
+        box.Text += "!";
+        if (string.Concat(text.Inlines.OfType<Run>().Select(r => r.Text)) != "hello all!" || text.Inlines.OfType<Run>().First().FontWeight != FontWeights.Bold)
+        {
+            yield return "The preview shows something else than the message";
+        }
+
+        if (look.Focusable || text.Focusable || AutomationProperties.GetLiveSetting(look) != AutomationLiveSetting.Off || AutomationProperties.GetLiveSetting(text) != AutomationLiveSetting.Off)
+        {
+            yield return "The preview takes focus or speaks by itself";
+        }
+
+        foreach (var button in buttons.Children.OfType<Button>())
+        {
+            if (button.Focusable || button.IsTabStop || AutomationProperties.GetName(button).Length < 4)
+            {
+                yield return $"The formatting button {button.Tag} is a tab stop or has no name: {AutomationProperties.GetName(button)}";
+            }
+        }
+    }
+
+    /// <summary>The accent color of a theme is that of buttons too, and Windows' own is back without it.</summary>
+    private static IEnumerable<string> LookAtAccent()
+    {
+        static Color? Of(Preferences preferences)
+        {
+            Theme.Use(preferences);
+            var button = new FieldButton { Content = "OK", IsDefault = true };
+            using var source = new HwndSource(new HwndSourceParameters("Button", 200, 100) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = button };
+            button.Measure(new Size(200, 100));
+            button.Arrange(new Rect(0, 0, 200, 100));
+            button.UpdateLayout();
+            return (button.TryFindResource("AccentFillColorDefaultBrush") as SolidColorBrush)?.Color;
+        }
+
+        var usual = Of(new() { Theme = ThemeChoice.Light });
+        var preferences = new Preferences { ColorTheme = ColorThemes.Own[0] };
+        var wanted = Readable.From(WindowColors.Of(preferences, false).Accent);
+        if (Theme.IsContrast)
+        {
+            yield break;
+        }
+
+        if (usual is null || Of(preferences) != wanted)
+        {
+            yield return $"The accent color is {Of(preferences)}, and should be {wanted}. Without a theme it is {usual}";
+        }
+
+        if (Of(new() { Theme = ThemeChoice.Light }) != usual)
+        {
+            yield return "The accent color of a theme stays when the theme is gone";
         }
     }
 
@@ -371,6 +448,8 @@ public class DescribedTests
         wrong.AddRange(LookAtKeys());
         wrong.AddRange(LookAtLines());
         wrong.AddRange(LookAtMenus());
+        wrong.AddRange(LookAtWriting());
+        wrong.AddRange(LookAtAccent());
         wrong.AddRange(LookAtPresets());
         wrong.AddRange(LookAtRefilling());
         wrong.AddRange(LookAtHelp());
@@ -406,7 +485,10 @@ public class DescribedTests
             ("Speech formats", new FormatsWindow(null, SpeechFormats.Speech, app.Preferences.SpeechFormats, null)),
             ("Message formats", new FormatsWindow(null, SpeechFormats.List, new(), null)),
             ("Reading order", new FormatsWindow(null, SpeechFormats.Reading, new(), null)),
-            ("Message colors", new ColorsWindow(null, new Dictionary<string, string> { ["op"] = "orange", ["bot"] = "what" })),
+            ("Colors", new ColorsWindow(null, new Preferences { Colors = new() { ["op"] = "orange", ["bot"] = "what" }, ColorTheme = ColorThemes.Own[0] })),
+            ("Color themes", new ColorThemesWindow(null, app.DataFolder, app.Preferences)),
+            ("Color of text", new TextColorWindow(null, app.Preferences)),
+            ("Emoji", new EmojiWindow(null, "Emoji", SkinTone.None)),
             ("Speech formats of a network", new FormatsWindow(null, SpeechFormats.Speech, new(), app.Preferences.SpeechFormats)),
             ("Remove network", new RemoveWindow(null!, "Libera", "Remove Libera and its saved passwords?")),
             ("Conversation", new ConversationWindow(null!, channel)),
@@ -841,7 +923,7 @@ public class DescribedTests
             foreach (var way in ways)
             {
                 var list = new MessageList { Preferences = way, ItemsSource = SampleLines.For(way), Height = 230 };
-                Theme.PaintChat(list.Resources, way);
+                Theme.PaintPreview(list.Resources, way);
                 all.Children.Add(list);
             }
 

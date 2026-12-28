@@ -32,12 +32,6 @@ internal sealed partial class ChatWindow : IClientActions
 {
     private static readonly string[] UsualReactions = ["👍", "❤️", "😂", "🎉", "😮", "😢", "👎"];
 
-    /// <summary>The colors of messages, by their numbers.</summary>
-    private static readonly string[] Colors =
-    [
-        "White", "Black", "Blue", "Green", "Red", "Brown", "Purple", "Orange", "Yellow", "Light green", "Teal", "Cyan", "Light blue", "Pink", "Gray", "Light gray",
-    ];
-
     /// <summary>The menu that also has what scripts and plugins add.</summary>
     private const string ToolsMenu = "Too_ls";
 
@@ -59,7 +53,7 @@ internal sealed partial class ChatWindow : IClientActions
     private readonly List<(string Title, string[] Ids)> _menus =
     [
         ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "exit"]),
-        ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
+        ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
         ("_View", ["full_screen", "own_window", "new_window", "", "nick_list", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         ("Co_nversation", ["join", "ask_for_invite", "chat", "channels", "look_up", "", "topic", "change_topic", "channel_modes", "", "send_file", "send_to_person", "direct_chat", "", "mark_read", "mark_all_read", "history", "clear", "",
             "speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for", "pinned", "move_up", "move_down", "layouts", "encryption", "conversation_settings", "", "leave", "detach_channel", "close"]),
@@ -437,16 +431,11 @@ internal sealed partial class ChatWindow : IClientActions
         Add("bold", "_Bold", "Ctrl+B", () => _box.Format('\u0002', "Bold"), HasShown, group: FormatMenu);
         Add("italic", "_Italic", "Ctrl+Shift+I", () => _box.Format('\u001d', "Italic"), HasShown, group: FormatMenu);
         Add("underline", "Underli_ne", "Ctrl+U", () => _box.Format('\u001f', "Underline"), HasShown, group: FormatMenu);
-        Add("color", "C_olor…", "Ctrl+K", () =>
-        {
-            if (PickWindow.For(this, "Color", "_Colors", Colors) is { } color)
-            {
-                _box.Format('\u0003', Colors[color], color.ToString("00", System.Globalization.CultureInfo.InvariantCulture));
-            }
-        }, HasShown, group: FormatMenu);
+        Add("color", "C_olor…", "Ctrl+K", PickColor, HasShown, group: FormatMenu);
         Add("strikethrough", "_Strikethrough", "Ctrl+Shift+X", () => _box.Format('\u001e', "Strikethrough"), HasShown, group: FormatMenu);
         Add("monospace", "_Monospace", "", () => _box.Format('\u0011', "Monospace"), HasShown, group: FormatMenu);
         Add("reverse", "Re_verse colors", "", () => _box.Format('\u0016', "Reverse colors"), HasShown, group: FormatMenu);
+        Add("emoji", "Emo_ji…", "Ctrl+Shift+J", PickEmoji, HasShown);
         Add("plain", "P_lain text", "Ctrl+O", () => _box.Format('\u000f', "Plain text"), HasShown, group: FormatMenu);
         Add("encryption", "Encr_yption…", "", () =>
         {
@@ -804,6 +793,11 @@ internal sealed partial class ChatWindow : IClientActions
         if (_tree is { } tree)
         {
             tree.ContextMenu ??= MakeContextMenu(tree, m => FillConversationMenu(m, tree.Selected));
+        }
+
+        if (_tabs is { } tabs)
+        {
+            tabs.ContextMenu ??= MakeContextMenu(tabs, m => FillConversationMenu(m, tabs.SelectedConversation));
         }
     }
 
@@ -1486,7 +1480,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void AskReaction(ChatLine line)
     {
-        if (_shown is { } shown && AskWindow.For(this, "React", "_Emoji", "")?.Trim() is { Length: > 0 } reaction)
+        if (_shown is { } shown && EmojiWindow.For(this, "React", _app.Preferences, Announce) is { } reaction)
         {
             _ = shown.Network.ReactAsync(shown, line, reaction);
         }

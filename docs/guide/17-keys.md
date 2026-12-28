@@ -47,6 +47,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Shift+F3**: Find newer
 - **F4**: View message
 - **Ctrl+Shift+T**: Read as text
+- **Ctrl+Shift+J**: Emoji
 - **Ctrl+B**: Bold
 - **Ctrl+Shift+I**: Italic
 - **Ctrl+U**: Underline

@@ -286,8 +286,15 @@ internal sealed class MessageRow(MessageList list) : Row
     private double IconSize => Math.Round(list.FontSize);
 
     /// <summary>A shape for who it is from, which everyone keeps. Rows are read without it.</summary>
-    private static void AddShape(InlineCollection to, ChatLine line, Preferences preferences)
+    /// <summary>What is before the nick: the picture of who wrote it, and a shape of their own.</summary>
+    private void AddFace(InlineCollection to, ChatLine line, Preferences preferences)
     {
+        if (preferences.ShowsAvatars && line is { IsChat: true, Sender.Length: > 0 } && list.Conversation is { } where
+            && Avatar.Inline(where.Network.App.Avatars.Of(ChatApp.HomeOf(where, line).Network, line.Sender), Math.Round(FontSize * 1.4)) is { } picture)
+        {
+            to.Add(picture);
+        }
+
         if (preferences.ShowsNickShapes && line.Sender.Length > 0)
         {
             var shape = NickOf(line, preferences);
@@ -296,7 +303,7 @@ internal sealed class MessageRow(MessageList list) : Row
         }
     }
 
-    private static Run NickOf(ChatLine line, Preferences preferences)
+    private Run NickOf(ChatLine line, Preferences preferences)
     {
         var nick = new Run(line.Sender) { FontWeight = FontWeights.SemiBold };
         if (preferences.ColorsNicks && !line.IsOwn && !Theme.IsContrast)
@@ -308,6 +315,7 @@ internal sealed class MessageRow(MessageList list) : Row
             Tint(nick, Theme.Chat(line.IsOwn ? "own_nick" : "nick"));
         }
 
+        NickCards.AddTo(nick, () => list.Conversation is { } where ? (ChatApp.HomeOf(where, line), line.Sender) : null, () => preferences);
         return nick;
     }
 
@@ -425,7 +433,7 @@ internal sealed class MessageRow(MessageList list) : Row
                     inlines.Add(Colored(text, Theme.Chat("time")));
                     break;
                 case "nick":
-                    AddShape(inlines, line, preferences);
+                    AddFace(inlines, line, preferences);
                     inlines.Add(NickOf(line, preferences));
                     AddAbout(inlines, line, hasRoles ? RoleStyle.None : style);
                     break;
@@ -476,7 +484,7 @@ internal sealed class MessageRow(MessageList list) : Row
             }
 
             AddRoles(inlines, line, preferences, preferences.MessageRoles);
-            AddShape(inlines, line, preferences);
+            AddFace(inlines, line, preferences);
             inlines.Add(nick);
             AddAbout(inlines, line, preferences.MessageRoles);
             inlines.Add(" ");
@@ -498,7 +506,7 @@ internal sealed class MessageRow(MessageList list) : Row
 
             to.Add(before);
             AddRoles(to, line, preferences, preferences.MessageRoles);
-            AddShape(to, line, preferences);
+            AddFace(to, line, preferences);
             to.Add(nick);
             AddAbout(to, line, preferences.MessageRoles);
             to.Add(after + (isApart ? "" : " "));
@@ -516,7 +524,8 @@ internal sealed class MessageRow(MessageList list) : Row
         var at = 0;
         var link = 0;
         Hyperlink? open = null;
-        foreach (var span in FormattedText.Parse(shown))
+        var spans = FormattedText.Parse(shown);
+        foreach (var span in preferences.ShowsTypedStyles && line.IsChat && !TextArt.Is(line.ShownPlainText) ? TypedStyles.Apply(spans) : spans)
         {
             var text = span.Text;
             while (text.Length > 0)
@@ -531,15 +540,7 @@ internal sealed class MessageRow(MessageList list) : Row
                 var next = link >= links.Length ? int.MaxValue : isInside ? links[link].Start + links[link].Length : links[link].Start;
                 var length = Math.Min(text.Length, next - at);
                 var run = new Run(text[..length]);
-                if (preferences.ShowsFormatting)
-                {
-                    Dress(run, span.Style);
-                }
-
-                if (preferences.ShowsColors && !Theme.IsContrast)
-                {
-                    Color(run, span.Style);
-                }
+                Dress(run, span.Style, preferences);
 
                 if (isInside)
                 {
@@ -579,6 +580,20 @@ internal sealed class MessageRow(MessageList list) : Row
         }
     }
 
+    /// <summary>Makes a piece of text look as it was meant, as far as the user wants to see that.</summary>
+    internal static void Dress(Run run, TextStyle style, Preferences preferences)
+    {
+        if (preferences.ShowsFormatting)
+        {
+            Dress(run, style);
+        }
+
+        if (preferences.ShowsColors && !Theme.IsContrast)
+        {
+            Color(run, style, preferences);
+        }
+    }
+
     private static void Dress(Run run, TextStyle style)
     {
         if (style.Bold)
@@ -613,7 +628,7 @@ internal sealed class MessageRow(MessageList list) : Row
         }
     }
 
-    private static void Color(Run run, TextStyle style)
+    private static void Color(Run run, TextStyle style, Preferences preferences)
     {
         var (front, back) = style.Reversed ? (style.Background, style.Foreground) : (style.Foreground, style.Background);
         if (style.Reversed && front is null && back is null)
@@ -625,14 +640,14 @@ internal sealed class MessageRow(MessageList list) : Row
 
         if (back is { } b)
         {
-            var background = Readable.From(b);
+            var background = Readable.From(ChatColors.Of(preferences, b));
             run.Background = Brush(background);
             run.Foreground = Brush(front is not { } f ? Readable.On(background, Theme.TextBackground)
-                : f == b ? background : Readable.On(background, Readable.From(f)));
+                : f == b ? background : Readable.On(background, Readable.From(ChatColors.Of(preferences, f))));
         }
         else if (front is { } f)
         {
-            run.Foreground = Brush(Readable.On(Theme.TextBackground, Readable.From(f)));
+            run.Foreground = Brush(Readable.On(Theme.TextBackground, Readable.From(ChatColors.Of(preferences, f))));
         }
     }
 
@@ -680,6 +695,10 @@ internal sealed class MessageList : RowList
     /// <summary>Those that were left while reading further up.</summary>
     private readonly HashSet<Conversation> _above = [];
     private Conversation? _conversation;
+
+    /// <summary>The one whose messages these are. None for the preview in the settings.</summary>
+    public Conversation? Conversation => _conversation;
+
     private ScrollViewer? _scroller;
     private ChatLine? _visited;
     private bool _isCheckWaiting;

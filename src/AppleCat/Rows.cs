@@ -181,16 +181,33 @@ internal sealed class TextRow : Row
 }
 
 /// <summary>Someone in the nick list: what they are, the nick, and what else there is to know.</summary>
-internal sealed class PersonRow(Func<Preferences> preferences) : Row
+internal sealed class PersonRow : Row
 {
+    private readonly Func<Preferences> _preferences;
+    private readonly Func<Conversation?> _where;
+
+    /// <param name="where">The conversation whose people the list has.</param>
+    public PersonRow(Func<Preferences> preferences, Func<Conversation?> where)
+    {
+        _preferences = preferences;
+        _where = where;
+        NickCards.AddTo(this, () => where() is { } here && Item is Person person ? (here, person.Nick) : null, preferences);
+    }
+
     protected override bool ChangesWhenSelected => true;
 
     protected override UIElement Draw(object item)
     {
         var person = (Person)item;
         var user = person.Member.User;
+        var preferences = _preferences();
         var text = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-        var (style, isColored) = (preferences().NickListRoles, preferences().ColorsRoles);
+        if (_where()?.Network is { } network && Avatar.Inline(network.App.Avatars.Of(network, person.Nick), Math.Round(FontSize * 1.4)) is { } avatar)
+        {
+            text.Inlines.Add(avatar);
+        }
+
+        var (style, isColored) = (preferences.NickListRoles, preferences.ColorsRoles);
         var roles = RoleMark.Of(person.Status, user.IsServerOperator, user.IsBot);
         if (style is RoleStyle.Icons or RoleStyle.Signs)
         {
@@ -214,12 +231,18 @@ internal sealed class PersonRow(Func<Preferences> preferences) : Row
             }
         }
 
-        if (preferences().ShowsNickShapes)
+        if (preferences.ShowsNickShapes)
         {
             text.Inlines.Add(new System.Windows.Documents.Run(ReadableColors.ShapeOf(person.Nick) + " "));
         }
 
-        text.Inlines.Add(new System.Windows.Documents.Run(person.Nick));
+        var nick = new System.Windows.Documents.Run(person.Nick);
+        if (user.IsAway && preferences.DimsAway && !IsSelected && !Theme.IsContrast)
+        {
+            nick.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, Theme.Dim);
+        }
+
+        text.Inlines.Add(nick);
         var words = style switch { RoleStyle.Words => roles.Select(r => r.Name), RoleStyle.Signs => roles.Where(r => r.Sign.Length == 0).Select(r => r.Name), _ => [] };
         var more = string.Join(", ", user.IsAway ? words.Append(person.Away) : words);
         if (more.Length > 0)

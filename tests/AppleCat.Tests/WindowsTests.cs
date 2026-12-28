@@ -321,7 +321,9 @@ public sealed class WindowsTests : IDisposable
     [MemberData(nameof(Themes))]
     public void Everything_can_be_read_on_every_background(bool isDark)
     {
-        var p = isDark ? Palette.Dark : Palette.Light;
+        var its = isDark ? WindowColors.Dark : WindowColors.Light;
+        var p = (Back: Readable.From(its.Back), Text: Readable.From(its.Text), Dim: Readable.From(its.Dim), Selected: Readable.From(its.Selected), Accent: Readable.From(its.Accent),
+            AccentText: Readable.From(its.AccentText), Mention: Readable.From(its.Mention), Shade: Readable.From(its.Shade));
         foreach (var background in new[] { p.Back, p.Selected, p.Mention, p.Shade })
         {
             foreach (var color in new[] { p.Text, p.Dim })
