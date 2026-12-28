@@ -117,6 +117,7 @@ internal static class Theme
     {
         var app = Application.Current;
         IsContrast = SystemParameters.HighContrast;
+        Accents.System = new Rgb(SystemColors.AccentColor.R, SystemColors.AccentColor.G, SystemColors.AccentColor.B);
         var colors = WindowColors.Of(_preferences, IsWindowsDark());
         var isDark = !IsContrast && colors.IsDark;
         var mode = IsContrast ? ThemeMode.None : isDark ? ThemeMode.Dark : ThemeMode.Light;

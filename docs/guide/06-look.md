@@ -16,11 +16,16 @@ Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Ent
 
 ## Colors
 
-The Colors tab, under Appearance in Settings, has everything about colors. The preview of them is on the Message list tab, next to it.
+The Colors tab, under Appearance in Settings, has everything about colors. An example at the top shows conversations, messages and a button in the colors that you choose, and a field says the same in words, such as "Very dark purple background, very light purple text, light purple accent".
 
-- **Color theme:** six come with AppleCat: Paper, Midnight, Green terminal, Amber terminal, and one light and one dark for people who don't tell red and green apart.
-- **Manage color themes:** saves the colors you have now as a theme, makes a file of a theme to give to others, and adds one from such a file.
-- **Change colors:** a color of your own for each part of messages and windows, such as the background and the accent, and for the first 16 colors that people put in messages. A name such as orange works, and so does a number such as #FF8800.
+- **Color theme:** these come with AppleCat:
+  - Light: Paper, Lilac (purple, with pink and blue), Cotton candy (pink and light blue), Sky, Mint, Peach and Pearl.
+  - Dark: Midnight, Twilight (purple, with pink and blue), Berry (pink), Blueberry (blue and purple), Ocean, Forest, Ember, Sunset, Cocoa, Slate, Black, Green terminal and Amber terminal.
+  - One light and one dark for people who don't tell red and green apart.
+- **Day and night:** one theme for when Windows uses light colors, and one for when it uses dark ones.
+- **Accent color:** the color in buttons, marks and what is selected. It is that of the theme, the same as in Windows, or one that you choose, such as purple, blue or pink.
+- **Manage color themes:** shows an example of each theme before you use it. You can change the colors of a theme, save those you have now as one, make a file of a theme to give to others, and add one from such a file.
+- **Color manager:** a color of your own for each part of messages and windows, such as the background and the accent, and for the first 16 colors that people put in messages. A name such as orange works, and so does a number such as #FF8800.
 
 Your own colors go before those of a theme. Text is made lighter or darker when it couldn't be read on its background.
 
@@ -28,7 +33,10 @@ By command:
 
 - `/colortheme` lists the themes, and `/colortheme Midnight` uses one. `/colortheme default` goes back to the usual colors.
 - `/colortheme save My colors` keeps the colors you have now. `/colortheme export My colors` makes a file of them, and `/colortheme add` with the path of a file adds a theme.
-- `/set color.accent orange` changes one color, and `/set color` lists all of them. `/colors -reset -yes` puts all back.
+- `/colortheme show Twilight` shows a few messages in its colors and says what they are.
+- `/colortheme day Lilac` and `/colortheme night Twilight` choose the themes for day and night. With `off` in place of a name, that ends.
+- `/set accent purple` changes the accent color, `/set accent system` follows Windows, and `/set accent theme` goes back to that of the theme.
+- `/set color.link orange` changes one color, and `/set color` lists all of them. `/colors -reset -yes` puts all back.
 - `/colors` shows the 16 usual colors for messages with their numbers, and `/colors -all` all 99.
 
 ### In what you write

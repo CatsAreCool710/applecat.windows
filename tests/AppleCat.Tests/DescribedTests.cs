@@ -147,6 +147,55 @@ public partial class DescribedTests
         }
     }
 
+    /// <summary>The example of a color theme has its colors and not those in use, and a screen reader gets it in words only.</summary>
+    private static IEnumerable<string> LookAtExamples()
+    {
+        Theme.Use(new() { Theme = ThemeChoice.Light });
+        if (Theme.IsContrast)
+        {
+            yield break;
+        }
+
+        var example = new ThemeExample();
+        foreach (var theme in ColorThemes.Own)
+        {
+            var look = new Preferences { ColorTheme = theme, MessageSize = 300 };
+            example.Show(look);
+            var wanted = WindowColors.Of(look, Theme.IsWindowsDark());
+            foreach (var (name, color) in new[] { (Theme.Back, wanted.Back), (Theme.Accent, wanted.Accent), (Theme.Selected, wanted.Selected) })
+            {
+                if ((example.TryFindResource(name) as SolidColorBrush)?.Color != Readable.From(color))
+                {
+                    yield return $"The example of {theme.Name} doesn't have its color {name}";
+                }
+            }
+        }
+
+        if (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(example).GetChildren() is { Count: > 0 })
+        {
+            yield return "A screen reader finds the parts of the example";
+        }
+
+        // Colors can be brought nearer to white or black, and put back.
+        var colors = new ColorsWindow(null, new() { ColorTheme = ColorThemes.Own[0], FollowsSystemAccent = true });
+        var list = LogicalTree(colors).OfType<RowList>().First(l => l is not MessageList);
+        var text = LogicalTree(colors).OfType<TextBox>().First();
+        var before = list.SelectedItem?.ToString() ?? "";
+        ButtonOf(colors, "Darker").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        if (ChatColors.Parse(text.Text) is null || list.SelectedItem?.ToString() == before)
+        {
+            yield return $"Darker gave {text.Text}, and {list.SelectedItem}";
+        }
+
+        ButtonOf(colors, "Reset to default").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        if (list.SelectedItem?.ToString() != before)
+        {
+            yield return $"Reset to default left {list.SelectedItem} in place of {before}";
+        }
+
+        colors.Close();
+    }
+
     /// <summary>The accent color of a theme is that of buttons too, and Windows' own is back without it.</summary>
     private static IEnumerable<string> LookAtAccent()
     {
@@ -478,6 +527,7 @@ public partial class DescribedTests
         wrong.AddRange(LookAtMenus());
         wrong.AddRange(LookAtWriting());
         wrong.AddRange(LookAtAccent());
+        wrong.AddRange(LookAtExamples());
         wrong.AddRange(LookAtPresets());
         wrong.AddRange(LookAtOwnText());
         wrong.AddRange(LookAtRefilling());

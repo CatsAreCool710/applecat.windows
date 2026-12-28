@@ -20,6 +20,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -29,7 +30,8 @@ internal sealed class ColorThemesWindow : Dialog
 {
     private const string Files = "Color theme|*.json|All files|*.*";
 
-    private readonly RowList _list = new("Color themes", () => new ThemeRow()) { Height = 300, MinWidth = 520 };
+    private readonly RowList _list = new("Color themes", () => new ThemeRow()) { Height = 220, MinWidth = 520 };
+    private readonly ThemeExample _example = new();
     private readonly ObservableCollection<Entry> _all;
     private readonly string _folder;
     private readonly Preferences _now;
@@ -64,9 +66,21 @@ internal sealed class ColorThemesWindow : Dialog
         ShowRemove();
         var form = new Form();
         form.Add("Color _themes", _list);
+        var words = form.AddText("_What it looks like", "");
+        (words.IsReadOnly, words.TextWrapping, words.MaxWidth, words.HorizontalAlignment) = (true, TextWrapping.Wrap, 520, HorizontalAlignment.Left);
+        form.Children.Add(_example);
+        void ShowSelected()
+        {
+            var look = LookOf(Selected);
+            _example.Show(look);
+            words.Text = ColorThemeExample.Words(look, _isSystemDark);
+        }
+
+        _list.SelectionChanged += (_, _) => ShowSelected();
+        ShowSelected();
         form.Children.Add(new WrapPanel
         {
-            Children = { MakeButton("_Use", Use), MakeButton("_Save current colors as…", Save), MakeButton("_Add from file…", Add), MakeButton("_Export…", Export), remove },
+            Children = { MakeButton("_Use", Use), MakeButton("_Change colors…", Change), MakeButton("_Save current colors as…", Save), MakeButton("_Add from file…", Add), MakeButton("_Export…", Export), remove },
         });
         Fill(form, MakeButton("Close", Close, isCancel: true));
         Loaded += (_, _) => _list.FocusRow();
@@ -79,6 +93,78 @@ internal sealed class ColorThemesWindow : Dialog
 
     private static bool IsSame(string name, string? other) => name.Equals(other, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The user's settings with this theme, and none of their own colors, which would hide some of its.</summary>
+    private Preferences LookOf(ColorTheme? theme)
+    {
+        var look = new Settings { Preferences = _now }.Copy().Preferences;
+        look.Colors.Clear();
+        look.FollowsSystemAccent = false;
+        look.ColorTheme = theme;
+        return look;
+    }
+
+    /// <summary>Changes the colors of a theme of the user's, or makes a new one from one that comes with AppleCat.</summary>
+    private void Change()
+    {
+        if (Selected is not { } theme)
+        {
+            return;
+        }
+
+        var look = LookOf(theme);
+        var window = new ColorsWindow(this, look, _say, title: "Colors of " + theme.Name);
+        if (window.ShowDialog() == true)
+        {
+            look.Colors = window.Colors;
+            if (!ColorThemes.IsOurs(theme.Name))
+            {
+                Keep(look, theme.Name, theme.Author, theme.Description);
+            }
+            else if (AskName(this, "Save as a theme of your own", theme.Name + " 2") is { } name)
+            {
+                Keep(look, name, _author);
+            }
+        }
+    }
+
+    private string? AskName(Window owner, string title, string name = "") => AskName(owner, _all.Select(e => e.Theme.Name), title, name);
+
+    private static string? AskName(Window owner, IEnumerable<string> there, string title, string name = "") =>
+        AskWindow.For(owner, title, "_Name", name, ColorThemes.WhyNot)?.Trim() is { Length: > 0 } typed
+            && (there.All(n => !IsSame(n, typed)) || MessageBox.Show(owner, $"There is a color theme {typed} already. Replace it?", title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            ? typed : null;
+
+    /// <summary>Asks for a name and keeps the colors of some preferences as a theme. Null when it wasn't kept.</summary>
+    public static ColorTheme? SaveAs(Window owner, string folder, Preferences look, string author, bool isSystemDark, Action<string>? say)
+    {
+        if (AskName(owner, ColorThemes.List(folder).Select(t => t.Name), "Save colors as a theme") is not { } name)
+        {
+            return null;
+        }
+
+        try
+        {
+            var theme = ColorThemes.Of(look, name, author, WindowColors.Of(look, isSystemDark).IsDark);
+            ColorThemes.Save(folder, theme);
+            say?.Invoke($"{name} saved");
+            return theme;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(owner, e.Message, "Save colors as a theme", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+    }
+
+    private void Keep(Preferences look, string name, string author, string description = "") => Try(() =>
+    {
+        var theme = ColorThemes.Of(look, name, author, WindowColors.Of(look, _isSystemDark).IsDark);
+        theme.Description = description;
+        ColorThemes.Save(_folder, theme);
+        Put(theme);
+        _say?.Invoke($"{name} saved");
+    });
+
     private void Use()
     {
         if (Selected is { } theme)
@@ -90,16 +176,9 @@ internal sealed class ColorThemesWindow : Dialog
 
     private void Save()
     {
-        if (AskWindow.For(this, "Save colors as a theme", "_Name", "", ColorThemes.WhyNot)?.Trim() is { Length: > 0 } name
-            && (_all.All(e => !IsSame(e.Theme.Name, name)) || Agrees($"There is a color theme {name} already. Replace it?", "Save colors as a theme")))
+        if (AskName(this, "Save colors as a theme") is { } name)
         {
-            Try(() =>
-            {
-                var theme = ColorThemes.Of(_now, name, _author, WindowColors.Of(_now, _isSystemDark).IsDark);
-                ColorThemes.Save(_folder, theme);
-                Put(theme);
-                _say?.Invoke($"{name} saved");
-            });
+            Keep(_now, name, _author);
         }
     }
 
@@ -204,22 +283,41 @@ internal sealed class ColorThemesWindow : Dialog
         public override string ToString() => Theme.Spoken + (IsInUse ? ", in use" : "");
     }
 
-    /// <summary>What it is called, after its background, text and accent.</summary>
+    /// <summary>What it is called, after a piece of it: some text and its accent color on its background.</summary>
     private sealed class ThemeRow : Row
     {
         protected override UIElement Draw(object item)
         {
             var colors = WindowColors.Of(new Preferences { ColorTheme = ((Entry)item).Theme }, isSystemDark: false);
             var row = new DockPanel();
-            foreach (var color in new[] { colors.Back, colors.Text, colors.Accent })
-            {
-                var swatch = ColorsWindow.Swatch(color);
-                swatch.VerticalAlignment = VerticalAlignment.Center;
-                row.Children.Add(swatch);
-            }
+            row.Children.Add(Piece(colors));
 
             row.Children.Add(new TextBlock { Text = item.ToString(), TextWrapping = TextWrapping.Wrap });
             return row;
+        }
+
+        private static Border Piece(WindowColors colors)
+        {
+            static SolidColorBrush Brush(Rgb color)
+            {
+                var brush = new SolidColorBrush(Readable.From(color));
+                brush.Freeze();
+                return brush;
+            }
+
+            var accent = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), Background = Brush(colors.Accent), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            return new Border
+            {
+                Width = 76,
+                Background = Brush(colors.Back),
+                BorderBrush = Brush(colors.Line),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(8, 2, 8, 2),
+                Margin = new Thickness(0, 1, 10, 1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = "Text", Foreground = Brush(colors.Text) }, accent } },
+            };
         }
     }
 }

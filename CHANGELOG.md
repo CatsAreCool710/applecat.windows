@@ -10,6 +10,11 @@ The first version.
 
 ### Added
 
+- **More color themes:** 16 new ones, among them Lilac and Twilight in purple with pink and blue, Cotton candy, Berry, Sky, Ocean and Forest.
+- **Examples of color themes:** the Colors tab and the list of themes show conversations, messages and a button in the colors of a theme before you use it, and say in words what it looks like. `/colortheme show Twilight` does it in a conversation.
+- **Color manager:** it has the same example, says each color in words and how well it can be read, makes colors lighter or darker, and saves them as a theme. The colors of a theme can be changed too.
+- **Accent color:** that of the theme, the same as in Windows, or one that you choose (`/set accent purple`).
+- **Day and night:** one color theme for when Windows uses light colors, and one for when it uses dark ones (`/colortheme day Lilac`, `/colortheme night Twilight`).
 - **Packages by command:** `/open_packages` has Windows open `.applecat` packages with AppleCat, or no longer.
 - **Presets keep your own text:** after looking through the presets of a script or plugin, choosing Custom brings your own text back.
 - **ZNC modules:** when a command needs one that isn't loaded, you hear how to load it. The guide says more about ZNC and soju.

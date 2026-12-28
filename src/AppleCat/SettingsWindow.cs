@@ -341,7 +341,11 @@ internal sealed class SettingsWindow : Dialog
         _preview.Preferences = preferences;
         Theme.PaintPreview(_preview.Resources, preferences);
         _preview.ItemsSource = SampleLines.For(preferences);
+        _shownWithPreview?.Invoke(preferences);
     }
+
+    /// <summary>Shows the same on the page with the colors.</summary>
+    private Action<Preferences>? _shownWithPreview;
 
     private void Keep(Action<Preferences> look)
     {
@@ -969,19 +973,43 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
-    /// <summary>The colors of everything. The colors in the preview, on the next tab, follow at once.</summary>
+    /// <summary>The colors of everything, with an example that follows at once.</summary>
     private Form ColorsPage()
     {
         var f = new Form();
+        var example = new ThemeExample();
+        f.Children.Add(example);
+        var words = f.AddText("What it _looks like", "");
+        (words.IsReadOnly, words.TextWrapping, words.MaxWidth, words.HorizontalAlignment) = (true, TextWrapping.Wrap, 480, HorizontalAlignment.Left);
+        _shownWithPreview = look =>
+        {
+            example.Show(look);
+            words.Text = ColorThemeExample.Words(look, Theme.IsWindowsDark());
+        };
         Pick(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)_p.Theme, (p, v) => p.Theme = (ThemeChoice)v);
         const string none = "None (the usual colors)";
-        var theme = _p.ColorTheme;
-        var colors = _p.Colors;
-        Keep(p => p.ColorTheme = theme);
-        Keep(p => p.Colors = new(colors));
-        List<ColorTheme> themes = [];
+        var isDark = Theme.IsWindowsDark();
+        var (theme, day, night) = (_p.ColorTheme, _p.DayColorTheme, _p.NightColorTheme);
+        var (colors, followsSystem) = (_p.Colors, _p.FollowsSystemAccent);
         var isFilling = true;
+        List<ColorTheme> themes = [];
         var which = f.AddChoice("Color t_heme", [], -1);
+        var both = f.AddCheck("One color theme for _day and one for night, as Windows switches between light and dark", ColorThemes.HasDayAndNight(_p));
+        var ofDay = f.AddChoice("Color theme for da_y", [], -1);
+        var ofNight = f.AddChoice("Color theme for ni_ght", [], -1);
+        ComboBox[] boxes = [which, ofDay, ofNight];
+
+        // One that isn't chosen yet begins with the theme in use.
+        string NameIn(ComboBox box) => box.SelectedIndex <= 0 ? ColorThemes.Usual : themes[box.SelectedIndex - 1].Name;
+        ColorTheme? In(ComboBox box) => box.SelectedIndex <= 0 ? null : themes[box.SelectedIndex - 1];
+        Keep(p =>
+        {
+            var hasBoth = both.IsChecked == true;
+            p.DayColorTheme = hasBoth ? NameIn(ofDay) : "";
+            p.NightColorTheme = hasBoth ? NameIn(ofNight) : "";
+            p.ColorTheme = hasBoth ? In(isDark ? ofNight : ofDay) : In(which);
+            (p.Colors, p.FollowsSystemAccent) = (new(colors), followsSystem);
+        });
         void FillThemes()
         {
             // One that is in use stays in the list when its file is gone, or came from another computer.
@@ -991,19 +1019,97 @@ internal sealed class SettingsWindow : Dialog
                 themes.Add(theme);
             }
 
+            int At(string name) => 1 + themes.FindIndex(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            var now = theme?.Name ?? ColorThemes.Usual;
             isFilling = true;
-            which.ItemsSource = themes.Select(t => t.Name).Prepend(none).ToList();
-            which.SelectedIndex = theme is null ? 0 : 1 + themes.FindIndex(t => t.Name.Equals(theme.Name, StringComparison.OrdinalIgnoreCase));
+            foreach (var (box, name) in new[] { (which, now), (ofDay, day.Length > 0 ? day : now), (ofNight, night.Length > 0 ? night : now) })
+            {
+                box.ItemsSource = themes.Select(t => t.Name).Prepend(none).ToList();
+                box.SelectedIndex = At(name);
+            }
+
             isFilling = false;
         }
 
-        FillThemes();
-        which.SelectionChanged += (_, _) =>
+        void ShowBoth()
         {
-            if (!isFilling && which.SelectedIndex >= 0)
+            Form.Show(which, both.IsChecked != true);
+            Form.Show(ofDay, both.IsChecked == true);
+            Form.Show(ofNight, both.IsChecked == true);
+            if (!isFilling)
             {
-                theme = which.SelectedIndex == 0 ? null : themes[which.SelectedIndex - 1];
                 ShowPreview();
+            }
+        }
+
+        FillThemes();
+        isFilling = true;
+        ShowBoth();
+        isFilling = false;
+        both.Checked += (_, _) => ShowBoth();
+        both.Unchecked += (_, _) => ShowBoth();
+        foreach (var box in boxes)
+        {
+            box.SelectionChanged += (_, _) =>
+            {
+                if (!isFilling && box.SelectedIndex >= 0)
+                {
+                    _ = box == ofDay ? day = NameIn(box) : box == ofNight ? night = NameIn(box) : "";
+                    theme = both.IsChecked == true ? In(isDark ? ofNight : ofDay) : In(which);
+                    ShowPreview();
+                }
+            };
+        }
+
+        const string other = "Another color";
+        string[] accents = ["That of the color theme", "Same as Windows", .. Accents.All.Select(a => $"{char.ToUpperInvariant(a.Name[0])}{a.Name[1..]}"), other];
+        string[] values = [Accents.OfTheme, Accents.OfSystem, .. Accents.All.Select(a => a.Name)];
+        var accent = f.AddChoice("_Accent color", accents, 0);
+        var typed = f.AddText("Accent color name _or number, such as orange or #FF8800", "");
+        void FillAccent()
+        {
+            var now = Accents.Read(new Preferences { Colors = new(colors), FollowsSystemAccent = followsSystem });
+            var at = Array.IndexOf(values, now);
+            isFilling = true;
+            accent.SelectedIndex = at < 0 ? values.Length : at;
+            typed.Text = at < 0 ? now : "";
+            Form.Show(typed, at < 0);
+            isFilling = false;
+        }
+
+        void TakeAccent(string text)
+        {
+            var changed = new Preferences { Colors = new(colors) };
+            if (Accents.Set(changed, text) is null)
+            {
+                (colors, followsSystem) = (changed.Colors, changed.FollowsSystemAccent);
+                ShowPreview();
+            }
+        }
+
+        FillAccent();
+        accent.SelectionChanged += (_, _) =>
+        {
+            if (isFilling || accent.SelectedIndex < 0)
+            {
+                return;
+            }
+
+            var isOther = accent.SelectedIndex == values.Length;
+            Form.Show(typed, isOther);
+            TakeAccent(isOther ? typed.Text.Trim() is { Length: > 0 } own ? own : colors.GetValueOrDefault("accent", Accents.OfTheme) : values[accent.SelectedIndex]);
+            if (isOther && typed.Text.Length == 0)
+            {
+                isFilling = true;
+                typed.Text = colors.GetValueOrDefault("accent", "");
+                isFilling = false;
+            }
+        };
+        typed.TextChanged += (_, _) =>
+        {
+            if (!isFilling && typed.Text.Trim() is { Length: > 0 } text)
+            {
+                TakeAccent(text);
             }
         };
 
@@ -1015,24 +1121,38 @@ internal sealed class SettingsWindow : Dialog
             f.Children.Add(button);
         }
 
-        AddButton("_Manage color themes…", () =>
+        void Take(ColorTheme? chosen)
         {
-            var window = new ColorThemesWindow(this, _folder, ChosenLook(), _app?.Networks.FirstOrDefault()?.Nick ?? "", _app?.IsSystemDark == true, _say);
-            window.ShowDialog();
-            theme = window.Chosen;
+            theme = chosen;
+            _ = both.IsChecked != true ? "" : isDark ? night = chosen?.Name ?? ColorThemes.Usual : day = chosen?.Name ?? ColorThemes.Usual;
             FillThemes();
             ShowPreview();
-        });
-        AddButton("_Change colors…", () =>
+        }
+
+        var author = _app?.Networks.FirstOrDefault()?.Nick ?? "";
+        AddButton("_Manage color themes…", () =>
         {
-            var window = new ColorsWindow(this, ChosenLook(), _say);
+            var window = new ColorThemesWindow(this, _folder, ChosenLook(), author, isDark, _say);
+            window.ShowDialog();
+            Take(window.Chosen);
+        });
+        AddButton("_Color manager…", () =>
+        {
+            var window = new ColorsWindow(this, ChosenLook(), _say, (owner, look) =>
+            {
+                if (ColorThemesWindow.SaveAs(owner, _folder, look, author, isDark, _say) is not null)
+                {
+                    FillThemes();
+                }
+            });
             if (window.ShowDialog() == true)
             {
-                colors = window.Colors;
+                (colors, followsSystem) = (window.Colors, window.FollowsSystemAccent);
+                FillAccent();
                 ShowPreview();
             }
         });
-        f.AddNote("A color theme is light or dark by itself, and goes before the theme above it. Colors that you change yourself go before both. A contrast theme of Windows is always followed. The preview is on the Message list tab.");
+        f.AddNote("A color theme is light or dark by itself, and goes before the theme above it. Colors that you change yourself go before both. A contrast theme of Windows is always followed.");
         Tick(f, "Color _nicks", _p.ColorsNicks, (p, v) => p.ColorsNicks = v);
         Tick(f, "Color rol_es", _p.ColorsRoles, (p, v) => p.ColorsRoles = v);
         Tick(f, "Color _joins, parts and quits", _p.ColorsEvents, (p, v) => p.ColorsEvents = v);
