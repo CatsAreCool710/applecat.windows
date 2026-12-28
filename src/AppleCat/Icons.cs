@@ -60,6 +60,12 @@ internal static class Icons
         ["network"] = Draw("F0 M1,2 H15 V7 H1 Z M3,4 H5 V5 H3 Z M1,9 H15 V14 H1 Z M3,11 H5 V12 H3 Z"),
         ["channel"] = Draw("M5,1.5 H6.7 L6.2,5 H9.9 L10.4,1.5 H12.1 L11.6,5 H14.5 V6.7 H11.4 L11,9.3 H14 V11 H10.7 L10.2,14.5 H8.5 L9,11 H5.3 L4.8,14.5 H3.1 L3.6,11 H1 V9.3 H3.8 L4.2,6.7 H1.5 V5 H4.5 Z M5.9,6.7 L5.5,9.3 H9.3 L9.7,6.7 Z"),
         ["chat"] = Draw("M8,1 A3.5,3.5 0 1 1 7.99,1 Z M1.5,15 C1.5,10.5 4.5,9 8,9 C11.5,9 14.5,10.5 14.5,15 Z"),
+
+        // An arrow back, a smiling face, two sheets and three dots.
+        ["reply"] = Draw("M7,2 V5.5 C12,5.5 15,8.5 15,14 C13,11 11,10 7,10 V13.5 L1,7.8 Z"),
+        ["react"] = Draw("F0 M8,1 A7,7 0 1 1 7.99,1 Z M8,2.6 A5.4,5.4 0 1 0 8.01,2.6 Z M5,5.5 H6.7 V7.5 H5 Z M9.3,5.5 H11 V7.5 H9.3 Z M4.5,9 H11.5 C11,11.5 9.5,12.3 8,12.3 C6.5,12.3 5,11.5 4.5,9 Z"),
+        ["copy"] = Draw("F0 M5,1 H15 V11 H5 Z M6.5,2.5 V9.5 H13.5 V2.5 Z M1,5 H4 V12 H11 V15 H1 Z"),
+        ["more"] = Draw("M1,6.5 H4 V9.5 H1 Z M6.5,6.5 H9.5 V9.5 H6.5 Z M12,6.5 H15 V9.5 H12 Z"),
         ["window"] = Draw("F0 M1,2 H15 V14 H1 Z M2.5,5 H13.5 V12.5 H2.5 Z"),
     };
 

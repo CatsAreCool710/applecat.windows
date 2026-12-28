@@ -41,8 +41,13 @@ internal static class Avatar
         }
 
         var brush = new ImageBrush(source) { Stretch = Stretch.UniformToFill };
-        brush.Freeze();
-        return new Ellipse { Width = size, Height = size, Fill = brush, VerticalAlignment = VerticalAlignment.Center };
+        var round = new Ellipse { Width = size, Height = size, Fill = brush, VerticalAlignment = VerticalAlignment.Center };
+        if (MovingPictures.Let(round, picture, source, s => brush.ImageSource = s) is null)
+        {
+            brush.Freeze();
+        }
+
+        return round;
     }
 
     /// <summary>The same, for between words.</summary>

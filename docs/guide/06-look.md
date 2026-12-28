@@ -7,6 +7,8 @@ Under Appearance in Settings:
 - **Zoom:** Ctrl+Plus, Ctrl+Minus, or Ctrl with the mouse wheel. The View menu has the default zoom. The text size in Windows' settings counts too.
 - **Text sizes:** messages, the message box, the conversation list and the nick list each have their own, in percent of the zoom. 150% for messages makes only those larger. The first three are under Appearance, Window, and the last under Nick list. By command: `/set message_size 150`, `box_size`, `tree_size` and `nicklist_size`. `/set zoom 150` changes everything.
 - **Font:** any that Windows has, or Atkinson Hyperlegible, which was made for people with low vision.
+- **Font of the window:** another one for lists, menus, dialogs and the status bar. By command, `/set window_font Verdana`.
+- **Title bar:** it has the colors of the theme. `/set color_title_bar off` leaves it to Windows. Windows 10 only makes it light or dark.
 - **Space:** compact, normal or relaxed. It sets how far apart messages and lines are, and how much room lists and bars take. Each of these has a setting of its own too.
 - **Layout:** four ways to show messages, one of them your own, with a format for each part. `/format list` lists presets for that, for speech and for reading the list, and `/format messages 2` takes one.
 - **Icons and roles:** roles such as op and bot can be signs, words or icons, with or without colors.
@@ -55,6 +57,14 @@ Ctrl+Shift+J opens the emoji, with a field to find one by name.
 
 Some people type `*this*` for bold and `_this_` for underlined. AppleCat shows it that way. Under Appearance, Message list, you can turn that off, or also take `/this/` for italics, several words together, and leave out the signs. The settings are `emphasis`, `emphasis_italics`, `emphasis_multiword` and `emphasis_replace`.
 
+## Effects
+
+These are off at first, under Appearance, Window in Settings. None of them does anything while a contrast theme of Windows is on, except for moving pictures.
+
+- **Background picture:** a file to show behind the messages. AppleCat makes it as faint as text needs, however harsh the picture is, so a higher strength doesn't always show more of it. By command, `/set background_picture ~/Pictures/cats.jpg` and `/set background_strength 20`. One conversation can have its own, or none, in its settings or with `/chanset background_picture none`.
+- **Window opacity:** less than 100% shows what is behind the window, and makes all text harder to read. 40% is the least. Dialogs stay solid. By command, `/set window_opacity 90`.
+- **Moving pictures:** GIF files in messages, pictures of people and the picture window can move while you point at them or their message is selected, or always. By themselves they stop after five seconds. The picture window has Play to start and stop them. By command, `/set animations hover`, `always` or `never`. When Windows is set to show no animations, nothing moves.
+
 ## Conversation tabs
 
 The open conversations can be tabs above or below the messages, besides the list at the side or in its place. Choose where under Appearance, Window in Settings, or with `/set conversation_tabs top`, `bottom` or `none`. A click or Enter opens a conversation, and the middle button and the menu work as in the list. A tab shows how many messages are unread.
@@ -68,6 +78,7 @@ The open conversations can be tabs above or below the messages, besides the list
 
 ## With the mouse
 
+- **Point at a message** for buttons to reply, react, copy, and More for its menu. They are where the message has no words, so a message that fills all its lines has none. `/set message_buttons off` hides them.
 - **Right-click** a message, conversation or nick for its menu.
 - **Middle-click** a conversation to close it, which leaves a channel. It can open it in its own window instead, or do nothing.
 - **Double-click** a nick for a private chat, or to look them up or write their nick.

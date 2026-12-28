@@ -34,7 +34,7 @@ internal static class ConversationColors
 
     public static void ShowMark(Border mark, Conversation conversation)
     {
-        var color = Theme.IsContrast || conversation.Kind == ConversationKind.Window ? null : conversation.Network.MarkOn(Theme.Now);
+        var color = Theme.IsContrast || conversation.Kind == ConversationKind.Window ? null : conversation.Network.MarkOn(Theme.Colors);
         mark.Background = color is { } its ? Brush(its) : null;
         mark.Visibility = color is null ? Visibility.Collapsed : Visibility.Visible;
     }

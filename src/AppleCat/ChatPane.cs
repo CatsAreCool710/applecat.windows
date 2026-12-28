@@ -56,6 +56,9 @@ internal sealed class ChatPane : Grid
 
     public MessageList Messages { get; } = new();
 
+    /// <summary>The buttons on the message under the mouse.</summary>
+    public MessageButtonBar? OnMessage { get; set; }
+
     /// <summary>Beside the scroll bar of the messages.</summary>
     public ScrollMarkBar Marks { get; }
 

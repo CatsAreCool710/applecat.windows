@@ -81,7 +81,7 @@ public sealed class PeopleColorTests
         network.Config.Color = "blue";
         node.Redraw();
         Assert.Equal(Visibility.Visible, mark.Visibility);
-        Assert.Equal(Readable.From(network.MarkOn(Theme.Now)!.Value), ((SolidColorBrush)mark.Background).Color);
+        Assert.Equal(Readable.From(network.MarkOn(Theme.Colors)!.Value), ((SolidColorBrush)mark.Background).Color);
 
         // Screen readers have nothing for it.
         Assert.Null(UIElementAutomationPeer.CreatePeerForElement(mark));

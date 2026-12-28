@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -113,6 +114,7 @@ internal sealed class MessageRow(MessageList list) : Row
                             Cursor = Cursors.Hand,
                         };
                         image.MouseLeftButtonUp += (s, e) => e.Handled = MessageList.Around((DependencyObject)s)?.Enlarge(shown) == true;
+                        MovingPictures.Let(image, shown.Image, picture, s => image.Source = s);
                         pictures.Children.Add(image);
                     }
                 }
@@ -757,6 +759,9 @@ internal sealed partial class MessageList : RowList
     public MessageList()
         : base("Messages")
     {
+        // The font of the window isn't that of messages, which have a setting of their own.
+        FontFamily = SystemFonts.MessageFontFamily;
+
         // Letters go to the message box instead.
         IsTextSearchEnabled = false;
         SelectionMode = SelectionMode.Extended;
@@ -920,7 +925,18 @@ internal sealed partial class MessageList : RowList
         }
 
         WatchFound(conversation);
+        if (_conversation is not null)
+        {
+            PropertyChangedEventManager.RemoveHandler(_conversation, OnConversationChanged, nameof(Conversation.BackgroundPicture));
+        }
+
         _conversation = conversation;
+        if (conversation is not null)
+        {
+            PropertyChangedEventManager.AddHandler(conversation, OnConversationChanged, nameof(Conversation.BackgroundPicture));
+        }
+
+        Backdrops.Show(this);
         _isReading = false;
         _isShowing = true;
         ItemsSource = conversation?.Lines;
@@ -951,6 +967,14 @@ internal sealed partial class MessageList : RowList
             GoToEnd();
         }
     }
+
+    public override void Redraw()
+    {
+        base.Redraw();
+        Backdrops.Show(this);
+    }
+
+    private void OnConversationChanged(object? sender, PropertyChangedEventArgs e) => Backdrops.Show(this);
 
     /// <summary>
     /// A row has focus, so commands are about it. Going from one conversation to another never takes

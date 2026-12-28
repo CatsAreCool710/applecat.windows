@@ -897,13 +897,7 @@ internal sealed partial class ChatWindow : IClientActions
             if (CanReact(line))
             {
                 var react = new MenuItem { Header = "R_eact" };
-                foreach (var reaction in UsualReactions)
-                {
-                    var toned = SkinTones.Apply(reaction, _app.Preferences.SkinTone);
-                    react.Items.Add(Item(toned, () => _ = shown.Network.ReactAsync(shown, line, toned)));
-                }
-
-                react.Items.Add(Item("_Other…", () => AskReaction(line)));
+                AddReactions(react.Items, shown, line);
                 menu.Items.Add(react);
             }
         }

@@ -142,6 +142,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _app.SoundTried += OnSoundTried;
         _app.FileSounded += OnFileSounded;
         Theme.Changed += OnThemeChanged;
+        WindowFrame.Follow(this, mayShowThrough: true);
         _clock.Tick += (_, _) =>
         {
             if (_main is null)
@@ -624,6 +625,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         KeyboardNavigation.SetTabNavigation(_menu, KeyboardNavigationMode.None);
         DockPanel.SetDock(_menu, Dock.Top);
         _whole.Children.Add(_menu);
+        _bar.SetResourceReference(FontFamilyProperty, SystemFonts.StatusFontFamilyKey);
         _bar.Items.Add(new StatusBarItem { Content = _status });
         _bar.Items.Add(new StatusBarItem { Content = _added });
         _bar.Items.Add(new StatusBarItem { Content = _answer });
@@ -663,23 +665,23 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _toLatest.Click += (_, _) => GoToLatest();
         _messages.PlaceChanged += () => In(pane, ShowJumps);
         pane.Marks.Wanted += GoToLine;
-        Row(
-            new Grid
+        var messages = new Grid
+        {
+            Children =
             {
-                Children =
+                _marks.Beside(),
+                new StackPanel
                 {
-                    _marks.Beside(),
-                    new StackPanel
-                    {
-                        Orientation = Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        VerticalAlignment = VerticalAlignment.Bottom,
-                        Margin = new Thickness(0, 0, 24, 8),
-                        Children = { _toUnread, _toLatest },
-                    },
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    Margin = new Thickness(0, 0, 24, 8),
+                    Children = { _toUnread, _toLatest },
                 },
             },
-            fills: true);
+        };
+        AddMessageButtons(messages);
+        Row(messages, fills: true);
         var above = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } }, Children = { _typing, _formatBar } };
         _typing.TextTrimming = TextTrimming.CharacterEllipsis;
         Grid.SetColumn(_formatBar, 1);
@@ -872,6 +874,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
 
         _box.Show(next);
+        _pane.OnMessage?.Hide();
         _messages.Show(next);
         _marks.Show(next);
         ShowTopic();

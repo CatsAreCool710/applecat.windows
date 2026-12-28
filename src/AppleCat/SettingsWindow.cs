@@ -28,7 +28,7 @@ using AppleCat.Irc.Net;
 namespace AppleCat;
 
 /// <summary>Everything the user can choose. Nothing changes until OK.</summary>
-internal sealed class SettingsWindow : Dialog
+internal sealed partial class SettingsWindow : Dialog
 {
     private readonly List<Action> _apply = [];
     private readonly Preferences _p;
@@ -341,6 +341,7 @@ internal sealed class SettingsWindow : Dialog
         _preview.Preferences = preferences;
         Theme.PaintPreview(_preview.Resources, preferences);
         _preview.ItemsSource = SampleLines.For(preferences);
+        Backdrops.Show(_preview);
         _shownWithPreview?.Invoke(preferences);
     }
 
@@ -933,8 +934,7 @@ internal sealed class SettingsWindow : Dialog
         layout.SelectionChanged += (_, _) => ShowLayout();
         ShowLayout();
         Pick(f, "Roles (op, bot _and so on)", roles, (int)_p.MessageRoles, (p, v) => p.MessageRoles = (RoleStyle)v);
-        var fonts = Fonts.SystemFontFamilies.Select(s => s.Source).Append(_p.Font).Append(Theme.OwnFont).Where(n => n.Length > 0)
-            .Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).Prepend("Default").ToArray();
+        var fonts = FontsWith(_p.Font);
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
         _spacing = Pick(f, "_Spacing", ["Tight", "Normal", "Relaxed"], (int)_p.Spacing, (p, v) => p.Spacing = (MessageSpacing)v);
         _lineHeight = Percent(f, "Line _height", LineHeights, _p.LineHeight, (p, v) => p.LineHeight = v);
@@ -1300,6 +1300,8 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "_Always on top of other programs", _p.StaysOnTop, v => _p.StaysOnTop = v);
         Check(f, "Pictures of netw_orks in the conversation list", _p.ShowsNetworkIcons, v => _p.ShowsNetworkIcons = v);
         f.AddNote("The sites that have these pictures can see your IP address.");
+        AddFrame(f);
+        AddEffects(f);
         return f;
     }
 

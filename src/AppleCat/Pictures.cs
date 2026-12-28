@@ -56,13 +56,13 @@ internal static class Pictures
         return BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).CodecInfo?.FileExtensions.Split(',')[0].ToLowerInvariant() ?? ".png";
     }
 
-    internal static ImageSource? Decode(ReadOnlyMemory<byte> file, int width)
+    internal static ImageSource? Decode(ReadOnlyMemory<byte> file, int width, long mostPixels = MostPixels)
     {
         try
         {
-            using var stream = new MemoryStream(file.ToArray());
+            using var stream = new MemoryStream(MovingPicture.FirstOnly(file).ToArray());
             var first = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
-            if ((long)first.PixelWidth * first.PixelHeight is 0 or > MostPixels)
+            if ((long)first.PixelWidth * first.PixelHeight is var all && (all == 0 || all > mostPixels))
             {
                 return null;
             }
@@ -80,9 +80,13 @@ internal static class Pictures
             picture.Freeze();
             return picture;
         }
-        catch (Exception e) when (e is NotSupportedException or FileFormatException or IOException or ArgumentException or InvalidOperationException or OverflowException or COMException)
+        catch (Exception e) when (IsUnreadable(e))
         {
             return null;
         }
     }
+
+    /// <summary>What Windows throws at files that aren't what they say.</summary>
+    internal static bool IsUnreadable(Exception e) =>
+        e is NotSupportedException or FileFormatException or IOException or ArgumentException or InvalidOperationException or OverflowException or COMException;
 }
