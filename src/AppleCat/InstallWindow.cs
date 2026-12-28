@@ -86,6 +86,11 @@ internal sealed class InstallWindow : Dialog
         }
 
         lines.Add("Uses: " + (info.IsPlugin ? "anything, as every plugin can" : package.Uses.Count == 0 ? "nothing outside AppleCat" : string.Join(", ", package.Uses)));
+        if (info.Places.Length > 0)
+        {
+            lines.Add(info.Places);
+        }
+
         lines.AddRange(info.Files.Select(f => $"Comes with {f}"));
         if (all.WhyNot(package) is { } problem)
         {
@@ -98,7 +103,7 @@ internal sealed class InstallWindow : Dialog
             {
                 var old = all.InfoOf(info.Name, info.IsPlugin).Version;
                 lines.Add($"Replaces: {(old.Length > 0 ? "version " + old : "the one you have")}. Its settings are kept");
-                if (info.Changes.Where(c => old.Length == 0 || ProgramVersion.IsNewer(c.Version, old)).ToList() is { Count: > 0 } changes)
+                if (ExtensionChange.For(info.Changes.Where(c => old.Length == 0 || ProgramVersion.IsNewer(c.Version, old)), ClientKind.Gui) is { Length: > 0 } changes)
                 {
                     lines.Add("");
                     lines.Add(ExtensionChange.TextOf(changes));

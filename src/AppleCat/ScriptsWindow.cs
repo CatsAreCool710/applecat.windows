@@ -201,7 +201,7 @@ internal sealed class ScriptsWindow : Dialog
 
         var has = $"You have {(row.Version.Length > 0 ? row.Version : "a version without a number")}.";
         var window = row.Update is { } update ? new NewsWindow(this, row.Name, $"{has} {update} is available.", _app.Catalog.News(ItemOf(row)), canUpdate: !_isBusy)
-            : new NewsWindow(this, row.Name, has, _app.Extensions.InfoOf(row.Name, row.IsPlugin).Changes, canUpdate: false);
+            : new NewsWindow(this, row.Name, has, ExtensionChange.For(_app.Extensions.InfoOf(row.Name, row.IsPlugin).Changes, _app.Kind), canUpdate: false);
         if (window.ShowDialog() == true)
         {
             UpdateSelected();

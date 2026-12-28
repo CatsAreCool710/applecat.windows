@@ -10,6 +10,8 @@ The first version.
 
 ### Added
 
+- **Plugins and scripts say where they work:** on which systems, and whether in the desktop or the terminal version. When you ask for one that doesn't work here, AppleCat says why.
+- `/import` brings the password of every server of a network, and not only of one.
 - **Buffer** is the word for everything in the list now: servers, channels, private chats and what you make yourself. The command is `/buffer`. `/window`, `/w` and `/wc` still work.
 - **Buffers of your own can show several channels and private chats together,** with each message saying where it is from. Ctrl+Shift+K goes to the next one to type to. New buffer in the View menu makes one, and so does `/buffer new pets #cats #dogs`.
 - **A long list of networks:** 86 well-known ones, each tried in December 2026. Only networks that I use, in the Networks window, leaves out the others.

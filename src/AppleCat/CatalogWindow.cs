@@ -176,10 +176,15 @@ internal sealed class CatalogWindow : Dialog
             lines.Add($"Needs: AppleCat {info.NeedsInWords}");
         }
 
+        if (info.Places.Length > 0)
+        {
+            lines.Add(info.Places);
+        }
+
         lines.AddRange(info.Files.Select(f => $"Comes with {f}"));
 
         // Before an update only what it brings.
-        IReadOnlyList<ExtensionChange> changes = row.IsUpdate ? _app.Catalog.News(row.Item) : info.Changes;
+        IReadOnlyList<ExtensionChange> changes = row.IsUpdate ? _app.Catalog.News(row.Item) : ExtensionChange.For(info.Changes, _app.Kind);
         if (changes.Count > 0)
         {
             lines.InsertRange(row.IsUpdate ? 0 : lines.Count, row.IsUpdate ? [ExtensionChange.TextOf(changes), ""] : ["", ExtensionChange.TextOf(changes)]);
