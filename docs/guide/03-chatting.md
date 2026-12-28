@@ -126,7 +126,9 @@ On networks that keep profiles, Your profile in the AppleCat menu has your prono
 
 `/away -time 30m Lunch`, or `/awayfor 30m Lunch`, sets you away for half an hour. In Settings, Default messages, Away, AppleCat can also mark you away when you haven't used the computer for a while or have locked it.
 
-The same page has two more, which are off at first:
+When someone in the open channel goes away or comes back, you are told, with their away message. That can be changed in Settings, Channels, What channels show: not at all, without the messages, or in every channel that you share. With the smart filter on, you are only told of people who said something lately.
+
+The Away tab has two more, which are off at first:
 
 - **Mark me back when I send a message:** messages and actions that you send yourself count. Notices, messages to services such as NickServ, and what scripts say don't.
 - **Answer private messages while I'm away:** each person who writes to you gets one answer, such as "I'm away: Lunch", until you are back. Bots, services, people you ignore and encrypted OTR chats get none. The server tells people that you are away too, but not every program shows that. If another of your devices on the same bouncer answers too, people get both.

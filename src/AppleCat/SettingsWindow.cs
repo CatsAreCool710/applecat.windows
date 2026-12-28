@@ -853,6 +853,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Show hosts in joins, parts and _quits", _p.ShowsHosts, v => _p.ShowsHosts = v);
         Check(f, "Show in channels when people go away and come bac_k", _p.ShowsAway, v => _p.ShowsAway = v);
         Check(f, "Only in the open _channel, and not in all that you share", _p.ShowsAwayOnce, v => _p.ShowsAwayOnce = v);
+        Check(f, "_Tell the away message too, also my own", _p.ShowsAwayMessage, v => _p.ShowsAwayMessage = v);
         Check(f, "Show the account and _real name of who joins", _p.ShowsExtendedJoins, v => _p.ShowsExtendedJoins = v);
         Check(f, "Show who _logs in to an account or out of it", _p.ShowsAccounts, v => _p.ShowsAccounts = v);
         Check(f, "Show _your own new nick only once", _p.ShowsOwnNickOnce, v => _p.ShowsOwnNickOnce = v);
