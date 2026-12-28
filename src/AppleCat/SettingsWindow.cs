@@ -720,7 +720,7 @@ internal sealed class SettingsWindow : Dialog
         Choice(f, "_Emoji", ["Read all", "Count repeats", "Skip"], (int)_p.SpokenEmoji, v => _p.SpokenEmoji = (SpokenEmoji)Math.Max(0, v));
         Choice(f, "Lin_ks", ["Whole address", "Site only", "Only \"link\""], (int)_p.SpokenLinks, v => _p.SpokenLinks = (SpokenLinks)Math.Max(0, v));
         Check(f, "_Quoted message in replies", _p.SpeaksReplies, v => _p.SpeaksReplies = v);
-        Check(f, "Roles _before nicks, such as op or bot", _p.SpeaksRoles, v => _p.SpeaksRoles = v);
+        Check(f, "Roles _before nicks in new messages, such as op ann", _p.SpeaksRoles, v => _p.SpeaksRoles = v);
         Check(f, "Say a nick only _once when the same person writes several in a row", _p.SpeaksNickOnce, v => _p.SpeaksNickOnce = v);
         Choice(f, "_Include network name", ["Always", "Never", "Only with multiple networks"], (int)_p.SpokenNetwork, v => _p.SpokenNetwork = (SpokenNetwork)v);
         Check(f, "Say when a message is encr_ypted", _p.SpeaksEncrypted, v => _p.SpeaksEncrypted = v);
@@ -772,6 +772,7 @@ internal sealed class SettingsWindow : Dialog
         Number(f, "Only in channels with at most so many _people (0 for any number)", _p.MostNicksOnJoin, 0, 100_000, v => _p.MostNicksOnJoin = v);
         Check(f, "Ask the server for addresses, accounts and more of the people in a channel you _join", _p.SyncsChannels, v => _p.SyncsChannels = v);
         Number(f, "In channels with at _most so many people", _p.MostToAskAbout, 1, 100_000, v => _p.MostToAskAbout = v);
+        Number(f, "Look up the accounts of at most so many who join at once, where the server doesn't say them (_0 for none)", _p.MostAccountsToAsk, 0, 1000, v => _p.MostAccountsToAsk = v);
         Check(f, "Join any channel when _invited", _p.JoinsOnInvite, v => _p.JoinsOnInvite = v);
         Check(f, "Join a channel when invited if it is one that is joined on _connecting", _p.JoinsKnownOnInvite, v => _p.JoinsKnownOnInvite = v);
         Check(f, "_Ask whether to join channels when invited", _p.AsksOnInvite, v => _p.AsksOnInvite = v);
@@ -1299,6 +1300,8 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "When a file _transfer is over", _p.NotifiesFiles, v => _p.NotifiesFiles = v);
         Check(f, "When fri_ends come online", _p.NotifiesFriends, v => _p.NotifiesFriends = v);
         Check(f, "When friends _go offline", _p.NotifiesFriendsGone, v => _p.NotifiesFriendsGone = v);
+        Number(f, "On servers that don't tell, ask who is online every (minutes)", _p.FriendCheckMinutes, 1, 60, v => _p.FriendCheckMinutes = v);
+        Number(f, "And ask whether friends are a_way every (minutes, 0 for never)", _p.FriendWhoisMinutes, 0, 1440, v => _p.FriendWhoisMinutes = v);
         Check(f, "_Reactions to your messages", _p.NotifiesReactions, v => _p.NotifiesReactions = v);
         Check(f, "Pop up even if a _screen reader has read the message", _p.PopsUpSpoken, v => _p.PopsUpSpoken = v);
         Check(f, "While AppleCat is in front too, for con_versations that aren't open", _p.NotifiesInFront, v => _p.NotifiesInFront = v);

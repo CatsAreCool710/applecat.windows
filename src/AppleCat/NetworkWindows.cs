@@ -630,6 +630,7 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "Only in channels with at most so many _people (0 for any number)", "names_on_join_limit");
         Own(f, "Ask the server for addresses, accounts and more of the people in a channel you _join", "channel_sync");
         Own(f, "In channels with at _most so many people", "channel_max_who_sync");
+        Own(f, "Look up the accounts of at most so many who join at once, where the server doesn't say them (_0 for none)", "account_max_chase");
         Own(f, "Join any channel when _invited", "join_on_invite");
         Own(f, "Join a channel when invited if it is one that is joined on _connecting", "join_auto_chans_on_invite");
         Own(f, "_Ask whether to join channels when invited", "invite_ask");
@@ -743,6 +744,8 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "Errors from ser_vers and connections", "notify_errors");
         Own(f, "When a _login fails", "notify_login");
         Own(f, "When fri_ends come online", "notify_friends");
+        Own(f, "On servers that don't tell, ask who is online every (minutes)", "notify_check_time");
+        Own(f, "And ask whether friends are away every (minutes, 0 for never)", "notify_whois_time");
         Own(f, "_Reactions to your messages", "notify_reactions");
         Own(f, "Sho_w encrypted message text in notifications", "notify_encrypted");
         var friends = f.AddText("_Friends, one nick per line", string.Join(Environment.NewLine, c.Friends), hasLines: true);

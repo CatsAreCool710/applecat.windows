@@ -14,6 +14,8 @@ The first version.
 - **More commands:** `/foreach channel` runs a command in every channel, `/cat` shows a text file, `/beep` plays a sound, and server operators have `/sconnect`, `/squit`, `/trace` and more.
 - **Reset a part of the settings:** Reset settings in Settings lists the sections in which you changed something, and puts back the one you choose. `/set -default -section sound_flood` does the same.
 - **Ignoring floods by itself:** whoever sends you too many messages, notices, CTCPs or invitations in a few seconds can be ignored for a while. It is on the Floods tab of Privacy and security, and off at first.
+- **Friends on older networks:** AppleCat notices when they go away and come back, also where the server doesn't tell. How often it asks is on the Windows notifications tab of Notifications.
+- **Accounts on older networks** are looked up when someone joins, for ten people at once at most.
 - **Joining channels:** a channel that is joined on connecting is also joined when someone invites you to it, a channel that is unavailable after a netsplit is tried again every five minutes, and you choose up to how many people a channel's nicks are listed. All of it is on the Joining tab of Channels.
 - **For channel ops:** `/kick`, `/op` and the like take wildcards such as `ann*`, bans can go by the parts you choose, `/kickban` can kick first, and `/wall` writes to the other ops. The settings are on the For ops tab of Channels.
 - **Private chats go along** when someone writes from another nick, but the same address. You hear when that happens.
