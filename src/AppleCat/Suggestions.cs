@@ -64,7 +64,7 @@ internal sealed class Suggestions
         _list.SetResourceReference(Control.BackgroundProperty, Theme.Back);
         _list.SetResourceReference(Control.ForegroundProperty, Theme.Text);
         _inside = inside;
-        Theme.Size(_inside);
+        Theme.Size(_inside, _app.Preferences.BoxSize);
         _pause.Tick += (_, _) =>
         {
             _pause.Stop();
@@ -95,7 +95,7 @@ internal sealed class Suggestions
             return;
         }
 
-        Theme.Size(_inside);
+        Theme.Size(_inside, _app.Preferences.BoxSize);
         _list.ItemsSource = Enumerable.Range(0, Math.Min(Most, found.Count)).Select(i =>
             found.About(i) is { Length: > 0 } about ? $"{found.Choices[i]}   {Wording.Shorten(about, 80)}" : found.Choices[i]).ToList();
         _list.SelectedIndex = -1;

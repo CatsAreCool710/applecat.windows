@@ -846,6 +846,20 @@ public class DescribedTests
         Is(null, list.Selected, "commands are about the newest after sending");
         Is("line 30", list.Step(-1)?.Text, "and reading starts at the newest again");
 
+        // Twice the size leaves room for half as many letters, and the list stays as wide.
+        var across = list.LettersAcross("14:05");
+        list.Preferences = new() { MessageSize = 200 };
+        list.Measure(new Size(600, 400));
+        list.Arrange(new Rect(0, 0, 600, 400));
+        list.UpdateLayout();
+        Is(300, (int)Math.Round(list.ActualWidth), "the width that is left at twice the size");
+        Is(true, list.LettersAcross("14:05") < across / 2, "fewer letters fit across");
+        list.Preferences = new();
+        list.Measure(new Size(600, 400));
+        list.Arrange(new Rect(0, 0, 600, 400));
+        list.UpdateLayout();
+        Is(across, list.LettersAcross("14:05"), "the usual size fits as many as before");
+
         // Several can be selected, in any order, and come in the order of the list.
         Is(0, list.Several.Count, "one isn't several");
         list.SelectedItems.Add(cats.Lines[^3]);

@@ -4,6 +4,7 @@ Under Appearance in Settings:
 
 - **Theme:** light, dark or like Windows. A contrast theme of Windows is always followed.
 - **Zoom:** Ctrl+Plus, Ctrl+Minus, or Ctrl with the mouse wheel. The View menu has the default zoom. The text size in Windows' settings counts too.
+- **Text sizes:** messages, the message box, the conversation list and the nick list each have their own, in percent of the zoom. 150% for messages makes only those larger. The first three are under Appearance, Window, and the last under Nick list. By command: `/set message_size 150`, `box_size`, `tree_size` and `nicklist_size`. `/set zoom 150` changes everything.
 - **Font:** any that Windows has, or Atkinson Hyperlegible, which was made for people with low vision.
 - **Space:** compact, normal or relaxed. It sets how far apart messages and lines are, and how much room lists and bars take. Each of these has a setting of its own too.
 - **Layout:** four ways to show messages, one of them your own, with a format for each part.

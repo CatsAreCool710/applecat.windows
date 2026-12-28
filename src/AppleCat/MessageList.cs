@@ -737,7 +737,15 @@ internal sealed class MessageList : RowList
         };
     }
 
-    public Preferences Preferences { get; set; } = new();
+    public Preferences Preferences
+    {
+        get;
+        set
+        {
+            field = value;
+            Theme.SizePart(this, value.MessageSize);
+        }
+    } = new();
 
     /// <summary>All of its letters are as wide.</summary>
     public static FontFamily FixedFont { get; } = new("Cascadia Mono, Consolas");

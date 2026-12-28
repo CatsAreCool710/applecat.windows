@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Text sizes** of their own for messages, the message box and the conversation list, as the nick list has. They are under Appearance, Window. The setting for the zoom is called `zoom` now, not `text_size`.
 - **Safer updates:** a new version is written completely before it takes the place of the old one, and the old one comes back when that fails. Setup no longer installs into a folder with other files in it.
 - **Bookmarks:** keep a message for later, with a note. They are in the Go menu.
 - **Layouts:** move conversations up and down with Ctrl+Shift+Page up and Page down, and save the whole order, with pins and windows, to go back to it.

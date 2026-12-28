@@ -98,7 +98,12 @@ internal static class Theme
     }
 
     /// <summary>Makes a window's content as large as the user wants it.</summary>
-    public static void Size(FrameworkElement content) => content.LayoutTransform = Scale == 1 ? Transform.Identity : new ScaleTransform(Scale, Scale);
+    public static void Size(FrameworkElement content, int percent = 100) => Resize(content, Scale * percent / 100);
+
+    /// <summary>Makes a part of a window larger or smaller than the rest, which has its size already.</summary>
+    public static void SizePart(FrameworkElement part, int percent) => Resize(part, percent / 100.0);
+
+    private static void Resize(FrameworkElement element, double scale) => element.LayoutTransform = scale == 1 ? Transform.Identity : new ScaleTransform(scale, scale);
 
     private static void Apply()
     {

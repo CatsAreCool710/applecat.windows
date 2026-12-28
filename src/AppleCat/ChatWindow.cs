@@ -726,7 +726,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
         ShowBar();
         _topic.Margin = new Thickness(p.IsCompact ? 1 : 4);
         _status.Margin = new Thickness(8, p.IsCompact ? 0 : 2, 8, p.IsCompact ? 0 : 2);
-        _people.LayoutTransform = p.NickListSize == 100 ? Transform.Identity : new ScaleTransform(p.NickListSize / 100.0, p.NickListSize / 100.0);
+        Theme.SizePart(_people, p.NickListSize);
+        Theme.SizePart(_box, p.BoxSize);
+        if (_tree is not null)
+        {
+            Theme.SizePart(_tree, p.TreeSize);
+        }
     }
 
     /// <summary>Says how many letters fit across the messages, for what is shown in columns.</summary>

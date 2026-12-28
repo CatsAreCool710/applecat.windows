@@ -844,6 +844,9 @@ internal sealed class SettingsWindow : Dialog
         var f = new Form();
         Choice(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)_p.Theme, v => _p.Theme = (ThemeChoice)v);
         _zoom = Amount(f, "_Zoom", [80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400], Percentage, (int)Math.Round(_p.TextScale * 100), v => _p.TextScale = v / 100d, out _);
+        Percent(f, "Text size of _messages", _partSizes, _p.MessageSize, (p, v) => p.MessageSize = v);
+        Percent(f, "Text size of the message _box", _partSizes, _p.BoxSize, (p, v) => p.BoxSize = v);
+        Percent(f, "Text size of the conversation l_ist", _partSizes, _p.TreeSize, (p, v) => p.TreeSize = v);
         AddDensity(f);
         Check(f, "Sho_w topic bar", _p.ShowsTopic, v => _p.ShowsTopic = v);
         Check(f, "Show _conversation list", _p.ShowsConversations, v => _p.ShowsConversations = v);
@@ -972,10 +975,13 @@ internal sealed class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "Show _nick list", _p.ShowsPeople, v => _p.ShowsPeople = v);
-        Percent(f, "Text _size", [50, 75, 90, 100, 110, 125, 150, 175, 200], _p.NickListSize, (p, v) => p.NickListSize = v);
+        Percent(f, "Text _size", _partSizes, _p.NickListSize, (p, v) => p.NickListSize = v);
         Choice(f, "Ro_les (op, bot and so on)", ["None", "Signs, @ann", "Words, ann (op)", "Icons"], (int)_p.NickListRoles, v => _p.NickListRoles = (RoleStyle)v);
         return f;
     }
+
+    /// <summary>How large a part of the window can be, in percent of the zoom.</summary>
+    private static readonly int[] _partSizes = [50, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300];
 
     private static string Percentage(int value) => (value / 100.0).ToString("P0", CultureInfo.CurrentCulture);
 
