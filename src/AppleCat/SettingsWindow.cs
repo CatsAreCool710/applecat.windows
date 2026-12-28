@@ -68,7 +68,7 @@ internal sealed class SettingsWindow : Dialog
         _actions = actions;
         _keys = new Dictionary<string, string>(preferences.Keys);
         _commandKeys = new Dictionary<string, string>(preferences.CommandKeys);
-        _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()), ("Scrolling and mouse", Scrolling()), ("Updates", Updates()));
+        _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()), ("Scrolling and mouse", Scrolling()), ("Running programs", Programs()), ("Updates", Updates()));
         _pages.Add("Appearance", ("Window", Look()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels", Places()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
@@ -444,6 +444,18 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
+    private Form Programs()
+    {
+        var f = new Form();
+        Choice(f, "Run /exec commands _with", ["The Command Prompt", "PowerShell"], (int)_p.ExecShell, v => _p.ExecShell = (ExecShell)Math.Max(0, v));
+        Folder(f, "_Folder to run them in (blank for your own)", _p.ExecFolder, v => _p.ExecFolder = v);
+        Choice(f, "_Say that a program ended", ["Always", "Only when its code isn't 0", "Never"], (int)_p.ExecEnding, v => _p.ExecEnding = (ExecEnding)Math.Max(0, v));
+        Number(f, "_Lines to show of one program at most (0 for all)", _p.ExecShown, 0, 100_000, v => _p.ExecShown = v);
+        Number(f, "Lines to s_end of one program at most (0 for all)", _p.ExecSent, 0, 100_000, v => _p.ExecSent = v);
+        f.AddNote("Type /exec and a command in the message box to run it, such as /exec ipconfig. It runs without a question.");
+        return f;
+    }
+
     private Form Typing()
     {
         var f = new Form();
@@ -546,6 +558,7 @@ internal sealed class SettingsWindow : Dialog
         f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Speech, () => formats, v => formats = v, null));
         _apply.Add(() => _p.SpeechFormats = formats);
         Choice(f, "_Timestamps", TimePlaces, (int)_p.SpokenTime, v => _p.SpokenTime = (TimePlace)v);
+        Choice(f, "Speak timestamps _when AppleCat is", ["In the foreground or background", "Only in the foreground", "Only in the background"], (int)_p.SpokenTimeWhen, v => _p.SpokenTimeWhen = (TimeWhen)Math.Max(0, v));
         Check(f, "Skip timestamps when reading command o_utput", _p.SkipsAnswerTimes, v => _p.SkipsAnswerTimes = v);
         Choice(f, "_Emoji", ["Read all", "Count repeats", "Skip"], (int)_p.SpokenEmoji, v => _p.SpokenEmoji = (SpokenEmoji)Math.Max(0, v));
         Choice(f, "Lin_ks", ["Whole address", "Site only", "Only \"link\""], (int)_p.SpokenLinks, v => _p.SpokenLinks = (SpokenLinks)Math.Max(0, v));

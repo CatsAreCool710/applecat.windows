@@ -20,6 +20,20 @@ An alias is a name of your own for one or more commands. AppleCat comes with som
 
 `$*` is all that you type after the name, `$0` the first word, and `$1-` everything from the second on.
 
+## Running programs
+
+`/exec` runs a command of Windows and reads you what it writes. Only you see it.
+
+    /exec ipconfig
+
+`/exec -o` sends it to the open channel or chat instead, and `/exec -msg ann` to ann. Mistakes that the program writes stay with you either way. Up to 20 lines are read to you. Of more, you hear how many there are, and find them in the message list.
+
+`/exec` by itself lists what is still running, and `/exec -close %0` ends number 0. All of them end when AppleCat closes.
+
+Commands run in your own folder, with the Command Prompt. Both can be changed on the General page of Settings, under Running programs, along with how many lines are shown and sent.
+
+It can do all that you can do on this computer, and doesn't ask first. Only run what you know. If you use `/exec` in an alias, leave out variables with the words of others, such as `$topic`, as the shell would run what they wrote. `/help exec` has all of its options.
+
 ## Timers
 
 A timer runs a command after a time, once or again and again, such as `/speak Tea is ready` after 4 minutes. Timers in the Tools menu starts, lists and stops them. So does `/timer`. They end when AppleCat is closed.
