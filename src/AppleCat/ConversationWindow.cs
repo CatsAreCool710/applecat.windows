@@ -165,6 +165,11 @@ internal sealed class ConversationWindow : Dialog
             Check(f, "Show the pictu_res of links", c.ShowsPictures, v => c.ShowsPictures = v);
         }
 
+        if (c.IsTalk)
+        {
+            AddBackground(f, c);
+        }
+
         var number = f.AddText("Window n_umber (0 for the next free one)", c.Number.ToString(System.Globalization.CultureInfo.CurrentCulture));
         _checks.Add((number, t => IsNumber(t, out _) ? null : "Type a number from 0 to 999"));
         _apply.Add(() =>
@@ -230,6 +235,26 @@ internal sealed class ConversationWindow : Dialog
         }
 
         return form;
+    }
+
+    /// <summary>The picture behind the messages here, which can be another than that of the settings.</summary>
+    private void AddBackground(Form form, Conversation c)
+    {
+        var kind = form.AddChoice("_Background picture", ["As in Settings", "None", "Its own"], !c.HasOwnBackground ? 0 : c.BackgroundPicture.Length == 0 ? 1 : 2);
+        var before = c.HasOwnBackground ? c.BackgroundPicture : "";
+        var file = form.AddText("Picture fi_le", before);
+        SettingsWindow.AddPictureButton(this, form, file);
+        var browse = form.Children[^1];
+        void Show()
+        {
+            Form.Show(file, kind.SelectedIndex == 2);
+            browse.Visibility = kind.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        kind.SelectionChanged += (_, _) => Show();
+        Show();
+        _checks.Add((file, t => kind.SelectedIndex != 2 || (t.Length > 0 && t == before) ? null : t.Length == 0 ? "Choose a picture, or none" : SettingsWindow.WhyNoPicture(t)));
+        _apply.Add(() => c.BackgroundPicture = kind.SelectedIndex switch { 1 => "", 2 => Backdrop.PathOf(file.Text.Trim()), _ => null });
     }
 
     private void Accept()

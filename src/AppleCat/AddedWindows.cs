@@ -161,6 +161,14 @@ internal sealed class PictureWindow : Dialog
             place.HorizontalScrollBarVisibility = place.VerticalScrollBarVisibility = isFull ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         }
 
+        if (MovingPictures.Let(image, picture.Image, shown, s => image.Source = s, hasSwitch: true) is { } moving)
+        {
+            var play = form.AddCheck("_Play", Theme.Preferences.Animations == Motion.Always);
+            play.Checked += (_, _) => moving.IsSwitchedOn = true;
+            play.Unchecked += (_, _) => moving.IsSwitchedOn = false;
+            moving.IsSwitchedOn = play.IsChecked == true;
+        }
+
         full.Checked += (_, _) => Resize();
         full.Unchecked += (_, _) => Resize();
         List<Button> buttons =

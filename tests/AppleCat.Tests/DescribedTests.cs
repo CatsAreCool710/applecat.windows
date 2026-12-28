@@ -488,6 +488,7 @@ public partial class DescribedTests
         wrong.AddRange(LookAtChannelTools());
         wrong.AddRange(LookAtSearching());
         wrong.AddRange(LookAtTimers());
+        wrong.AddRange(LookAtWindowLook());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, ProxyUse = ProxyUse.On, AcceptedCertificates = ["x"] };
         var data = Directory.CreateTempSubdirectory("applecat-test-").FullName;

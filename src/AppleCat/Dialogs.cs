@@ -60,6 +60,7 @@ internal class Dialog : Window
             }
         };
         Resize();
+        WindowFrame.Follow(this);
         Loaded += (_, _) => Theme.Changed += Resize;
         Closed += (_, _) => Theme.Changed -= Resize;
     }
@@ -92,7 +93,7 @@ internal class Dialog : Window
     protected void Size(double width, double height)
     {
         MaxWidth = _room.Width;
-        Width = Math.Min(width * Theme.Scale, MaxWidth);
+        Width = Math.Min(width * Theme.Scale * WindowFont.Wider, MaxWidth);
         Height = Math.Min(height * Theme.Scale, MaxHeight);
         MinWidth = Width * 0.8;
         MinHeight = Height * 0.5;
@@ -334,7 +335,7 @@ internal sealed class Pages : DockPanel
 
     public Pages(string name)
     {
-        _names = new RowList(name) { Width = 170, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(0, 0, 8, 0), Margin = new Thickness(0, 0, 8, 0) };
+        _names = new RowList(name) { Width = 170 * WindowFont.Wider, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(0, 0, 8, 0), Margin = new Thickness(0, 0, 8, 0) };
         SetDock(_names, Dock.Left);
         AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
         SetDock(_title, Dock.Top);

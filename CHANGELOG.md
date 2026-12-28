@@ -10,6 +10,10 @@ The first version.
 
 ### Added
 
+- **Title bar in the colors of the theme**, in every window. On Windows 10 it is only light or dark.
+- **A font for the window:** lists, menus, dialogs and the status bar can have another one than messages.
+- **Buttons on the message under the mouse:** Reply, React, Copy and More. They never cover words, and the menu of a message has the same for the keyboard.
+- **A picture behind the messages**, for all conversations or for one, a see-through window, and moving pictures that move. All three are off until you turn them on under Appearance, Window. A picture is always made faint enough to read on.
 - **Packages by command:** `/open_packages` has Windows open `.applecat` packages with AppleCat, or no longer.
 - **Presets keep your own text:** after looking through the presets of a script or plugin, choosing Custom brings your own text back.
 - **ZNC modules:** when a command needs one that isn't loaded, you hear how to load it. The guide says more about ZNC and soju.

@@ -452,7 +452,7 @@ internal class RowList : ListBox
     }
 
     /// <summary>Draws every row on screen again, after colours or sizes changed.</summary>
-    public void Redraw()
+    public virtual void Redraw()
     {
         for (var i = 0; i < Items.Count; i++)
         {
@@ -600,7 +600,7 @@ internal class RowList : ListBox
     }
 
     /// <summary>The row that part of the screen belongs to.</summary>
-    protected static Row? RowAt(object? source)
+    internal static Row? RowAt(object? source)
     {
         var at = source as DependencyObject;
         while (at is not null and not Row)

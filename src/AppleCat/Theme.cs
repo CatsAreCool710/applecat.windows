@@ -47,6 +47,15 @@ internal static class Theme
 
     private static Preferences _preferences = new();
 
+    /// <summary>Those in use.</summary>
+    internal static Preferences Preferences => _preferences;
+
+    /// <summary>The colors in use, apart from contrast themes.</summary>
+    public static WindowColors Colors { get; private set; } = WindowColors.Light;
+
+    /// <summary>The colors that windows have with some preferences.</summary>
+    public static WindowColors ColorsOf(Preferences preferences) => ReferenceEquals(preferences, _preferences) ? Colors : WindowColors.Of(preferences, IsWindowsDark());
+
     /// <summary>The name of the color of a part of chat, one of <see cref="ChatColors"/>.</summary>
     public static string Chat(string name) => "AppleCat.Chat." + name;
 
@@ -106,7 +115,11 @@ internal static class Theme
     }
 
     /// <summary>Makes a window's content as large as the user wants it.</summary>
-    public static void Size(FrameworkElement content, int percent = 100) => Resize(content, Scale * percent / 100);
+    public static void Size(FrameworkElement content, int percent = 100)
+    {
+        Resize(content, Scale * percent / 100);
+        WindowFont.Dress(content);
+    }
 
     /// <summary>Makes a part of a window larger or smaller than the rest, which has its size already.</summary>
     public static void SizePart(FrameworkElement part, int percent) => Resize(part, percent / 100.0);
@@ -117,7 +130,7 @@ internal static class Theme
     {
         var app = Application.Current;
         IsContrast = SystemParameters.HighContrast;
-        var colors = WindowColors.Of(_preferences, IsWindowsDark());
+        var colors = Colors = WindowColors.Of(_preferences, IsWindowsDark());
         var isDark = !IsContrast && colors.IsDark;
         var mode = IsContrast ? ThemeMode.None : isDark ? ThemeMode.Dark : ThemeMode.Light;
         if (app.ThemeMode != mode)
@@ -128,6 +141,7 @@ internal static class Theme
         Scale = Math.Clamp(_preferences.TextScale * WindowsTextScale(), 0.5, 6);
 
         var resources = app.Resources;
+        WindowFont.Use(resources, _preferences);
         void Set(string name, Color color) => Put(resources, name, color);
 
         if (IsContrast)
