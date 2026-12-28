@@ -120,6 +120,7 @@ The first version.
 
 ### Fixed
 
+- **Off-the-Record** chats that AppleCat answers by itself always start, also on a slow connection.
 - **Short replies to commands**, such as how to use `/whois`, are lines in the message list and are read with their timestamp. "Skip timestamps when reading command output" is for all of them.
 - **Busy channels:** when you have them summarized, answers to your own commands are read in full, and so are errors.
 - **Filters** of Mentions, Links and the lists of plugins say how many are left once you stop typing.
