@@ -49,7 +49,22 @@ When you connect, AppleCat asks for what came since it was last there, and puts 
 
 ## ZNC
 
-ZNC needs its **playback** module for AppleCat to get exactly what you missed. It doesn't come with ZNC: whoever runs the ZNC adds it. Then turn it on once, with `/znc LoadMod playback`. Without it, ZNC sends what it kept in its own way, and that can be more than you missed, or less when another of your programs was connected.
+When you disconnect, ZNC stays on the network, so others don't see your quit message. The one they read when ZNC itself quits is set with `/controlpanel Set QuitMsg $me Back tomorrow`.
+
+### Modules worth loading
+
+Some of what ZNC can do is in modules. `/znc ListMods` lists those that are loaded.
+
+- **controlpanel** lets AppleCat add, change and remove networks on ZNC. Load it once with `/znc LoadMod controlpanel`. If a command needs it and it isn't loaded, AppleCat tells you.
+- **playback** gives you exactly what you missed. See below.
+- **route_replies** keeps answers to the program that asked. Load it on each of your networks with `/znc LoadMod route_replies`.
+- **clientbuffer** keeps apart what each of your devices has read, for those without playback. It doesn't come with ZNC. Give each device a Client ID first: once it is loaded, a device that it doesn't know gets nothing it missed.
+- **buffextras** also keeps who joined, left or changed nicks. AppleCat shows those as it does others.
+- **certauth** lets you log in to ZNC with a certificate. A ZNC administrator loads it. Then add yours under Certificates in the Bouncer window, or with `/bouncer certificate add`.
+
+### What you missed on ZNC
+
+ZNC needs its **playback** module for AppleCat to get exactly what you missed. It doesn't come with ZNC: whoever runs the ZNC adds it, and loads it once with `/znc LoadMod playback`. Without it, ZNC sends what it kept in its own way, and that can be more than you missed, or less when another of your programs was connected.
 
 Under Identity and login, Bouncer in the network's settings:
 
@@ -58,7 +73,11 @@ Under Identity and login, Bouncer in the network's settings:
 
 `/playback` asks again for what was said in the open conversation.
 
-If several of your programs are connected at once, the answer to a `/whois` in one can show up in the others. ZNC's own module route_replies stops that: `/znc LoadMod route_replies`.
+ZNC keeps notices to you, such as answers from NickServ, only while none of your programs is connected. The first one that connects gets them. With the playback module they are lost: ZNC holds them back, and forgets them.
+
+### Several programs at once
+
+If several of your programs are connected at once, the answer to a `/whois` in one can show up in the others. That includes what AppleCat asks by itself, about friends and the people in your channels. The route_replies module stops that.
 
 `/znc help` lists what else ZNC can do.
 
@@ -76,6 +95,12 @@ The last can be turned off for this computer: Share muted conversations and Shar
 These stay here: the order of conversations, layouts, which private chats are open, highlight words, sounds and all other settings.
 
 **History:** soju keeps messages for as long as whoever runs it has set. Going up past the oldest message gets older ones from there. The search (`/search`) has "What the bouncer keeps, too", if your soju can do that. It also finds what was said before you used AppleCat.
+
+**Muting:** a conversation that you mute for a time, such as two hours, is only muted here. One that stays muted is muted in your other programs too.
+
+**Detached channels:** under Channels in the Bouncer window you choose which messages of a channel still come in while it is detached, what brings it back, and after how long without messages soju detaches it by itself. `/help bouncer` has the commands.
+
+**Away:** soju marks you as away on a network while none of your programs is connected, and back when one is. The Bouncer window turns that off, or `/bouncer away NAME off`.
 
 **Files:** when your soju takes uploads, paste or drop a file to get a link for it.
 
