@@ -55,9 +55,9 @@ Show picture in a message's menu, or `/picture`, opens the picture of its link i
 
 ### Links that may be fake
 
-Some links pretend to go to another site. The name can have a letter of another alphabet that looks and sounds like an ordinary one, or a well-known name stands in front of an @, where it means nothing. AppleCat asks before it opens such a link. It says where the link really goes and what is wrong with it, and No is the default. When you copy one, it says the same after "Copied". Ordinary names in other alphabets are left alone. The setting is under Messages, Highlights and filters.
+Some links pretend to go to another site. The name can have a letter of another alphabet that looks and sounds like an ordinary one, or a well-known name stands in front of an @, where it means nothing. AppleCat asks before it opens such a link. It says where the link really goes and what is wrong with it, and No is the default. When you copy one, it says the same after "Copied". Ordinary names in other alphabets are left alone. The setting is under Privacy and security, Links in Settings.
 
-It asks the same about addresses that are only numbers, about names such as `example.com.other.net`, where the real site is the one at the end, and about files that can run as a program. Under Privacy and security in Settings, you can turn that off, list sites that you trust, and list sites to always be asked about.
+It asks the same about addresses that are only numbers, about names such as `example.com.other.net`, where the real site is the one at the end, and about files that can run as a program. In the same place, you can turn that off, list sites that you trust, and list sites to always be asked about.
 
 ### Links from everywhere
 
@@ -106,13 +106,15 @@ Private messages from strangers can wait until you accept them. Turn that on und
 
 ### Spam and scams
 
-Spam protection, under Privacy and security in Settings or with `/spam on`, is off at first. With it on, a message that comes again and again, or that names many people at once, isn't read out and makes no sound. It is still in the list, unless you choose otherwise. You also set how many times it takes, whether many messages of one person in a short time count too, and whether who sent spam is ignored for some minutes. People you know are never taken for spam, and `/spam` shows what was caught.
+Spam protection, under Privacy and security, Spam protection in Settings or with `/spam on`, is off at first. With it on, a message that comes again and again, or that names many people at once, isn't read out and makes no sound. It is still in the list, unless you choose otherwise. You also set how many times it takes, how many names are too many, and whether who sent spam is ignored for some minutes. People you know are never taken for spam, and `/spam` shows what was caught.
+
+Many messages of one person in a short time are a flood. Under Privacy and security, Floods in Settings, you choose what counts, such as private messages, notices, CTCPs or invitations, and how many in how many seconds. Whoever sends more is ignored for as long as you choose, and AppleCat tells you. That is off at first too, and people you know are never ignored for it.
 
 AppleCat warns you when a stranger's nick passes for NickServ or a friend of yours, and when someone wants you to type a command that could give them your account.
 
 ### Read receipts
 
-Privacy in Settings has read receipts for private chats. They are off at first, and work both ways: you see whether others have read your messages when they see that of you. The other side needs a program that knows them.
+Privacy and security, Privacy in Settings has read receipts for private chats. They are off at first, and work both ways: you see whether others have read your messages when they see that of you. The other side needs a program that knows them.
 
 ### Your profile
 

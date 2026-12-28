@@ -1,6 +1,6 @@
 # AppleCat
 
-An IRC client for Windows that works as well with a screen reader as without one. It is written in C# with WPF. Everything but the windows is in [AppleCat.Core](https://github.com/CatsAreCool710/applecat.core), and IRC itself in [AppleCat.Irc](https://github.com/CatsAreCool710/applecat.irc), so that AppleCat can come to other systems.
+An IRC client for Windows that works as well with a screen reader as without one. It is written in C# with WPF. Everything but the windows is in [AppleCat.Core](https://github.com/CatsAreCool710/applecat.core), and IRC itself in [AppleCat.Irc](https://github.com/CatsAreCool710/applecat.irc), which the versions for [Linux](https://github.com/CatsAreCool710/applecat.linux) and the [Mac](https://github.com/CatsAreCool710/applecat.mac) use too.
 
 Status: the first version is written, and not released yet. Its logic is tested automatically, partly against a real Ergo server. The windows are tried out by hand. Much of the code is written with AI: see [How AppleCat is made](#how-applecat-is-made).
 
@@ -54,7 +54,6 @@ F1 opens the help file, Ctrl+Shift+/ lists the commands and Ctrl+/ the keyboard 
 
 A file between people goes over a direct connection, so each of you learns the other's address, and one of you must be able to accept connections. By default they connect to you if your address can be reached from everywhere, and otherwise you to them. Direct chats work the same way, and both can be encrypted (SDCC).
 
-Not included yet: keys that work while another program is in front.
 
 ## Tests
 

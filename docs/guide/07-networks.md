@@ -17,7 +17,7 @@ A word says what to do, options with a dash come after it, and the name comes la
 - `/network add -nick ann -realname "Ann Cat" Example` adds a network.
 - `/server add -network Example irc.example.org +6697` gives it a server.
 - `/channel add #cats Example` joins a channel there whenever it connects.
-- `/network modify -nick bob Example` changes something later, and `/network remove Example` removes it. With `-history`, what was said there is deleted too.
+- `/network modify -nick bob Example` changes something later, and `/network remove Example` removes it. `/network remove -history -yes Example` also deletes what was said there. Without `-yes`, it only says how much that is.
 - `/network modify -proxy_address proxy.example.org -proxy_user ann -proxy_password PASSWORD Example` gives it a proxy of its own.
 - `/network list Example` lists what is set.
 

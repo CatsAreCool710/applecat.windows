@@ -10,7 +10,7 @@ The Keyboard shortcuts page of Settings lists every shortcut there is. Add makes
     /bind Ctrl+D,A /join #cats
     /bind Ctrl+F3 /away Lunch; /disconnect Lunch
 
-The second has two keys: Ctrl+D, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. `/bind -reset -all` does so for all of them.
+The second has two keys: Ctrl+D, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. `/bind -reset -all -yes` does so for all of them.
 
 The tab Number keys has what to hold with a number to go to a conversation or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. A shortcut of your own goes before the numbers, so you can put something else on Alt+Q, for example.
 
@@ -50,7 +50,7 @@ Ctrl+F in Settings finds a setting by any words in its name or the name of its p
 
 ## Settings by typing
 
-Everything in Settings has a name for `/set`, and everything with a name is in a window. The [settings](settings) page lists them. `/set -default NAME` puts one back as it was at first. For a setting that is a list, `/set -add spelling_words purr` adds one word, and `-remove` takes one out.
+Everything in Settings has a name for `/set`, and everything with a name is in a window. The [settings](settings) page lists them. Only what Windows itself keeps has commands instead: `/start_with_windows`, `/open_irc_links` and `/open_packages` each turn something on, and off when you type them again. `/set -default NAME` puts one back as it was at first. For a setting that is a list, `/set -add spelling_words purr` adds one word, and `-remove` takes one out.
 
 ## Scripts and plugins
 
@@ -60,7 +60,7 @@ That window has a tab for plugins and one for scripts. Each tab tells how many h
 
 Some need a key for a site, such as RoomTemps for Sensibo. Each signs in with a command of its own, such as `/roomtemp signin`, or with the button on its page in Settings. The page where you get the key opens in your browser, and you paste the key into AppleCat, which keeps it encrypted. `/roomtemp signout` forgets it. No script or plugin asks for the password of your account.
 
-What they add to the [variables](variables) starts with their name, such as `$nowplaying.title`. In their own settings, the short name is enough.
+What they add to the [variables](variables) starts with their name or a short one, such as `$np.title` for NowPlaying. In their own settings, the short name is enough.
 
 Scripts are written in JavaScript. [How to write one](scripting) has everything they can do.
 

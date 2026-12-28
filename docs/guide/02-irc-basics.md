@@ -35,9 +35,9 @@ A message that starts with `/` is a command. Type `/` to have them suggested. To
 - `/nick NEWNAME` changes your nick.
 - `/whois ann` tells who ann is.
 - `/topic` shows the topic.
-- `/away Lunch` marks you away, and `/away` ends it.
+- `/away Lunch` marks you away. `/away` alone sets you back. When you aren't away, it marks you away with your usual message.
 - `/ignore ann` hides what ann writes.
-- `/quit` disconnects and closes AppleCat.
+- `/quit` disconnects from this network. `/exit` closes AppleCat.
 
 `/help` and a command's name explains it. Everything has a place in the menus too.
 

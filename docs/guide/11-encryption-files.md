@@ -24,7 +24,7 @@ What is said there stays out of the history, logs, notifications and scripts, un
 ## Sending files
 
 - **To the server:** with a server or bouncer that takes files, paste or drop one, or use Upload file in the Conversation menu. Others get a link.
-- **To a person (DCC):** the file goes straight to them. Each of you learns the other's address, and one of you must be able to accept connections. It isn't encrypted, unless you turn on Encrypt DCC files and chats you start under Files in Settings, and their client can do that too.
+- **To a person (DCC):** the file goes straight to them. Each of you learns the other's address, and one of you must be able to accept connections. It isn't encrypted, unless you turn on Encrypt DCC files and chats you start under File transfers in Settings, and their client can do that too.
 
 ## Direct chats
 
