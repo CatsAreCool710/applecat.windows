@@ -92,7 +92,7 @@ internal sealed class SettingsWindow : Dialog
         find.ToolTip = "Ctrl+F";
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            if (e.Key == Key.F && e.KeyboardDevice.Modifiers == ModifierKeys.Control)
             {
                 e.Handled = true;
                 FindSetting();
@@ -2099,7 +2099,7 @@ internal sealed class KeysWindow : Dialog
         PreviewKeyDown += (_, e) =>
         {
             // Tab goes to the buttons, and there the keys are the buttons'.
-            if (!text.IsKeyboardFocused || (e is { Key: Key.Tab } && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift))
+            if (!text.IsKeyboardFocused || (e is { Key: Key.Tab } && e.KeyboardDevice.Modifiers is ModifierKeys.None or ModifierKeys.Shift))
             {
                 return;
             }

@@ -493,7 +493,7 @@ internal sealed class Tabs : TabControl
     protected override void OnKeyDown(KeyEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
-        var step = Keyboard.Modifiers != ModifierKeys.None || !Items.Contains(e.OriginalSource) ? 0
+        var step = e.KeyboardDevice.Modifiers != ModifierKeys.None || !Items.Contains(e.OriginalSource) ? 0
             : e.Key is Key.Right or Key.Down ? 1
             : e.Key is Key.Left or Key.Up ? -1
             : 0;

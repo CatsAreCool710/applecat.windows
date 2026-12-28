@@ -470,14 +470,14 @@ internal class RowList : ListBox
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && FocusedItem is { } item)
+        if (e.Key == Key.Enter && e.KeyboardDevice.Modifiers == ModifierKeys.None && FocusedItem is { } item)
         {
             e.Handled = true;
             Choose(item);
             return;
         }
 
-        if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.None && Toggled is { } toggled && SelectedItem is { } row)
+        if (e.Key == Key.Space && e.KeyboardDevice.Modifiers == ModifierKeys.None && Toggled is { } toggled && SelectedItem is { } row)
         {
             e.Handled = true;
             toggled(row);

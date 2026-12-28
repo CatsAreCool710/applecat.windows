@@ -498,7 +498,7 @@ public class DescribedTests
             }
 
             // Left alone, WPF goes through each row of a list with it. From a button at the bottom it goes to the next tab too.
-            var ctrlTab = new KeyEventArgs(new ControlHeld(), source, 0, Key.Tab) { RoutedEvent = Keyboard.KeyDownEvent };
+            var ctrlTab = new KeyEventArgs(new Held(Key.LeftCtrl), source, 0, Key.Tab) { RoutedEvent = Keyboard.KeyDownEvent };
             var before = pages?.Place;
             content.RaiseEvent(ctrlTab);
             if (!ctrlTab.Handled || (pages is { Count: > 1 } && pages.Place == before))
@@ -630,10 +630,10 @@ public class DescribedTests
         }
     }
 
-    /// <summary>A keyboard with Ctrl held down.</summary>
-    private sealed class ControlHeld() : KeyboardDevice(InputManager.Current)
+    /// <summary>A keyboard with only these keys held down, whatever is held on the real one.</summary>
+    private sealed class Held(params Key[] keys) : KeyboardDevice(InputManager.Current)
     {
-        protected override KeyStates GetKeyStatesFromSystem(Key key) => key == Key.LeftCtrl ? KeyStates.Down : KeyStates.None;
+        protected override KeyStates GetKeyStatesFromSystem(Key key) => keys.Contains(key) ? KeyStates.Down : KeyStates.None;
     }
 
     /// <summary>Goes through the tabs with the arrow keys, there and back.</summary>
@@ -657,7 +657,7 @@ public class DescribedTests
                     Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
                 }
 
-                ((TabItem)tabs.SelectedItem).RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
+                ((TabItem)tabs.SelectedItem).RaiseEvent(new KeyEventArgs(new Held(), source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
             }
         }
 
@@ -917,7 +917,7 @@ public class DescribedTests
             box.Text = "/echo hi";
             foreach (var key in new[] { Key.A, Key.Space, Key.Back, Key.Enter })
             {
-                box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, window, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                box.RaiseEvent(new KeyEventArgs(new Held(), window, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
             }
 
             box.Dispatcher.Invoke(() => { }, DispatcherPriority.SystemIdle);
@@ -930,7 +930,7 @@ public class DescribedTests
             foreach (var (typed, left) in new[] { ("/nothinglikethis", ""), ("/join", ""), ("hello", "hello") })
             {
                 box.Text = typed;
-                box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, window, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                box.RaiseEvent(new KeyEventArgs(new Held(), window, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
                 box.Dispatcher.Invoke(() => { }, DispatcherPriority.SystemIdle);
                 Is(left, box.Text, "what is left after sending " + typed);
             }

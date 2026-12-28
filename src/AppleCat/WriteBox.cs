@@ -318,7 +318,7 @@ internal sealed class WriteBox : FieldText
             return;
         }
 
-        var keys = Keyboard.Modifiers;
+        var keys = e.KeyboardDevice.Modifiers;
         e.Handled = (e.Key, keys) switch
         {
             (Key.Enter, ModifierKeys.None) when _suggestions is { IsOpen: true, Chosen: >= 0 and var chosen } => Use(chosen),

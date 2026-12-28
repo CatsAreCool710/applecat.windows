@@ -48,7 +48,7 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
         };
         return key is Key.None or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
             or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin or Key.CapsLock or Key.NumLock or Key.Insert
-            ? null : new KeyChord(key, Keyboard.Modifiers);
+            ? null : new KeyChord(key, e.KeyboardDevice.Modifiers);
     }
 
     /// <summary>

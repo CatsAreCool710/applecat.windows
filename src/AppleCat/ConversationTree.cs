@@ -190,7 +190,7 @@ internal sealed class ConversationTree : TreeView
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key is Key.Enter or Key.Space && Keyboard.Modifiers == ModifierKeys.None && Selected is { } chosen)
+        if (e.Key is Key.Enter or Key.Space && e.KeyboardDevice.Modifiers == ModifierKeys.None && Selected is { } chosen)
         {
             e.Handled = true;
             Chosen?.Invoke(chosen);

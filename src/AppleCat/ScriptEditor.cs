@@ -259,7 +259,7 @@ internal sealed class ScriptEditor : Dialog
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
-        Action? run = (e.Key, Keyboard.Modifiers) switch
+        Action? run = (e.Key, e.KeyboardDevice.Modifiers) switch
         {
             (Key.S, ModifierKeys.Control) => () => Save(),
             (Key.F5, ModifierKeys.None) => SaveAndLoad,
@@ -281,7 +281,7 @@ internal sealed class ScriptEditor : Dialog
     /// <summary>A new line begins as far in as the one before.</summary>
     private void OnTextKey(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None)
+        if (e.Key != Key.Enter || e.KeyboardDevice.Modifiers != ModifierKeys.None)
         {
             return;
         }

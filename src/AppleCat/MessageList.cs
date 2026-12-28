@@ -1087,7 +1087,7 @@ internal sealed class MessageList : RowList
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
-        if (!e.Handled && e.Key == Key.A && Keyboard.Modifiers == ModifierKeys.Control)
+        if (!e.Handled && e.Key == Key.A && e.KeyboardDevice.Modifiers == ModifierKeys.Control)
         {
             e.Handled = true;
             SelectEverything();
@@ -1095,7 +1095,7 @@ internal sealed class MessageList : RowList
         }
 
         var isAtTop = SelectedItems.Count < 2 ? SelectedIndex <= 0 : ReferenceEquals(FocusedItem, Items[0]);
-        if (!e.Handled && isAtTop && Keyboard.Modifiers == ModifierKeys.None && e.Key is Key.Up or Key.PageUp)
+        if (!e.Handled && isAtTop && e.KeyboardDevice.Modifiers == ModifierKeys.None && e.Key is Key.Up or Key.PageUp)
         {
             e.Handled = true;
             if (SelectedIndex < 0 && RowToFocus is { } start)
@@ -1107,7 +1107,7 @@ internal sealed class MessageList : RowList
 
             OlderWanted?.Invoke(true);
         }
-        else if (!e.Handled && e.Key is Key.PageUp or Key.PageDown && Preferences.ScrollsHalfPages && Keyboard.Modifiers == ModifierKeys.None && SelectedIndex >= 0)
+        else if (!e.Handled && e.Key is Key.PageUp or Key.PageDown && Preferences.ScrollsHalfPages && e.KeyboardDevice.Modifiers == ModifierKeys.None && SelectedIndex >= 0)
         {
             e.Handled = true;
             FocusRow(Items[HalfPageAway(e.Key == Key.PageUp ? -1 : 1)]);
