@@ -98,6 +98,13 @@ public sealed class WindowsTests : IDisposable
         File.WriteAllText(Path.Combine(program, "Sounds", "a.wav"), "a");
         new SettingsStore(data).Save(new Settings { IsRunning = true, Preferences = new() { SoundVolume = 42 } });
         File.WriteAllText(Path.Combine(data, "errors.log"), "old");
+
+        // A profile inside the program's folder is no part of the program.
+        var inside = Path.Combine(program, "my profile");
+        Directory.CreateDirectory(inside);
+        File.WriteAllText(Path.Combine(inside, "secrets.json"), "secret");
+        Assert.Equal(["AppleCat.exe", Path.Combine("Sounds", "a.wav")], Portable.ProgramFiles(program, inside).Order());
+        Directory.Delete(inside, recursive: true);
         Assert.Null(Portable.DataBeside(program));
         Assert.Null(Portable.WhyNot(program, data, to));
         Assert.NotNull(Portable.WhyNot(program, data, Path.Combine(program, "copy")));
@@ -108,7 +115,11 @@ public sealed class WindowsTests : IDisposable
         await using (var history = new HistoryStore(Path.Combine(data, "history.db")))
         {
             history.Add("n", "#a", new StoredLine(DateTimeOffset.UnixEpoch, LineKind.Message, "ann", "hello"));
-            await Portable.MakeAsync(program, to, data, history);
+            // Somebody's own folder that has the name of one of ours.
+            var own = Path.Combine(to, "Data.new");
+            await Portable.MakeAsync(program, to, data, data, history);
+            Directory.CreateDirectory(own);
+            File.WriteAllText(Path.Combine(own, "mine.txt"), "mine");
             var copy = Portable.DataBeside(to)!;
             Assert.Equal(["history.db", "settings.json"], Directory.GetFiles(copy).Select(f => Path.GetFileName(f)!).Where(f => !f.EndsWith(".old", StringComparison.Ordinal)).Order());
             var settings = new SettingsStore(copy).Load();
@@ -123,10 +134,37 @@ public sealed class WindowsTests : IDisposable
             File.WriteAllText(Path.Combine(copy, "settings.json"), "its own");
             File.WriteAllText(Path.Combine(program, "AppleCat.exe"), "2");
             Assert.Null(Portable.WhyNot(program, data, to));
-            await Portable.MakeAsync(program, to, data, history);
+            // By the installer's list, which a hand can't lead astray, and without what is new in it no more.
+            File.WriteAllText(Path.Combine(_folder, "outside.txt"), "stays");
+            File.WriteAllText(Path.Combine(to, "gone.dll"), "older");
+            File.WriteAllLines(Path.Combine(to, "files.lst"), ["AppleCat.exe", "gone.dll", @"..\outside.txt", @"C:\nothing.txt", @"Data\settings.json", @"Sounds\"]);
+            File.WriteAllLines(Path.Combine(program, "files.lst"), ["AppleCat.exe", @"Sounds\a.wav", @"Sounds\"]);
+            File.WriteAllText(Path.Combine(program, "my notes.txt"), "not a part of it");
+            await Portable.MakeAsync(program, to, null, data, history);
+            Assert.False(File.Exists(Path.Combine(to, "my notes.txt")));
+            Assert.False(File.Exists(Path.Combine(to, "gone.dll")));
+            Assert.True(File.Exists(Path.Combine(_folder, "outside.txt")));
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(own, "mine.txt")));
             Assert.Equal("its own", File.ReadAllText(Path.Combine(copy, "settings.json")));
             Assert.Equal("2", File.ReadAllText(Path.Combine(to, "AppleCat.exe")));
         }
+    });
+
+    [Fact]
+    public void A_copy_that_fails_leaves_nothing_and_deletes_nothing() => OneThread.Run(async () =>
+    {
+        var (program, data, to) = (Path.Combine(_folder, "program"), Path.Combine(_folder, "profile"), Path.Combine(_folder, "stick"));
+        Directory.CreateDirectory(program);
+        Directory.CreateDirectory(data);
+        File.WriteAllText(Path.Combine(program, "AppleCat.exe"), "1");
+        File.WriteAllText(Path.Combine(data, "words.lex"), "1");
+        await using var history = new HistoryStore(Path.Combine(data, "history.db"));
+        await using (new FileStream(Path.Combine(data, "words.lex"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await Assert.ThrowsAnyAsync<IOException>(() => Portable.MakeAsync(program, to, data, data, history));
+        }
+
+        Assert.Empty(Directory.EnumerateFileSystemEntries(to));
     });
 
     [Theory]
@@ -151,10 +189,6 @@ public sealed class WindowsTests : IDisposable
     [InlineData("Shift+A")]
     [InlineData("Ctrl+Alt+A")]
     [InlineData("Ctrl+C")]
-    [InlineData("Ctrl+1")]
-    [InlineData("Alt+7")]
-    [InlineData("Alt+Q")]
-    [InlineData("Alt+;")]
     [InlineData("Alt+F4")]
     [InlineData("Escape")]
     public void Keys_that_would_get_in_the_way_are_refused(string text) => Assert.False(KeyChord.Parse(text)!.Value.IsUsable);
@@ -208,10 +242,17 @@ public sealed class WindowsTests : IDisposable
         Assert.Null(map.KeysOf(actions[2]));
         Assert.Equal("One", actions[0].Name);
 
-        // Alt with a letter goes to a window now, so the usual keys come back.
-        map = new KeyMap(actions, new() { ["b"] = "Alt+Q" });
+        // AppleCat needs Ctrl+C itself, so the usual keys come back.
+        map = new KeyMap(actions, new() { ["b"] = "Ctrl+C" });
         Assert.Equal("b", map.Find("Ctrl+K")?.Id);
-        Assert.Null(map.Find("Alt+Q"));
+        Assert.Null(map.Find("Ctrl+C"));
+
+        // The keys of a window's number can have something else, and it says what they did.
+        map = new KeyMap(actions, new() { ["b"] = "Alt+Q" });
+        Assert.Equal("b", map.Find("Alt+Q")?.Id);
+        Assert.Equal("going to window 11", KeyText.ByNumber("Alt+Q"));
+        Assert.Equal("message 1 from the end", KeyText.ByNumber("Ctrl+1"));
+        Assert.Null(KeyText.ByNumber("Ctrl+J"));
     }
 
     [Fact]
@@ -417,12 +458,44 @@ public sealed class WindowsTests : IDisposable
         var first = SingleInstance.Start(_folder, "")!;
         _ = first.ListenAsync(_ => Assert.Fail("Nothing may be handed over any more"));
         first.StopListening();
-        var starting = Task.Run(() => SingleInstance.Start(_folder, ""), TestContext.Current.CancellationToken);
-        await Task.Delay(300, TestContext.Current.CancellationToken);
+        using var asked = new ManualResetEventSlim();
+        var starting = Task.Run(() => SingleInstance.Start(_folder, "", asked.Set), TestContext.Current.CancellationToken);
+
+        // It has asked once by then, and got no answer.
+        await Task.Run(() => asked.Wait(TimeSpan.FromSeconds(20)), TestContext.Current.CancellationToken);
+        Assert.True(asked.IsSet);
         Assert.False(starting.IsCompleted);
         first.Dispose();
         using var second = await starting;
         Assert.True(second?.IsFirst);
+    });
+
+    [Fact]
+    public void The_same_folder_by_another_path_is_the_same_AppleCat() => OneThread.Run(async () =>
+    {
+        var (real, link) = (Path.Combine(_folder, "real"), Path.Combine(_folder, "link"));
+        Directory.CreateDirectory(real);
+        using (var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{real}\" >nul") { CreateNoWindow = true })!)
+        {
+            await made.WaitForExitAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(0, made.ExitCode);
+        }
+
+        using (var first = new SingleInstance(real))
+        {
+            var called = new TaskCompletionSource<string>();
+            _ = first.ListenAsync(text => called.TrySetResult(text));
+            using var second = new SingleInstance(link);
+            Assert.Equal((true, false), (first.IsFirst, second.IsFirst));
+            Assert.True(await Task.Run(() => second.Call("irc://irc.example.org/cats"), TestContext.Current.CancellationToken));
+            Assert.Equal("irc://irc.example.org/cats", await called.Task);
+        }
+
+        using var next = new SingleInstance(link);
+        Assert.True(next.IsFirst);
+        next.Dispose();
+        Assert.Empty(Directory.GetFiles(real));
+        Directory.Delete(link);
     });
 
     [Fact]

@@ -30,11 +30,24 @@ internal static class Pictures
     /// <summary>What a harmless file could otherwise unfold to.</summary>
     private const long MostPixels = 40_000_000;
 
-    private static readonly ConditionalWeakTable<LinkPreview, StrongBox<ImageSource?>> Known = [];
+    private static readonly ConditionalWeakTable<LinkPreview, StrongBox<(int Width, ImageSource? Picture)>> Known = [];
 
     /// <summary>The picture, or null when there is none or Windows can't read it.</summary>
-    public static ImageSource? Read(LinkPreview preview, int width) => preview.Image.IsEmpty ? null
-        : Known.GetValue(preview, p => new(Decode(p.Image, width))).Value;
+    public static ImageSource? Read(LinkPreview preview, int width)
+    {
+        if (preview.Image.IsEmpty)
+        {
+            return null;
+        }
+
+        var known = Known.GetValue(preview, p => new((width, Decode(p.Image, width))));
+        if (known.Value.Width != width)
+        {
+            known.Value = (width, Decode(preview.Image, width));
+        }
+
+        return known.Value.Picture;
+    }
 
     /// <summary>What the name of a file with this picture ends in.</summary>
     internal static string EndingOf(ReadOnlyMemory<byte> file)

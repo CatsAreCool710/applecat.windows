@@ -74,7 +74,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private Conversation? _shown;
     private ChatNetwork? _shownNetwork;
     private string? _arriving;
-    private string? _toOpen;
+    private readonly Queue<string> _toOpen = new();
     private bool _isLoadingOlder;
     private bool _isAsking;
     private bool _isExiting;
@@ -170,7 +170,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
         {
             _tree.Chosen += conversation => Go(conversation, focusesBox: true);
             _tree.Changed += OnConversationsChanged;
-            _tree.CloseWanted += conversation => _ = conversation.Network.CloseAsync(conversation);
+            _tree.MiddleClicked += OnMiddleClick;
+            _app.Layouts.Starting += OnLayoutStarting;
+            _app.Layouts.Used += OnConversationsChanged;
         }
 
         _messages.LinkOpened += OpenTarget;
@@ -178,9 +180,11 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _messages.Chosen += _ => ChooseMessage();
         _messages.Typed += _box.GoOnWith;
         _messages.AllSelected += () => Announce($"{Wording.Count(_messages.Several.Count, "message", "messages")} selected");
+        _messages.PictureOpened += p => ((IClientActions)this).ShowPicture(new(p.Title.Length > 0 ? p.Title : "Picture", p.PictureText, p.Image, p.Target));
         _box.Sent += _messages.GoToEnd;
+        _box.PageWanted += _messages.Page;
         _messages.SizeChanged += (_, _) => Measure();
-        _people.Chosen += person => Go(_shown!.Network.OpenChat(((Person)person).Nick), focusesBox: true);
+        _people.Chosen += person => OnNickChosen(((Person)person).Nick);
 
         Activated += (_, _) =>
         {
@@ -313,12 +317,43 @@ internal sealed partial class ChatWindow : Window, IDisposable
         TaskbarItemInfo.Overlay = count == 0 ? null : Icons.Count(count);
     }
 
+    private void OnMiddleClick(Conversation conversation)
+    {
+        switch (_app.Preferences.MiddleClick)
+        {
+            case MiddleClick.Close when conversation.Kind != ConversationKind.Server:
+                _ = conversation.Network.CloseAsync(conversation);
+                break;
+            case MiddleClick.OwnWindow:
+                Main.ToggleOwnWindow(conversation);
+                break;
+        }
+    }
+
+    /// <summary>A double click or Enter on a nick.</summary>
+    private void OnNickChosen(string nick)
+    {
+        switch (_app.Preferences.NickClick)
+        {
+            case NickAction.Whois:
+                _ = _shown!.Network.WhoisAsync(nick);
+                break;
+            case NickAction.Mention:
+                _box.Insert(nick);
+                _box.Focus();
+                break;
+            default:
+                Go(_shown!.Network.OpenChat(nick), focusesBox: true);
+                break;
+        }
+    }
+
     /// <summary>What the mouse does wherever it is in the window.</summary>
     private void UseMouse()
     {
         PreviewMouseWheel += (_, e) =>
         {
-            if (Keyboard.Modifiers == ModifierKeys.Control)
+            if (Keyboard.Modifiers == ModifierKeys.Control && _app.Preferences.ZoomsWithWheel)
             {
                 e.Handled = true;
                 Scale(_app.Preferences.TextScale + (e.Delta > 0 ? 0.1 : -0.1));
@@ -523,18 +558,23 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Front.ComeBack();
         if (Program.IsPackage(text) || IrcLink.Parse(text) is not null)
         {
-            _toOpen = text;
+            // Several can come while a dialog is open.
+            if (!_toOpen.Contains(text) && _toOpen.Count < 20)
+            {
+                _toOpen.Enqueue(text);
+            }
+
             _ = Dispatcher.BeginInvoke(OpenWaiting);
         }
     }
 
-    /// <summary>Opens the link or package that came last, once no dialog is in the way.</summary>
+    /// <summary>Opens links and packages one after the other, whenever no dialog is in the way.</summary>
     private void OpenWaiting()
     {
-        if (_toOpen is { } text && Blocking is null)
+        if (Blocking is null && _toOpen.TryDequeue(out var text))
         {
-            _toOpen = null;
             Front.OpenLink(text);
+            _ = Dispatcher.BeginInvoke(OpenWaiting);
         }
     }
 
@@ -935,6 +975,15 @@ internal sealed partial class ChatWindow : Window, IDisposable
             e.Handled = true;
             GoOn(keys);
         }
+        else if (keys.ByNumber is not null && (IsStart(keys.ToString()) || Press(keys.ToString())))
+        {
+            // What the user put on these keys goes before the numbers.
+            e.Handled = true;
+            if (IsStart(keys.ToString()))
+            {
+                Begin(keys.ToString());
+            }
+        }
         else if (keys.WindowNumber is > 0 and var number)
         {
             e.Handled = true;
@@ -1153,6 +1202,31 @@ internal sealed partial class ChatWindow : Window, IDisposable
         window.Opened += found => _ = GoToFoundAsync(found, window);
         window.LinkOpened += link => OpenTarget(link.Target, null);
         window.Show();
+    }
+
+    private async Task ShowBookmarksAsync()
+    {
+        var window = new BookmarksWindow(this, _app);
+        await window.LoadAsync();
+        if (window.IsEmpty)
+        {
+            Announce("No bookmarks. The menu of a message can add one");
+            window.Close();
+            return;
+        }
+
+        window.Opened += found => _ = GoToFoundAsync(found, window);
+        window.Show();
+    }
+
+    private void AddBookmark(ChatLine line) => Announce(_app.Bookmarks.Add(_shown!, line) ?? "Bookmarked");
+
+    private async Task FindTheirsAsync(ChatLine line)
+    {
+        if (await _app.Finding.SamePersonAsync(_shown!, line, isNewer: false) is { } problem)
+        {
+            Announce(problem);
+        }
     }
 
     /// <summary>Goes on to the next older or newer message with the same words, or asks for words first.</summary>

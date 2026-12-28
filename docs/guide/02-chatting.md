@@ -21,7 +21,7 @@ Ctrl+B is bold, Ctrl+Shift+I italic and Ctrl+U underline. The Edit menu has colo
 
 The context menu of a message has Reply, React, Copy and what else can be done with it. Which of them are there depends on the server.
 
-Older programs don't show which message a reply is for. AppleCat can quote it for them: turn on "Quote the message in replies" on the General page of Settings.
+Older programs don't show which message a reply is for. AppleCat can quote it for them: turn on "Quote the message in replies" on the Typing tab of the General page in Settings.
 
 ## Mentions
 
@@ -33,13 +33,13 @@ Mentions of you in the Go menu has all of them, from every conversation. Enter g
 
 ## Copying
 
-Ctrl+C in the message list copies the message, in the format that you choose under Messages, Copying. Ctrl+Shift+C copies only its link.
+Ctrl+C in the message list copies the message, in the format that you choose under Messages, Reading and copying in Settings. Ctrl+Shift+C copies only its link.
 
 ### By number
 
 Ctrl and a number is for one of the last ten messages, from anywhere in the window. Ctrl+1 reads the newest. Pressed twice quickly it copies the message, and three times its link. Ctrl+Shift and a number copies the message in another format, only what was said at first. Twice goes to it in the message list, and three times opens its link.
 
-What each press does, and which keys these are, is under Keyboard shortcuts, Number keys in Settings. The two formats are under Messages, Copying.
+What each press does, and which keys these are, is under Keyboard shortcuts, Number keys in Settings. The two formats are under Messages, Reading and copying.
 
 ### Several at once
 
@@ -49,9 +49,9 @@ Shift+Up and Shift+Down in the message list select several messages, and Ctrl+A 
 
 Enter on a message opens its link. When there are several, you choose from a list.
 
-A message's menu can look up the title of its link, and so does `/title`. Under Messages in Settings, AppleCat can look up all new links, and show their pictures small under the message, with or without the titles. That is off at first, because the sites see your address, or that of your proxy. Links in encrypted messages are never looked up by themselves.
+A message's menu can look up the title of its link, and so does `/title`. Under Privacy and security, Links in Settings, AppleCat can look up all new links, and show their pictures small under the message, with or without the titles. That is off at first, because the sites see your address, or that of your proxy. Links in encrypted messages are never looked up by themselves.
 
-Show picture in a message's menu, or `/picture`, opens the picture of its link in a window, with what the page says is in it. There you can copy it, save it or see it in full size.
+Show picture in a message's menu, or `/picture`, opens the picture of its link in a window, with what the page says is in it. There you can copy it, save it or see it in full size. A click on a small picture opens it too, and Hide picture puts it away. When a message has several links, all of their pictures are shown.
 
 ### Links that may be fake
 
@@ -63,15 +63,25 @@ It asks the same about addresses that are only numbers, about names such as `exa
 
 Links in the Go menu has every link that was sent here, or everywhere. Enter opens one, and Go to message shows what was said about it.
 
+## Bookmarks
+
+Bookmark message, in the menu of a message, keeps it for later, also when the history around it is gone. Bookmarks in the Go menu has all of them, where you go to one, give it a note or remove it. `/bookmark` and `/bookmarks` do the same.
+
+Find their messages, in the same menu, goes to the message before that one from the same person. F3 and Shift+F3 go on from there.
+
+## What you missed
+
+`/missed` says what came while you were away from a conversation: how many messages, who wrote, and how many mention you. AppleCat can say it by itself when you come back from another program, after a number of minutes you choose. That and what it says are under Speech, What you missed in Settings.
+
 ## Long texts
 
-When what you send has five lines or more, AppleCat asks how: as a text file with one link, where the server takes files, joined into one line, or as it is. The number of lines is under Messages in Settings.
+When what you send has five lines or more, AppleCat asks how: as a text file with one link, where the server takes files, joined into one line, or as it is. The number of lines is on the Typing tab of the General page in Settings.
 
 F4 opens the selected message by itself, in a box where you can read it by letter, word and line, and select and copy a part of it. Below the message are what it answers, its reactions and when it came. `/view` does the same with the last message.
 
 ## Private chats
 
-`/query nick` opens one, and so does Enter in the nick list. Ctrl+Q goes to the last one.
+`/query nick` opens one, and so does Enter in the nick list, unless you choose something else for it under General, Scrolling and mouse in Settings. Ctrl+Q goes to the last one.
 
 ### Message requests
 

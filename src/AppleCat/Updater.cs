@@ -38,7 +38,8 @@ internal sealed record Release(string Version, bool IsDev, string Notes, Uri Pag
 internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? handler = null) : IDisposable
 {
     private const string Repository = "CatsAreCool710/applecat.windows";
-    private const string FolderStart = "applecat-update-";
+    private const string FolderName = "update";
+    private const string SetupName = "AppleCat-setup.exe";
 
     /// <summary>Where all versions are.</summary>
     public static Uri Page { get; } = new($"https://github.com/{Repository}/releases");
@@ -62,8 +63,8 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     /// <summary>Whether this copy came from the installer or is a portable one. Others, such as those built from source, can't be replaced.</summary>
     public static bool CanInstall => Portable.IsPortable || File.Exists(Path.Combine(Portable.ProgramFolder, Portable.Uninstaller));
 
-    /// <summary>Where it keeps an installer until the next start.</summary>
-    internal string Place { get; init; } = Path.GetTempPath();
+    /// <summary>Where it keeps an installer until the next start: a folder of its own with the user's data, as other copies have theirs.</summary>
+    private readonly string _place = Path.Combine(app.DataFolder, FolderName);
 
     /// <summary>Asks GitHub. Returns what went wrong, or null.</summary>
     public async Task<string?> CheckAsync()
@@ -112,17 +113,16 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     /// <summary>Gets the installer of a version. Returns where it is.</summary>
     public async Task<string> GetAsync(Release release, IProgress<int> progress, CancellationToken stop)
     {
-        var folder = Directory.CreateDirectory(Path.Combine(Place, FolderStart + Guid.NewGuid().ToString("N"))).FullName;
-        var path = Path.Combine(folder, "AppleCat-setup.exe");
+        var path = Path.Combine(Directory.CreateDirectory(_place).FullName, SetupName);
         try
         {
-            await using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            await using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
             await Download.ToAsync(_web, release.Setup, file, release.Size, release.Sha256, progress, stop);
             return path;
         }
         catch
         {
-            Delete(folder);
+            Discard(path);
             throw;
         }
     }
@@ -177,18 +177,25 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     }
 
     /// <summary>
-    /// Deletes what earlier updates left. The installer that started this copy may still be ending, so
-    /// it tries for a while. What is downloaded from now on isn't touched.
+    /// Deletes the installer of the last update. It may still be ending, when it started this copy, so
+    /// this tries for a while. Nothing else in the folder is touched.
     /// </summary>
-    public static async Task CleanAsync(string? place = null, TimeSpan? pause = null)
+    public static async Task CleanAsync(string dataFolder, TimeSpan? pause = null, string? temporary = null)
     {
+        var setup = Path.Combine(dataFolder, FolderName, SetupName);
+        for (var tries = 0; tries < 12 && Directory.Exists(Path.GetDirectoryName(setup)) && !Discard(setup); tries++)
+        {
+            await Task.Delay(pause ?? TimeSpan.FromSeconds(5));
+        }
+
+        // Until 0.1.0-dev.72 they were in the folder for temporary files. One that is a day old isn't in
+        // use, by this copy or another.
         try
         {
-            var left = Directory.GetDirectories(place ?? Path.GetTempPath(), FolderStart + "*").ToList();
-            for (var tries = 0; left.Count > 0 && tries < 12; tries++)
+            foreach (var old in Directory.GetDirectories(temporary ?? Path.GetTempPath(), "applecat-update-*")
+                .Where(f => Guid.TryParseExact(Path.GetFileName(f)["applecat-update-".Length..], "N", out _) && Directory.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-1)))
             {
-                await Task.Delay(tries == 0 ? TimeSpan.Zero : pause ?? TimeSpan.FromSeconds(5));
-                left.RemoveAll(Delete);
+                Discard(Path.Combine(old, SetupName));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -197,21 +204,22 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
         }
     }
 
-    /// <summary>Deletes an installer that won't be used after all.</summary>
-    public static void Discard(string? setup)
+    /// <summary>Deletes an installer, and its folder when nothing else is in it. False when it is in use.</summary>
+    public static bool Discard(string? setup)
     {
-        if (Path.GetDirectoryName(setup) is { } folder && Path.GetFileName(folder).StartsWith(FolderStart, StringComparison.Ordinal))
+        if (setup is null || Path.GetFileName(setup) != SetupName || Path.GetDirectoryName(setup) is not { } folder)
         {
-            Delete(folder);
+            return true;
         }
-    }
 
-    /// <summary>False when something in it is in use.</summary>
-    private static bool Delete(string folder)
-    {
         try
         {
-            Directory.Delete(folder, recursive: true);
+            File.Delete(setup);
+            if (!Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                Directory.Delete(folder);
+            }
+
             return true;
         }
         catch (DirectoryNotFoundException)

@@ -100,6 +100,49 @@ public class DescribedTests
         }
     }
 
+    /// <summary>A letter that two entries of a menu have only moves between them, and does neither.</summary>
+    private static IEnumerable<string> LookAtMenus()
+    {
+        var app = new TestApp().App;
+        var channel = app.Networks[0].Open("#cats", ConversationKind.Channel);
+        var line = new ChatLine(app.Wording) { Kind = LineKind.Message, Sender = "ann", Text = "Look at https://example.org/cat.png", Time = DateTimeOffset.UtcNow };
+        channel.Add(line);
+        return ChatWindow.Unseen(app).MenusFor(channel, line, "ann").SelectMany(m => Doubled(m.Name, m.Items));
+
+        static IEnumerable<string> Doubled(string name, System.Windows.Controls.ItemCollection items)
+        {
+            var all = items.OfType<System.Windows.Controls.MenuItem>().ToList();
+            var letters = all.Select(i => (Title: (string)i.Header, At: ((string)i.Header).Replace("__", "  ", StringComparison.Ordinal).IndexOf('_', StringComparison.Ordinal)))
+                .Where(i => i.At >= 0).GroupBy(i => char.ToUpperInvariant(i.Title[i.At + 1]));
+            return letters.Where(l => l.Count() > 1).Select(l => $"{name}: {l.Key} is for {string.Join(" and ", l.Select(i => i.Title))}")
+                .Concat(all.Where(i => i.HasItems).SelectMany(i => Doubled($"{name}, {i.Header}", i.Items)));
+        }
+    }
+
+    /// <summary>Choosing the keys that another one has makes the two change places.</summary>
+    private static IEnumerable<string> LookAtNumberKeys(Pages pages)
+    {
+        var all = pages.Fields().Where(f => f.Name.EndsWith(" and", StringComparison.Ordinal)).Select(f => f.Field).OfType<System.Windows.Controls.ComboBox>().ToList();
+        if (all.Count != 3)
+        {
+            yield return $"There are {all.Count} fields for number keys";
+            yield break;
+        }
+
+        var before = all.Select(b => b.SelectedIndex).ToList();
+        all[0].SelectedIndex = before[1];
+        if (all[1].SelectedIndex != before[0] || all.Select(b => b.SelectedIndex).Distinct().Count() != 3)
+        {
+            yield return $"Two uses of the numbers have the same keys: {string.Join(", ", all.Select(b => b.SelectedItem))}";
+        }
+
+        all[1].SelectedIndex = before[1];
+        if (!all.Select(b => b.SelectedIndex).SequenceEqual(before))
+        {
+            yield return "The number keys didn't change back";
+        }
+    }
+
     private sealed record Switch(string Name, bool IsOn)
     {
         public override string ToString() => $"{Name}, {(IsOn ? "on" : "off")}";
@@ -324,6 +367,7 @@ public class DescribedTests
         _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         wrong.AddRange(LookAtPictures());
         wrong.AddRange(LookAtKeys());
+        wrong.AddRange(LookAtMenus());
         wrong.AddRange(LookAtPresets());
         wrong.AddRange(LookAtRefilling());
         wrong.AddRange(LookAtHelp());
@@ -337,7 +381,7 @@ public class DescribedTests
             // @version 1.0.0
             // @change 1.0.0 The first one
             applecat.variable("mood", "fine", "how it is");
-            applecat.setting("format", { about: "Format of what it says", default: "$song", variables: true, presets: { "Short": "$song", "Long": "$song, $mood" } });
+            applecat.setting("format", { about: "Format of what it says", default: "$mood", variables: true, presets: { "Short": "$mood", "Long": "It is $mood" } });
             applecat.setting("on", { about: "Format it", default: true });
             applecat.conversationSetting("here", { about: "Greet people here", default: false });
             applecat.setting("count", { about: "How many", default: 3, least: 1, most: 9 });
@@ -389,6 +433,8 @@ public class DescribedTests
             ("Search", new SearchWindow(null!, app, channel, "")),
             ("Timers", new TimersWindow(null, app, channel)),
             ("Add timer", new FieldsWindow(null!, "Add timer", null, TimersWindow.Fields("timer1"))),
+            ("Bookmarks", new BookmarksWindow(null, app)),
+            ("Layouts", new LayoutsWindow(null!, app)),
             ("Mentions", new FoundWindow(null, app, channel, isLinks: false)),
             ("Links", new FoundWindow(null, app, channel, isLinks: true)),
             ("Channel list", new ChannelListWindow(null!, app, network)),
@@ -434,10 +480,11 @@ public class DescribedTests
             if (name == "Settings")
             {
                 wrong.AddRange(LookAtFinding(pages!));
+                wrong.AddRange(LookAtNumberKeys(pages!));
 
                 // A script's own page lists what the script adds, and the others list everything.
                 var lists = pages!.Fields().Select(f => FormOf(f.Field)).Distinct().SelectMany(Under).OfType<TextBox>().Where(b => b.IsReadOnly && b.Text.StartsWith('$') && b.Text.Contains(": ")).Select(b => b.Text).ToList();
-                if (lists.Count(l => l == "$mood: how it is") != 1 || lists.Count < 4 || lists.Any(l => l != "$mood: how it is" && !(l.Contains("$J: ") && l.Contains("$mood: "))))
+                if (lists.Count(l => l == "$mood: how it is") != 1 || lists.Count < 4 || lists.Any(l => l != "$mood: how it is" && !(l.Contains("$J: ") && l.Contains("$example.mood: "))))
                 {
                     wrong.Add("The variables listed are not those that apply: " + string.Join(" / ", lists.Select(l => $"{l.Split('\n').Length} from {l.Split('\n')[0].Trim()} to {l.Split('\n')[^1].Trim()}")));
                 }
@@ -536,7 +583,7 @@ public class DescribedTests
             yield return $"A {field.Field.GetType().Name} in {field.Place} can't be found, because it has no name";
         }
 
-        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("typing background", "In the background, speak who is typing in the current conversation, in Speech, Background and busy channels") })
+        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("typing background", "In the background, speak who is typing in the current conversation, in Speech, When it is spoken") })
         {
             if (FindSettingWindow.Matching(all, text).FirstOrDefault()?.ToString() is var found && found != first)
             {
@@ -566,7 +613,7 @@ public class DescribedTests
         preset.SelectedIndex = 1;
         seen.Add(box.Text);
         box.Text = "mine";
-        if (!seen.SequenceEqual(["$song", "$song, $mood"]) || preset.SelectedItem as string != "Custom")
+        if (!seen.SequenceEqual(["$mood", "It is $mood"]) || preset.SelectedItem as string != "Custom")
         {
             yield return $"The presets gave {string.Join(" | ", seen)}, and then {preset.SelectedItem}";
         }

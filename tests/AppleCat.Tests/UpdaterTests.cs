@@ -85,8 +85,13 @@ public sealed class UpdaterTests
     /// <summary>GitHub, without the web.</summary>
     private sealed class Answers(string text) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage { Content = new StringContent(text) });
+        public List<Uri?> Asked { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Asked.Add(request.RequestUri);
+            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(text) });
+        }
     }
 
     [Fact]
@@ -107,31 +112,55 @@ public sealed class UpdaterTests
         var place = Directory.CreateTempSubdirectory("applecat-tests-").FullName;
         try
         {
-            // What arrives isn't what GitHub said, so it goes at once.
-            await using var t = new TestApp();
-            using var updater = new Updater(t.App, "0.1.0", new Answers("other")) { Place = place };
+            await using var t = new TestApp(folder: place);
+            var (folder, setup) = (Path.Combine(place, "update"), Path.Combine(place, "update", "AppleCat-setup.exe"));
+            var content = new Answers("other");
+            using var updater = new Updater(t.App, "0.1.0", content);
             var release = new Release("0.2.0", false, "", new("https://github.com/x"), new("https://github.com/x/setup.exe"), 5, new string('0', 64));
-            await Assert.ThrowsAnyAsync<Exception>(() => updater.GetAsync(release, new Progress<int>(), TestContext.Current.CancellationToken));
-            Assert.Empty(Directory.EnumerateFileSystemEntries(place));
 
-            // Neither does one that isn't used after all, but nothing else goes with it.
-            var unused = Path.Combine(Directory.CreateDirectory(Path.Combine(place, "applecat-update-2")).FullName, "setup.exe");
-            await File.WriteAllTextAsync(unused, "", TestContext.Current.CancellationToken);
-            Updater.Discard(Path.Combine(place, "setup.exe"));
-            Assert.True(File.Exists(unused));
-            Updater.Discard(unused);
-            Assert.Empty(Directory.EnumerateFileSystemEntries(place));
+            // What arrives isn't what GitHub said, so it goes at once.
+            await Assert.ThrowsAsync<InvalidDataException>(() => updater.GetAsync(release, new Progress<int>(), TestContext.Current.CancellationToken));
+            Assert.Equal(new Uri("https://github.com/x/setup.exe"), Assert.Single(content.Asked));
+            Assert.False(Directory.Exists(folder));
 
-            // The installer that started this copy goes as soon as it has ended. Other folders stay.
-            var other = Directory.CreateDirectory(Path.Combine(place, "other")).FullName;
-            var old = Directory.CreateDirectory(Path.Combine(place, "applecat-update-1")).FullName;
-            var running = new FileStream(Path.Combine(old, "AppleCat-setup.exe"), FileMode.Create, FileAccess.Write, FileShare.None);
-            var cleaning = Updater.CleanAsync(place, TimeSpan.FromMilliseconds(50));
+            // The same, when it is what GitHub said.
+            var good = release with { Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData("other"u8)).ToLowerInvariant() };
+            Assert.Equal(setup, await updater.GetAsync(good, new Progress<int>(), TestContext.Current.CancellationToken));
+            Assert.Equal("other", await File.ReadAllTextAsync(setup, TestContext.Current.CancellationToken));
+
+            // One that isn't used after all goes, but nothing else with it.
+            var mine = Path.Combine(folder, "mine.txt");
+            await File.WriteAllTextAsync(mine, "", TestContext.Current.CancellationToken);
+            Assert.True(Updater.Discard(mine));
+            Assert.True(File.Exists(mine));
+            Assert.True(Updater.Discard(setup));
+            Assert.Equal([mine], Directory.EnumerateFileSystemEntries(folder));
+            File.Delete(mine);
+
+            // The installer that started this copy goes as soon as it has ended. In the folder for
+            // temporary files only our own old ones do.
+            var temporary = Directory.CreateDirectory(Path.Combine(place, "temp")).FullName;
+            string Temporary(string name, string file, int days)
+            {
+                var one = Directory.CreateDirectory(Path.Combine(temporary, name)).FullName;
+                File.WriteAllText(Path.Combine(one, file), "");
+                Directory.SetLastWriteTimeUtc(one, DateTime.UtcNow.AddDays(-days));
+                return one;
+            }
+
+            var id = "applecat-update-" + Guid.NewGuid().ToString("N");
+            var old = Temporary(id, "AppleCat-setup.exe", 2);
+            string[] stay = [Temporary("applecat-update-mine", "AppleCat-setup.exe", 9), Temporary("applecat-update-" + Guid.NewGuid().ToString("N"), "AppleCat-setup.exe", 0), Temporary("applecat-update-" + Guid.NewGuid().ToString("N"), "mine.txt", 9)];
+            var running = new FileStream(setup, FileMode.Create, FileAccess.Write, FileShare.None);
+            var cleaning = Updater.CleanAsync(place, TimeSpan.FromMilliseconds(50), temporary);
             await Task.Delay(120, TestContext.Current.CancellationToken);
-            Assert.True(Directory.Exists(old));
+            Assert.True(File.Exists(setup));
             await running.DisposeAsync();
             await cleaning;
-            Assert.Equal([other], Directory.EnumerateFileSystemEntries(place));
+            Assert.False(Directory.Exists(folder));
+            Assert.False(Directory.Exists(old));
+            Assert.Equal(stay.Order(), Directory.GetDirectories(temporary).Order());
+            Assert.All(stay, f => Assert.Single(Directory.GetFiles(f)));
         }
         finally
         {

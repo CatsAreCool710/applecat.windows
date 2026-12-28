@@ -32,6 +32,7 @@ internal sealed class UpdateWindow : Dialog
     private readonly Func<Task> _exit;
     private readonly ProgressBar _progress = new() { Height = 16, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
     private readonly Button _update;
+    private readonly Button _later;
     private readonly CancellationToken _stop;
 
     /// <param name="install">Starts the installer once it is there.</param>
@@ -51,7 +52,7 @@ internal sealed class UpdateWindow : Dialog
             app.Announcer.Answer($"You won't be told of {release.Version} again. Check for updates still has it");
             Close();
         });
-        Button[] buttons = [_update, skip, MakeButton("Open _web page", () => Browse(release.Page)), MakeButton("Later", Close, isCancel: true)];
+        Button[] buttons = [_update, skip, MakeButton("Open _web page", () => Browse(release.Page)), _later = MakeButton("Later", Close, isCancel: true)];
         var about = $"You have {updater.Version}." + (release.IsDev ? " This is a development build, which may have bugs." : "")
             + (Updater.CanInstall ? "" : " This copy wasn't installed and isn't a portable one, so it can't update itself.");
         var page = PageView.For(this, $"AppleCat {release.Version} is available", HelpPage.OfMarkdown($"{about}\n\n{release.Notes}"), l => Browse(new Uri(l)), buttons);
@@ -69,6 +70,9 @@ internal sealed class UpdateWindow : Dialog
     {
         var stop = _stop;
         string? setup = null;
+
+        // A button that is turned off would take focus with it.
+        _later.Focus();
         _update.IsEnabled = false;
         _progress.Visibility = Visibility.Visible;
         _app.Announcer.Answer($"Downloading AppleCat {_release.Version}");
@@ -94,6 +98,7 @@ internal sealed class UpdateWindow : Dialog
             Updater.Discard(setup);
             _progress.Visibility = Visibility.Collapsed;
             _update.IsEnabled = true;
+            _update.Focus();
             MessageBox.Show(this, $"AppleCat couldn't be updated: {Download.WordsOf(e)}.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }

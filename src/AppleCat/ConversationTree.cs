@@ -200,16 +200,16 @@ internal sealed class ConversationTree : TreeView
         base.OnKeyDown(e);
     }
 
-    /// <summary>The middle button was clicked on a conversation, which closes it, as it does tabs elsewhere.</summary>
-    public event Action<Conversation>? CloseWanted;
+    /// <summary>The middle button was clicked on a conversation. The user can choose what that does.</summary>
+    public event Action<Conversation>? MiddleClicked;
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
         base.OnMouseUp(e);
-        if (e.ChangedButton == MouseButton.Middle && NodeAt(e.OriginalSource) is { Conversation: { Kind: not ConversationKind.Server } conversation })
+        if (e.ChangedButton == MouseButton.Middle && NodeAt(e.OriginalSource) is { Conversation: { } conversation })
         {
             e.Handled = true;
-            CloseWanted?.Invoke(conversation);
+            MiddleClicked?.Invoke(conversation);
         }
     }
 

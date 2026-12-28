@@ -10,9 +10,9 @@ On the Speech page of Settings you choose what is spoken, in which words and in 
 - Ctrl+F5 does that for while AppleCat is in the background.
 - Shift+F5 turns the open conversation on or off.
 
-On the Speech page, one setting is for messages in the current conversation, and Also read messages from is for the others: none of them, server windows, all of them, or all except server windows. Mentions and private messages have settings of their own, and each conversation can differ from this in its own settings.
+On the Speech page, one setting is for messages in the current conversation, and Also read messages from is for the others: none of them, server windows, all of them, or all except server windows. Mentions and private messages have settings of their own, and each conversation can differ from this in its own settings: everything, only mentions, or nothing, whether your own messages are read there, and whether many at once are summarized.
 
-The tab Background and busy channels says what is spoken while another program is in front: everything as usual, or only mentions, private messages and notices to you. It also has whether speech goes on while the computer is locked, and how many messages of a busy channel are read before the rest are summarized.
+The tab When it is spoken says what is spoken while another program is in front: everything as usual, or only mentions, private messages and notices to you. It also has whether speech goes on while the computer is locked, and how many messages of a busy channel are read before the rest are summarized.
 
 Who is typing in the current conversation is spoken in the background too, and has a sound. The Speech and Sounds pages each have a setting to turn that off, and each conversation can have sound, speech, both or nothing.
 
@@ -24,9 +24,11 @@ How a message is read in the list is separate from how it looks. You can have th
 
 ## Sounds
 
-There are 58 events with a sound. Each can be turned off or have a file of your own.
+More than 60 events have a sound. Each can be turned off or have a file of your own.
 
 A sound profile says which sounds are on: Default, Essentials, Conversations, Channels, Comings and goings, or Everything. Change a sound in one of them on the Events tab, and it becomes Custom. Save as keeps what is on as a profile of your own, and changes to that are kept in it. `/soundprofile Night` switches to one from the message box.
+
+Someone can have a sound of their own, on the Sounds of people tab or with `/personsound ann private`. You choose whether you also hear it from conversations that aren't open, and what plays when that person mentions you.
 
 A sound theme says what the sounds sound like, and goes with any profile. Sounds can play on a device of their own, such as a headset.
 
@@ -38,7 +40,7 @@ They come from Windows, for mentions, private messages and more, each of which y
 
 ## Quiet
 
-- **Do not disturb** holds back speech, sounds and notifications, for a time or until you turn it off. People you choose still get through.
+- **Do not disturb** holds back speech, sounds and notifications, for a time, every day in hours that you choose, or until you turn it off. People you choose still get through.
 - **Mute everything** in the Conversation menu is for one conversation. Mute everything for has a choice of times, from 30 minutes to a week.
 - **Filters** hide messages with a text in them, everywhere or in one channel.
 - **Don't speak messages containing** keeps such messages in the list and only leaves out the speech, for a channel with a file server, for example. It is on the Speech page of Settings and of a network, and in the settings of each channel and private chat. `/speechfilter` does the same.

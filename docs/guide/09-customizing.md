@@ -5,12 +5,12 @@
 Every action can have a shortcut, on the Keyboard shortcuts page of Settings. A shortcut can also run a command:
 
     /bind Ctrl+F2 /away Lunch
-    /bind Ctrl+K,A /join #cats
+    /bind Ctrl+D,A /join #cats
     /bind Ctrl+F3 /away Lunch; /disconnect Lunch
 
-The second has two keys: Ctrl+K, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all of them, `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. New shortcut for a command, on the same page of Settings, does this without typing it.
+The second has two keys: Ctrl+D, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all of them, `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. New shortcut for a command, on the same page of Settings, does this without typing it.
 
-The page also has what to hold with a number to go to a conversation or to read a recent message.
+The tab Number keys has what to hold with a number to go to a conversation or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. A shortcut of your own goes before the numbers, so you can put something else on Alt+Q, for example.
 
 ## Aliases
 
@@ -38,9 +38,13 @@ Everything in Settings has a name for `/set`, and everything with a name is in a
 
 ## Scripts and plugins
 
-`/script find` and `/plugin find` list what you can get, and so does Get more in the window for them, in the Tools menu. Before anything is installed, AppleCat shows who made it, its license and what it does.
+`/script find` and `/plugin find` list what you can get, and so does Get more in the window for them, in the Tools menu. `/script refresh` and `/plugin refresh` look for what is new there right away. Before anything is installed, AppleCat shows who made it, its license and what it does.
 
 That window has a tab for plugins and one for scripts. Each tab tells how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Their settings are in Settings, on a page for each. What one has for a single channel or private chat, such as announcing new tracks there, is on its page in Conversation settings, which Alt+Enter opens.
+
+Some need a key for a site, such as RoomTemps for Sensibo. Each signs in with a command of its own, such as `/roomtemp signin`, or with the button on its page in Settings. The page where you get the key opens in your browser, and you paste the key into AppleCat, which keeps it encrypted. `/roomtemp signout` forgets it. No script or plugin asks for the password of your account.
+
+What they add to the [variables](variables) starts with their name, such as `$nowplaying.title`. In their own settings, the short name is enough.
 
 Scripts are written in JavaScript. [How to write one](scripting) has everything they can do.
 

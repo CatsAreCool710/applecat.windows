@@ -405,12 +405,10 @@ internal sealed class NetworkEditor : Dialog
         Choice(advanced, "_Sending speed", ["Normal", "Slow", "Fast", "Unlimited (your own server)"], (int)config.Pace, v => config.Pace = (NetworkPace)v);
         _encoding = advanced.AddText("Fallback encodin_g, such as windows-1251", config.OldEncoding);
         Check(advanced, "_Write in that encoding too", config.SendsOldEncoding, v => config.SendsOldEncoding = v);
-        var unwanted = advanced.AddText("IRCv3 e_xtensions not to use, separated by spaces", string.Join(' ', config.UnwantedCapabilities));
-        _apply.Add(() => config.UnwantedCapabilities = [.. unwanted.Text.Split((char[])[' ', ','], StringSplitOptions.RemoveEmptyEntries)]);
         // Not Click, which doesn't come when a screen reader or voice control changes the box.
         _usesProxy.Checked += (_, _) => ShowProxy();
         _usesProxy.Unchecked += (_, _) => ShowProxy();
-        _pages.Add("Connection", ("Server", server), ("Proxy", proxy), ("Advanced", advanced));
+        _pages.Add("Connection", ("Server", server), ("Proxy", proxy), ("Advanced", advanced), ("Server features", Capabilities()));
 
         var identity = new Form();
         _nick = identity.AddText("Ni_ck", config.Nick.Length > 0 ? config.Nick : app.UsualNick);
@@ -575,6 +573,19 @@ internal sealed class NetworkEditor : Dialog
         return f;
     }
 
+    /// <summary>What servers offer besides plain IRC. All of it is used unless it is turned off here.</summary>
+    private Form Capabilities()
+    {
+        var f = new Form();
+        f.AddNote("What AppleCat uses when the server offers it (IRCv3 capabilities). Turn one off when it makes trouble there. It counts from the next connection, and /cap tells what is used now.");
+        foreach (var its in ServerCapabilities.All)
+        {
+            Check(f, its.IsForBouncers ? $"Bouncers: {char.ToLowerInvariant(its.Title[0])}{its.Title[1..]}" : its.Title, !ServerCapabilities.IsOff(_config, its), v => ServerCapabilities.Turn(_config, its, v));
+        }
+
+        return f;
+    }
+
     private Form Places()
     {
         var f = new Form();
@@ -619,6 +630,9 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "Show _invites in", "route_invites", routes);
         Own(f, "Show _wallops in", "route_wallops", routes);
         Own(f, "Show message of the _day (MOTD)", "show_motd");
+        Own(f, "Show the server's _greeting, such as its version and how many people are there", "show_greeting");
+        Own(f, "Show what the server s_upports when connecting (005)", "show_server_support");
+        Own(f, "Show what the server _offers and what is used of it (IRCv3 capabilities)", "show_capabilities");
         return f;
     }
 
@@ -638,7 +652,10 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "_Friends going online and offline", "speech_friends");
         Own(f, "Topic when you _join a channel", "speech_topic_on_join");
         Own(f, "T_yping notifications", "speech_typing");
+        Own(f, "What ser_vers say while another conversation is open", "speech_servers");
         Own(f, "S_ummarize busy channels", "speech_summary");
+        Own(f, "Read this many messages of a busy channel before summarizing", "speech_busy_count");
+        Own(f, "Counted in this many seconds", "speech_busy_seconds");
         var silent = f.AddText("_Don't speak messages containing (one per line, * is a wildcard)", string.Join(Environment.NewLine, c.SpeechFilters), hasLines: true);
         _apply.Add(() => c.SpeechFilters = SettingsWindow.Lines(silent.Text));
         var name = f.AddText("Spoken _name (blank for network name)", c.SpokenName);
@@ -677,7 +694,8 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "Save _joins, parts, quits and other events", "keep_events");
         Maybe(f, "Log to _text files", c.Logs, _app.Preferences.WritesLogs, v => c.Logs = v);
         var logName = f.AddText("Log file _name pattern (blank for the same as other networks)", c.LogName ?? "");
-        _apply.Add(() => c.LogName = LogStyle.WhyNotName(logName.Text.Trim()) is null ? logName.Text.Trim() : null);
+        _checks.Add((logName, t => t.Trim().Length == 0 ? null : LogStyle.WhyNotName(t.Trim())));
+        _apply.Add(() => c.LogName = logName.Text.Trim() is { Length: > 0 } name ? name : null);
         return f;
     }
 

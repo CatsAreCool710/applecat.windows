@@ -25,7 +25,7 @@
 # STABLE and DEV are applecat.windows at main and at dev, PLUGINS is applecat-plugins and
 # SCRIPTS applecat-scripts. OUTPUT is made anew. Its tool is the one in DEV.
 set -eu
-[ $# -eq 5 ] || { sed -n '3,9p' "$0" >&2; exit 2; }
+[ $# -eq 5 ] || { sed -n '21,26p' "$0" >&2; exit 2; }
 stable=$1 dev=$2 plugins=$3 scripts=$4 output=$5
 export MSBUILDDISABLENODEREUSE=1
 

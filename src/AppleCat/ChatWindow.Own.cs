@@ -136,6 +136,16 @@ internal sealed partial class ChatWindow
         }
     }
 
+    /// <summary>A layout notes where the windows are, or makes room for its own.</summary>
+    private void OnLayoutStarting(bool isUse)
+    {
+        KeepPlaces();
+        if (isUse)
+        {
+            _own.ToList().ForEach(w => w.Close());
+        }
+    }
+
     /// <summary>What the main window shows when a conversation leaves it.</summary>
     private Conversation? Another(Conversation than)
     {

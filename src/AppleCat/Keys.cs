@@ -62,11 +62,13 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
         && (Modifiers.HasFlag(ModifierKeys.Control) || Modifiers.HasFlag(ModifierKeys.Alt) || Key is >= Key.F1 and <= Key.F24)
         && !IsReserved(this);
 
-    /// <summary>True for keys that already do something that can't be moved: editing, windows and messages by number, and Windows' own.</summary>
+    /// <summary>True for keys that already do something that can't be moved: editing, and Windows' own.</summary>
     public static bool IsReserved(KeyChord keys) =>
         keys is { Modifiers: ModifierKeys.Control, Key: Key.A or Key.C or Key.V or Key.X or Key.Y or Key.Z }
-            or { Modifiers: ModifierKeys.Alt, Key: Key.F4 or Key.Tab or Key.Space or Key.Escape }
-        || keys.MessageNumber != 0 || keys.WindowNumber != 0;
+            or { Modifiers: ModifierKeys.Alt, Key: Key.F4 or Key.Tab or Key.Space or Key.Escape };
+
+    /// <summary>What the keys do by number, as long as the user has nothing else on them, or null.</summary>
+    public string? ByNumber => WindowNumber > 0 ? $"going to window {WindowNumber}" : MessageNumber > 0 ? $"message {MessageNumber} from the end" : null;
 
     /// <summary>1 to 10 for the keys, usually Ctrl+1 to Ctrl+0, which read the newest messages, and 0 for other keys.</summary>
     public int MessageNumber => WindowNumber == 0 && (Modifiers == Of(ForMessages) || IsOther) ? Array.IndexOf(WindowKeys, Key, 0, 10) + 1 : 0;
@@ -202,7 +204,7 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
     }
 }
 
-/// <summary>A shortcut as it is saved: keys that are held together, or those and what is pressed after them, such as "Ctrl+K, C".</summary>
+/// <summary>A shortcut as it is saved: keys that are held together, or those and what is pressed after them, such as "Ctrl+D, C".</summary>
 internal static class KeyText
 {
     private const int MostKeys = 4;
@@ -234,7 +236,7 @@ internal static class KeyText
     {
         if (Parse(text) is not { } all)
         {
-            return $"{text} isn't a shortcut. Type it as in Ctrl+Shift+A, F9 or Ctrl+K, C";
+            return $"{text} isn't a shortcut. Type it as in Ctrl+Shift+A, F9 or Ctrl+D, C";
         }
 
         if (KeyChord.IsReserved(all[0]))
@@ -251,6 +253,9 @@ internal static class KeyText
             : all.Skip(1).FirstOrDefault(k => k.Key == Key.Escape || k.Modifiers.HasFlag(ModifierKeys.Windows) || k.Modifiers.HasFlag(ModifierKeys.Control | ModifierKeys.Alt)
                 || k is { Modifiers: ModifierKeys.Alt, Key: Key.F4 or Key.Tab or Key.Space }) is { Key: not Key.None } bad ? $"{bad} can't come after other keys" : null;
     }
+
+    /// <summary>What the first of these keys does by number, or null.</summary>
+    public static string? ByNumber(string text) => Parse(text) is [var first, ..] ? first.ByNumber : null;
 
     /// <summary>
     /// The one of <paramref name="others"/> that starts with these keys, or that these start with.

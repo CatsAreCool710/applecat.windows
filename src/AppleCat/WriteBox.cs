@@ -74,6 +74,12 @@ internal sealed class WriteBox : FieldText
         if (_conversation is { } old)
         {
             old.Draft = Text;
+            _pastedInto.Remove(old);
+            if (_pasted is not null)
+            {
+                _pastedInto.Add(old, _pasted);
+            }
+
             Tell(TypingState.Done);
         }
 
@@ -81,6 +87,7 @@ internal sealed class WriteBox : FieldText
         _back = 0;
         _changed.Clear();
         SetText(conversation?.Draft ?? "");
+        _pasted = conversation is not null && _pastedInto.TryGetValue(conversation, out var pasted) ? pasted : null;
 
         // Undo must not bring back what was written to someone else.
         IsUndoEnabled = false;
@@ -294,6 +301,15 @@ internal sealed class WriteBox : FieldText
     /// <summary>Puts the suggestions away. False when there were none.</summary>
     public bool HideSuggestions() => _suggestions.Hide();
 
+    /// <summary>Page up or Page down was pressed here, to scroll the messages.</summary>
+    public event Action<int>? PageWanted;
+
+    private static bool Did(Action what)
+    {
+        what();
+        return true;
+    }
+
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
@@ -309,6 +325,7 @@ internal sealed class WriteBox : FieldText
             (Key.Enter, ModifierKeys.None) when _suggestions.IsOpen && _app.Preferences.EnterTakesSuggestion && IsUnfinished() => Use(0),
             (Key.Enter, ModifierKeys.None) when _app.Preferences.SendsOnEnter => Send(),
             (Key.Enter, ModifierKeys.Control) when !_app.Preferences.SendsOnEnter => Send(),
+            (Key.PageUp or Key.PageDown, ModifierKeys.None) when _app.Preferences.PagesFromBox && PageWanted is { } page => Did(() => page(e.Key == Key.PageUp ? -1 : 1)),
             (Key.Tab, ModifierKeys.None) when _suggestions.IsOpen => Use(Math.Max(0, _suggestions.Chosen)),
             (Key.Up, ModifierKeys.None) when _suggestions.IsOpen => _suggestions.Move(-1),
             (Key.Down, ModifierKeys.None) when _suggestions.IsOpen => _suggestions.Move(1),
@@ -391,6 +408,9 @@ internal sealed class WriteBox : FieldText
 
     /// <summary>The start of a command that was pasted into the empty box, which nobody typed.</summary>
     private string? _pasted;
+
+    /// <summary>The same for what was left unsent in other conversations, in any window.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Conversation, string> _pastedInto = [];
 
     /// <summary>The text stays where it is until its file is at the server.</summary>
     private async Task UploadAsync(Conversation conversation, string text)

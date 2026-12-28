@@ -241,8 +241,12 @@ internal sealed partial class Outside : IDisposable
 /// <summary>One AppleCat for each data folder. A second one hands over what it was asked to open.</summary>
 internal sealed partial class SingleInstance : IDisposable
 {
+    /// <summary>A file that only the running AppleCat has open, with how to reach it.</summary>
+    public const string LockName = "running.lock";
+
     private readonly string _name;
     private readonly Mutex _mutex;
+    private readonly FileStream? _lock;
     private readonly CancellationTokenSource _end = new();
 
     public SingleInstance(string folder)
@@ -251,6 +255,42 @@ internal sealed partial class SingleInstance : IDisposable
         _name = "AppleCat-" + Convert.ToHexString(id, 0, 8);
         _mutex = new Mutex(initiallyOwned: false, "Local\\" + _name, out var isNew);
         IsFirst = isNew;
+
+        // The same folder can have two paths, through a link to it, and be used from another session
+        // of Windows. The file is one for all of them.
+        var path = Path.Combine(folder, LockName);
+        try
+        {
+            _lock = isNew ? new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 128, FileOptions.DeleteOnClose) : null;
+            _lock?.Write(Encoding.UTF8.GetBytes(_name));
+            _lock?.Flush();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            // Nobody can be there.
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            if (Reach(path) is { } other)
+            {
+                (IsFirst, _name) = (false, other);
+            }
+        }
+    }
+
+    /// <summary>The name of the one that has the file open, or null when nobody has.</summary>
+    private static string? Reach(string path)
+    {
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(file);
+            return reader.ReadToEnd() is { Length: > 0 and < 100 } name && name.StartsWith("AppleCat-", StringComparison.Ordinal) ? name : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     public bool IsFirst { get; }
@@ -259,7 +299,7 @@ internal sealed partial class SingleInstance : IDisposable
     /// Starts, or gives null after handing over to the one that is running. One that is just
     /// ending doesn't answer, so that is waited for: two at once would spoil each other's files.
     /// </summary>
-    public static SingleInstance? Start(string folder, string text)
+    public static SingleInstance? Start(string folder, string text, Action? waits = null)
     {
         var started = Stopwatch.GetTimestamp();
         while (true)
@@ -278,6 +318,7 @@ internal sealed partial class SingleInstance : IDisposable
                 }
             }
 
+            waits?.Invoke();
             if (Stopwatch.GetElapsedTime(started) > TimeSpan.FromSeconds(20))
             {
                 throw new IOException("AppleCat is already running, but doesn't answer.");
@@ -368,6 +409,7 @@ internal sealed partial class SingleInstance : IDisposable
     public void Dispose()
     {
         _end.Cancel();
+        _lock?.Dispose();
         _mutex.Dispose();
     }
 

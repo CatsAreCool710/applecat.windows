@@ -30,8 +30,11 @@ internal static class Portable
 
     private const string DataName = "Data";
 
+    /// <summary>The installer's list of the program's files, which says what is AppleCat's in a folder.</summary>
+    private const string List = "files.lst";
+
     /// <summary>What stays behind: the history is copied in its own way, and errors were about here.</summary>
-    private static readonly string[] _notCopied = ["history.db", "errors.log", "restore", Backup.Replaced];
+    private static readonly string[] _notCopied = ["history.db", "errors.log", "restore", "update", SingleInstance.LockName, Backup.Replaced];
 
     /// <summary>Where the program itself is.</summary>
     public static string ProgramFolder { get; } = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
@@ -60,54 +63,148 @@ internal static class Portable
     /// <summary>
     /// Copies the program, and with <paramref name="dataFolder"/> the settings, passwords and history
     /// in it. A portable copy that is there already gets the new program and keeps its own data.
+    /// What <paramref name="profile"/> has never goes along with the program, wherever it is.
     /// </summary>
-    public static async Task MakeAsync(string programFolder, string to, string? dataFolder, HistoryStore history)
+    public static async Task MakeAsync(string programFolder, string to, string? dataFolder, string profile, HistoryStore history)
     {
-        // The data gets its name last, so that half of it is never taken for all of it.
+        // The data gets its name last, so that half of it is never taken for all of it. Until then its
+        // name is one that nobody else has, so that nothing of theirs is in the way.
         var finished = Path.Combine(to, DataName);
-        var data = finished + ".new";
+        var data = $"{finished}.{Guid.NewGuid():N}";
         var isNew = !Directory.Exists(finished) || !Directory.EnumerateFileSystemEntries(finished).Any();
-        await Task.Run(() =>
+        var wasEmpty = !Directory.Exists(to) || !Directory.EnumerateFileSystemEntries(to).Any();
+        var files = await Task.Run(() => ProgramFiles(programFolder, profile));
+        try
         {
-            CopyAll(programFolder, to, name => !name.Equals(DataName, StringComparison.OrdinalIgnoreCase) && !name.Equals(Uninstaller, StringComparison.OrdinalIgnoreCase));
-            if (!isNew)
+            await CopyAsync();
+        }
+        catch
+        {
+            // Half a copy would look like one that can be used.
+            Try(() => Directory.Delete(data, recursive: true));
+            if (wasEmpty)
             {
-                return;
+                Remove(to, files);
             }
 
-            if (Directory.Exists(data))
-            {
-                // Left by a copy that couldn't be finished.
-                Directory.Delete(data, recursive: true);
-            }
-
-            Directory.CreateDirectory(data);
-            if (dataFolder is not null)
-            {
-                CopyAll(dataFolder, data, name => !_notCopied.Any(n => name.StartsWith(n, StringComparison.OrdinalIgnoreCase)));
-                if (File.Exists(Path.Combine(data, "settings.json")))
-                {
-                    // This one runs, but the copy never did.
-                    var store = new SettingsStore(data);
-                    var settings = store.Load();
-                    settings.IsRunning = false;
-                    store.Save(settings);
-                }
-            }
-        });
-        if (isNew && dataFolder is not null)
-        {
-            await history.CopyToAsync(Path.Combine(data, "history.db"));
+            throw;
         }
 
-        if (isNew)
+        async Task CopyAsync()
         {
-            if (Directory.Exists(finished))
+            await Task.Run(() =>
             {
-                Directory.Delete(finished);
+                var old = Listed(to) ?? [];
+                foreach (var file in files)
+                {
+                    var target = Path.Combine(to, file);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(Path.Combine(programFolder, file), target, overwrite: true);
+                }
+
+                // What the older program had and this one doesn't.
+                Remove(to, old.Except(files, StringComparer.OrdinalIgnoreCase));
+                if (!isNew)
+                {
+                    return;
+                }
+
+                Directory.CreateDirectory(data);
+                if (dataFolder is not null)
+                {
+                    CopyAll(dataFolder, data, name => !_notCopied.Any(n => name.StartsWith(n, StringComparison.OrdinalIgnoreCase)));
+                    if (File.Exists(Path.Combine(data, "settings.json")))
+                    {
+                        // This one runs, but the copy never did.
+                        var store = new SettingsStore(data);
+                        var settings = store.Load();
+                        settings.IsRunning = false;
+                        store.Save(settings);
+                    }
+                }
+            });
+            if (isNew && dataFolder is not null)
+            {
+                await history.CopyToAsync(Path.Combine(data, "history.db"));
             }
 
-            Directory.Move(data, finished);
+            if (isNew)
+            {
+                if (Directory.Exists(finished))
+                {
+                    Directory.Delete(finished);
+                }
+
+                Directory.Move(data, finished);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The files of the program, from its folder. The installer's list says which those are. A copy that
+    /// was built from source has none, and there it is all but the user's own.
+    /// </summary>
+    internal static IReadOnlyList<string> ProgramFiles(string programFolder, string profile)
+    {
+        if (Listed(programFolder) is { } listed)
+        {
+            return [.. listed.Where(f => File.Exists(Path.Combine(programFolder, f))), List];
+        }
+
+        List<string> found = [];
+        void Look(DirectoryInfo folder)
+        {
+            foreach (var entry in folder.EnumerateFileSystemInfos())
+            {
+                var name = Path.GetRelativePath(programFolder, entry.FullName);
+                if (entry is FileInfo && !name.Equals(Uninstaller, StringComparison.OrdinalIgnoreCase))
+                {
+                    found.Add(name);
+                }
+                else if (entry is DirectoryInfo inner && inner.LinkTarget is null && !name.Equals(DataName, StringComparison.OrdinalIgnoreCase)
+                    && !Whole(inner.FullName).Equals(Whole(profile), StringComparison.OrdinalIgnoreCase))
+                {
+                    Look(inner);
+                }
+            }
+        }
+
+        Look(new DirectoryInfo(programFolder));
+        return found;
+    }
+
+    /// <summary>What the installer's list in a folder has, or null when there is none. Nothing outside the folder is ever taken from it.</summary>
+    private static List<string>? Listed(string folder)
+    {
+        var path = Path.Combine(folder, List);
+        return !File.Exists(path) ? null : [.. File.ReadLines(path).Select(l => l.Trim())
+            .Where(l => l.Length > 0 && !l.EndsWith('\\') && !Path.IsPathRooted(l) && Whole(Path.Combine(folder, l)).StartsWith(Whole(folder), StringComparison.OrdinalIgnoreCase)
+                && !l.StartsWith(DataName + '\\', StringComparison.OrdinalIgnoreCase))];
+    }
+
+    private static void Remove(string folder, IEnumerable<string> files)
+    {
+        foreach (var file in files)
+        {
+            Try(() => File.Delete(Path.Combine(folder, file)));
+            for (var inner = Path.GetDirectoryName(file); !string.IsNullOrEmpty(inner); inner = Path.GetDirectoryName(inner))
+            {
+                // Only one that is empty goes.
+                var path = Path.Combine(folder, inner);
+                Try(() => Directory.Delete(path));
+            }
+        }
+    }
+
+    private static void Try(Action delete)
+    {
+        try
+        {
+            delete();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // It stays then.
         }
     }
 

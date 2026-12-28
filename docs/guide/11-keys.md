@@ -70,6 +70,8 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+Shift+U**: Upload file
 - **Ctrl+Shift+O**: Load older messages
 - **Shift+F5**: Speech here
+- **Ctrl+Shift+Page up**: Move up
+- **Ctrl+Shift+Page down**: Move down
 - **Alt+Enter**: Conversation settings
 - **Ctrl+W**: Close
 

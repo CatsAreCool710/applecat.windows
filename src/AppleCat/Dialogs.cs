@@ -374,7 +374,9 @@ internal sealed class Pages : DockPanel
     /// <summary>Every field that can be changed, with the names of its page and tab.</summary>
     public IEnumerable<FoundField> Fields()
     {
+        // Not those that something else hides or turns off: they couldn't take focus.
         static IEnumerable<Control> Under(DependencyObject parent) => LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>()
+            .Where(c => c is not UIElement { Visibility: not Visibility.Visible } and not UIElement { IsEnabled: false })
             .SelectMany(c => c is TextBox or CheckBox or ComboBox or PasswordBox or RowList or Button ? [(Control)c] : Under(c));
         foreach (var (title, body, forms) in _all)
         {

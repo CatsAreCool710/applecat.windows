@@ -98,6 +98,9 @@ internal static partial class Program
         }
     }
 
+    /// <summary>A folder as Windows' programs read it back: a \\ before the last quote would make that a part of the name.</summary>
+    internal static string Quoted(string folder) => folder.EndsWith('\\') ? $"\"{folder}\\\"" : $"\"{folder}\"";
+
     /// <summary>Set to start again after ending.</summary>
     public static bool StartsAgain { get; set; }
 
@@ -193,8 +196,9 @@ internal static partial class Program
         chat.Failed += ErrorLog.Write;
         _chat = chat;
 
-        // Windows starts it again after a crash, or after a restart for updates.
-        _ = Native.RegisterApplicationRestart(string.Join(' ', Environment.GetCommandLineArgs().Skip(1).Select(a => $"\"{a}\"")), 0);
+        // Windows starts it again after a crash, or after a restart for updates. The link that it was
+        // opened with this time isn't opened once more then.
+        _ = Native.RegisterApplicationRestart(folder == Read([]).Folder ? "" : $"--data {Quoted(folder)}", 0);
         FilesWindow.Prepare(chat.Files);
         chat.PreferencesChanged += () => speech.UseWindowsVoice(settings.Preferences);
         speech.UseWindowsVoice(settings.Preferences);
@@ -212,7 +216,7 @@ internal static partial class Program
         _ = instance.ListenAsync(text => window.Called(text));
         window.ShowFirst(isQuiet);
         window.Begin(store.Problem, store.IsOlder, problem, link);
-        _ = Task.Run(() => Updater.CleanAsync());
+        _ = Task.Run(() => Updater.CleanAsync(folder));
     }
 
     private static ChatApp? _chat;

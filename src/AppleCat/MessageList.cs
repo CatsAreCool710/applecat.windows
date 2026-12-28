@@ -97,10 +97,27 @@ internal sealed class MessageRow(MessageList list) : Row
                     under.Children.Add(Part(preview.Site.Length > 0 && !preview.Title.Contains(preview.Site, StringComparison.CurrentCultureIgnoreCase) ? $"{preview.Title} · {preview.Site}" : preview.Title, Theme.Dim, default));
                 }
 
-                if (Pictures.Read(preview, 320) is { } picture)
+                var pictures = new WrapPanel();
+                foreach (var shown in line.MorePictures.Insert(0, preview))
                 {
-                    under.Children.Add(new Image { Source = picture, MaxWidth = 320, MaxHeight = 180, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 2) });
+                    if (Pictures.Read(shown, preferences.LinkPictureWidth) is { } picture)
+                    {
+                        var image = new Image
+                        {
+                            Source = picture,
+                            MaxWidth = preferences.LinkPictureWidth,
+                            MaxHeight = preferences.LinkPictureWidth * 9 / 16d,
+                            StretchDirection = StretchDirection.DownOnly,
+                            HorizontalAlignment = HorizontalAlignment.Left,
+                            Margin = new Thickness(0, 4, 8, 2),
+                            Cursor = Cursors.Hand,
+                        };
+                        image.MouseLeftButtonUp += (s, e) => e.Handled = MessageList.Around((DependencyObject)s)?.Enlarge(shown) == true;
+                        pictures.Children.Add(image);
+                    }
                 }
+
+                under.Children.Add(pictures);
             }
 
             if (!line.Reactions.IsEmpty)
@@ -746,6 +763,64 @@ internal sealed class MessageList : RowList
     /// <summary>A link was clicked.</summary>
     public event Action<string, ChatLine>? LinkOpened;
 
+    /// <summary>A picture in the list was clicked, to see it larger.</summary>
+    public event Action<LinkPreview>? PictureOpened;
+
+    internal bool Enlarge(LinkPreview picture)
+    {
+        PictureOpened?.Invoke(picture);
+        return PictureOpened is not null;
+    }
+
+    /// <summary>The list that something shown in it is in.</summary>
+    internal static MessageList? Around(DependencyObject? part)
+    {
+        while (part is not null and not MessageList)
+        {
+            part = VisualTreeHelper.GetParent(part);
+        }
+
+        return part as MessageList;
+    }
+
+    /// <summary>Scrolls by a page, or half of one, without going to another message.</summary>
+    public void Page(int step)
+    {
+        if (_scroller is not { } scroller)
+        {
+            return;
+        }
+
+        if (step < 0 && scroller.VerticalOffset <= 0)
+        {
+            OlderWanted?.Invoke(false);
+            return;
+        }
+
+        IsFollowing &= step > 0 || scroller.ScrollableHeight <= 0;
+        _wheeledAt = Environment.TickCount64;
+        scroller.ScrollToVerticalOffset(scroller.VerticalOffset + (step * scroller.ViewportHeight * (Preferences.ScrollsHalfPages ? 0.5 : 1)));
+    }
+
+    /// <summary>The row half a page away from the selected one.</summary>
+    private int HalfPageAway(int step)
+    {
+        bool IsSeen(int at) => ItemContainerGenerator.ContainerFromIndex(at) is FrameworkElement { IsVisible: true } row
+            && row.TranslatePoint(new Point(0, row.ActualHeight / 2), this).Y is var middle && middle >= 0 && middle <= ActualHeight;
+        var rows = 1;
+        for (var at = SelectedIndex + 1; at < Items.Count && IsSeen(at); at++)
+        {
+            rows++;
+        }
+
+        for (var at = SelectedIndex - 1; at >= 0 && IsSeen(at); at--)
+        {
+            rows++;
+        }
+
+        return Math.Clamp(SelectedIndex + (step * Math.Max(1, rows / 2)), 0, Items.Count - 1);
+    }
+
     /// <summary>The user went past the top. True when they used the keyboard.</summary>
     public event Action<bool>? OlderWanted;
 
@@ -1023,6 +1098,11 @@ internal sealed class MessageList : RowList
             }
 
             OlderWanted?.Invoke(true);
+        }
+        else if (!e.Handled && e.Key is Key.PageUp or Key.PageDown && Preferences.ScrollsHalfPages && Keyboard.Modifiers == ModifierKeys.None && SelectedIndex >= 0)
+        {
+            e.Handled = true;
+            FocusRow(Items[HalfPageAway(e.Key == Key.PageUp ? -1 : 1)]);
         }
     }
 

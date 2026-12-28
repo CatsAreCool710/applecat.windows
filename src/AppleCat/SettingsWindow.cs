@@ -68,12 +68,12 @@ internal sealed class SettingsWindow : Dialog
         _actions = actions;
         _keys = new Dictionary<string, string>(preferences.Keys);
         _commandKeys = new Dictionary<string, string>(preferences.CommandKeys);
-        _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()), ("Updates", Updates()));
+        _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()), ("Scrolling and mouse", Scrolling()), ("Updates", Updates()));
         _pages.Add("Appearance", ("Window", Look()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels", Places()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
-        _pages.Add("Speech", ("What is spoken", Speech()), ("Background and busy channels", WhenSpoken()), ("How it is spoken", Spoken()), ("Lists", ReadLists()));
-        _pages.Add("Sounds", ("When sounds play", SoundsPage()), ("Flood protection", Floods()), ("Profiles", Profiles()), ("Events", SoundEvents()), ("Themes", Themes()));
+        _pages.Add("Speech", ("What is spoken", Speech()), ("When it is spoken", WhenSpoken()), ("How it is spoken", Spoken()), ("What you missed", Missed()), ("Lists", ReadLists()));
+        _pages.Add("Sounds", ("When sounds play", SoundsPage()), ("Flood protection", Floods()), ("Profiles", Profiles()), ("Events", SoundEvents()), ("Sounds of people", SoundsOfPeople()), ("Themes", Themes()));
         _pages.Add("Notifications", ("Windows notifications", Notifications()), ("Do not disturb", Quiet()));
         _pages.Add("Default messages", ("Quit, part and kick", Defaults()), ("Away", Away()), ("Away limits", AwayLimits()), ("CTCP replies", Replies()));
         _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
@@ -136,6 +136,14 @@ internal sealed class SettingsWindow : Dialog
             {
                 // Its own are what its texts are about. Those of AppleCat work too, and are listed when it has none.
                 form.AddVariables(extension.Variables is { Count: > 0 } own ? own : extension.App.AllVariables, hasPlace: true);
+            }
+
+            foreach (var key in extension.Keys.Where(k => tab.Contains(k.Setting)))
+            {
+                // It is kept at once, whatever happens to the rest of the window.
+                var enter = MakeButton($"Sign in to {key.About.Service}…", () => _ = key.SignInAsync());
+                enter.HorizontalAlignment = HorizontalAlignment.Left;
+                form.Children.Add(enter);
             }
 
             return (Title: tab.Key.Length > 0 ? tab.Key : "Settings", Form: form);
@@ -407,6 +415,7 @@ internal sealed class SettingsWindow : Dialog
     private Form Program()
     {
         var f = new Form();
+        Text(f, "Your _usual nick, for new networks", _p.UsualNick, v => _p.UsualNick = v, static t => t.Length > 0 && Field.Word(t) is { } wrong ? wrong : null);
         Check(f, "_Keep running in the notification area when closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
         Check(f, "_Ask before exiting while connected", _p.AsksBeforeExit, v => _p.AsksBeforeExit = v);
         Check(f, "_Connect when AppleCat starts, to the networks that are set to", _p.ConnectsAtStart, v => _p.ConnectsAtStart = v);
@@ -467,6 +476,32 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
+    /// <summary>How the messages move, by keys and with the mouse.</summary>
+    private Form Scrolling()
+    {
+        var f = new Form();
+        Check(f, "_Page up and Page down in the message box scroll the messages", _p.PagesFromBox, v => _p.PagesFromBox = v);
+        Check(f, "They go _half a page, so that some lines stay in sight", _p.ScrollsHalfPages, v => _p.ScrollsHalfPages = v);
+        Check(f, "Ctrl with the mouse _wheel changes the zoom", _p.ZoomsWithWheel, v => _p.ZoomsWithWheel = v);
+        Choice(f, "A _double click or Enter on a nick", ["Opens a private chat", "Looks them up (WHOIS)", "Writes the nick in the message box"], (int)_p.NickClick, v => _p.NickClick = (NickAction)Math.Max(0, v));
+        Choice(f, "The _middle button on a conversation", ["Does nothing", "Closes it", "Opens it in a window of its own, or puts it back"], (int)_p.MiddleClick, v => _p.MiddleClick = (MiddleClick)Math.Max(0, v));
+        return f;
+    }
+
+    /// <summary>What is said about messages that came while another program was in front.</summary>
+    private Form Missed()
+    {
+        var f = new Form();
+        Number(f, "Say what I _missed after this many minutes in other programs (0 for never)", _p.CatchUpMinutes, 0, 1440, v => _p.CatchUpMinutes = v);
+        Check(f, "_Who wrote", _p.MissedPeople, v => _p.MissedPeople = v);
+        Check(f, "Who wrote m_ost", _p.MissedMost, v => _p.MissedMost = v);
+        Check(f, "_How many messages mention me", _p.MissedMentions, v => _p.MissedMentions = v);
+        Check(f, "How many _links there are", _p.MissedLinks, v => _p.MissedLinks = v);
+        Check(f, "_From when until when", _p.MissedTimes, v => _p.MissedTimes = v);
+        f.AddNote("/missed tells the same at any time.");
+        return f;
+    }
+
     private Form Speech()
     {
         var f = new Form();
@@ -516,6 +551,7 @@ internal sealed class SettingsWindow : Dialog
         Choice(f, "Lin_ks", ["Whole address", "Site only", "Only \"link\""], (int)_p.SpokenLinks, v => _p.SpokenLinks = (SpokenLinks)Math.Max(0, v));
         Check(f, "_Quoted message in replies", _p.SpeaksReplies, v => _p.SpeaksReplies = v);
         Check(f, "Roles _before nicks, such as op or bot", _p.SpeaksRoles, v => _p.SpeaksRoles = v);
+        Check(f, "Say a nick only _once when the same person writes several in a row", _p.SpeaksNickOnce, v => _p.SpeaksNickOnce = v);
         Choice(f, "_Include network name", ["Always", "Never", "Only with multiple networks"], (int)_p.SpokenNetwork, v => _p.SpokenNetwork = (SpokenNetwork)v);
         Check(f, "Say when a message is encr_ypted", _p.SpeaksEncrypted, v => _p.SpeaksEncrypted = v);
         Check(f, "Leave out symbols in channel n_ames", _p.SpeaksPlainNames, v => _p.SpeaksPlainNames = v);
@@ -569,6 +605,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "_Rejoin a channel after being kicked", _p.RejoinsAfterKick, v => _p.RejoinsAfterKick = v);
         Check(f, "Show hosts in joins, parts and _quits", _p.ShowsHosts, v => _p.ShowsHosts = v);
         Check(f, "Show in channels when people go away and come bac_k", _p.ShowsAway, v => _p.ShowsAway = v);
+        Check(f, "Say when I write to someone who has le_ft the channel", _p.WarnsOfAbsent, v => _p.WarnsOfAbsent = v);
         Check(f, "Show m_odes in the channel list, where the server tells them", _p.ListsChannelModes, v => _p.ListsChannelModes = v);
         Choice(f, "_Ban by default", ChannelWindow.BanKinds, (int)_p.BanType, v => _p.BanType = (Irc.Protocol.BanKind)Math.Max(0, v));
         return f;
@@ -596,6 +633,8 @@ internal sealed class SettingsWindow : Dialog
         Choice(f, "Show _wallops in", routes, (int)_p.WallopsGo, v => _p.WallopsGo = (RoutePlace)v);
         Check(f, "Show message of the _day (MOTD)", _p.ShowsMessageOfTheDay, v => _p.ShowsMessageOfTheDay = v);
         Check(f, "Show what the server s_upports when connecting (005)", _p.ShowsServerSupport, v => _p.ShowsServerSupport = v);
+        Check(f, "Show the server's _greeting, such as its version and how many people are there", _p.ShowsGreeting, v => _p.ShowsGreeting = v);
+        Check(f, "Show what the server _offers and what is used of it (IRCv3 capabilities)", _p.ShowsCapabilities, v => _p.ShowsCapabilities = v);
         Check(f, "Put messages in a window that collects their _level, not in their own channel or chat", _p.ChecksLevelFirst, v => _p.ChecksLevelFirst = v);
         LevelsField(f, "Default window level_s", _p.DefaultLevels, v => _p.DefaultLevels = v);
         return f;
@@ -971,6 +1010,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Set me _away", _p.QuietIsAway, v => _p.QuietIsAway = v);
         Check(f, "_Block Windows notifications", _p.QuietStopsNotifications, v => _p.QuietStopsNotifications = v);
         Check(f, "Allow _private messages", _p.QuietAllowsPrivate, v => _p.QuietAllowsPrivate = v);
+        var hours = Text(f, "Turn it on every day in these hou_rs, such as 22:00-07:00 (blank for never)", _p.QuietHours, v => _p.QuietHours = v, static t => t.Length > 0 ? DoNotDisturb.WhyNotHours(t) : null);
         var nicks = f.AddText("Allowed _nicks, one per line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
         _apply.Add(() => _p.QuietAllowed = Lines(nicks.Text));
         return f;
@@ -996,6 +1036,25 @@ internal sealed class SettingsWindow : Dialog
             _p.PlaysMissedSound = v != 0;
         });
         Number(f, "They are missed when older _than (minutes)", _p.MissedMinutes, 0, 1440, v => _p.MissedMinutes = v);
+        return f;
+    }
+
+    private Form SoundsOfPeople()
+    {
+        var f = new Form();
+        var people = f.AddText("_People with a sound of their own, one per line, such as ann = private", PersonSounds.Write(_p.PersonSounds, Environment.NewLine), hasLines: true);
+        _checks.Add((people, t => PersonSounds.Read(t, out _)));
+        _apply.Add(() =>
+        {
+            if (PersonSounds.Read(people.Text, out var sounds) is null)
+            {
+                _p.PersonSounds = sounds;
+            }
+        });
+        f.AddNote("After the = comes the name of one of AppleCat's sounds, or a sound file. In the menu of a nick, Sound chooses one too.");
+        Check(f, "Hear them from _every conversation, also when other sounds only play for the current one", _p.PersonSoundsEverywhere, v => _p.PersonSoundsEverywhere = v);
+        Check(f, "Hear them where I _turned sounds off too", _p.PersonSoundsWhereMuted, v => _p.PersonSoundsWhereMuted = v);
+        Choice(f, "When one of them _mentions me, play", ["The mention sound", "Their sound", "Both"], (int)_p.PersonSoundsOnMention, v => _p.PersonSoundsOnMention = (MentionSound)Math.Max(0, v));
         return f;
     }
 
@@ -1514,6 +1573,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Make _e-mail addresses links", _p.LinksMail, v => _p.LinksMail = v);
         Check(f, "Look up the titles of lin_ks in new messages", _p.ShowsLinkTitles, v => _p.ShowsLinkTitles = v);
         Check(f, "Show the _pictures of links in new messages, too", _p.ShowsLinkPictures, v => _p.ShowsLinkPictures = v);
+        Number(f, "_Most width of these pictures, in pixels", _p.LinkPictureWidth, 80, 1200, v => _p.LinkPictureWidth = v);
         f.AddNote("For titles and pictures, the sites of the links see your address, or that of your proxy. Without this, the menu of a message can still look up its link or show its picture.");
         return f;
     }
@@ -1547,17 +1607,47 @@ internal sealed class SettingsWindow : Dialog
         var f = new Form();
         string[] held = ["Alt", "Ctrl", "Alt+Shift", "Ctrl+Shift", "None"];
         void Does(string label, MessageAction now, Action<MessageAction> keep) => Choice(f, label, [.. MessageActions.Names], (int)now, v => keep((MessageAction)Math.Max(0, v)));
-        Choice(f, "_Go to conversations with a number and", held, (int)_p.ConversationKeys, v => _p.ConversationKeys = (NumberKeys)Math.Max(0, v));
-        Choice(f, "The newest _messages with a number and", held, (int)_p.MessageKeys, v => _p.MessageKeys = (NumberKeys)Math.Max(0, v));
+        var conversations = Choice(f, "_Go to conversations with a number and", held, (int)_p.ConversationKeys, v => _p.ConversationKeys = (NumberKeys)Math.Max(0, v));
+        var messages = Choice(f, "The newest _messages with a number and", held, (int)_p.MessageKeys, v => _p.MessageKeys = (NumberKeys)Math.Max(0, v));
         Does("P_ressed once", _p.MessageOnce, v => _p.MessageOnce = v);
         Does("Pressed _twice", _p.MessageTwice, v => _p.MessageTwice = v);
         Does("Pressed three t_imes", _p.MessageThrice, v => _p.MessageThrice = v);
-        Choice(f, "More with the s_ame messages, a number and", held, (int)_p.OtherMessageKeys, v => _p.OtherMessageKeys = (NumberKeys)Math.Max(0, v));
+        var more = Choice(f, "More with the s_ame messages, a number and", held, (int)_p.OtherMessageKeys, v => _p.OtherMessageKeys = (NumberKeys)Math.Max(0, v));
         Does("Those pressed _once", _p.OtherMessageOnce, v => _p.OtherMessageOnce = v);
         Does("Those pressed t_wice", _p.OtherMessageTwice, v => _p.OtherMessageTwice = v);
         Does("Those pressed t_hree times", _p.OtherMessageThrice, v => _p.OtherMessageThrice = v);
-        f.AddNote("Each press does its own thing at once, so pressing three times does all three. They count together when they come as quickly as a double click, which Windows has a setting for.");
+        KeepApart((conversations, "Conversations"), (messages, "The newest messages"), (more, "More with the same messages"));
+        f.AddNote("Two of them can't have the same keys. When you choose what another one has, they change places. Each press does its own thing at once, so pressing three times does all three. They count together when they come as quickly as a double click, which Windows has a setting for.");
         return f;
+    }
+
+    /// <summary>Choosing the keys that another one has makes the two change places, so that no two are ever the same.</summary>
+    internal void KeepApart(params (ComboBox Box, string Name)[] all)
+    {
+        var before = all.ToDictionary(a => a.Box, a => a.Box.SelectedIndex);
+        var isSwapping = false;
+        foreach (var (box, _) in all)
+        {
+            box.SelectionChanged += (_, _) =>
+            {
+                if (isSwapping)
+                {
+                    return;
+                }
+
+                var had = before[box];
+                if (box.SelectedIndex != (int)NumberKeys.None && all.FirstOrDefault(a => a.Box != box && a.Box.SelectedIndex == box.SelectedIndex) is { Box: { } other } its)
+                {
+                    isSwapping = true;
+                    other.SelectedIndex = had;
+                    isSwapping = false;
+                    before[other] = had;
+                    _say($"{box.SelectedItem}. {its.Name}: {other.SelectedItem} now");
+                }
+
+                before[box] = box.SelectedIndex;
+            };
+        }
     }
 
     private Form KeysPage()
@@ -1603,9 +1693,9 @@ internal sealed class SettingsWindow : Dialog
     }
 
     /// <summary>Asks for keys, and whether to take them from what has them. Null when the user doesn't want to after all.</summary>
-    private string? AskKeys(string what, string own)
+    private string? AskKeys(string what, string own, string? wanted = null)
     {
-        if (KeysWindow.For(this, what) is not { } keys)
+        if ((wanted ?? KeysWindow.For(this, what)) is not { } keys)
         {
             return null;
         }
@@ -1618,7 +1708,7 @@ internal sealed class SettingsWindow : Dialog
         }
 
         var other = map.Find(keys);
-        if (keys == own || (other?.Name ?? _commandKeys.GetValueOrDefault(keys)) is not { } had)
+        if (keys == own || (other?.Name ?? (_commandKeys.TryGetValue(keys, out var command) ? Commands.HasSecret(command) ? "a command with a password in it" : command : KeyText.ByNumber(keys))) is not { } had)
         {
             return keys;
         }
@@ -1674,6 +1764,13 @@ internal sealed class SettingsWindow : Dialog
         }
         else if (keys is null)
         {
+            // Something else can have been given them since.
+            var usual = entry.Action.UsualKeys;
+            if (usual.Length > 0 && AskKeys(entry.Name, new KeyMap(_actions, _keys).KeysOf(entry.Action) ?? "", usual) is null)
+            {
+                return;
+            }
+
             _keys.Remove(entry.Id);
         }
         else
@@ -1779,7 +1876,7 @@ internal sealed class SettingsWindow : Dialog
     }
 }
 
-/// <summary>Waits for new keys to be pressed. They can be typed as a text too, which is the way to those of several, such as Ctrl+K, C.</summary>
+/// <summary>Waits for new keys to be pressed. They can be typed as a text too, which is the way to those of several, such as Ctrl+D, C.</summary>
 internal sealed class KeysWindow : Dialog
 {
     private string? _keys;
@@ -1791,7 +1888,7 @@ internal sealed class KeysWindow : Dialog
         AutomationProperties.SetName(text, "Press the new shortcut");
         var type = MakeButton("_Type it…", () =>
         {
-            if (AskWindow.For(this, Title, "_Shortcut, such as Ctrl+Shift+A or Ctrl+K, C", "", KeyText.WhyNot) is { } typed)
+            if (AskWindow.For(this, Title, "_Shortcut, such as Ctrl+Shift+A or Ctrl+D, C", "", KeyText.WhyNot) is { } typed)
             {
                 _keys = KeyText.Canon(typed);
                 DialogResult = true;

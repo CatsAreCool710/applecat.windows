@@ -15,12 +15,15 @@ Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Ent
 ## With the mouse
 
 - **Right-click** a message, conversation or nick for its menu.
-- **Middle-click** a conversation to close it, which leaves a channel.
+- **Middle-click** a conversation to close it, which leaves a channel. It can open it in its own window instead, or do nothing.
+- **Double-click** a nick for a private chat, or to look them up or write their nick.
 - **The back button** goes to the conversation before.
 - **Jump to latest** shows when a screen or more is below you.
 - **Jump to first unread** shows when that message is out of sight and you haven't been there.
 - **Drop files** anywhere on the window to send them.
 - **Point at a time** for the whole date, or at a link for where it goes.
+
+What these clicks do is under General, Scrolling and mouse in Settings. There, Page up and Page down can also scroll the messages while you are in the message box, or go half a page.
 
 The taskbar button shows how many mentions and private messages wait. Always on top is in the View menu.
 
@@ -37,5 +40,11 @@ What is spoken, and how, is on the Speech page. The font is under Appearance.
 ## Windows
 
 F11 is full screen. Ctrl+Shift+W gives a conversation its own window, on another screen if you like. Closing it puts the conversation back. Every window comes back in its place the next time.
+
+### Order and layouts
+
+Ctrl+Shift+Page up and Ctrl+Shift+Page down move the open conversation up and down in the list, and its number with it. Window order, in the Conversation menu, has the same, and Layouts. A layout keeps the numbers and pins of all conversations and which have their own window, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
+
+Pins that soju keeps for all your programs stay as they are when you load a layout.
 
 A window of its own can also collect lines from everywhere, such as all notices: see New window in the View menu, and `/help levels`.

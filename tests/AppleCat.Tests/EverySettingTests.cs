@@ -32,6 +32,7 @@ public sealed partial class EverySettingTests
         ["Bridges"] = "the menu of a nick",
         ["Number"] = "the settings of a conversation, through SetNumber",
         ["UpdateChannel"] = "Update AppleCat to, as TakesDevBuilds",
+        ["UnwantedCapabilities"] = "Server features of a network, through ServerCapabilities",
         ["SpeaksOtherChannels"] = "Also read messages from, as SpokenPlaces",
         ["SpeaksServerWindows"] = "Also read messages from, as SpokenPlaces",
     };

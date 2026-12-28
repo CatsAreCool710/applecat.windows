@@ -10,6 +10,20 @@ The first version.
 
 ### Added
 
+- **Bookmarks:** keep a message for later, with a note. They are in the Go menu.
+- **Layouts:** move conversations up and down with Ctrl+Shift+Page up and Page down, and save the whole order, with pins and windows, to go back to it.
+- **Conversation settings** have what is spoken there: everything, only mentions or nothing, your own messages, and whether many at once are summarized. They also show the pictures of links, or not.
+- **Hidden lines:** something that Settings hides everywhere can still be shown in one conversation.
+- **What you missed** can be told when you come back from another program, with who wrote and how many mention you. `/missed` does it at any time.
+- **Sounds of people:** which conversations you hear them from, and what plays when that person mentions you.
+- **Server features:** what a server offers and what of it is used, in the Tools menu or with `/cap`. The settings of a network turn each one on or off.
+- **Mouse and scrolling:** choose what a double click on a nick and a middle click on a conversation do. Page up and Page down can scroll the messages from the message box, or go half a page.
+- **Several pictures:** all pictures of a message are shown, as wide as you like. Click one to see it larger, or hide it.
+- **Find their messages** goes back through what one person said.
+- **Do not disturb** can turn itself on every day, in hours you choose.
+- **Keys for sites:** a script or plugin that needs one signs in with its own command, such as `/roomtemp signin`, or on its page in Settings.
+- **Names of variables** from scripts and plugins start with the name of what they are from, such as `$nowplaying.title`, so that no two are the same.
+- **Shortcuts of your own** go before the number keys, so Alt+Q and the like can do something else.
 - **Extras menu:** scripts and plugins can put what they add in a menu of its own. It is only there when something is in it.
 - **Script editor:** New script and Edit, under Scripts and plugins, or `/script new` and `/script edit`. F5 saves a script and loads it again, and a mistake is read out with its line.
 - **Topic:** Tab after `/topic ` puts the topic in the message box, so that you can change a part of it. Changing it no longer loses its colors.
