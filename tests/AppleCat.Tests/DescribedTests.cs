@@ -566,6 +566,7 @@ public partial class DescribedTests
         wrong.AddRange(LookAtPictures());
         wrong.AddRange(LookAtKeys());
         wrong.AddRange(LookAtLines());
+        wrong.AddRange(LookAtLineHeight());
         wrong.AddRange(LookAtMenus());
         wrong.AddRange(LookAtWriting());
         wrong.AddRange(LookAtAccent());
@@ -817,6 +818,39 @@ public partial class DescribedTests
     }
 
     /// <summary>What a screen reader reads as the caret goes from line to line, and as it goes through the text itself.</summary>
+    /// <summary>The time and the nick stand on the line of the message, also with more room between lines.</summary>
+    private static List<string> LookAtLineHeight()
+    {
+        List<string> wrong = [];
+        var app = new TestApp(new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Channels = [new() { Name = "#cats" }] }).App;
+        var cats = app.Networks[0].Find("#cats")!;
+        cats.Add(new(app.Wording) { Time = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero), Kind = LineKind.Message, Level = Levels.Public, Sender = "ann", Text = "purr" });
+        static IEnumerable<TextBlock> Blocks(DependencyObject from) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(from))
+            .Select(i => VisualTreeHelper.GetChild(from, i)).SelectMany(c => c is TextBlock text ? [text] : Blocks(c));
+        foreach (var layout in new[] { MessageLayout.Line, MessageLayout.Columns, MessageLayout.Grouped })
+        {
+            foreach (var height in new[] { 100, 250 })
+            {
+                (app.Preferences.Layout, app.Preferences.LineHeight, app.Preferences.ShownTime) = (layout, height, TimePlace.Before);
+                var list = new MessageList { Preferences = app.Preferences };
+                using var source = new HwndSource(new HwndSourceParameters("Heights", 600, 400) { ParentWindow = -3, WindowStyle = 0 }) { RootVisual = list };
+                list.Show(cats);
+                list.Arrange(new Rect(0, 0, 600, 400));
+                list.UpdateLayout();
+                // The first is the date.
+                var lines = Blocks(list).Where(b => b.ActualHeight > 0).Skip(1).Select(b => b.TranslatePoint(new Point(0, b.BaselineOffset), list).Y).ToList();
+
+                var first = lines.Take(layout == MessageLayout.Line ? 2 : layout == MessageLayout.Columns ? 3 : 2).ToList();
+                if (first.Count < 2 || first.Max() - first.Min() > 1)
+                {
+                    wrong.Add($"With {layout} and a line height of {height}%, the parts of a message stand at {string.Join(", ", lines.Select(l => l.ToString("0.0", CultureInfo.InvariantCulture)))}");
+                }
+            }
+        }
+
+        return wrong;
+    }
+
     private static List<string> LookAtLines()
     {
         static string Read(ITextRangeProvider range) => range.GetText(-1).Trim('\r', '\n');

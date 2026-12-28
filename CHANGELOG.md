@@ -12,6 +12,9 @@ The first version.
 
 - **The Buffer menu fits what is open:** a server has its connection, features and settings there, a channel its topic and channel tools, a private chat Whois and direct connections, and a buffer of your own Change buffer and Type to. New buffer and Change buffer are in it now, and no longer in the View menu.
 - A command leaves the message box also when there is no network yet, and Up brings it back.
+- **You are told who goes away in the open channel, and why,** and who is back. There was only a sound before. Settings, Channels, What channels show has what to tell. Your own `/away lunch` repeats your message too.
+- A network whose buffers are put away in the list shows how many messages are new in them, in the color of what matters most, and its name says so.
+- A split can't be dragged too small to read in.
 - **Closing a buffer goes back to the one you used last,** and closing that to the one before it, through all networks. If you would rather go to the next in the list, choose that on the Scrolling and mouse tab of General in Settings.
 - **Plugins and scripts say where they work:** on which systems, and whether in the desktop or the terminal version. When you ask for one that doesn't work here, AppleCat says why.
 - `/import` brings the password of every server of a network, and not only of one.

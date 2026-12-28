@@ -165,8 +165,7 @@ internal sealed partial class ChatWindow
 
     private ChatPane? FocusedPane => FocusManager.GetFocusedElement(this) is System.Windows.Media.Visual on ? _panes.Find(p => p.IsAncestorOf(on)) : null;
 
-    private static string UnreadOf(Conversation conversation) => string.Join(", ",
-        [.. conversation.Mentions > 0 ? (string[])[Wording.Count(conversation.Mentions, "mention", "mentions")] : [], .. conversation.Unread > 0 ? (string[])[$"{conversation.Unread} unread"] : []]);
+    private static string UnreadOf(Conversation conversation) => Wording.New(conversation.Mentions, conversation.Unread);
 
     /// <summary>Goes to the message box of the open conversation. In a window that isn't in front, that is where the user will be.</summary>
     private void FocusBox()

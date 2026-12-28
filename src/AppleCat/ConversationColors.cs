@@ -40,14 +40,17 @@ internal static class ConversationColors
     }
 
     /// <summary>Gives a text the color of what is new in the conversation. False when nothing is, or when that has no color.</summary>
-    public static bool Tint(TextBlock text, Conversation conversation)
+    public static bool Tint(TextBlock text, Conversation conversation) => Tint(text, conversation, conversation.Activity);
+
+    /// <summary>The same for something else that is new, such as in all buffers of a network.</summary>
+    public static bool Tint(TextBlock text, Conversation conversation, ActivityKind activity)
     {
-        if (Theme.IsContrast || conversation.Activity == ActivityKind.None || !conversation.Network.App.Preferences.ColorsActivity)
+        if (Theme.IsContrast || activity == ActivityKind.None || !conversation.Network.App.Preferences.ColorsActivity)
         {
             return false;
         }
 
-        text.SetResourceReference(TextBlock.ForegroundProperty, Theme.Activity(conversation.Activity));
+        text.SetResourceReference(TextBlock.ForegroundProperty, Theme.Activity(activity));
         return true;
     }
 

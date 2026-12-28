@@ -181,6 +181,14 @@ public partial class DescribedTests
                 yield return "Swapped, a screen reader finds them in the order from before";
             }
 
+            area.UpdateLayout();
+            area.Limit(0, isDragging: true);
+            if (area.ColumnDefinitions[0].MinWidth != SplitArea.LeastWidth || area.ColumnDefinitions[2].MinWidth != SplitArea.LeastWidth)
+            {
+                yield return "The mouse can make a split too small to read in";
+            }
+
+            area.Limit(0, isDragging: false);
             app.Splits.Resize(app.Splits.All[0], 70);
             area.UpdateLayout();
             if (Math.Abs((panes[0].ActualWidth / (panes[0].ActualWidth + panes[1].ActualWidth)) - 0.7) > 0.02)

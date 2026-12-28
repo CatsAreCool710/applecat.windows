@@ -63,6 +63,40 @@ public sealed class PeopleColorTests
         LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>().SelectMany(Parts<T>).Concat(from is T it ? [it] : []);
 
     [Fact]
+    public void A_network_tells_what_is_new_while_its_buffers_are_put_away() => Run(() =>
+    {
+        var app = new TestApp().App;
+        var network = app.Networks[0];
+        app.Current = network.Server;
+        var cats = network.Open("#cats", ConversationKind.Channel);
+        var node = new ConversationNode(network.Server);
+        node.Items.Add(new ConversationNode(cats));
+        var count = Parts<TextBlock>((Border)node.Header).First();
+        void Says(string text) => network.Handle(new MessageEvent
+        {
+            Conversation = "#cats",
+            Sender = new("ann", "user", "host.test"),
+            Text = text,
+            Kind = MessageKind.Message,
+            Time = DateTimeOffset.UtcNow,
+        });
+        var before = AutomationProperties.GetName(node);
+        Says("hello");
+        Assert.Equal(("", before), (count.Text, AutomationProperties.GetName(node)));
+        node.IsExpanded = false;
+        Assert.Equal(("1", before + ", in its buffers 1 unread"), (count.Text, AutomationProperties.GetName(node)));
+        Says($"{network.Nick}: you too");
+        Assert.Equal(("2 @", before + ", in its buffers 1 mention, 2 unread"), (count.Text, AutomationProperties.GetName(node)));
+        if (!SystemParameters.HighContrast)
+        {
+            Assert.NotEqual(DependencyProperty.UnsetValue, count.ReadLocalValue(TextBlock.ForegroundProperty));
+        }
+
+        node.IsExpanded = true;
+        Assert.Equal(("", before), (count.Text, AutomationProperties.GetName(node)));
+    });
+
+    [Fact]
     public void A_conversation_has_the_mark_of_its_network_and_the_color_of_what_is_new() => Run(() =>
     {
         Assert.SkipWhen(SystemParameters.HighContrast, "Windows has a contrast theme, which has none of these colors");

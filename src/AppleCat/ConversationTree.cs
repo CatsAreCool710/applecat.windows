@@ -67,6 +67,27 @@ internal sealed class ConversationNode : TreeViewItem
         ? c.Network.IsConnected ? "" : $" ({Wording.State(c.Network.State).ToLowerInvariant()})"
         : (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not joined)" : c.IsOnline == false ? " (offline)" : c.Away is not null ? " (away)" : "") + (c.Encryption is { Length: > 0 } encryption ? $" ({encryption})" : "");
 
+    protected override void OnExpanded(RoutedEventArgs e)
+    {
+        base.OnExpanded(e);
+        Update();
+    }
+
+    protected override void OnCollapsed(RoutedEventArgs e)
+    {
+        base.OnCollapsed(e);
+        Update();
+    }
+
+    protected override void OnItemsChanged(NotifyCollectionChangedEventArgs e)
+    {
+        base.OnItemsChanged(e);
+        if (!IsExpanded)
+        {
+            Update();
+        }
+    }
+
     protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
         base.OnGotKeyboardFocus(e);
@@ -102,21 +123,32 @@ internal sealed class ConversationNode : TreeViewItem
     private void Update()
     {
         var c = Conversation;
-        AutomationProperties.SetName(this, c.Spoken);
+
+        // While its buffers are put away, a network tells what is new in them.
+        List<Conversation> away = IsExpanded ? [] : [.. Items.OfType<ConversationNode>().Select(n => n.Conversation)];
+        var (unread, mentions) = (c.Unread + away.Sum(a => a.Unread), c.Mentions + away.Sum(a => a.Mentions));
+        var activity = away.Select(a => a.Activity).Append(c.Activity).Max();
+        var isMore = unread > c.Unread;
+        AutomationProperties.SetName(this, c.Spoken + (isMore ? $", in its buffers {Wording.New(mentions - c.Mentions, unread - c.Unread)}" : ""));
         _name.Shown = (c.Kind == ConversationKind.Server ? c.Network.Title : c.Name) + StateOf(c);
         _name.ToolTip = _name.Shown;
-        _name.FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal;
+        _name.FontWeight = unread > 0 ? FontWeights.Bold : FontWeights.Normal;
         _icon.Child = c.Kind == ConversationKind.Server ? Avatar.Of(c.Network.App.Avatars.OfNetwork(c.Network), Math.Round(FontSize * 1.2)) : null;
         _icon.Child ??= c.Network.App.Preferences.ShowsIcons ? Icons.Make(Icons.Of(c.Kind), Math.Round(FontSize * 0.9), Theme.Dim) : null;
         _icon.Visibility = _icon.Child is null ? Visibility.Collapsed : Visibility.Visible;
-        _count.Text = c.Unread == 0 ? "" : c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}";
+        _count.Text = unread == 0 ? "" : mentions > 0 ? $"{unread} @" : $"{unread}";
         ConversationColors.ShowMark(_mark, c);
         foreach (var text in new[] { _name, _count })
         {
-            if (!ConversationColors.Tint(text, c))
+            if (!ConversationColors.Tint(text, c, activity))
             {
                 text.ClearValue(TextBlock.ForegroundProperty);
             }
+        }
+
+        if (Parent is ConversationNode { IsExpanded: false } network)
+        {
+            network.Update();
         }
     }
 }

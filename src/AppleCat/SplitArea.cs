@@ -35,6 +35,9 @@ internal sealed class SplitArea : Grid
     internal const double LeastWidth = 240;
     internal const double LeastHeight = 180;
 
+    /// <summary>With the keys one can be made smaller, and the size is told then.</summary>
+    private const double LeastSeen = 60;
+
     private readonly Func<Splits> _splits;
     private readonly Action<string> _say;
     private readonly List<SplitSizer> _sizers = [];
@@ -82,7 +85,12 @@ internal sealed class SplitArea : Grid
         {
             var at = _sizers.Count;
             var sizer = new SplitSizer();
-            sizer.DragCompleted += (_, _) => Keep();
+            sizer.DragStarted += (_, _) => Limit(at, isDragging: true);
+            sizer.DragCompleted += (_, _) =>
+            {
+                Limit(at, isDragging: false);
+                Keep();
+            };
             sizer.Stepped += by => Step(at, by);
             sizer.LostKeyboardFocus += (_, _) => NameSizers();
             _sizers.Add(sizer);
@@ -124,7 +132,7 @@ internal sealed class SplitArea : Grid
             // One that has focus stays seen until focus has moved on.
             pane.Visibility = _isAlone && pane != _here ? Visibility.Collapsed : Visibility.Visible;
             var isSeen = pane.Visibility == Visibility.Visible;
-            Place(pane, 2 * index, isSeen ? new GridLength(pane.Split?.Share ?? 1, GridUnitType.Star) : new GridLength(0), isSeen && _panes.Count > 1 ? 60 : 0);
+            Place(pane, 2 * index, isSeen ? new GridLength(pane.Split?.Share ?? 1, GridUnitType.Star) : new GridLength(0), isSeen && _panes.Count > 1 ? LeastSeen : 0);
         }
     }
 
@@ -142,6 +150,22 @@ internal sealed class SplitArea : Grid
         else
         {
             ColumnDefinitions.Add(new ColumnDefinition { Width = size, MinWidth = least });
+        }
+    }
+
+    /// <summary>The mouse can't make those at both sides too small to read in. One that is smaller already doesn't grow by that.</summary>
+    internal void Limit(int at, bool isDragging)
+    {
+        foreach (var index in new[] { 2 * at, (2 * at) + 2 })
+        {
+            if (_isBelow)
+            {
+                RowDefinitions[index].MinHeight = isDragging ? Math.Min(LeastHeight, RowDefinitions[index].ActualHeight) : LeastSeen;
+            }
+            else
+            {
+                ColumnDefinitions[index].MinWidth = isDragging ? Math.Min(LeastWidth, ColumnDefinitions[index].ActualWidth) : LeastSeen;
+            }
         }
     }
 
