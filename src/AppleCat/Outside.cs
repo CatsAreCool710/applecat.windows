@@ -258,31 +258,55 @@ internal sealed partial class SingleInstance : IDisposable
         var id = SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(folder).ToUpperInvariant()));
         _name = "AppleCat-" + Convert.ToHexString(id, 0, 8);
         _mutex = new Mutex(initiallyOwned: false, "Local\\" + _name, out var isNew);
-        IsFirst = isNew;
+        if (!isNew)
+        {
+            return;
+        }
 
         // The same folder can have two paths, through a link to it, and be used from another session
-        // of Windows. The file is one for all of them.
+        // of Windows. The file is one for all of them, so only who gets it is the first.
         var path = Path.Combine(folder, LockName);
+        for (var tries = 0; !IsFirst && tries < 40; tries++)
+        {
+            try
+            {
+                _lock = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 0, FileOptions.DeleteOnClose);
+                IsFirst = true;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                // Nobody can be there.
+                IsFirst = true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _problem = e;
+                if (Reach(path) is { } other)
+                {
+                    (_name, _problem) = (other, null);
+                    return;
+                }
+
+                // It is just starting and hasn't written its name yet, or just ending.
+                Thread.Sleep(50);
+            }
+        }
+
         try
         {
-            _lock = isNew ? new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 128, FileOptions.DeleteOnClose) : null;
             _lock?.Write(Encoding.UTF8.GetBytes(_name));
-            _lock?.Flush();
         }
-        catch (DirectoryNotFoundException)
+        catch (IOException e)
         {
-            // Nobody can be there.
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            if (Reach(path) is { } other)
-            {
-                (IsFirst, _name) = (false, other);
-            }
+            // The disk is full. The file is ours all the same.
+            ErrorLog.Write(e);
         }
     }
 
-    /// <summary>The name of the one that has the file open, or null when nobody has.</summary>
+    /// <summary>Why this one couldn't have the file, when nobody who has it could be found either.</summary>
+    private readonly Exception? _problem;
+
+    /// <summary>The name of the one that has the file open, or null when nobody has, or it hasn't written that yet.</summary>
     private static string? Reach(string path)
     {
         try
@@ -316,6 +340,11 @@ internal sealed partial class SingleInstance : IDisposable
 
             using (instance)
             {
+                if (instance._problem is { } problem)
+                {
+                    throw new IOException("AppleCat can't have its data folder for itself. " + problem.Message, problem);
+                }
+
                 if (instance.Call(text))
                 {
                     return null;

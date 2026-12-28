@@ -1123,6 +1123,52 @@ public partial class DescribedTests
                 Is(left, box.Text, "what is left after sending " + typed);
             }
 
+            // A pasted command stays one while more is pasted or written after its name.
+            void Paste(string text)
+            {
+                box.RaiseEvent(new DataObjectPastingEventArgs(new DataObject(DataFormats.UnicodeText, text), false, DataFormats.UnicodeText));
+                box.Insert(text);
+            }
+
+            box.Text = "";
+            Paste("/echo one");
+            Is(true, box.IsPasted, "a pasted command is known");
+            Paste(" ");
+            box.Insert("two");
+            Is(true, box.IsPasted, "also with more pasted and written after it");
+            box.Select(6, 3);
+            Paste("1");
+            Is("/echo 1 two", box.Text, "a part of it is replaced");
+            Is(true, box.IsPasted, "and it is still the pasted one");
+            box.SelectAll();
+            box.SelectedText = "";
+            Is(false, box.IsPasted, "nothing is left of it");
+            box.Undo();
+            Is("True /echo 1 two", $"{box.IsPasted} {box.Text}", "Undo brings it back, as the pasted one");
+            box.Show(cats);
+            Is(false, box.IsPasted, "another conversation has none");
+            box.Insert("/echo mine");
+            box.Show(dogs);
+            Is(true, box.IsPasted, "it is still known in its own conversation");
+            box.SelectAll();
+            Paste("hello");
+            Is(false, box.IsPasted, "a message in its place is none");
+            box.SelectAll();
+            Paste("/ec");
+            Paste("ho one");
+            Is(true, box.IsPasted, "a command can be pasted in parts");
+            box.SelectAll();
+            box.Insert("/");
+            box.Insert("echo mine");
+            Is(false, box.IsPasted, "one that is written in its place isn't pasted");
+            box.Text = "";
+            box.Insert("/me ");
+            Paste("waves");
+            Is(false, box.IsPasted, "only what follows the command was pasted");
+            box.Show(cats);
+            box.Text = "";
+            box.Show(dogs);
+
             box.Text = "not sent yet";
             box.KeepDraft();
             Is("not sent yet", dogs.Draft, "what was written is handed over to be saved");

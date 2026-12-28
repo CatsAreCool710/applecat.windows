@@ -62,12 +62,20 @@ internal sealed class SetupWindow : Dialog
         });
         Check(f, "Save message _history on this computer", p.KeepsHistory, v => p.KeepsHistory = v);
         Check(f, "_Keep running in the notification area when closed", p.KeepsRunning, v => p.KeepsRunning = v);
-        var checks = p.UpdateCheck != UpdateCheck.Never;
-        Check(f, "Check for _updates of AppleCat, scripts and plugins once a day", checks, v =>
+        // Settings has a schedule for each. Others than these two are told, and stay until this is changed.
+        var schedules = Schedules(p);
+        var updates = f.AddCheck("Check for _updates of AppleCat, scripts and plugins once a day" + schedules, p.UpdateCheck != UpdateCheck.Never);
+        if (schedules.Length > 0)
         {
-            if (v != checks)
+            (updates.IsThreeState, updates.IsChecked) = (true, null);
+        }
+
+        var checks = updates.IsChecked;
+        _apply.Add(() =>
+        {
+            if (updates.IsChecked is { } isOn && isOn != checks)
             {
-                p.UpdateCheck = p.ExtensionCheck = v ? UpdateCheck.Daily : UpdateCheck.Never;
+                p.UpdateCheck = p.ExtensionCheck = isOn ? UpdateCheck.Daily : UpdateCheck.Never;
             }
         });
         InWindows(f, "Start with _Windows", Registration.Own.StartsWithWindows, Registration.Own.StartWithWindows);
@@ -82,6 +90,20 @@ internal sealed class SetupWindow : Dialog
 
     /// <summary>The user turned links on here, and Windows may have to be asked for them.</summary>
     public bool WantsLinks { get; private set; }
+
+    /// <summary>What is checked when, if that is neither both once a day nor both never.</summary>
+    internal static string Schedules(Preferences p)
+    {
+        static string Often(UpdateCheck check) => check switch
+        {
+            UpdateCheck.Never => "never",
+            UpdateCheck.Daily => "every day",
+            UpdateCheck.Weekly => "every week",
+            _ => "at each start",
+        };
+        return p.UpdateCheck == p.ExtensionCheck && p.UpdateCheck is UpdateCheck.Never or UpdateCheck.Daily ? ""
+            : $" (now AppleCat {Often(p.UpdateCheck)}, scripts and plugins {Often(p.ExtensionCheck)})";
+    }
 
     private void Choice(Form form, string label, IEnumerable<string> choices, int value, Action<int> keep)
     {

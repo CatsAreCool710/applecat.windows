@@ -56,7 +56,7 @@ internal sealed class ShortcutEdits(IReadOnlyList<AppAction> actions, Preference
     }
 
     /// <summary>What to call a command, or an action that has more than one shortcut.</summary>
-    private string NameOf(string command) => Commands.HasSecret(command) ? "A command with a password in it"
+    public string NameOf(string command) => Commands.HasSecret(command) ? "A command with a password in it"
         : actions.FirstOrDefault(a => command.Equals("/" + a.Id, StringComparison.OrdinalIgnoreCase))?.Name ?? command;
 
     /// <summary>What someone typed, as it is kept: the name of an action, or a command. Null when it is neither.</summary>
@@ -251,9 +251,13 @@ internal sealed class ShortcutWindow : Dialog
             return false;
         }
 
-        return keys == own || all.WhatHas(keys) is not { } had
-            || MessageBox.Show(owner, $"{KeyText.Shown(keys)} is the shortcut for {had}. Use it for {what} instead?", Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+        return keys == own || Question(all, keys, what) is not { } question
+            || MessageBox.Show(owner, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
     }
+
+    /// <summary>What to ask before something loses its keys, or null when nothing has them. No password in a command is in it.</summary>
+    internal static string? Question(ShortcutEdits all, string keys, string what) =>
+        all.WhatHas(keys) is { } had ? $"{KeyText.Shown(keys)} is the shortcut for {had}. Use it for {(Commands.HasSecret(what) ? "the command with a password in it" : what)} instead?" : null;
 }
 
 /// <summary>Everything that can have a shortcut, to find by its name or by where it is.</summary>

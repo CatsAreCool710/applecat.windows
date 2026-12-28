@@ -124,6 +124,14 @@ public sealed class WindowsTests : IDisposable
         File.WriteAllText(Path.Combine(inside, "secrets.json"), "secret");
         Assert.Equal(["AppleCat.exe", Path.Combine("Sounds", "a.wav")], Portable.ProgramFiles(program, inside).Order());
         Directory.Delete(inside, recursive: true);
+
+        // Nor is one that is the program's folder itself, or that isn't used now. Then nothing says what is whose.
+        Assert.NotNull(Portable.WhyNot(program, program, to));
+        Assert.Throws<IOException>(() => Portable.ProgramFiles(program, program));
+        File.WriteAllText(Path.Combine(program, "settings.json"), "{}");
+        Assert.NotNull(Portable.WhyNot(program, data, to));
+        Assert.Throws<IOException>(() => Portable.ProgramFiles(program, data));
+        File.Delete(Path.Combine(program, "settings.json"));
         Assert.Null(Portable.DataBeside(program));
         Assert.Null(Portable.WhyNot(program, data, to));
         Assert.NotNull(Portable.WhyNot(program, data, Path.Combine(program, "copy")));
@@ -156,7 +164,7 @@ public sealed class WindowsTests : IDisposable
             // By the installer's list, which a hand can't lead astray, and without what is new in it no more.
             File.WriteAllText(Path.Combine(_folder, "outside.txt"), "stays");
             File.WriteAllText(Path.Combine(to, "gone.dll"), "older");
-            File.WriteAllLines(Path.Combine(to, "files.lst"), ["AppleCat.exe", "gone.dll", @"..\outside.txt", @"C:\nothing.txt", @"Data\settings.json", @"Sounds\"]);
+            File.WriteAllLines(Path.Combine(to, "files.lst"), ["AppleCat.exe", "gone.dll", @"..\outside.txt", @"C:\nothing.txt", @"Data\settings.json", @".\Data\settings.json", @"Data.\settings.json", @"Sounds\..\Data\settings.json", "Data/settings.json", @"Sounds\"]);
             File.WriteAllLines(Path.Combine(program, "files.lst"), ["AppleCat.exe", @"Sounds\a.wav", @"Sounds\"]);
             File.WriteAllText(Path.Combine(program, "my notes.txt"), "not a part of it");
             await Portable.MakeAsync(program, to, null, data, history);
@@ -167,6 +175,13 @@ public sealed class WindowsTests : IDisposable
             Assert.Equal("its own", File.ReadAllText(Path.Combine(copy, "settings.json")));
             Assert.Equal("2", File.ReadAllText(Path.Combine(to, "AppleCat.exe")));
             Assert.Equal(["AppleCat.exe", "Data", "Data.new", "Sounds", "files.lst"], NamesIn(to));
+
+            // Someone else's list says nothing about what is AppleCat's.
+            File.WriteAllText(Path.Combine(to, "mine.txt"), "mine");
+            File.WriteAllLines(Path.Combine(to, "files.lst"), ["mine.txt"]);
+            await Portable.MakeAsync(program, to, null, data, history);
+            Assert.True(File.Exists(Path.Combine(to, "mine.txt")));
+            File.Delete(Path.Combine(to, "mine.txt"));
 
             // One that breaks off leaves the program as it was, whole.
             File.WriteAllText(Path.Combine(program, "AppleCat.exe"), "3");
@@ -198,6 +213,67 @@ public sealed class WindowsTests : IDisposable
             Assert.Equal(["AppleCat.exe", "Data", "Data.new", "Sounds", "files.lst", "new.dll"], NamesIn(to));
         }
     });
+
+    [Theory]
+    [InlineData("AppleCat.exe", true)]
+    [InlineData(@"runtimes\win-x64\.a b.dll", true)]
+    [InlineData("DataFiles.dll", true)]
+    [InlineData("Data", false)]
+    [InlineData(@"data\settings.json", false)]
+    [InlineData(@"Data \settings.json", false)]
+    [InlineData(@"Data.\settings.json", false)]
+    [InlineData(@".\Data\settings.json", false)]
+    [InlineData(@"\Data\settings.json", false)]
+    [InlineData(@"Sounds\..\Data\settings.json", false)]
+    [InlineData(@"Sounds\\a.wav", false)]
+    [InlineData(@"Sounds\", false)]
+    [InlineData("Sounds/a.wav", false)]
+    [InlineData("C:a.dll", false)]
+    [InlineData("a.dll:stream", false)]
+    [InlineData("*.dll", false)]
+    [InlineData("", false)]
+    public void A_list_of_files_has_only_plain_names_of_the_program(string name, bool isOne) => Assert.Equal(isOne, Portable.IsProgramFile(name));
+
+    [Fact]
+    public void A_portable_copy_does_not_go_through_links() => OneThread.Run(async () =>
+    {
+        var (program, data, to) = (Path.Combine(_folder, "program"), Path.Combine(_folder, "profile"), Path.Combine(_folder, "stick"));
+        foreach (var (folder, sound) in new[] { (program, "new"), (Path.Combine(to, "Data"), "mine") })
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "a.wav"), sound);
+        }
+
+        Directory.CreateDirectory(data);
+        foreach (var folder in new[] { program, to })
+        {
+            File.WriteAllText(Path.Combine(folder, "AppleCat.exe"), "1");
+            File.WriteAllLines(Path.Combine(folder, "files.lst"), ["AppleCat.exe", @"Sounds\a.wav"]);
+        }
+
+        await LinkAsync(Path.Combine(to, "Sounds"), Path.Combine(to, "Data"));
+        await using var history = new HistoryStore(Path.Combine(data, "history.db"));
+
+        // The program has a file for that place, so it can't be put there.
+        Directory.CreateDirectory(Path.Combine(program, "Sounds"));
+        File.Move(Path.Combine(program, "a.wav"), Path.Combine(program, "Sounds", "a.wav"));
+        await Assert.ThrowsAsync<IOException>(() => Portable.MakeAsync(program, to, null, data, history));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(to, "Data", "a.wav")));
+
+        // It has none any more, and what the older list has there stays.
+        File.WriteAllLines(Path.Combine(program, "files.lst"), ["AppleCat.exe"]);
+        await Portable.MakeAsync(program, to, null, data, history);
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(to, "Data", "a.wav")));
+        Assert.Equal(["AppleCat.exe", "Data", "Sounds", "files.lst"], NamesIn(to));
+        Directory.Delete(Path.Combine(to, "Sounds"));
+    });
+
+    private static async Task LinkAsync(string link, string to)
+    {
+        using var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{to}\" >nul") { CreateNoWindow = true })!;
+        await made.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(0, made.ExitCode);
+    }
 
     private static IEnumerable<string> NamesIn(string folder) =>
         Directory.EnumerateFileSystemEntries(folder).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal);
@@ -543,11 +619,7 @@ public sealed class WindowsTests : IDisposable
     {
         var (real, link) = (Path.Combine(_folder, "real"), Path.Combine(_folder, "link"));
         Directory.CreateDirectory(real);
-        using (var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{real}\" >nul") { CreateNoWindow = true })!)
-        {
-            await made.WaitForExitAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(0, made.ExitCode);
-        }
+        await LinkAsync(link, real);
 
         using (var first = new SingleInstance(real))
         {
@@ -564,6 +636,33 @@ public sealed class WindowsTests : IDisposable
         next.Dispose();
         Assert.Empty(Directory.GetFiles(real));
         Directory.Delete(link);
+    });
+
+    [Fact]
+    public void Only_who_has_the_file_of_a_folder_is_the_first() => OneThread.Run(async () =>
+    {
+        // Another path to the folder has the file already, but its name isn't in it yet.
+        var path = Path.Combine(_folder, SingleInstance.LockName);
+        await using (var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 0, FileOptions.DeleteOnClose))
+        {
+            var starting = Task.Run(() => new SingleInstance(_folder), TestContext.Current.CancellationToken);
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+            Assert.False(starting.IsCompleted);
+            file.Write("AppleCat-0123"u8);
+            using var second = await starting;
+            Assert.False(second.IsFirst);
+        }
+
+        // Nobody can be told from this one, and two at once would spoil each other's files.
+        File.WriteAllText(path, "");
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        var problem = await Assert.ThrowsAsync<IOException>(() => Task.Run(() => SingleInstance.Start(_folder, ""), TestContext.Current.CancellationToken));
+        Assert.Contains(SingleInstance.LockName, problem.Message, StringComparison.Ordinal);
+        File.SetAttributes(path, FileAttributes.Normal);
+
+        // One that was left behind when the computer went off is in nobody's way.
+        using var first = SingleInstance.Start(_folder, "");
+        Assert.True(first?.IsFirst);
     });
 
     [Fact]
@@ -584,6 +683,15 @@ public sealed class WindowsTests : IDisposable
 
         Assert.Equal(["irc://irc.example.org/cats", ""], called);
     });
+
+    [Theory]
+    [InlineData(UpdateCheck.Daily, UpdateCheck.Daily, "")]
+    [InlineData(UpdateCheck.Never, UpdateCheck.Never, "")]
+    [InlineData(UpdateCheck.Never, UpdateCheck.Daily, " (now AppleCat never, scripts and plugins every day)")]
+    [InlineData(UpdateCheck.Weekly, UpdateCheck.Never, " (now AppleCat every week, scripts and plugins never)")]
+    [InlineData(UpdateCheck.AtStart, UpdateCheck.AtStart, " (now AppleCat at each start, scripts and plugins at each start)")]
+    public void Setup_tells_schedules_that_its_check_box_does_not_have(UpdateCheck program, UpdateCheck extensions, string told) =>
+        Assert.Equal(told, SetupWindow.Schedules(new Preferences { UpdateCheck = program, ExtensionCheck = extensions }));
 
     [Fact]
     public void Shortcuts_are_added_changed_and_reset()
@@ -611,6 +719,13 @@ public sealed class WindowsTests : IDisposable
         Assert.False(keys.OfActions.ContainsKey("search"));
         keys.Remove(keys.All[0]);
         Assert.Equal("LAG: Ctrl+N; SEARCH: F3; /back: F7", Now());
+
+        // Neither side of the question has a password in it.
+        keys.Bind("/setkey #cats hunter2", "F8");
+        Assert.Equal("F8 is the shortcut for A command with a password in it. Use it for /back instead?", ShortcutWindow.Question(keys, "F8", "/back"));
+        Assert.Equal("F7 is the shortcut for /back. Use it for the command with a password in it instead?", ShortcutWindow.Question(keys, "F7", "/setkey #cats hunter2"));
+        Assert.Null(ShortcutWindow.Question(keys, "F9", "/back"));
+        keys.Remove(keys.All.Single(k => k.Keys == "F8"));
 
         // A command keeps keys that an action usually has.
         keys.Bind("/clear", "Ctrl+F");

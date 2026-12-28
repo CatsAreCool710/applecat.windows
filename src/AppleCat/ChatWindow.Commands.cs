@@ -82,7 +82,8 @@ internal sealed partial class ChatWindow
         }
 
         ExitSoon();
-        return new(true, $"AppleCat restarts to update to {found.Version}");
+        return new(true, StartsAgain ? $"AppleCat restarts to update to {found.Version}"
+            : $"AppleCat exits to update to {found.Version}. Start it again with your data folder in a minute");
     }
 
     async Task<ClientAnswer> IClientActions.SkipUpdateAsync()

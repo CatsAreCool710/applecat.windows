@@ -29,12 +29,19 @@ internal static class Portable
     public const string Uninstaller = "uninstall.exe";
 
     private const string DataName = "Data";
+    private const string ProgramName = "AppleCat.exe";
 
     /// <summary>The installer's list of the program's files, which says what is AppleCat's in a folder.</summary>
     private const string List = "files.lst";
 
     /// <summary>What stays behind: the history is copied in its own way, and errors were about here.</summary>
     private static readonly string[] _notCopied = ["history.db", "errors.log", "restore", "update", SingleInstance.LockName, Backup.Replaced];
+
+    /// <summary>What only a data folder has.</summary>
+    private static readonly string[] _ofData = ["settings.json", "secrets.json", "history.db"];
+
+    /// <summary>What a file in <see cref="List"/> never has in its name. The parts of it are apart by a \.</summary>
+    private static readonly char[] _notInNames = [.. Path.GetInvalidFileNameChars().Except(['\\'])];
 
     /// <summary>Where the program itself is.</summary>
     public static string ProgramFolder { get; } = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
@@ -55,13 +62,24 @@ internal static class Portable
         bool Meets(string folder) => target.StartsWith(Whole(folder), StringComparison.OrdinalIgnoreCase) || Whole(folder).StartsWith(target, StringComparison.OrdinalIgnoreCase);
         return Meets(programFolder) ? "AppleCat runs from there. Choose another folder"
             : Meets(dataFolder) ? "AppleCat keeps its data there. Choose another folder"
-            : File.Exists(Path.Combine(to, Uninstaller)) || (File.Exists(Path.Combine(to, "AppleCat.exe")) && DataBeside(to) is null)
+            : File.Exists(Path.Combine(to, Uninstaller)) || (File.Exists(Path.Combine(to, ProgramName)) && DataBeside(to) is null)
             // A Data folder there would hide the settings that it has.
             ? "An AppleCat that isn't portable is in that folder. Choose another folder"
-            : Directory.Exists(to) && Directory.EnumerateFileSystemEntries(to).Any() && !File.Exists(Path.Combine(to, "AppleCat.exe"))
+            : Directory.Exists(to) && Directory.EnumerateFileSystemEntries(to).Any() && !File.Exists(Path.Combine(to, ProgramName))
             ? "There are other files in that folder. Choose an empty one, or one with a portable AppleCat to update"
+            : IsMixed(programFolder, dataFolder) ? Mixed
             : null;
     }
+
+    private const string Mixed = "AppleCat keeps its data among its program files here, and can't tell them apart. Start it with another data folder to make a portable copy";
+
+    /// <summary>Whether someone's data is among the program's files, where no list says which are which.</summary>
+    private static bool IsMixed(string programFolder, string profile) => Listed(programFolder) is null && IsData(new DirectoryInfo(programFolder), profile);
+
+    /// <summary>Whether a folder has someone's settings or history in it, also when that isn't what is used now, or is reached by another path.</summary>
+    private static bool IsData(DirectoryInfo folder, string profile) =>
+        Whole(folder.FullName).Equals(Whole(profile), StringComparison.OrdinalIgnoreCase)
+        || _ofData.Any(f => File.Exists(Path.Combine(folder.FullName, f)));
 
     /// <summary>
     /// Copies the program, and with <paramref name="dataFolder"/> the settings, passwords and history
@@ -77,7 +95,12 @@ internal static class Portable
         var (data, fresh, before) = ($"{finished}.{mark}", Path.Combine(to, $"new.{mark}"), Path.Combine(to, $"old.{mark}"));
         var isNew = !Directory.Exists(finished) || !Directory.EnumerateFileSystemEntries(finished).Any();
         var files = await Task.Run(() => ProgramFiles(programFolder, profile));
-        IReadOnlyList<string> older = [.. Listed(to) ?? [], List];
+        if (files.Select(f => LinkOn(programFolder, f) ?? LinkOn(to, f)).FirstOrDefault(l => l is not null) is { } link)
+        {
+            throw new IOException($"{link} is a link to another folder.");
+        }
+
+        IReadOnlyList<string> older = [.. (Listed(to) ?? []).Where(f => LinkOn(to, f) is null), List];
         List<(string From, string To)> moved = [];
         try
         {
@@ -180,13 +203,18 @@ internal static class Portable
 
     /// <summary>
     /// The files of the program, from its folder. The installer's list says which those are. A copy that
-    /// was built from source has none, and there it is all but the user's own.
+    /// was built from source has none, and there it is all but the user's own, which must not be among it.
     /// </summary>
     internal static IReadOnlyList<string> ProgramFiles(string programFolder, string profile)
     {
         if (Listed(programFolder) is { } listed)
         {
             return [.. listed.Where(f => File.Exists(Path.Combine(programFolder, f))), List];
+        }
+
+        if (IsMixed(programFolder, profile))
+        {
+            throw new IOException(Mixed + ".");
         }
 
         List<string> found = [];
@@ -200,7 +228,7 @@ internal static class Portable
                     found.Add(name);
                 }
                 else if (entry is DirectoryInfo inner && inner.LinkTarget is null && !name.Equals(DataName, StringComparison.OrdinalIgnoreCase)
-                    && !Whole(inner.FullName).Equals(Whole(profile), StringComparison.OrdinalIgnoreCase))
+                    && !IsData(inner, profile))
                 {
                     Look(inner);
                 }
@@ -211,13 +239,38 @@ internal static class Portable
         return found;
     }
 
-    /// <summary>What the installer's list in a folder has, or null when there is none. Nothing outside the folder is ever taken from it.</summary>
+    /// <summary>
+    /// What the installer's list in a folder has, or null when there is none. A list that doesn't have
+    /// AppleCat itself in it is someone else's. Setup reads these lists by the same rules.
+    /// </summary>
     private static List<string>? Listed(string folder)
     {
         var path = Path.Combine(folder, List);
-        return !File.Exists(path) ? null : [.. File.ReadLines(path).Select(l => l.Trim())
-            .Where(l => l.Length > 0 && !l.EndsWith('\\') && !Path.IsPathRooted(l) && Whole(Path.Combine(folder, l)).StartsWith(Whole(folder), StringComparison.OrdinalIgnoreCase)
-                && !l.StartsWith(DataName + '\\', StringComparison.OrdinalIgnoreCase))];
+        return File.Exists(path) && File.ReadLines(path).Where(IsProgramFile).ToList() is var files && files.Contains(ProgramName, StringComparer.OrdinalIgnoreCase) ? files : null;
+    }
+
+    /// <summary>
+    /// Whether a name from a list is one of a file in the program's folder, written in the only way that
+    /// lists have it, and not in Data. Windows would find the same file by other ways to write it too.
+    /// </summary>
+    internal static bool IsProgramFile(string name)
+    {
+        var parts = name.Split('\\');
+        return name.IndexOfAny(_notInNames) < 0 && parts.All(p => p is [.., not ('.' or ' ')]) && !parts[0].Equals(DataName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The folder on the way to a file that is a link to somewhere else, or null.</summary>
+    private static string? LinkOn(string folder, string file)
+    {
+        for (var inner = Path.GetDirectoryName(file); !string.IsNullOrEmpty(inner); inner = Path.GetDirectoryName(inner))
+        {
+            if (new DirectoryInfo(Path.Combine(folder, inner)) is { Exists: true, LinkTarget: not null } link)
+            {
+                return link.FullName;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Takes the folders that these files were in away, when nothing is in them any more.</summary>

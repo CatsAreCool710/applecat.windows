@@ -37,13 +37,14 @@ internal sealed class UpdateWindow : Dialog
 
     /// <param name="install">Starts the installer once it is there.</param>
     /// <param name="exit">Ends AppleCat, which the installer waits for.</param>
-    public UpdateWindow(Window? owner, ChatApp app, Updater updater, Release release, Action<string> install, Func<Task> exit)
+    /// <param name="startsAgain">Whether the installer starts AppleCat again.</param>
+    public UpdateWindow(Window? owner, ChatApp app, Updater updater, Release release, Action<string> install, Func<Task> exit, bool startsAgain = true)
         : base(owner, "Update AppleCat", canResize: true)
     {
         (_app, _updater, _release, _install, _exit) = (app, updater, release, install, exit);
         Size(720, 600);
         AutomationProperties.SetName(_progress, "Download");
-        _update = MakeButton("_Update and restart", Update, isDefault: true);
+        _update = MakeButton(startsAgain ? "_Update and restart" : "_Update and exit", Update, isDefault: true);
         _update.IsEnabled = Updater.CanInstall;
         var skip = MakeButton("_Skip this version", () =>
         {
@@ -52,7 +53,8 @@ internal sealed class UpdateWindow : Dialog
         });
         Button[] buttons = [_update, skip, MakeButton("Open _web page", () => Browse(release.Page)), _later = MakeButton("Later", Close, isCancel: true)];
         var about = $"You have {updater.Version}." + (release.IsDev ? " This is a development build, which may have bugs." : "")
-            + (Updater.CanInstall ? "" : " This copy wasn't installed and isn't a portable one, so it can't update itself.");
+            + (!Updater.CanInstall ? " This copy wasn't installed and isn't a portable one, so it can't update itself."
+                : startsAgain ? "" : " AppleCat was started with a data folder of its own, so it exits to update and doesn't start again by itself. Start it with that folder again in a minute.");
         var page = PageView.For(this, $"AppleCat {release.Version} is available", HelpPage.OfMarkdown($"{about}\n\n{release.Notes}"), l => Browse(new Uri(l)), buttons);
         Fill(Stack(null, page, _progress), buttons);
         var source = new CancellationTokenSource();

@@ -75,9 +75,9 @@ internal sealed class WriteBox : FieldText
         {
             old.Draft = Text;
             _pastedInto.Remove(old);
-            if (_pasted is not null)
+            if (_pasted is { } its && its.Line == _back)
             {
-                _pastedInto.Add(old, _pasted);
+                _pastedInto.Add(old, its.Command);
             }
 
             Tell(TypingState.Done);
@@ -87,7 +87,8 @@ internal sealed class WriteBox : FieldText
         _back = 0;
         _changed.Clear();
         SetText(conversation?.Draft ?? "");
-        _pasted = conversation is not null && _pastedInto.TryGetValue(conversation, out var pasted) ? pasted : null;
+        _pasted = conversation is not null && _pastedInto.TryGetValue(conversation, out var pasted) ? (pasted, 0) : null;
+        _emptied = null;
 
         // Undo must not bring back what was written to someone else.
         IsUndoEnabled = false;
@@ -201,7 +202,11 @@ internal sealed class WriteBox : FieldText
     private void OnPaste(object sender, DataObjectPastingEventArgs e)
     {
         var data = e.SourceDataObject;
-        _pasted = Text.Length == SelectionLength && data.GetData(DataFormats.UnicodeText) is string text && text.TrimStart() is { Length: > 1 } command && Commands.IsCommand(command, _app.Preferences) ? command[..Math.Min(command.Length, 40)].TrimEnd() : null;
+        if (data.GetData(DataFormats.UnicodeText) is string text)
+        {
+            NotePaste(text);
+        }
+
         if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files)
         {
             e.CancelCommand();
@@ -286,6 +291,16 @@ internal sealed class WriteBox : FieldText
         if (_isSettingText)
         {
             return;
+        }
+
+        // A command that is written from its first letter on is a new one, but Undo brings back what was there.
+        if (Text.Length <= 1)
+        {
+            (_pasted, _emptied) = (null, _pasted ?? _emptied);
+        }
+        else if (e.UndoAction is UndoAction.Undo or UndoAction.Redo)
+        {
+            _pasted ??= _emptied;
         }
 
         _completion = null;
@@ -374,7 +389,7 @@ internal sealed class WriteBox : FieldText
             return true;
         }
 
-        if (IsCommand(text) && _pasted is { } pasted && _app.Preferences.AsksAboutPastedCommands && text.TrimStart().StartsWith(pasted, StringComparison.Ordinal))
+        if (IsPasted && _app.Preferences.AsksAboutPastedCommands)
         {
             switch (MessageBox.Show(Window.GetWindow(this)!, $"You pasted this command:\n\n{Wording.Shorten(text, 300)}\n\nRun it? No sends it as a message.", "Pasted command",
                 MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel))
@@ -404,7 +419,7 @@ internal sealed class WriteBox : FieldText
 
             if (choice is PasteChoice.Upload or PasteChoice.Site)
             {
-                _pasted = null;
+                (_pasted, _emptied) = (null, null);
                 _ = UploadAsync(conversation, text, choice);
                 return true;
             }
@@ -412,13 +427,40 @@ internal sealed class WriteBox : FieldText
             text = choice == PasteChoice.InOneLine ? Uploads.JoinLines(text) : text;
         }
 
-        _pasted = null;
+        (_pasted, _emptied) = (null, null);
         _ = SendAsync(conversation, text);
         return true;
     }
 
-    /// <summary>The start of a command that was pasted into the empty box, which nobody typed.</summary>
-    private string? _pasted;
+    /// <summary>
+    /// The name of a command that was pasted, which nobody typed, and in which line of what can be gone
+    /// back to. What is pasted or written after that name doesn't change it.
+    /// </summary>
+    private (string Command, int Line)? _pasted;
+
+    /// <summary>The same for one that was deleted.</summary>
+    private (string Command, int Line)? _emptied;
+
+    /// <summary>Whether the command that is here now is one that was pasted.</summary>
+    internal bool IsPasted => _pasted is { } its && its.Line == _back && IsCommand(Text) && NameIn(Text).Equals(its.Command, StringComparison.OrdinalIgnoreCase);
+
+    private static string NameIn(string text) => text.TrimStart().Split((char[]?)null, 2)[0];
+
+    /// <summary>Text is about to be pasted in place of what is selected.</summary>
+    internal void NotePaste(string text)
+    {
+        var before = Text[..SelectionStart];
+        var after = Text[(SelectionStart + SelectionLength)..];
+        var whole = before + text + after;
+        if (IsCommand(whole) && (IsPasted || before.Trim().Length == 0))
+        {
+            _pasted = (NameIn(whole), _back);
+        }
+        else if (before.Length + after.Length == 0)
+        {
+            _pasted = null;
+        }
+    }
 
     /// <summary>The same for what was left unsent in other conversations, in any window.</summary>
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Conversation, string> _pastedInto = [];
