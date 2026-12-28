@@ -15,6 +15,8 @@ The first version.
 - **Color manager:** it has the same example, says each color in words and how well it can be read, makes colors lighter or darker, and saves them as a theme. The colors of a theme can be changed too.
 - **Accent color:** that of the theme, the same as in Windows, or one that you choose (`/set accent purple`).
 - **Day and night:** one color theme for when Windows uses light colors, and one for when it uses dark ones (`/colortheme day Lilac`, `/colortheme night Twilight`).
+- **Colors for people and networks:** Nick color, in the menu of a nick, or `/nick_color ann purple` gives someone a color of your choice. A network can have a color that marks its conversations in the list and tabs, in its settings or with `/network modify -color blue NAME`.
+- **Colors for what is new:** conversations with new messages, private messages and mentions each have a color in the list and tabs. `/set activity_colors off` turns them off, and the color manager has all three.
 - **Packages by command:** `/open_packages` has Windows open `.applecat` packages with AppleCat, or no longer.
 - **Presets keep your own text:** after looking through the presets of a script or plugin, choosing Custom brings your own text back.
 - **ZNC modules:** when a command needs one that isn't loaded, you hear how to load it. The guide says more about ZNC and soju.

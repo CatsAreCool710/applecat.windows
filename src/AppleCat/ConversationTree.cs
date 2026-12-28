@@ -33,6 +33,7 @@ internal sealed class ConversationNode : TreeViewItem
     private readonly TextBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _count = new() { Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.Bold };
 
+    private readonly Border _mark = ConversationColors.MakeMark();
     private readonly Border _icon = new() { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
 
     /// <summary>An outline around the name alone. The usual one would go around everything below it too.</summary>
@@ -44,7 +45,7 @@ internal sealed class ConversationNode : TreeViewItem
         SetResourceReference(StyleProperty, typeof(TreeViewItem));
         IsExpanded = true;
         // The count goes first, so that no name is too long for it.
-        _frame.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _icon, _name } };
+        _frame.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _mark, _count, _icon, _name } };
         _frame.SetResourceReference(MinHeightProperty, Theme.Target);
         Header = _frame;
         conversation.PropertyChanged += OnChanged;
@@ -92,7 +93,7 @@ internal sealed class ConversationNode : TreeViewItem
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is "" or nameof(Conversation.Spoken) or nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
+        if (e.PropertyName is "" or nameof(Conversation.Spoken) or nameof(Conversation.IsMuted) or nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
         {
             Update();
         }
@@ -109,6 +110,14 @@ internal sealed class ConversationNode : TreeViewItem
         _icon.Child ??= c.Network.App.Preferences.ShowsIcons ? Icons.Make(Icons.Of(c.Kind), Math.Round(FontSize * 0.9), Theme.Dim) : null;
         _icon.Visibility = _icon.Child is null ? Visibility.Collapsed : Visibility.Visible;
         _count.Text = c.Unread == 0 ? "" : c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}";
+        ConversationColors.ShowMark(_mark, c);
+        foreach (var text in new[] { _name, _count })
+        {
+            if (!ConversationColors.Tint(text, c))
+            {
+                text.ClearValue(TextBlock.ForegroundProperty);
+            }
+        }
     }
 }
 

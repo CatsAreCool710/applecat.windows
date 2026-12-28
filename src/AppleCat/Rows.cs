@@ -233,11 +233,15 @@ internal sealed class PersonRow : Row
 
         if (preferences.ShowsNickShapes)
         {
-            text.Inlines.Add(new System.Windows.Documents.Run(ReadableColors.ShapeOf(person.Nick) + " "));
+            var shape = new System.Windows.Documents.Run(ReadableColors.ShapeOf(person.Nick) + " ");
+            ConversationColors.TintOwn(shape, _where()?.Network, person.Nick, preferences);
+            text.Inlines.Add(shape);
         }
 
         var nick = new System.Windows.Documents.Run(person.Nick);
-        if (user.IsAway && preferences.DimsAway && !IsSelected && !Theme.IsContrast)
+
+        // Whoever is away is told in words too, so a color of their own stays.
+        if (!ConversationColors.TintOwn(nick, _where()?.Network, person.Nick, preferences) && user.IsAway && preferences.DimsAway && !IsSelected && !Theme.IsContrast)
         {
             nick.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, Theme.Dim);
         }

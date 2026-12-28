@@ -146,6 +146,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _app.Extensions.Changed += UseExtensions;
         _app.Extensions.StatusChanged += ShowState;
         _app.Avatars.Came += OnPictureCame;
+        _app.ColorsChanged += OnPictureCame;
         _app.Sounded += OnSounded;
         _app.SoundTried += OnSoundTried;
         _app.FileSounded += OnFileSounded;
@@ -793,7 +794,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
     }
 
-    /// <summary>A picture of someone or of a network is there now.</summary>
+    /// <summary>A picture of someone or of a network is there now, or they have another color.</summary>
     private void OnPictureCame(ChatNetwork network)
     {
         if (!Dispatcher.CheckAccess())

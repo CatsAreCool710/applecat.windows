@@ -29,6 +29,10 @@ The Colors tab, under Appearance in Settings, has everything about colors. An ex
 
 Your own colors go before those of a theme. Text is made lighter or darker when it couldn't be read on its background.
 
+Conversations with something new have a color in the list of conversations and in the tabs, besides the bold text and the count: one for new messages, one for private messages and one for mentions of you. Muted conversations have none. The three are among the colors that you can change. `/set activity_colors off` turns them off.
+
+A network can have a color too, which marks it and its conversations with a bar at their side. It is on the Server tab of the network's settings, and `/network modify -color blue Example` does the same.
+
 By command:
 
 - `/colortheme` lists the themes, and `/colortheme Midnight` uses one. `/colortheme default` goes back to the usual colors.
@@ -56,6 +60,7 @@ The open conversations can be tabs above or below the messages, besides the list
 ## People
 
 - **Details of a nick:** point at one, in the nick list or in a message, for what AppleCat knows about them: their role, whether they are away, their profile and address, and the channels you share. Nothing is asked from the server for it. `/set nick_cards off` turns it off.
+- **Color of a nick:** Nick color, in the menu of a nick, gives someone a color of your choice on that network, in messages and in the nick list. It works even when nicks have no colors otherwise, and stays with the nick, not with a new one they take. `/nick_color ann purple` does the same, and `/nick_color ann default` goes back to the automatic one. Ignored, friends, relay bots and nick colors, in the Tools menu, has all of them.
 - **Away:** people who are away are dimmer in the nick list. `/set dim_away off` shows them like the others.
 - **Pictures:** some people have a picture (avatar) in their profile, and some networks have one too. Both are off, as the sites that have the pictures can see your IP address. Turn them on under Appearance, Message list and Window, or with `/set avatars on` and `/set network_icons on`.
 

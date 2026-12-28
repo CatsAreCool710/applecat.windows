@@ -59,4 +59,4 @@ They come from Windows, for mentions, private messages and more, each of which y
 - **Filters** hide messages with a text in them, everywhere or in one channel.
 - **Don't speak messages containing** keeps such messages in the list and only leaves out the speech, for a channel with a file server, for example. It is on the Speech page of Settings and of a network, and in the settings of each channel and private chat. `/speechfilter` does the same.
 - **Joins, parts and quits,** in a channel's settings, says which of these the channel shows, and which are spoken.
-- `/ignore` hides what someone writes. Ignored, friends and relay bots, in the Tools menu, has everyone you ignore, and you can add and remove them there. If the server can hold back messages itself, its lists are there too.
+- `/ignore` hides what someone writes. Ignored, friends, relay bots and nick colors, in the Tools menu, has everyone you ignore, and you can add and remove them there. If the server can hold back messages itself, its lists are there too.
