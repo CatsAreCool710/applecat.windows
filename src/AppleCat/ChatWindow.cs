@@ -49,17 +49,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private readonly DockPanel _whole = new();
     private readonly Border _flash = new() { BorderThickness = new Thickness(10), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
-    private readonly FieldButton _toUnread = JumpButton("Jump to first unread");
-    private readonly FieldButton _toLatest = JumpButton("Jump to latest");
     private readonly Menu _menu = new();
     private readonly ConversationTree? _tree;
     private readonly ConversationTabs? _tabs;
-    private readonly TextBox _topic = new FieldText();
-    private readonly MessageList _messages = new();
-    private readonly TextBlock _typing = new() { Margin = new Thickness(8, 2, 8, 0) };
-    private readonly DockPanel _replyBar = new() { Margin = new Thickness(8, 2, 8, 0) };
-    private readonly TextBlock _replyText = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-    private readonly WriteBox _box;
     private readonly RowList _people;
     private readonly GridSplitter _peopleSplitter;
     private readonly ColumnDefinition _treeColumn = new() { MinWidth = 80 };
@@ -75,8 +67,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private readonly StatusBar _bar = new();
     private long _captionAt;
 
-    private Conversation? _shown;
-    private ChatNetwork? _shownNetwork;
     private string? _arriving;
     private readonly Queue<string> _toOpen = new();
     private bool _isLoadingOlder;
@@ -103,7 +93,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _tree = main is null ? new ConversationTree(app) : null;
         _tabs = main is null ? new ConversationTabs(app) : null;
         _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences, () => _shown)) { SelectionMode = SelectionMode.Extended };
-        _box = new WriteBox(app) { Margin = new Thickness(4) };
+        _panes = [_active = new ChatPane(app)];
+        _area = new SplitArea(() => _app.Splits, Announce);
         _peopleSplitter = MakeSplitter();
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat;component/AppleCat.ico"));
         UseLayoutRounding = true;
@@ -184,12 +175,21 @@ internal sealed partial class ChatWindow : Window, IDisposable
             _app.Layouts.Used += _tabs.Refresh;
             _tabs.Chosen += conversation => Go(conversation, focusesBox: true);
             _tabs.MiddleClicked += OnMiddleClick;
+            _ = new ConversationDrag<ConversationTree>(_tree, _app, isAcross: false);
+            _ = new ConversationDrag<ConversationTabs>(_tabs, _app, isAcross: true);
             _app.Layouts.Starting += OnLayoutStarting;
             _app.Layouts.Used += OnConversationsChanged;
         }
 
+        ListenToWindow(conversation);
+    }
+
+    /// <summary>What a pane tells of, while it is the one that is being made.</summary>
+    private void ListenToPane()
+    {
+        var pane = _pane;
         _messages.LinkOpened += OpenTarget;
-        _messages.OlderWanted += isByKeyboard => _ = LoadOlderAsync(isByKeyboard);
+        _messages.OlderWanted += isByKeyboard => In(pane, () => _ = LoadOlderAsync(isByKeyboard));
         _messages.Chosen += _ => ChooseMessage();
         _messages.Typed += _box.GoOnWith;
         _messages.AllSelected += () => Announce($"{Wording.Count(_messages.Several.Count, "message", "messages")} selected");
@@ -197,6 +197,11 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _box.Sent += _messages.GoToEnd;
         _box.PageWanted += _messages.Page;
         _messages.SizeChanged += (_, _) => Measure();
+        WatchPane();
+    }
+
+    private void ListenToWindow(Conversation? conversation)
+    {
         _people.Chosen += person => OnNickChosen(((Person)person).Nick);
 
         Activated += (_, _) =>
@@ -226,7 +231,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
         };
         UsePreferences();
         ShowConversation(conversation);
-        if (main is not null)
+        ShowSplits();
+        if (_main is not null)
         {
             OnThemeChanged();
             _clock.Start();
@@ -237,7 +243,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private void ListenToApp()
     {
         _app.MayOpen = () => Front._box.Text.Trim().Length == 0;
-        _app.IsBeingReadAbove = c => All.Any(w => c == w._shown && w._messages.IsReadingAbove);
+        _app.IsBeingReadAbove = c => All.Any(w => w.PaneOf(c)?.Messages.IsReadingAbove == true);
         _app.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ChatApp.Current))
@@ -245,6 +251,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 FollowCurrent();
             }
         };
+        _app.Splits.Changed += ShowSplits;
         _app.WhoisArrived += (network, whois) => Front.ShowText(whois.User.Nick, string.Join(Environment.NewLine, network.DescribeWhois(whois)));
         _app.WindowAsked += (request, conversation, text) => Front.OnWindowAsked(request, conversation, text);
         _app.Client = this;
@@ -257,10 +264,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
         };
         _app.Uploads.Finished += (where, link) =>
         {
-            var window = All.FirstOrDefault(w => w._shown == where);
-            if (window is not null)
+            var pane = All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p is not null);
+            if (pane is not null)
             {
-                window._box.AddText(link);
+                pane.Box.AddText(link);
             }
             else
             {
@@ -448,7 +455,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Show(_bar, isWanted || _caption.Text.Length > 0 || _answer.Text.Length > 0);
     }
 
-    private static FieldButton JumpButton(string text) => new()
+    internal static FieldButton JumpButton(string text) => new()
     {
         Content = text,
         Margin = new Thickness(8, 0, 0, 0),
@@ -621,13 +628,19 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _bar.Items.Add(new StatusBarItem { Content = _answer });
         _bar.Items.Add(new StatusBarItem { Content = _caption, HorizontalAlignment = HorizontalAlignment.Right });
         AutomationProperties.SetName(_bar, "Status");
+        BuildPane();
+        BuildAround();
+    }
 
+    /// <summary>Puts the parts of a pane under each other, while it is the one that is being made.</summary>
+    private void BuildPane()
+    {
+        var pane = _pane;
         _topic.IsReadOnly = true;
         _topic.TextWrapping = TextWrapping.Wrap;
         _topic.MaxLines = 3;
         _topic.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         _topic.Margin = new Thickness(4);
-        AutomationProperties.SetName(_topic, "Topic");
 
         var cancel = new FieldButton { Content = "Cancel reply", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(8, 0, 0, 0) };
         cancel.Click += (_, _) => CancelReply();
@@ -636,13 +649,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _replyBar.Children.Add(_replyText);
         _typing.SetResourceReference(TextBlock.ForegroundProperty, Theme.Dim);
 
-        var middle = new Grid();
-        void Row(UIElement element, bool fills = false)
-        {
-            Grid.SetRow(element, middle.RowDefinitions.Count);
-            middle.RowDefinitions.Add(new RowDefinition { Height = fills ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
-            middle.Children.Add(element);
-        }
+        void Row(UIElement element, bool fills = false) => pane.Add(element, fills);
 
         Row(_topic);
         _toUnread.Click += (_, _) =>
@@ -653,7 +660,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             }
         };
         _toLatest.Click += (_, _) => GoToLatest();
-        _messages.PlaceChanged += ShowJumps;
+        _messages.PlaceChanged += () => In(pane, ShowJumps);
         Row(
             new Grid
             {
@@ -678,7 +685,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Row(_replyBar);
         Row(_lookBar);
         Row(_box);
+        ListenToPane();
+    }
 
+    private void BuildAround()
+    {
+        var middle = _area;
+        _area.Show(_panes, _active);
         var grid = new Grid();
         void Column(UIElement element, ColumnDefinition column)
         {
@@ -740,13 +753,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private void UsePreferences()
     {
         var p = _app.Preferences;
-        _messages.Preferences = p;
-        foreach (var person in _shown?.People ?? [])
-        {
-            person.Reword();
-        }
-
-        _box.CheckSpelling(p, System.IO.Path.Combine(_folder, "words.lex"));
         (KeyChord.ForWindows, KeyChord.ForMessages, KeyChord.ForOther) = (p.ConversationKeys, p.MessageKeys, p.OtherMessageKeys);
         _keys = new KeyMap(_actions, p.Keys);
         BuildMenus();
@@ -761,8 +767,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             DockPanel.SetDock(_tabs, p.ConversationTabs == TabPlace.Bottom ? Dock.Bottom : Dock.Top);
         }
 
-        NameFormatBar();
-        ShowLook();
+        InEach(UsePanePreferences);
 
         Topmost = p.StaysOnTop;
 
@@ -771,17 +776,31 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _people.Redraw();
         Measure();
         ShowPeople();
-        ShowTopic();
         ShowState();
         ShowBar();
-        _topic.Margin = new Thickness(p.IsCompact ? 1 : 4);
         _status.Margin = new Thickness(8, p.IsCompact ? 0 : 2, 8, p.IsCompact ? 0 : 2);
         Theme.SizePart(_people, p.NickListSize);
-        Theme.SizePart(_box, p.BoxSize);
         if (_tree is not null)
         {
             Theme.SizePart(_tree, p.TreeSize);
         }
+    }
+
+    private void UsePanePreferences()
+    {
+        var p = _app.Preferences;
+        _messages.Preferences = p;
+        foreach (var person in _shown?.People ?? [])
+        {
+            person.Reword();
+        }
+
+        _box.CheckSpelling(p, System.IO.Path.Combine(_folder, "words.lex"));
+        NameFormatBar();
+        ShowLook();
+        ShowTopic();
+        _topic.Margin = new Thickness(p.IsCompact ? 1 : 4);
+        Theme.SizePart(_box, p.BoxSize);
     }
 
     /// <summary>Says how many letters fit across the messages, for what is shown in columns.</summary>
@@ -807,8 +826,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (network == _shown?.Network)
         {
             _people.Redraw();
-            _messages.Redraw();
         }
+
+        _panes.FindAll(p => p.Shown?.Network == network).ForEach(p => p.Messages.Redraw());
     }
 
     private void OnThemeChanged()
@@ -818,7 +838,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _tree?.Redraw();
         _tabs?.Redraw();
         _people.Redraw();
-        _messages.Redraw();
+        _panes.ForEach(p => p.Messages.Redraw());
     }
 
     // ---- What is shown.
@@ -832,10 +852,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
 
         _shown = next;
-        if (_tree is not null)
+        if (_main is null && _pane == _active)
         {
-            _tree.Shown = next;
-            _tabs!.Shown = next;
+            _app.Splits.Put(next);
         }
 
         if (next is not null)
@@ -847,21 +866,19 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
         _box.Show(next);
         _messages.Show(next);
-        _people.ItemsSource = next?.People;
-        ShowPeople();
         ShowTopic();
         ShowTyping();
         ShowReply();
-        ShowState();
-        if (next is not null && !isQuiet && IsLoaded && IsActive)
+        if (_pane == _active)
         {
-            Announce(_arriving ?? next.Spoken);
+            ShowOpen(isQuiet);
         }
-
-        _arriving = null;
     }
 
-    private void OnConversationChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnConversationChanged(object? sender, PropertyChangedEventArgs e) =>
+        _panes.FindAll(p => p.Shown == sender).ForEach(p => In(p, () => OnShownChanged(e)));
+
+    private void OnShownChanged(PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {
@@ -883,6 +900,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 break;
             case nameof(Conversation.Name) or nameof(Conversation.IsIn):
                 _messages.ShowName();
+                NamePanes();
                 ShowState();
                 if (_main is not null && e.PropertyName == nameof(Conversation.Name))
                 {
@@ -963,11 +981,16 @@ internal sealed partial class ChatWindow : Window, IDisposable
         var line = _shown?.ReplyingTo;
         Show(_replyBar, line is not null);
         _replyText.Text = line is null ? "" : $"Replying to {line.Sender}: {Wording.Shorten(line.ShownPlainText)}";
-        AutomationProperties.SetName(_box, line is null ? "Message" : $"Reply to {line.Sender}");
+        _pane.NameBox();
     }
 
     private void ShowState()
     {
+        if (_pane != _active)
+        {
+            return;
+        }
+
         Title = _shown is null ? "AppleCat"
             : _shown.IsTalk ? $"{_shown.Title}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
         _status.Text = string.Join(". ", [_shown is null ? "Not connected" : Wording.StateOf(_shown.Network), .. _app.Quiet.IsOn ? (string[])[_app.Quiet.Text] : []]);
@@ -1000,17 +1023,25 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
         if (focusesBox)
         {
-            _box.Focus();
+            // In the pane that has it, or a screen reader would read where the user was too.
+            (PaneOf(conversation) ?? _active).Box.Focus();
         }
 
         if (conversation != _app.Current)
         {
             // Taken before it is opened, which marks it as read.
             Main._arriving = said ?? conversation.Spoken;
+            Main._unread = UnreadOf(conversation);
             _app.Current = conversation;
 
             // A window that shows it already didn't take it, and it isn't for the next one.
             Main._arriving = null;
+            if (focusesBox && Front == this)
+            {
+                // There can have been no room to see it before.
+                _box.Focus();
+            }
+
             if (Front is var front && front != this && !front.IsActive)
             {
                 front.ComeBack();
@@ -1032,13 +1063,17 @@ internal sealed partial class ChatWindow : Window, IDisposable
             areas.Add((_tabs, _tabs.FocusRow));
         }
 
-        if (_topic.IsVisible)
+        foreach (var pane in _panes.Where(p => p == _active || p.IsVisible))
         {
-            areas.Add((_topic, () => _topic.Focus()));
+            if (pane.Topic.IsVisible)
+            {
+                areas.Add((pane.Topic, () => pane.Topic.Focus()));
+            }
+
+            areas.Add((pane.Messages, pane.Messages.FocusRow));
+            areas.Add((pane.Box, () => pane.Box.Focus()));
         }
 
-        areas.Add((_messages, _messages.FocusRow));
-        areas.Add((_box, () => _box.Focus()));
         if (_people.IsVisible)
         {
             areas.Add((_people, _people.FocusRow));

@@ -59,6 +59,8 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 
 - **F11**: Full screen
 - **Ctrl+Shift+W**: Own window
+- **Ctrl+F6**: Next split
+- **Ctrl+Shift+F6**: Previous split
 - **Ctrl+Shift+P**: Nick list
 - **Ctrl+Plus**: Zoom in
 - **Ctrl+Minus**: Zoom out

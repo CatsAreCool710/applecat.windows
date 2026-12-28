@@ -59,6 +59,7 @@ The open conversations can be tabs above or below the messages, besides the list
 - **The back button** goes to the conversation before.
 - **Jump to latest** shows when a screen or more is below you.
 - **Jump to first unread** shows when that message is out of sight and you haven't been there.
+- **Drag a conversation**, in the list or in the tabs, to put it in another place. A line shows where it will be. Escape cancels.
 - **Drop files** anywhere on the window to send them.
 - **Point at a time** for the whole date, at a link for where it goes, or at a nick for details.
 
@@ -80,9 +81,24 @@ What is spoken, and how, is on the Speech page. The font is under Appearance.
 
 F11 is full screen. Ctrl+Shift+W gives a conversation its own window, on another screen if you like. Closing it puts the conversation back. Every window comes back in its place the next time.
 
+### Splits
+
+Up to four conversations can be in the main window at once, beside each other or below each other. Each has its messages, topic and message box. Open beside and Open below, under Splits in the View menu, put the conversation you were in before next to the open one. In the menu of a conversation in the list, they put that one there. `/window beside #dogs` and `/window below #dogs` do the same.
+
+- **Ctrl+F6** and **Ctrl+Shift+F6** go to the next and the previous split. F6 goes through the parts of all of them.
+- **Close split** takes one out of the window. It stays open in the list. Each split also has a button for it, for the mouse.
+- **Size:** drag what is between two of them, or go there with Tab and press the arrow keys. `/window split_size 60` gives the open one 60 percent.
+- **Swap splits** lets the open one and the next change places.
+
+The one you are in is the open conversation, for speech, sounds, commands and the lists beside it. Its name is bold and has a bar at its side, and the names of its message box and list say which one it is. The others are in view, but are treated like any conversation that isn't open: what is spoken and what makes a sound there is up to those settings, and messages count as unread until you go there. `/chanset speech_not_open on` speaks one of them all the same.
+
+In a narrow window or with large text, they are below each other when there is no room beside each other. When there is no room for that either, you see the one you are in. The splits come back the next time you start AppleCat.
+
 ### Order and layouts
 
-Ctrl+Shift+Page up and Ctrl+Shift+Page down move the open conversation up and down in the list, and its number with it. Window order, in the Conversation menu, has the same, and Layouts. A layout keeps the numbers and pins of all conversations and which have their own window, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
+Ctrl+Shift+Page up and Ctrl+Shift+Page down move the open conversation up and down in the list, and its number with it. While you are in the list or the tabs, they move the one you are at there. Dragging one with the mouse does the same. A conversation stays in its network, and pinned ones stay above the others. On a server, the whole network moves. `/window order name` puts a network's conversations in the order of their names again.
+
+Window order, in the Conversation menu, has the same, and Layouts. A layout keeps the numbers, order and pins of all conversations, which have their own window and which are beside each other, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
 
 Pins that soju keeps for all your programs stay as they are when you load a layout.
 

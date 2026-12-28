@@ -116,7 +116,7 @@ internal sealed class ConversationNode : TreeViewItem
 /// Every network with its conversations. Moving through it only looks: Enter or a click opens,
 /// so passing a conversation doesn't mark it as read.
 /// </summary>
-internal sealed class ConversationTree : TreeView
+internal sealed partial class ConversationTree : TreeView
 {
     private readonly Dictionary<Conversation, ConversationNode> _nodes = [];
     private readonly ChatApp _app;
@@ -270,8 +270,10 @@ internal sealed class ConversationTree : TreeView
             {
                 if (_nodes.TryGetValue(moved.Server, out var node))
                 {
+                    var focused = node.IsKeyboardFocusWithin ? Keyboard.FocusedElement : null;
                     Items.Remove(node);
                     Items.Insert(_app.Networks.TakeWhile(n => n != moved).Count(n => _nodes.ContainsKey(n.Server)), node);
+                    focused?.Focus();
                 }
             }
 
@@ -305,6 +307,22 @@ internal sealed class ConversationTree : TreeView
     /// <summary>The user's own windows come after the networks.</summary>
     private void OnWindowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        if (e.Action == NotifyCollectionChangedAction.Move)
+        {
+            var moved = _nodes[(Conversation)e.NewItems![0]!];
+            var isFocused = moved.IsKeyboardFocusWithin;
+            Items.Remove(moved);
+            Items.Insert(Items.Count - _app.Windows.Count + 1 + e.NewStartingIndex, moved);
+            if (isFocused)
+            {
+                moved.Focus();
+            }
+
+            SelectCurrent();
+            Changed?.Invoke();
+            return;
+        }
+
         foreach (var window in e.OldItems?.OfType<Conversation>() ?? [])
         {
             var node = _nodes[window];
@@ -366,6 +384,8 @@ internal sealed class ConversationTree : TreeView
     {
         var all = (ObservableCollection<Conversation>)sender!;
         var top = _nodes[all[0]];
+        var isMove = e.Action == NotifyCollectionChangedAction.Move;
+        var wasFocused = false;
         foreach (var conversation in e.OldItems?.OfType<Conversation>() ?? [])
         {
             var node = _nodes[conversation];
@@ -373,7 +393,8 @@ internal sealed class ConversationTree : TreeView
             var index = top.Items.IndexOf(node);
             top.Items.Remove(node);
             Forget(conversation);
-            if (hadFocus)
+            wasFocused |= hadFocus;
+            if (hadFocus && !isMove)
             {
                 // To its neighbour, so that focus doesn't fall out of the tree.
                 (top.Items.Count > 0 ? (ConversationNode)top.Items[Math.Min(index, top.Items.Count - 1)]! : top).Focus();
@@ -385,10 +406,15 @@ internal sealed class ConversationTree : TreeView
             // The network itself is the first, but isn't among its own children.
             var made = Make(conversation);
             top.Items.Insert(all.IndexOf(conversation) - 1, made);
-            if (e.Action == NotifyCollectionChangedAction.Move && top.IsKeyboardFocusWithin && Shown == conversation)
+            if (isMove && (wasFocused || (top.IsKeyboardFocusWithin && Shown == conversation)))
             {
                 made.Focus();
             }
+        }
+
+        if (isMove)
+        {
+            SelectCurrent();
         }
     }
 

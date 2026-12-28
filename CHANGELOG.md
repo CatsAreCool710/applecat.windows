@@ -10,6 +10,8 @@ The first version.
 
 ### Added
 
+- **Conversations beside each other:** up to four in one window, or one below the other, each with its messages and message box. Splits in the View menu opens them, Ctrl+F6 goes to the next, and they come back after a restart.
+- **Drag conversations** into another order with the mouse, in the list and in the tabs. Ctrl+Shift+Page up and Page down now do the same: they move a conversation in the list, and not only its number.
 - **Packages by command:** `/open_packages` has Windows open `.applecat` packages with AppleCat, or no longer.
 - **Presets keep your own text:** after looking through the presets of a script or plugin, choosing Custom brings your own text back.
 - **ZNC modules:** when a command needs one that isn't loaded, you hear how to load it. The guide says more about ZNC and soju.

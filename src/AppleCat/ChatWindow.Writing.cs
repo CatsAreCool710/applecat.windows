@@ -27,20 +27,17 @@ namespace AppleCat;
 /// <summary>What is around the message box: buttons for the mouse, and a line that shows how the message will look.</summary>
 internal sealed partial class ChatWindow
 {
-    private readonly TextBlock _look = new() { TextWrapping = TextWrapping.Wrap, MaxHeight = 80 };
-    private readonly Border _lookBar = new() { Margin = new Thickness(8, 2, 8, 0), Padding = new Thickness(6, 2, 6, 2), BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed };
-    private readonly StackPanel _formatBar = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 4, 0) };
-
     /// <summary>For the tests.</summary>
     internal (WriteBox Box, Border Look, StackPanel Buttons) Writing => (_box, _lookBar, _formatBar);
 
     private void MakeWritingBars()
     {
+        var pane = _pane;
         AutomationProperties.SetName(_lookBar, "Preview");
         _lookBar.SetResourceReference(Border.BackgroundProperty, Theme.Shade);
         _lookBar.SetResourceReference(Border.BorderBrushProperty, Theme.Line);
         _lookBar.Child = _look;
-        _box.TextChanged += (_, _) => ShowLook();
+        _box.TextChanged += (_, _) => In(pane, ShowLook);
 
         // The keys do the same, so these take no place in the way of Tab, nor the focus from the text.
         AutomationProperties.SetName(_formatBar, "Formatting");
