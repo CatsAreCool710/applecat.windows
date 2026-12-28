@@ -101,9 +101,9 @@ internal sealed class ConversationTabRow : Row
             parts.Children.Add(icon);
         }
 
-        var name = new TextBlock
+        var name = new EmojiBlock
         {
-            Text = c.Kind == ConversationKind.Server ? c.Network.Title : c.Name,
+            Shown = c.Kind == ConversationKind.Server ? c.Network.Title : c.Name,
             FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal,
             MaxWidth = 200,
             TextTrimming = TextTrimming.CharacterEllipsis,

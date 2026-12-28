@@ -39,6 +39,8 @@ internal static class Theme
     public const string AccentText = "AppleCat.AccentText";
     public const string Mention = "AppleCat.Mention";
     public const string Shade = "AppleCat.Shade";
+    public const string Found = "AppleCat.Found";
+    public const string FoundText = "AppleCat.FoundText";
     private const string Focus = "AppleCat.Focus";
 
     /// <summary>The least height of what can be clicked in a list.</summary>
@@ -46,6 +48,9 @@ internal static class Theme
     public const string RowPadding = "AppleCat.RowPadding";
 
     private static Preferences _preferences = new();
+
+    /// <summary>Those in use now.</summary>
+    public static Preferences Preferences => _preferences;
 
     /// <summary>The name of the color of a part of chat, one of <see cref="ChatColors"/>.</summary>
     public static string Chat(string name) => "AppleCat.Chat." + name;
@@ -55,6 +60,9 @@ internal static class Theme
 
     /// <summary>A contrast theme is on, so only its colours are used.</summary>
     public static bool IsContrast { get; private set; }
+
+    /// <summary>The background of windows.</summary>
+    public static Color Background { get; private set; } = Readable.From(WindowColors.Light.Back);
 
     /// <summary>
     /// The background that text is hardest to read on: that of a selected line. A colour that can
@@ -127,6 +135,7 @@ internal static class Theme
 
         Scale = Math.Clamp(_preferences.TextScale * WindowsTextScale(), 0.5, 6);
 
+        Background = IsContrast ? SystemColors.WindowColor : Readable.From(colors.Back);
         var resources = app.Resources;
         void Set(string name, Color color) => Put(resources, name, color);
 
@@ -143,6 +152,8 @@ internal static class Theme
             Set(AccentText, SystemColors.HighlightTextColor);
             Set(Mention, SystemColors.WindowColor);
             Set(Shade, SystemColors.WindowColor);
+            Set(Found, SystemColors.HighlightColor);
+            Set(FoundText, SystemColors.HighlightTextColor);
         }
         else
         {
@@ -185,7 +196,7 @@ internal static class Theme
         foreach (var (name, color) in new[]
         {
             (Back, c.Back), (Text, c.Text), (Dim, c.Dim), (Selected, c.Selected), (SelectedText, c.Text), (Line, c.Line),
-            (Accent, c.Accent), (AccentText, c.AccentText), (Mention, c.Mention), (Shade, c.Shade),
+            (Accent, c.Accent), (AccentText, c.AccentText), (Mention, c.Mention), (Shade, c.Shade), (Found, c.Found), (FoundText, c.FoundText),
         })
         {
             Put(resources, name, Readable.From(color));

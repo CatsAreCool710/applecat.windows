@@ -213,7 +213,7 @@ internal sealed class MessageRow(MessageList list) : Row
         };
     }
 
-    private static TextBlock? Time(ChatLine line, Preferences preferences)
+    private static EmojiBlock? Time(ChatLine line, Preferences preferences)
     {
         if (preferences.ShownTime == TimePlace.None || line.ShownTime is not { Length: > 0 } text)
         {
@@ -233,9 +233,9 @@ internal sealed class MessageRow(MessageList list) : Row
         return time;
     }
 
-    private static TextBlock Part(string text, string color, Thickness margin)
+    private static EmojiBlock Part(string text, string color, Thickness margin)
     {
-        var part = new TextBlock { Text = text, Margin = margin, TextWrapping = TextWrapping.Wrap };
+        var part = new EmojiBlock { Shown = text, Margin = margin, TextWrapping = TextWrapping.Wrap };
         Tint(part, color);
         return part;
     }
@@ -263,13 +263,14 @@ internal sealed class MessageRow(MessageList list) : Row
             inlines.Add(Icons.Inline(icon, IconSize, ColorOf(line, preferences)));
         }
 
-        var text = new Run(line.LaidText ?? line.PlainText);
         if (line.LaidText is not null)
         {
-            text.FontFamily = MessageList.FixedFont;
+            inlines.Add(new Run(line.LaidText) { FontFamily = MessageList.FixedFont });
         }
-
-        inlines.Add(text);
+        else
+        {
+            ColorEmoji.Add(inlines, line.PlainText, preferences, t => new Run(t));
+        }
     }
 
     /// <summary>The name of the color of a line's own text.</summary>
@@ -386,11 +387,11 @@ internal sealed class MessageRow(MessageList list) : Row
         }
     }
 
-    private static void AddAnswered(InlineCollection to, ChatLine line)
+    private static void AddAnswered(InlineCollection to, ChatLine line, Preferences preferences)
     {
         if (line.RepliesTo is { } original)
         {
-            to.Add(Colored($"↪ {original.Sender}: {Wording.Shorten(original.ShownPlainText)}", Theme.Dim));
+            ColorEmoji.Add(to, $"↪ {original.Sender}: {Wording.Shorten(original.ShownPlainText)}", preferences, t => Colored(t, Theme.Dim));
             to.Add(new LineBreak());
         }
     }
@@ -418,7 +419,7 @@ internal sealed class MessageRow(MessageList list) : Row
         }
         else
         {
-            AddText(to, line, preferences);
+            AddText(MessageText.PlaceOf(to, line, preferences, list.FontSize), line, preferences);
         }
     }
 
@@ -427,7 +428,7 @@ internal sealed class MessageRow(MessageList list) : Row
     {
         LookOfEvent(body, line, preferences);
         var inlines = body.Inlines;
-        AddAnswered(inlines, line);
+        AddAnswered(inlines, line, preferences);
         var style = preferences.MessageRoles;
         var pieces = line.Pieces;
         var hasRoles = pieces.Any(p => p.Name is "role" or "sign");
@@ -476,7 +477,7 @@ internal sealed class MessageRow(MessageList list) : Row
         var isApart = head != body;
         var inlines = body.Inlines;
         Tint(body, ColorOf(line, preferences));
-        AddAnswered(inlines, line);
+        AddAnswered(inlines, line, preferences);
         var nick = NickOf(line, preferences);
         if (line.Kind == LineKind.Action)
         {
@@ -526,7 +527,9 @@ internal sealed class MessageRow(MessageList list) : Row
     private void AddText(InlineCollection inlines, ChatLine line, Preferences preferences)
     {
         var shown = line.VisibleText;
-        var links = Links.Find(FormattedText.Strip(shown), list.Rules, preferences.LinksMail);
+        var plain = FormattedText.Strip(shown);
+        var links = Links.Find(plain, list.Rules, preferences.LinksMail);
+        var found = list.FoundIn(line, plain);
         var at = 0;
         var link = 0;
         Hyperlink? open = null;
@@ -544,8 +547,12 @@ internal sealed class MessageRow(MessageList list) : Row
                 var isInside = link < links.Length && links[link].Start <= at;
                 var next = link >= links.Length ? int.MaxValue : isInside ? links[link].Start + links[link].Length : links[link].Start;
                 var length = Math.Min(text.Length, next - at);
-                var run = new Run(text[..length]);
-                Dress(run, span.Style, preferences);
+                Run Make(string part)
+                {
+                    var run = new Run(part);
+                    Dress(run, span.Style, preferences);
+                    return run;
+                }
 
                 if (isInside)
                 {
@@ -563,11 +570,11 @@ internal sealed class MessageRow(MessageList list) : Row
                         inlines.Add(open);
                     }
 
-                    open.Inlines.Add(run);
+                    MessageText.Add(open.Inlines, text[..length], at, found, preferences, Make);
                 }
                 else
                 {
-                    inlines.Add(run);
+                    MessageText.Add(inlines, text[..length], at, found, preferences, Make);
                 }
 
                 at += length;
@@ -699,7 +706,7 @@ internal sealed class MessageRow(MessageList list) : Row
 /// The messages of the open conversation. It follows new ones only while the end is in view and
 /// nobody is reading in it: whoever reads back is never moved.
 /// </summary>
-internal sealed class MessageList : RowList
+internal sealed partial class MessageList : RowList
 {
     protected override bool IsSeparator(object item) => item is ChatLine { IsSeparator: true };
 
@@ -913,6 +920,7 @@ internal sealed class MessageList : RowList
             }
         }
 
+        WatchFound(conversation);
         _conversation = conversation;
         _isReading = false;
         _isShowing = true;

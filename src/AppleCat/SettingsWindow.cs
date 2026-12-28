@@ -936,6 +936,9 @@ internal sealed class SettingsWindow : Dialog
         _lineHeight = Percent(f, "Line _height", LineHeights, _p.LineHeight, (p, v) => p.LineHeight = v);
         Tick(f, "_Dividers between messages", _p.HasDividers, (p, v) => p.HasDividers = v);
         Tick(f, "Shade e_very other message", _p.ShadesRows, (p, v) => p.ShadesRows = v);
+        Tick(f, "Emoji in color", _p.ColorsEmoji, (p, v) => p.ColorsEmoji = v);
+        Tick(f, "Larger emoji in messages of only emoji", _p.EnlargesEmoji, (p, v) => p.EnlargesEmoji = v);
+        Check(f, "Mark the words that you search for", _p.MarksFound, v => _p.MarksFound = v);
         Tick(f, "_Icons for events, encrypted messages and conversations", _p.ShowsIcons, (p, v) => p.ShowsIcons = v);
         Tick(f, "Show forma_tting (bold, italics, underline)", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
         var emphasis = f.AddCheck("Show typed *_bold* and underscores as bold and underlined", _p.ShowsEmphasis);
@@ -1147,6 +1150,8 @@ internal sealed class SettingsWindow : Dialog
         }
 
         Check(f, "Open conversations at the first _unread message", _p.OpensAtUnread, v => _p.OpensAtUnread = v);
+        Check(f, "Marks beside the scroll bar", _p.ShowsScrollMarks, v => _p.ShowsScrollMarks = v);
+        f.AddNote("They show where mentions, bookmarks, found messages and the first unread one are. A click goes there.");
         Choice(f, "_Return to the list at", ["Last position", "Newest message"], _p.ListStartsAtNewest ? 1 : 0, v => _p.ListStartsAtNewest = v == 1);
         Number(f, "Show only the start of messages _longer than (characters, 0 for never)", _p.FoldsMessagesAt, 0, 100000, v => _p.FoldsMessagesAt = v is > 0 and < 100 ? 100 : v);
         f.AddNote("Enter on such a message shows all of it. When it arrives, it is spoken whole.");

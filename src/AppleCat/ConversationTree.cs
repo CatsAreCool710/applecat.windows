@@ -30,7 +30,7 @@ namespace AppleCat;
 /// <summary>A network or conversation in the tree. Its name says what is unread in it.</summary>
 internal sealed class ConversationNode : TreeViewItem
 {
-    private readonly TextBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly EmojiBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _count = new() { Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.Bold };
 
     private readonly Border _icon = new() { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -102,8 +102,8 @@ internal sealed class ConversationNode : TreeViewItem
     {
         var c = Conversation;
         AutomationProperties.SetName(this, c.Spoken);
-        _name.Text = (c.Kind == ConversationKind.Server ? c.Network.Title : c.Name) + StateOf(c);
-        _name.ToolTip = _name.Text;
+        _name.Shown = (c.Kind == ConversationKind.Server ? c.Network.Title : c.Name) + StateOf(c);
+        _name.ToolTip = _name.Shown;
         _name.FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal;
         _icon.Child = c.Kind == ConversationKind.Server ? Avatar.Of(c.Network.App.Avatars.OfNetwork(c.Network), Math.Round(FontSize * 1.2)) : null;
         _icon.Child ??= c.Network.App.Preferences.ShowsIcons ? Icons.Make(Icons.Of(c.Kind), Math.Round(FontSize * 0.9), Theme.Dim) : null;
