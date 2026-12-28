@@ -920,7 +920,7 @@ internal sealed class NetworkEditor : Dialog
             Forget(old);
         }
 
-        var changed = new Entry(channel, newKey.Length > 0, joins == "on", bots, string.Join("; ", NetworkDraft.ReadCommands(commands)));
+        var changed = new Entry(channel, newKey.Length > 0, joins == "on", bots, NetworkDraft.JoinCommands(NetworkDraft.ReadCommands(commands)));
         entries.RemoveAll(e => e == old || e.Name.Equals(channel, StringComparison.OrdinalIgnoreCase));
         entries.Insert(at < 0 ? entries.Count : Math.Min(at, entries.Count), changed);
         (_newSecrets[Secrets.ChannelKey(_config.Id, channel)], _newSecrets[Secrets.ChannelCommand(_config.Id, channel)]) = (newKey, changed.Commands);

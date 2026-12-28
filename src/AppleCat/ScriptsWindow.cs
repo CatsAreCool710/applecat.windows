@@ -396,7 +396,7 @@ internal sealed class ScriptsWindow : Dialog
     private void Remove()
     {
         if (Selected is { } row
-            && MessageBox.Show(this, $"Delete {row.Name} from this computer? Its settings are kept.", "Remove", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            && MessageBox.Show(this, $"Delete {row.Name} from this computer? Its settings are kept, and so are keys and passwords that it has.", "Remove", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
         {
             if (_app.Extensions.Remove(row.Name, row.IsPlugin) is { } problem)
             {

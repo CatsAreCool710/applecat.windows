@@ -102,7 +102,7 @@ internal sealed class SavedHistoryWindow : Dialog
     /// <summary>Deletes a conversation's history once the user is sure.</summary>
     public static bool Delete(Window owner, ChatApp app, string networkId, string key, string name)
     {
-        if (MessageBox.Show(owner, $"Delete all saved history of {name}? This can't be undone. Text logs, and what a server or bouncer keeps, aren't deleted.",
+        if (MessageBox.Show(owner, $"Delete all saved history of {name}? This can't be undone. Text logs, bookmarks, and what a server or bouncer keeps, aren't deleted.",
             "Delete history", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             return false;

@@ -188,6 +188,16 @@ The first version.
 
 ### Fixed
 
+- **Off-the-Record that doesn't start:** when the other person didn't answer, the first message you write after that isn't sent, since you may have meant it to be encrypted. Send it again to send it without.
+- **Passwords** for NickServ, and those in commands on connecting, don't go to another server of a network without encryption when the first one has it.
+- **People you haven't accepted** also wait when they wrote while you were away.
+- **Messages sent as the connection broke** are in the list once, and marked as sent when the server has them.
+- `/network modify` and `/network set` do what the settings of the network do. A network with a name like an address was not found, `-notls` added a second server, and trusted certificates were not kept.
+- `/exec -window` only moves what a program shows, not where it sends, and `/^exec` shows nothing.
+- **Times** are right soon after you change the time zone of the computer.
+- **Your own colors** behind messages are changed as far as needed to read the text on them.
+- **Pictures from scripts** come through your proxy, and the list of scripts tells when one starts programs with `/exec`.
+- **Resetting a section** of the settings puts back all of it, also keys that you had swapped.
 - **Channel tools** keep the bold and colors of a topic, send it only when you changed it, and notice when you become an operator or are one no longer.
 - **Search** only tells what the newest search found, says that it is asking the bouncer, and no longer takes the focus from where you went meanwhile.
 - **The Windows voice** goes back to the usual one at once when you choose Default.
