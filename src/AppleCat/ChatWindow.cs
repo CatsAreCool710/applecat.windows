@@ -204,7 +204,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
         PreviewKeyDown += (_, e) => OnKeys(e, hasAlt: false);
         Deactivated += (_, _) => _begun = "";
         UseMouse();
-        KeyDown += (_, e) => OnKeys(e, hasAlt: true);
+        KeyDown += (_, e) =>
+        {
+            OnKeys(e, hasAlt: true);
+
+            // Also when the user gave it another use, or no conversation is open.
+            e.Handled |= Dialog.IsControlTab(e);
+        };
         UsePreferences();
         ShowConversation(conversation);
         if (main is not null)

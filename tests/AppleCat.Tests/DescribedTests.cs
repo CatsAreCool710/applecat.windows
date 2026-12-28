@@ -497,6 +497,15 @@ public class DescribedTests
                 wrong.AddRange(pages.Names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => $"{name}: \"{g.Key}\" is the name of more than one page or tab"));
             }
 
+            // Left alone, WPF goes through each row of a list with it. From a button at the bottom it goes to the next tab too.
+            var ctrlTab = new KeyEventArgs(new ControlHeld(), source, 0, Key.Tab) { RoutedEvent = Keyboard.KeyDownEvent };
+            var before = pages?.Place;
+            content.RaiseEvent(ctrlTab);
+            if (!ctrlTab.Handled || (pages is { Count: > 1 } && pages.Place == before))
+            {
+                wrong.Add($"{name} leaves Ctrl+Tab to WPF, or stays on its tab");
+            }
+
             foreach (var tabs in pages?.Tabbed ?? [])
             {
                 wrong.AddRange(ArrowsMiss(tabs, source).Select(m => $"{name}: {m}"));
@@ -619,6 +628,12 @@ public class DescribedTests
         {
             yield return $"The presets gave {string.Join(" | ", seen)}, and then {preset.SelectedItem}";
         }
+    }
+
+    /// <summary>A keyboard with Ctrl held down.</summary>
+    private sealed class ControlHeld() : KeyboardDevice(InputManager.Current)
+    {
+        protected override KeyStates GetKeyStatesFromSystem(Key key) => key == Key.LeftCtrl ? KeyStates.Down : KeyStates.None;
     }
 
     /// <summary>Goes through the tabs with the arrow keys, there and back.</summary>

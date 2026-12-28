@@ -51,10 +51,28 @@ internal class Dialog : Window
         SetResourceReference(BackgroundProperty, Theme.Back);
         SetResourceReference(ForegroundProperty, Theme.Text);
         Content = _whole;
+        _whole.KeyDown += (_, e) =>
+        {
+            if (IsControlTab(e))
+            {
+                e.Handled = true;
+                PagesIn(_whole)?.GoByKey(e);
+            }
+        };
         Resize();
         Loaded += (_, _) => Theme.Changed += Resize;
         Closed += (_, _) => Theme.Changed -= Resize;
     }
+
+    /// <summary>
+    /// Ctrl+Tab, which is for tabs and conversations. What doesn't take it leaves it to WPF, which
+    /// goes through everything in the window with it, also through each row of a list.
+    /// </summary>
+    internal static bool IsControlTab(KeyEventArgs e) =>
+        e.Key == Key.Tab && e.KeyboardDevice.Modifiers is ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift);
+
+    private static Pages? PagesIn(DependencyObject parent) =>
+        parent as Pages ?? LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().Select(PagesIn).FirstOrDefault(p => p is not null);
 
     /// <summary>The zoom can change while it is open.</summary>
     private void Resize() => Theme.Size(_whole);
@@ -301,7 +319,7 @@ internal sealed class Pages : DockPanel
         Children.Add(_page);
         _names.SelectionChanged += (_, _) => ShowPage();
         _names.Chosen += _ => _page.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-        PreviewKeyDown += OnKeys;
+        PreviewKeyDown += (_, e) => GoByKey(e);
     }
 
     public void Add(string title, Form form) => Add(title, Scrolled(form), form);
@@ -344,6 +362,9 @@ internal sealed class Pages : DockPanel
 
     /// <summary>How many forms there are, on all pages.</summary>
     public int Count => _all.Sum(p => p.Forms.Length);
+
+    /// <summary>The page that is shown, and the tab on it.</summary>
+    public (int Page, int Tab) Place => (_names.SelectedIndex, _page.Content is TabControl tabs ? tabs.SelectedIndex : 0);
 
     /// <summary>Shows one of all the forms, and gives what its page and tab are called.</summary>
     public string Select(int form)
@@ -427,9 +448,9 @@ internal sealed class Pages : DockPanel
     /// From anywhere, Ctrl+Tab goes to the next tab, and after the last one to the next page.
     /// Ctrl+Page Down goes to the next page at once.
     /// </summary>
-    private void OnKeys(object sender, KeyEventArgs e)
+    public void GoByKey(KeyEventArgs e)
     {
-        var (step, isPage) = (Keyboard.Modifiers, e.Key) switch
+        var (step, isPage) = (e.KeyboardDevice.Modifiers, e.Key) switch
         {
             (ModifierKeys.Control, Key.Tab) => (1, false),
             (ModifierKeys.Control | ModifierKeys.Shift, Key.Tab) => (-1, false),

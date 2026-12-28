@@ -123,6 +123,7 @@ The first version.
 
 ### Fixed
 
+- **Ctrl+Tab** no longer goes through the rows of a list, such as the networks. In windows with tabs it goes to the next one from everywhere, also from the buttons at the bottom.
 - **Off-the-Record** chats that AppleCat answers by itself always start, also on a slow connection.
 - **Short replies to commands**, such as how to use `/whois`, are lines in the message list and are read with their timestamp. "Skip timestamps when reading command output" is for all of them.
 - **Busy channels:** when you have them summarized, answers to your own commands are read in full, and so are errors.
