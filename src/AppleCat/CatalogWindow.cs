@@ -165,6 +165,8 @@ internal sealed class CatalogWindow : Dialog
             lines.Add($"Needs: AppleCat {info.NeedsInWords}");
         }
 
+        lines.AddRange(info.Files.Select(f => $"Comes with {f}"));
+
         // Before an update only what it brings.
         IReadOnlyList<ExtensionChange> changes = row.IsUpdate ? _app.Catalog.News(row.Item) : info.Changes;
         if (changes.Count > 0)

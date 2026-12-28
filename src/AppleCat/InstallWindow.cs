@@ -86,6 +86,7 @@ internal sealed class InstallWindow : Dialog
         }
 
         lines.Add("Uses: " + (info.IsPlugin ? "anything, as every plugin can" : package.Uses.Count == 0 ? "nothing outside AppleCat" : string.Join(", ", package.Uses)));
+        lines.AddRange(info.Files.Select(f => $"Comes with {f}"));
         if (all.WhyNot(package) is { } problem)
         {
             lines.Add("");
