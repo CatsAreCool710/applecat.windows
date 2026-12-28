@@ -124,6 +124,7 @@ The first version.
 
 ### Fixed
 
+- **Closed private chats stay closed** until someone writes something new there. They could come back after connecting, also for messages that you had read or sent on another device.
 - **What you send from another device,** such as your phone, is read in the background too, as are reactions, deleted messages and channels you join or leave.
 - **Ctrl+Tab** no longer goes through the rows of a list, such as the networks. In windows with tabs it goes to the next one from everywhere, also from the buttons at the bottom.
 - **Off-the-Record** chats that AppleCat answers by itself always start, also on a slow connection.
