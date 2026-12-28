@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Safer updates:** a new version is written completely before it takes the place of the old one, and the old one comes back when that fails. Setup no longer installs into a folder with other files in it.
 - **Bookmarks:** keep a message for later, with a note. They are in the Go menu.
 - **Layouts:** move conversations up and down with Ctrl+Shift+Page up and Page down, and save the whole order, with pins and windows, to go back to it.
 - **Conversation settings** have what is spoken there: everything, only mentions or nothing, your own messages, and whether many at once are summarized. They also show the pictures of links, or not.
