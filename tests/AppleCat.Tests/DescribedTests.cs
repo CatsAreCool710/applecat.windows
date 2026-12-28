@@ -535,9 +535,13 @@ public partial class DescribedTests
         wrong.AddRange(LookAtPlaces());
         wrong.AddRange(LookAtFit());
         wrong.AddRange(LookAtTabs());
+        wrong.AddRange(LookAtSplits());
+        wrong.AddRange(LookAtDragging());
         wrong.AddRange(LookAtChannelTools());
         wrong.AddRange(LookAtSearching());
         wrong.AddRange(LookAtTimers());
+        wrong.AddRange(LookAtMarking());
+        wrong.AddRange(LookAtWindowLook());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, ProxyUse = ProxyUse.On, AcceptedCertificates = ["x"] };
         var data = Directory.CreateTempSubdirectory("applecat-test-").FullName;
@@ -621,6 +625,8 @@ public partial class DescribedTests
             ("Setup", new SetupWindow(null!, app)),
             ("About", new AboutWindow(null!, "C:\\Data", app)),
             ("Ignored", new IgnoredWindow(null!, network)),
+            ("Nick color", new NickColorWindow(null, network, "ann")),
+            ("Add nick color", new NickColorWindow(null, network, "")),
             ("Saved history", new SavedHistoryWindow(null, app)),
             ("Find a setting", new FindSettingWindow(null, [new("Speech", "Speech, What is spoken", new CheckBox())])),
             ("Debug report", TextWindow.ForReport(null!, app)),

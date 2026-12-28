@@ -115,7 +115,7 @@ internal sealed class EmojiWindow : Dialog
                 Orientation = Orientation.Horizontal,
                 Children =
                 {
-                    new TextBlock { Text = choice.Text, FontSize = FontSize * 1.5, FontFamily = new("Segoe UI Emoji"), Width = FontSize * 3, VerticalAlignment = VerticalAlignment.Center },
+                    new EmojiBlock { Shown = choice.Text, FontSize = FontSize * 1.5, FontFamily = new("Segoe UI Emoji"), Width = FontSize * 3, VerticalAlignment = VerticalAlignment.Center },
                     new TextBlock { Text = choice.Name, VerticalAlignment = VerticalAlignment.Center },
                 },
             };

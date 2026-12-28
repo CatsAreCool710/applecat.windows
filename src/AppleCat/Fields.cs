@@ -137,7 +137,11 @@ internal sealed class FieldCheckBox : CheckBox
 
 internal class FieldText : TextBox
 {
-    public FieldText() => SetResourceReference(StyleProperty, typeof(TextBox));
+    public FieldText()
+    {
+        SetResourceReference(StyleProperty, typeof(TextBox));
+        EmojiOver.Watch(this);
+    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 

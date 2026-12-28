@@ -70,11 +70,13 @@ internal static class NickCards
             head.Children.Add(picture);
         }
 
-        head.Children.Add(new TextBlock { Text = lines[0], FontSize = 16, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
+        var title = new EmojiBlock { Shown = lines[0], FontSize = 16, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
+        ConversationColors.TintOwn(title, where.Network, nick, preferences());
+        head.Children.Add(title);
         var all = new StackPanel { Margin = new Thickness(4), MaxWidth = 420, Children = { head } };
         foreach (var line in lines.Skip(1))
         {
-            all.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+            all.Children.Add(new EmojiBlock { Shown = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
         }
 
         card.Content = all;

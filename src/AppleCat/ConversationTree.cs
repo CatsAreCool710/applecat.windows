@@ -30,9 +30,10 @@ namespace AppleCat;
 /// <summary>A network or conversation in the tree. Its name says what is unread in it.</summary>
 internal sealed class ConversationNode : TreeViewItem
 {
-    private readonly TextBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly EmojiBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _count = new() { Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.Bold };
 
+    private readonly Border _mark = ConversationColors.MakeMark();
     private readonly Border _icon = new() { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
 
     /// <summary>An outline around the name alone. The usual one would go around everything below it too.</summary>
@@ -44,7 +45,7 @@ internal sealed class ConversationNode : TreeViewItem
         SetResourceReference(StyleProperty, typeof(TreeViewItem));
         IsExpanded = true;
         // The count goes first, so that no name is too long for it.
-        _frame.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _count, _icon, _name } };
+        _frame.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { _mark, _count, _icon, _name } };
         _frame.SetResourceReference(MinHeightProperty, Theme.Target);
         Header = _frame;
         conversation.PropertyChanged += OnChanged;
@@ -92,7 +93,7 @@ internal sealed class ConversationNode : TreeViewItem
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is "" or nameof(Conversation.Spoken) or nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
+        if (e.PropertyName is "" or nameof(Conversation.Spoken) or nameof(Conversation.IsMuted) or nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
         {
             Update();
         }
@@ -102,13 +103,21 @@ internal sealed class ConversationNode : TreeViewItem
     {
         var c = Conversation;
         AutomationProperties.SetName(this, c.Spoken);
-        _name.Text = (c.Kind == ConversationKind.Server ? c.Network.Title : c.Name) + StateOf(c);
-        _name.ToolTip = _name.Text;
+        _name.Shown = (c.Kind == ConversationKind.Server ? c.Network.Title : c.Name) + StateOf(c);
+        _name.ToolTip = _name.Shown;
         _name.FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal;
         _icon.Child = c.Kind == ConversationKind.Server ? Avatar.Of(c.Network.App.Avatars.OfNetwork(c.Network), Math.Round(FontSize * 1.2)) : null;
         _icon.Child ??= c.Network.App.Preferences.ShowsIcons ? Icons.Make(Icons.Of(c.Kind), Math.Round(FontSize * 0.9), Theme.Dim) : null;
         _icon.Visibility = _icon.Child is null ? Visibility.Collapsed : Visibility.Visible;
         _count.Text = c.Unread == 0 ? "" : c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}";
+        ConversationColors.ShowMark(_mark, c);
+        foreach (var text in new[] { _name, _count })
+        {
+            if (!ConversationColors.Tint(text, c))
+            {
+                text.ClearValue(TextBlock.ForegroundProperty);
+            }
+        }
     }
 }
 
@@ -116,7 +125,7 @@ internal sealed class ConversationNode : TreeViewItem
 /// Every network with its conversations. Moving through it only looks: Enter or a click opens,
 /// so passing a conversation doesn't mark it as read.
 /// </summary>
-internal sealed class ConversationTree : TreeView
+internal sealed partial class ConversationTree : TreeView
 {
     private readonly Dictionary<Conversation, ConversationNode> _nodes = [];
     private readonly ChatApp _app;
@@ -270,8 +279,10 @@ internal sealed class ConversationTree : TreeView
             {
                 if (_nodes.TryGetValue(moved.Server, out var node))
                 {
+                    var focused = node.IsKeyboardFocusWithin ? Keyboard.FocusedElement : null;
                     Items.Remove(node);
                     Items.Insert(_app.Networks.TakeWhile(n => n != moved).Count(n => _nodes.ContainsKey(n.Server)), node);
+                    focused?.Focus();
                 }
             }
 
@@ -305,6 +316,22 @@ internal sealed class ConversationTree : TreeView
     /// <summary>The user's own windows come after the networks.</summary>
     private void OnWindowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        if (e.Action == NotifyCollectionChangedAction.Move)
+        {
+            var moved = _nodes[(Conversation)e.NewItems![0]!];
+            var isFocused = moved.IsKeyboardFocusWithin;
+            Items.Remove(moved);
+            Items.Insert(Items.Count - _app.Windows.Count + 1 + e.NewStartingIndex, moved);
+            if (isFocused)
+            {
+                moved.Focus();
+            }
+
+            SelectCurrent();
+            Changed?.Invoke();
+            return;
+        }
+
         foreach (var window in e.OldItems?.OfType<Conversation>() ?? [])
         {
             var node = _nodes[window];
@@ -366,6 +393,8 @@ internal sealed class ConversationTree : TreeView
     {
         var all = (ObservableCollection<Conversation>)sender!;
         var top = _nodes[all[0]];
+        var isMove = e.Action == NotifyCollectionChangedAction.Move;
+        var wasFocused = false;
         foreach (var conversation in e.OldItems?.OfType<Conversation>() ?? [])
         {
             var node = _nodes[conversation];
@@ -373,7 +402,8 @@ internal sealed class ConversationTree : TreeView
             var index = top.Items.IndexOf(node);
             top.Items.Remove(node);
             Forget(conversation);
-            if (hadFocus)
+            wasFocused |= hadFocus;
+            if (hadFocus && !isMove)
             {
                 // To its neighbour, so that focus doesn't fall out of the tree.
                 (top.Items.Count > 0 ? (ConversationNode)top.Items[Math.Min(index, top.Items.Count - 1)]! : top).Focus();
@@ -385,10 +415,15 @@ internal sealed class ConversationTree : TreeView
             // The network itself is the first, but isn't among its own children.
             var made = Make(conversation);
             top.Items.Insert(all.IndexOf(conversation) - 1, made);
-            if (e.Action == NotifyCollectionChangedAction.Move && top.IsKeyboardFocusWithin && Shown == conversation)
+            if (isMove && (wasFocused || (top.IsKeyboardFocusWithin && Shown == conversation)))
             {
                 made.Focus();
             }
+        }
+
+        if (isMove)
+        {
+            SelectCurrent();
         }
     }
 

@@ -39,6 +39,8 @@ internal static class Theme
     public const string AccentText = "AppleCat.AccentText";
     public const string Mention = "AppleCat.Mention";
     public const string Shade = "AppleCat.Shade";
+    public const string Found = "AppleCat.Found";
+    public const string FoundText = "AppleCat.FoundText";
     private const string Focus = "AppleCat.Focus";
 
     /// <summary>The least height of what can be clicked in a list.</summary>
@@ -47,14 +49,29 @@ internal static class Theme
 
     private static Preferences _preferences = new();
 
+    /// <summary>Those in use.</summary>
+    public static Preferences Preferences => _preferences;
+
+    /// <summary>The colors in use, apart from contrast themes.</summary>
+    public static WindowColors Colors { get; private set; } = WindowColors.Light;
+
+    /// <summary>The colors that windows have with some preferences.</summary>
+    public static WindowColors ColorsOf(Preferences preferences) => ReferenceEquals(preferences, _preferences) ? Colors : WindowColors.Of(preferences, IsWindowsDark());
+
     /// <summary>The name of the color of a part of chat, one of <see cref="ChatColors"/>.</summary>
     public static string Chat(string name) => "AppleCat.Chat." + name;
+
+    /// <summary>The name of the color of a conversation in which something is new.</summary>
+    public static string Activity(ActivityKind kind) => "AppleCat.Activity." + kind;
 
     /// <summary>Colours or sizes changed.</summary>
     public static event Action? Changed;
 
     /// <summary>A contrast theme is on, so only its colours are used.</summary>
     public static bool IsContrast { get; private set; }
+
+    /// <summary>The background of windows.</summary>
+    public static Color Background { get; private set; } = Readable.From(WindowColors.Light.Back);
 
     /// <summary>
     /// The background that text is hardest to read on: that of a selected line. A colour that can
@@ -106,7 +123,11 @@ internal static class Theme
     }
 
     /// <summary>Makes a window's content as large as the user wants it.</summary>
-    public static void Size(FrameworkElement content, int percent = 100) => Resize(content, Scale * percent / 100);
+    public static void Size(FrameworkElement content, int percent = 100)
+    {
+        Resize(content, Scale * percent / 100);
+        WindowFont.Dress(content);
+    }
 
     /// <summary>Makes a part of a window larger or smaller than the rest, which has its size already.</summary>
     public static void SizePart(FrameworkElement part, int percent) => Resize(part, percent / 100.0);
@@ -118,7 +139,7 @@ internal static class Theme
         var app = Application.Current;
         IsContrast = SystemParameters.HighContrast;
         Accents.System = new Rgb(SystemColors.AccentColor.R, SystemColors.AccentColor.G, SystemColors.AccentColor.B);
-        var colors = WindowColors.Of(_preferences, IsWindowsDark());
+        var colors = Colors = WindowColors.Of(_preferences, IsWindowsDark());
         var isDark = !IsContrast && colors.IsDark;
         var mode = IsContrast ? ThemeMode.None : isDark ? ThemeMode.Dark : ThemeMode.Light;
         if (app.ThemeMode != mode)
@@ -128,7 +149,9 @@ internal static class Theme
 
         Scale = Math.Clamp(_preferences.TextScale * WindowsTextScale(), 0.5, 6);
 
+        Background = IsContrast ? SystemColors.WindowColor : Readable.From(colors.Back);
         var resources = app.Resources;
+        WindowFont.Use(resources, _preferences);
         void Set(string name, Color color) => Put(resources, name, color);
 
         if (IsContrast)
@@ -144,6 +167,8 @@ internal static class Theme
             Set(AccentText, SystemColors.HighlightTextColor);
             Set(Mention, SystemColors.WindowColor);
             Set(Shade, SystemColors.WindowColor);
+            Set(Found, SystemColors.HighlightColor);
+            Set(FoundText, SystemColors.HighlightTextColor);
         }
         else
         {
@@ -186,7 +211,7 @@ internal static class Theme
         foreach (var (name, color) in new[]
         {
             (Back, c.Back), (Text, c.Text), (Dim, c.Dim), (Selected, c.Selected), (SelectedText, c.Text), (Line, c.Line),
-            (Accent, c.Accent), (AccentText, c.AccentText), (Mention, c.Mention), (Shade, c.Shade),
+            (Accent, c.Accent), (AccentText, c.AccentText), (Mention, c.Mention), (Shade, c.Shade), (Found, c.Found), (FoundText, c.FoundText),
         })
         {
             Put(resources, name, Readable.From(color));
@@ -213,6 +238,14 @@ internal static class Theme
             var its = isDetail && preferences.HasFullContrast && ChatColors.OwnOf(preferences, color.Name) is null ? ChatColors.All.First(c => c.Name == "text") : color;
             Put(resources, Chat(color.Name), !IsContrast ? Readable.From(ChatColors.Of(preferences, its, colors.IsDark, colors.Selected))
                 : color.Name == "link" ? SystemColors.HotTrackColor : SystemColors.WindowTextColor);
+        }
+
+        foreach (var kind in Enum.GetValues<ActivityKind>())
+        {
+            if (!IsContrast && ChatColors.OfActivity(preferences, kind, colors) is { } its)
+            {
+                Put(resources, Activity(kind), Readable.From(its));
+            }
         }
     }
 

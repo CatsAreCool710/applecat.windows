@@ -55,7 +55,7 @@ internal sealed partial class ChatWindow : IClientActions
     [
         ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
-        ("_View", ["full_screen", "own_window", "new_window", "", "conversation_list", "nick_list", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
+        ("_View", ["full_screen", "own_window", "new_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "close_split", "", "conversation_list", "nick_list", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         ("Co_nversation", ["join", "ask_for_invite", "chat", "channels", "look_up", "", "topic", "change_topic", "channel_modes", "", "send_file", "send_to_person", "direct_chat", "", "mark_read", "mark_all_read", "history", "clear", "",
             "speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for", "pinned", "move_up", "move_down", "layouts", "encryption", "conversation_settings", "", "leave", "detach_channel", "close"]),
         ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
@@ -312,7 +312,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("detach_channel", "Detac_h", "", () => _ = DetachAsync(_shown!), () => CanDetach(_shown));
         Add("log_in", "_Log in again", "", () => _ = _shown!.Network.LogInAsync(), () => _shown?.Network is { IsConnected: true, HasLogin: true });
         Add("register", "Re_gister account…", "", () => _ = RegisterAccount.AskAsync(this, _shown!.Network), () => _shown?.Network is { IsConnected: true, Account: null });
-        Add("ignored", "I_gnored, friends and relay bots…", "", () => new IgnoredWindow(this, _shown!.Network).ShowDialog(), HasShown);
+        Add("ignored", "I_gnored, friends, relay bots and nick colors…", "", () => new IgnoredWindow(this, _shown!.Network).ShowDialog(), HasShown);
         Add("saved_history", "Saved _history…", "", () => new SavedHistoryWindow(this, _app).ShowDialog());
         Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", OpenBouncer, () => _shown?.Network is { IsConnected: true } its && (its.Config.Bouncer != BouncerKind.None || its.FoundBouncer != BouncerKind.None));
         Add("settings", "_Settings…", "Ctrl+,", () => ChangeSettings());
@@ -491,7 +491,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("bookmark", "Book_mark message", "", () => AddBookmark(Message!), HasMessage);
         Add("bookmarks", "_Bookmarks…", "", () => _ = ShowBookmarksAsync());
         Add("capabilities", "Ser_ver features", "", () => _ = Commands.TypedAsync(_app, _shown!, "/cap info"), HasShown);
-        Add("messages", "_Messages", "Ctrl+M", _messages.FocusRow);
+        Add("messages", "_Messages", "Ctrl+M", () => _messages.FocusRow());
         Add("full_screen", "_Full screen", "F11", () =>
         {
             SetFullScreen(!_isFullScreen);
@@ -561,6 +561,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("whats_new", "What's _new", "", () => HelpWindow.Show(this, WhatIsNew.Title, HelpPage.OfMarkdown(WhatIsNew.All), OpenLink));
         Add("update", "Check for _updates…", "", () => _ = CheckForUpdatesAsync());
         Add("about", "_About AppleCat", "", () => new AboutWindow(this, _folder, _app).ShowDialog());
+        MakeSplitActions();
     }
 
     private void Tell(string? problem, string what, bool isOn) => Announce(problem ?? $"{what} {(isOn ? "on" : "off")}");
@@ -896,13 +897,7 @@ internal sealed partial class ChatWindow : IClientActions
             if (CanReact(line))
             {
                 var react = new MenuItem { Header = "R_eact" };
-                foreach (var reaction in UsualReactions)
-                {
-                    var toned = SkinTones.Apply(reaction, _app.Preferences.SkinTone);
-                    react.Items.Add(Item(toned, () => _ = shown.Network.ReactAsync(shown, line, toned)));
-                }
-
-                react.Items.Add(Item("_Other…", () => AskReaction(line)));
+                AddReactions(react.Items, shown, line);
                 menu.Items.Add(react);
             }
         }
@@ -1136,6 +1131,14 @@ internal sealed partial class ChatWindow : IClientActions
             Announce(isFriend ? $"{nick} is no longer a friend" : $"{nick} is a friend");
         }, isFriend));
         items.Add(Item("So_und…", () => ChooseSoundOf(network, nick)));
+        items.Add(Item("Nick co_lor…", () =>
+        {
+            var window = new NickColorWindow(this, network, nick);
+            if (window.ShowDialog() == true)
+            {
+                Announce(window.Said);
+            }
+        }));
         var isIgnored = network.HasIgnored(nick);
         items.Add(Item("I_gnore", () =>
         {
@@ -1315,6 +1318,7 @@ internal sealed partial class ChatWindow : IClientActions
         // The same names, letters and order as in the Conversation menu.
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Own _window", () => Main.ToggleOwnWindow(conversation), _app.HasOwnWindow(conversation)));
+        menu.Items.Add(SplitItems(conversation));
         menu.Items.Add(Item("_Speech here", () => Told(() => conversation.Speaks = !conversation.Speaks, () => conversation.SpeechText), conversation.Speaks));
         var areSoundsOff = conversation.SoundsMutedUntil is not null;
         var mute = new MenuItem { Header = MuteMenu };
@@ -1360,8 +1364,22 @@ internal sealed partial class ChatWindow : IClientActions
         AddFromScripts(menu.Items, ActionPlace.Conversation, new(conversation));
     }
 
-    /// <summary>Past the next or previous one. Alt with a number goes to it at its new place.</summary>
-    private void MoveWindow(int by) => Announce(_app.Layouts.Step(_shown!, by) ? $"{_shown!.Title}, {Array.IndexOf([.. _app.Numbered], _shown) + 1}" : "There is only one window");
+    /// <summary>
+    /// Past the next or previous one in the list, as dragging it does: the one that the user is at in
+    /// the list or the tabs, or else the open one. Alt with a number goes to it at its new place.
+    /// </summary>
+    private void MoveWindow(int by)
+    {
+        var isInTabs = _tabs?.IsKeyboardFocusWithin == true;
+        var moved = (isInTabs ? _tabs!.SelectedConversation : _tree?.IsKeyboardFocusWithin == true ? _tree.Selected : null) ?? _shown!;
+        var isMoved = _app.ListOrder.Step(moved, by);
+        if (isMoved && isInTabs)
+        {
+            _tabs!.FocusRow();
+        }
+
+        Announce(isMoved ? _app.ListOrder.Describe(moved) : $"{moved.Title} is {(by < 0 ? "first" : "last")} already");
+    }
 
     /// <summary>Asks how long to mute a conversation, and does it.</summary>
     private void MuteFor(Conversation conversation)
@@ -1532,16 +1550,17 @@ internal sealed partial class ChatWindow : IClientActions
         }
 
         _isLoadingOlder = true;
+        var pane = _pane;
         try
         {
-            var at = _messages.Selected;
+            var at = pane.Messages.Selected;
             var stays = shown.StayingAt(at ?? shown.Lines.FirstOrDefault());
             var before = shown.Lines.Count;
             await Commands.LoadOlderAsync(_app, shown, says: isAsked);
-            if (shown == _shown)
+            if (shown == pane.Shown)
             {
                 // Whoever moved on in the meantime stays where they are now.
-                _messages.StayAt(_messages.Selected is { } now && now != at ? now : stays, shown.Lines.Count - before);
+                pane.Messages.StayAt(pane.Messages.Selected is { } now && now != at ? now : stays, shown.Lines.Count - before);
             }
         }
         finally

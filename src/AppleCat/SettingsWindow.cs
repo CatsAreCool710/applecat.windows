@@ -28,7 +28,7 @@ using AppleCat.Irc.Net;
 namespace AppleCat;
 
 /// <summary>Everything the user can choose. Nothing changes until OK.</summary>
-internal sealed class SettingsWindow : Dialog
+internal sealed partial class SettingsWindow : Dialog
 {
     private readonly List<Action> _apply = [];
     private readonly Preferences _p;
@@ -341,6 +341,7 @@ internal sealed class SettingsWindow : Dialog
         _preview.Preferences = preferences;
         Theme.PaintPreview(_preview.Resources, preferences);
         _preview.ItemsSource = SampleLines.For(preferences);
+        Backdrops.Show(_preview);
         _shownWithPreview?.Invoke(preferences);
     }
 
@@ -933,13 +934,15 @@ internal sealed class SettingsWindow : Dialog
         layout.SelectionChanged += (_, _) => ShowLayout();
         ShowLayout();
         Pick(f, "Roles (op, bot _and so on)", roles, (int)_p.MessageRoles, (p, v) => p.MessageRoles = (RoleStyle)v);
-        var fonts = Fonts.SystemFontFamilies.Select(s => s.Source).Append(_p.Font).Append(Theme.OwnFont).Where(n => n.Length > 0)
-            .Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).Prepend("Default").ToArray();
+        var fonts = FontsWith(_p.Font);
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
         _spacing = Pick(f, "_Spacing", ["Tight", "Normal", "Relaxed"], (int)_p.Spacing, (p, v) => p.Spacing = (MessageSpacing)v);
         _lineHeight = Percent(f, "Line _height", LineHeights, _p.LineHeight, (p, v) => p.LineHeight = v);
         Tick(f, "_Dividers between messages", _p.HasDividers, (p, v) => p.HasDividers = v);
         Tick(f, "Shade e_very other message", _p.ShadesRows, (p, v) => p.ShadesRows = v);
+        Tick(f, "Emoji in color", _p.ColorsEmoji, (p, v) => p.ColorsEmoji = v);
+        Tick(f, "Larger emoji in messages of only emoji", _p.EnlargesEmoji, (p, v) => p.EnlargesEmoji = v);
+        Check(f, "Mark the words that you search for", _p.MarksFound, v => _p.MarksFound = v);
         Tick(f, "_Icons for events, encrypted messages and conversations", _p.ShowsIcons, (p, v) => p.ShowsIcons = v);
         Tick(f, "Show forma_tting (bold, italics, underline)", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
         var emphasis = f.AddCheck("Show typed *_bold* and underscores as bold and underlined", _p.ShowsEmphasis);
@@ -1157,6 +1160,8 @@ internal sealed class SettingsWindow : Dialog
         Tick(f, "Color rol_es", _p.ColorsRoles, (p, v) => p.ColorsRoles = v);
         Tick(f, "Color _joins, parts and quits", _p.ColorsEvents, (p, v) => p.ColorsEvents = v);
         Tick(f, "Show colors that others _put in messages", _p.ShowsColors, (p, v) => p.ShowsColors = v);
+        Tick(f, "Color conversations with _unread messages", _p.ColorsActivity, (p, v) => p.ColorsActivity = v);
+        f.AddNote("Unread messages, private messages and mentions each have a color, which the color manager has too. A nick that you gave a color yourself, with Nick color in its menu, has it even when nicks aren't colored. The color of a network is in its settings.");
         return f;
     }
 
@@ -1267,6 +1272,8 @@ internal sealed class SettingsWindow : Dialog
         }
 
         Check(f, "Open conversations at the first _unread message", _p.OpensAtUnread, v => _p.OpensAtUnread = v);
+        Check(f, "Marks beside the scroll bar", _p.ShowsScrollMarks, v => _p.ShowsScrollMarks = v);
+        f.AddNote("They show where mentions, bookmarks, found messages and the first unread one are. A click goes there.");
         Choice(f, "_Return to the list at", ["Last position", "Newest message"], _p.ListStartsAtNewest ? 1 : 0, v => _p.ListStartsAtNewest = v == 1);
         Number(f, "Show only the start of messages _longer than (characters, 0 for never)", _p.FoldsMessagesAt, 0, 100000, v => _p.FoldsMessagesAt = v is > 0 and < 100 ? 100 : v);
         f.AddNote("Enter on such a message shows all of it. When it arrives, it is spoken whole.");
@@ -1293,6 +1300,8 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "_Always on top of other programs", _p.StaysOnTop, v => _p.StaysOnTop = v);
         Check(f, "Pictures of netw_orks in the conversation list", _p.ShowsNetworkIcons, v => _p.ShowsNetworkIcons = v);
         f.AddNote("The sites that have these pictures can see your IP address.");
+        AddFrame(f);
+        AddEffects(f);
         return f;
     }
 

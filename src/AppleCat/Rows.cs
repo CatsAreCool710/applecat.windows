@@ -177,7 +177,7 @@ internal abstract class Row : ListBoxItem
 /// <summary>A row that is only its text.</summary>
 internal sealed class TextRow : Row
 {
-    protected override UIElement Draw(object item) => new TextBlock { Text = item.ToString(), TextWrapping = TextWrapping.Wrap };
+    protected override UIElement Draw(object item) => new EmojiBlock { Shown = item.ToString() ?? "", TextWrapping = TextWrapping.Wrap };
 }
 
 /// <summary>Someone in the nick list: what they are, the nick, and what else there is to know.</summary>
@@ -233,11 +233,15 @@ internal sealed class PersonRow : Row
 
         if (preferences.ShowsNickShapes)
         {
-            text.Inlines.Add(new System.Windows.Documents.Run(ReadableColors.ShapeOf(person.Nick) + " "));
+            var shape = new System.Windows.Documents.Run(ReadableColors.ShapeOf(person.Nick) + " ");
+            ConversationColors.TintOwn(shape, _where()?.Network, person.Nick, preferences);
+            text.Inlines.Add(shape);
         }
 
         var nick = new System.Windows.Documents.Run(person.Nick);
-        if (user.IsAway && preferences.DimsAway && !IsSelected && !Theme.IsContrast)
+
+        // Whoever is away is told in words too, so a color of their own stays.
+        if (!ConversationColors.TintOwn(nick, _where()?.Network, person.Nick, preferences) && user.IsAway && preferences.DimsAway && !IsSelected && !Theme.IsContrast)
         {
             nick.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, Theme.Dim);
         }
@@ -452,7 +456,7 @@ internal class RowList : ListBox
     }
 
     /// <summary>Draws every row on screen again, after colours or sizes changed.</summary>
-    public void Redraw()
+    public virtual void Redraw()
     {
         for (var i = 0; i < Items.Count; i++)
         {
@@ -600,7 +604,7 @@ internal class RowList : ListBox
     }
 
     /// <summary>The row that part of the screen belongs to.</summary>
-    protected static Row? RowAt(object? source)
+    internal static Row? RowAt(object? source)
     {
         var at = source as DependencyObject;
         while (at is not null and not Row)

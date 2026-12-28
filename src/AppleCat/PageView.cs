@@ -162,7 +162,7 @@ internal static class PageView
         }
 
         var size = (16 * Theme.Scale).ToString("0", CultureInfo.InvariantCulture);
-        return $"body{{background:{Of(Theme.Back)};color:{Of(Theme.Text)};font:{size}px/1.5 'Segoe UI Variable Text','Segoe UI',sans-serif;margin:.5em 1em 1em;max-width:50em}}"
+        return $"body{{background:{Of(Theme.Back)};color:{Of(Theme.Text)};font:{size}px/1.5 {WindowFont.ForPages}'Segoe UI Variable Text','Segoe UI',sans-serif;margin:.5em 1em 1em;max-width:50em}}"
             + $"a{{color:{Of(Theme.Text)}}}h1{{font-size:1.7em;font-weight:600;margin:.3em 0}}h2{{font-size:1.4em;font-weight:600;margin-top:1.6em;border-bottom:1px solid {Of(Theme.Line)}}}"
             + "h3{font-size:1.1em;font-weight:600;margin-bottom:.2em}p{margin:.3em 0}li{margin:.3em 0}";
     }

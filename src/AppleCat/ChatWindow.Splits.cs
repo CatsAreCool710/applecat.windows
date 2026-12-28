@@ -1,0 +1,361 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using AppleCat.Core;
+
+namespace AppleCat;
+
+/// <summary>
+/// Conversations beside each other in the main window. Which they are is in the core, and this shows
+/// it. Everything in the window is about the pane that the user is in, whose parts have the short names
+/// here. What happens in another one is done in its name with <see cref="In"/>.
+/// </summary>
+internal sealed partial class ChatWindow
+{
+    /// <summary>The menu for what is beside each other.</summary>
+    private const string SplitMenu = "S_plits";
+
+    private readonly SplitArea _area;
+    private List<ChatPane> _panes;
+
+    /// <summary>The one that the user is in.</summary>
+    private ChatPane _active;
+    private ChatPane? _in;
+
+    /// <summary>What was unread in the one that the user goes to, taken before it counts as read.</summary>
+    private string _unread = "";
+    private bool _isClicking;
+
+    private ChatPane _pane => _in ?? _active;
+
+    private TextBox _topic => _pane.Topic;
+
+    private MessageList _messages => _pane.Messages;
+
+    private ScrollMarkBar _marks => _pane.Marks;
+
+    private WriteBox _box => _pane.Box;
+
+    private FieldButton _toUnread => _pane.ToUnread;
+
+    private FieldButton _toLatest => _pane.ToLatest;
+
+    private TextBlock _typing => _pane.Typing;
+
+    private DockPanel _replyBar => _pane.ReplyBar;
+
+    private TextBlock _replyText => _pane.ReplyText;
+
+    private TextBlock _look => _pane.Look;
+
+    private Border _lookBar => _pane.LookBar;
+
+    private StackPanel _formatBar => _pane.FormatBar;
+
+    private Conversation? _shown
+    {
+        get => _pane.Shown;
+        set => _pane.Shown = value;
+    }
+
+    private ChatNetwork? _shownNetwork
+    {
+        get => _pane.ShownNetwork;
+        set => _pane.ShownNetwork = value;
+    }
+
+    /// <summary>For the tests.</summary>
+    internal (IReadOnlyList<ChatPane> Panes, ChatPane Active, SplitArea Area) Split => (_panes, _active, _area);
+
+    /// <summary>Does something for a pane as if the user were in it, wherever they are.</summary>
+    private void In(ChatPane pane, Action action)
+    {
+        var before = _in;
+        _in = pane;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _in = before;
+        }
+    }
+
+    private void InEach(Action action) => _panes.ForEach(p => In(p, action));
+
+    private ChatPane? PaneOf(Conversation? conversation) => conversation is null ? null : _panes.Find(p => p.Shown == conversation);
+
+    /// <summary>One more, ready for a conversation.</summary>
+    private ChatPane AddPane(Split split)
+    {
+        var pane = new ChatPane(_app) { Split = split };
+        In(pane, () =>
+        {
+            MakeWritingBars();
+            BuildPane();
+            _messages.ContextMenu = MakeContextMenu(_messages, m => FillMessageMenu(m, _messages.Selected));
+            UsePanePreferences();
+        });
+        return pane;
+    }
+
+    /// <summary>The user goes to a pane by going into it. A click in one comes before what it does there.</summary>
+    private void WatchPane()
+    {
+        var pane = _pane;
+        pane.GotKeyboardFocus += (_, e) =>
+        {
+            if (e.OldFocus is null && pane != _active && _panes.Contains(pane))
+            {
+                // Windows gives focus back to where it was when the window was left. The user has gone on since.
+                FocusBox();
+                return;
+            }
+
+            Enter(pane);
+        };
+        pane.PreviewMouseDown += (_, e) =>
+        {
+            if (pane.Closer.IsMouseOver || pane == _active)
+            {
+                return;
+            }
+
+            _isClicking = true;
+            Enter(pane);
+            _isClicking = false;
+
+            // The click can be on something that takes no focus, and then the user would still type in the other one.
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (FocusedPane is { } focused && focused != _active)
+                {
+                    FocusBox();
+                }
+            });
+        };
+        pane.PreviewDrop += (_, _) => Enter(pane);
+        pane.Closer.Click += (_, _) =>
+        {
+            if (pane.Shown is { } shown)
+            {
+                _app.Splits.Close(shown);
+            }
+        };
+    }
+
+    private ChatPane? FocusedPane => FocusManager.GetFocusedElement(this) is System.Windows.Media.Visual on ? _panes.Find(p => p.IsAncestorOf(on)) : null;
+
+    private static string UnreadOf(Conversation conversation) => string.Join(", ",
+        [.. conversation.Mentions > 0 ? (string[])[Wording.Count(conversation.Mentions, "mention", "mentions")] : [], .. conversation.Unread > 0 ? (string[])[$"{conversation.Unread} unread"] : []]);
+
+    /// <summary>Goes to the message box of the open conversation. In a window that isn't in front, that is where the user will be.</summary>
+    private void FocusBox()
+    {
+        if (IsActive)
+        {
+            _box.Focus();
+        }
+        else
+        {
+            FocusManager.SetFocusedElement(this, _box);
+        }
+    }
+
+    private void Enter(ChatPane pane)
+    {
+        if (pane != _active && _in is null && pane.Shown is { } shown && _panes.Contains(pane))
+        {
+            _unread = UnreadOf(shown);
+            _app.Current = shown;
+            if (_active != pane)
+            {
+                // It was the open one already, while the user was in another window.
+                ShowSplits();
+            }
+        }
+    }
+
+    /// <summary>Shows the splits as the core has them now. Those that stay are left alone, with everything in them.</summary>
+    internal void ShowSplits()
+    {
+        if (_main is not null || _isExiting)
+        {
+            return;
+        }
+
+        var splits = _app.Splits;
+        foreach (var window in _own.Where(w => splits.Of(w._shown) is not null && !_app.HasOwnWindow(w._shown!)).ToList())
+        {
+            // A conversation is in one place only. This one lets go before it is shown here.
+            window.Close();
+        }
+
+        var (before, shown) = (_active, _active.Shown);
+        var focused = FocusedPane;
+        var old = _panes;
+        if (_panes.TrueForAll(p => p.Split is null))
+        {
+            _active.Split = splits.Here;
+        }
+
+        _panes = [.. splits.All.Select(s => old.Find(p => p.Split == s) ?? AddPane(s))];
+        _active = _panes[splits.At];
+
+        // Whoever loses a conversation gives up what was being written before another one shows it.
+        var changed = _panes.Where(p => p.Shown != p.Split!.Shown).ToList();
+        var gone = old.Except(_panes).ToList();
+        foreach (var pane in changed.Concat(gone))
+        {
+            pane.Box.KeepDraft();
+        }
+
+        NamePanes();
+        if (focused is not null && gone.Contains(focused) && !changed.Contains(_active) && _active.IsVisible)
+        {
+            // Before it goes, or focus would be on the window for a moment.
+            FocusBox();
+        }
+
+        _area.Show(_panes, _active);
+        foreach (var pane in changed.Where(p => p != _active))
+        {
+            In(pane, () => ShowConversation(pane.Split!.Shown, isQuiet: true));
+        }
+
+        // A screen reader reads the name of a pane that the user comes into, which says it all.
+        var isMoving = focused is not null && focused != _active;
+        var isEntered = _active != before && _active.IsKeyboardFocusWithin;
+        var isNamed = splits.IsSplit && (isMoving || isEntered);
+        var isQuiet = _app.Current != splits.Here.Shown || isNamed;
+        if (changed.Contains(_active))
+        {
+            ShowConversation(splits.Here.Shown, isQuiet);
+        }
+        else if (_active != before)
+        {
+            ShowOpen(isQuiet || _active.Shown == shown);
+        }
+
+        NamePanes();
+        if (isMoving && !_isClicking)
+        {
+            FocusBox();
+        }
+
+        if (isNamed && _unread.Length > 0 && IsActive)
+        {
+            Announce(_unread);
+        }
+
+        _unread = "";
+
+        foreach (var pane in gone)
+        {
+            In(pane, () => ShowConversation(null, isQuiet: true));
+        }
+    }
+
+    /// <summary>Everything around the panes is about the open conversation.</summary>
+    private void ShowOpen(bool isQuiet)
+    {
+        if (_tree is not null)
+        {
+            _tree.Shown = _shown;
+            _tabs!.Shown = _shown;
+        }
+
+        _people.ItemsSource = _shown?.People;
+        ShowPeople();
+        ShowState();
+        Measure();
+        if (_shown is { } open && !isQuiet && IsLoaded && IsActive)
+        {
+            Announce(_arriving ?? open.Spoken);
+        }
+
+        _arriving = null;
+    }
+
+    /// <summary>With others beside it, a pane and its parts are called by the conversation, and by the network too where two have the same.</summary>
+    private void NamePanes()
+    {
+        foreach (var pane in _panes)
+        {
+            var its = pane.Split?.Shown ?? pane.Shown;
+            var whole = its is null ? "" : its.IsTalk ? $"{its.Title}, {its.Network.Title}" : its.Title;
+            pane.Call(_panes.Count < 2 || its is null ? "" : _panes.Exists(p => p != pane && p.Split?.Shown is { } other && other.Title == its.Title) ? whole : its.Title, whole, pane == _active);
+        }
+    }
+
+    private void GoToSplit(int step)
+    {
+        if (_app.Splits.Neighbor(step) is { } next)
+        {
+            Go(next);
+            Main._box.Focus();
+        }
+    }
+
+    private void OpenSplit(Conversation conversation, bool isBelow)
+    {
+        var wasOpen = _app.Current == conversation;
+        if (_app.Splits.Open(conversation, isBelow) is { } problem)
+        {
+            Announce(problem);
+        }
+        else if (wasOpen)
+        {
+            Announce(_app.Splits.DescribeAll());
+        }
+    }
+
+    private void MakeSplitActions()
+    {
+        bool IsSplit() => _main is null && _app.Splits.IsSplit;
+        void Add(string id, string title, string keys, Action run, Func<bool> canRun) => _actions.Add(new AppAction(id, title, keys, run) { CanRun = canRun, Group = SplitMenu });
+        Add("split_beside", "Open _beside", "", () => OpenSplit(_shown!, isBelow: false), () => _shown is not null);
+        Add("split_below", "Open belo_w", "", () => OpenSplit(_shown!, isBelow: true), () => _shown is not null);
+        Add("next_split", "_Next split", "Ctrl+F6", () => GoToSplit(1), IsSplit);
+        Add("previous_split", "_Previous split", "Ctrl+Shift+F6", () => GoToSplit(-1), IsSplit);
+        Add("swap_splits", "_Swap splits", "", () =>
+        {
+            _app.Splits.Swap();
+            Announce(_app.Splits.Describe(_shown!));
+        }, IsSplit);
+        Add("close_split", "_Close split", "", () => _app.Splits.Close(_shown!), IsSplit);
+    }
+
+    /// <summary>For the menu of a conversation in the list.</summary>
+    private MenuItem SplitItems(Conversation conversation)
+    {
+        var menu = new MenuItem { Header = SplitMenu };
+        menu.Items.Add(Item("Open _beside", () => OpenSplit(conversation, isBelow: false)));
+        menu.Items.Add(Item("Open belo_w", () => OpenSplit(conversation, isBelow: true)));
+        if (_app.Splits.IsSplit && _app.Splits.Of(conversation) is not null)
+        {
+            menu.Items.Add(Item("_Close split", () => _app.Splits.Close(conversation)));
+        }
+
+        return menu;
+    }
+}
