@@ -67,7 +67,7 @@ internal sealed class ConversationTab : INotifyPropertyChanged
 
     private void OnChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is "" or nameof(Conversation.Spoken) or nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
+        if (e.PropertyName is "" or nameof(Conversation.Spoken) or nameof(Conversation.IsMuted) or nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
         {
             PropertyChanged?.Invoke(this, new(""));
         }
@@ -92,6 +92,9 @@ internal sealed class ConversationTabRow : Row
     {
         var c = ((ConversationTab)item).Conversation;
         var parts = new StackPanel { Orientation = Orientation.Horizontal };
+        var mark = ConversationColors.MakeMark();
+        ConversationColors.ShowMark(mark, c);
+        parts.Children.Add(mark);
         var size = Math.Round(FontSize * 0.9);
         FrameworkElement? icon = c.Kind == ConversationKind.Server ? Avatar.Of(c.Network.App.Avatars.OfNetwork(c.Network), Math.Round(FontSize * 1.2)) : null;
         icon ??= c.Network.App.Preferences.ShowsIcons ? Icons.Make(Icons.Of(c.Kind), size, Theme.Dim) : null;
@@ -109,7 +112,7 @@ internal sealed class ConversationTabRow : Row
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = c.IsTalk ? $"{c.Title}, {c.Network.Title}" : c.Title,
         };
-        if (!Theme.IsContrast && (c.Kind == ConversationKind.Server ? !c.Network.IsConnected : c.Kind == ConversationKind.Channel && !c.IsIn))
+        if (!ConversationColors.Tint(name, c) && !Theme.IsContrast && (c.Kind == ConversationKind.Server ? !c.Network.IsConnected : c.Kind == ConversationKind.Channel && !c.IsIn))
         {
             name.SetResourceReference(TextBlock.ForegroundProperty, Theme.Dim);
         }
@@ -129,7 +132,9 @@ internal sealed class ConversationTabRow : Row
 
         if (c.Unread > 0)
         {
-            parts.Children.Add(new TextBlock { Text = c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}", FontWeight = FontWeights.Bold, Margin = new Thickness(6, 0, 0, 0) });
+            var count = new TextBlock { Text = c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}", FontWeight = FontWeights.Bold, Margin = new Thickness(6, 0, 0, 0) };
+            ConversationColors.Tint(count, c);
+            parts.Children.Add(count);
         }
 
         return parts;

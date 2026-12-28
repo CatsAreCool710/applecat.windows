@@ -306,10 +306,9 @@ internal sealed class MessageRow(MessageList list) : Row
     private Run NickOf(ChatLine line, Preferences preferences)
     {
         var nick = new Run(line.Sender) { FontWeight = FontWeights.SemiBold };
-        if (preferences.ColorsNicks && !line.IsOwn && !Theme.IsContrast)
+        if (ConversationColors.OfNick(list.Conversation is { } shown ? ChatApp.HomeOf(shown, line).Network : null, line.Sender, line.IsOwn, preferences) is { } its)
         {
-            var (background, contrast) = Theme.FitOf(preferences);
-            nick.Foreground = Brush(Readable.ForNick(line.Sender, background, contrast));
+            nick.Foreground = its;
         }
         else
         {

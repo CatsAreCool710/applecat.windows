@@ -412,6 +412,10 @@ internal sealed class NetworkEditor : Dialog
         servers.Children.Add(MakeButton("Ma_ke it the first", MakeFirst));
         server.Children.Add(servers);
         _others.Chosen += r => ChangeServer(r as ServerRow);
+        var color = server.AddText("Co_lor of its mark in the conversation list, such as blue (blank for none)", config.Color);
+        server.Children.Add(ColorFields.Buttons(this, color, app.Announcer.Answer, "C_hoose a color…"));
+        _checks.Add((color, NickColors.WhyNot));
+        _apply.Add(() => config.Color = NickColors.Kept(color.Text));
 
         var proxy = new Form();
         _usesProxy = proxy.AddChoice("Pro_xy", ["As in Settings", "One of its own", "None"], (int)config.ProxyUse);

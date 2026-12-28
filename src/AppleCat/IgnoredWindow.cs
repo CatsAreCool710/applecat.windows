@@ -22,15 +22,18 @@ using AppleCat.Core;
 
 namespace AppleCat;
 
-/// <summary>Whom a network ignores, who is a friend, whose files are taken, and which nicks are relay bots.</summary>
+/// <summary>Whom a network ignores, who is a friend, whose files are taken, which nicks are relay bots, and which have a color of their own.</summary>
 internal sealed class IgnoredWindow : Dialog
 {
+    private const int Colors = 4;
+
     private static readonly (string Name, string Note)[] Kinds =
     [
         ("Ignored", "What they send is hidden. A mask such as *!*@host counts for everyone with that address."),
         ("Friends", "You are told when they come online and go offline."),
         ("Accounts whose files are accepted", "Small files from these accounts are received without asking."),
         ("Relay bots", "Bots that pass on messages from elsewhere. Their messages show who wrote them."),
+        ("Nick colors", "Nicks that you gave a color. The others have an automatic one, unless that is off in Settings."),
         ("Silenced on the server", "The server doesn't pass on what these masks send, so it doesn't reach your other programs either."),
         ("Allowed to write to you", "While you have user mode +g, only these nicks can send you private messages."),
     ];
@@ -41,6 +44,7 @@ internal sealed class IgnoredWindow : Dialog
     private readonly ComboBox _kind;
     private readonly TextBox _note;
     private readonly RowList _list = new("Entries") { Height = 220 };
+    private readonly Button _change;
     private readonly Button _remove;
 
     /// <summary>The numbers of the lists that this server has.</summary>
@@ -50,20 +54,22 @@ internal sealed class IgnoredWindow : Dialog
     private readonly Dictionary<ServerListKind, IReadOnlyList<string>?> _onServer = [];
 
     public IgnoredWindow(Window owner, ChatNetwork network)
-        : base(owner, $"Ignored, friends and relay bots: {network.Title}")
+        : base(owner, $"Ignored, friends, relay bots and nick colors: {network.Title}")
     {
         _network = network;
         var form = new Form();
-        _kinds = [.. Enumerable.Range(0, Kinds.Length).Where(k => k < 4 || network.Lists.Has(OnServer(k)))];
+        _kinds = [.. Enumerable.Range(0, Kinds.Length).Where(k => k <= Colors || network.Lists.Has(OnServer(k)))];
         _kind = form.AddChoice("_List", _kinds.Select(k => Kinds[k].Name), 0);
         _note = form.AddNote("");
         form.Add("_Entries", _list);
         _remove = MakeButton("_Remove", Remove);
-        Fill(form, MakeButton("_Add…", Add), _remove, MakeButton("Close", Close, isCancel: true));
+        _change = MakeButton("_Change…", Change);
+        _list.Chosen += _ => Change();
+        Fill(form, MakeButton("_Add…", Add), _change, _remove, MakeButton("Close", Close, isCancel: true));
         _kind.SelectionChanged += (_, _) =>
         {
             Refresh();
-            if (Kind > 3)
+            if (Kind > Colors)
             {
                 _ = AskServerAsync();
             }
@@ -74,7 +80,7 @@ internal sealed class IgnoredWindow : Dialog
 
     private int Kind => _kinds[Math.Max(0, _kind.SelectedIndex)];
 
-    private static ServerListKind OnServer(int kind) => kind == 4 ? ServerListKind.Silence : ServerListKind.Accept;
+    private static ServerListKind OnServer(int kind) => kind == 5 ? ServerListKind.Silence : ServerListKind.Accept;
 
     /// <summary>Asks for the list again, since the server can shorten or refuse what it was sent.</summary>
     private async Task AskServerAsync(string? to = null)
@@ -100,20 +106,49 @@ internal sealed class IgnoredWindow : Dialog
             1 => [.. c.Friends.Select(f => new Row(f, f))],
             2 => [.. c.TrustedSenders.Select(f => new Row(f, f))],
             3 => [.. c.Bridges.Select(f => new Row(f, f))],
+            Colors => [.. c.NickColors.Select(n => new Row(n.Nick, n.ToString()))],
             _ => [.. (_onServer.GetValueOrDefault(OnServer(Kind)) ?? []).Select(f => new Row(f, f))],
         };
         _note.Text = Kinds[Kind].Note;
-        _list.Refill(rows, r => (Kind, r));
+        _list.Refill(rows, r => Kind == Colors ? (Kind, r.Name) : (Kind, (object)r));
         if (rows.Find(r => r.Name.Equals(to, StringComparison.OrdinalIgnoreCase)) is { } added)
         {
             _list.SelectedItem = added;
         }
 
         _remove.IsEnabled = rows.Count > 0;
+        _change.IsEnabled = rows.Count > 0;
+        _change.Visibility = Kind == Colors ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Another color for a nick, or a color for one that has none yet.</summary>
+    private void ChangeColor(string nick)
+    {
+        var window = new NickColorWindow(this, _network, nick);
+        if (window.ShowDialog() == true)
+        {
+            Refresh(window.Nick);
+            _list.FocusRow();
+            _network.App.Announcer.Answer(window.Said);
+        }
+    }
+
+    private void Change()
+    {
+        if (Kind == Colors && _list.SelectedItem is Row row)
+        {
+            ChangeColor(row.Name);
+        }
     }
 
     private async void Add()
     {
+        if (Kind == Colors)
+        {
+            ChangeColor("");
+            return;
+        }
+
         if (Kind == 0)
         {
             var typed = FieldsWindow.For(this, "Ignore", null,
@@ -139,12 +174,12 @@ internal sealed class IgnoredWindow : Dialog
             return;
         }
 
-        if (FieldsWindow.For(this, "Add", null, new Field(Kind switch { 2 => "_Account", 4 => "_Mask, such as ann!*@* or *!*@example.org", _ => "_Nick" }) { WhyNot = Field.Word }) is not [var name])
+        if (FieldsWindow.For(this, "Add", null, new Field(Kind switch { 2 => "_Account", 5 => "_Mask, such as ann!*@* or *!*@example.org", _ => "_Nick" }) { WhyNot = Field.Word }) is not [var name])
         {
             return;
         }
 
-        if (Kind > 3)
+        if (Kind > Colors)
         {
             await _network.Lists.ChangeAsync(OnServer(Kind), name, isAdded: true);
             await AskServerAsync(name);
@@ -163,7 +198,7 @@ internal sealed class IgnoredWindow : Dialog
             return;
         }
 
-        if (Kind > 3)
+        if (Kind > Colors)
         {
             await _network.Lists.ChangeAsync(OnServer(Kind), row.Name, isAdded: false);
             await AskServerAsync();
@@ -191,6 +226,9 @@ internal sealed class IgnoredWindow : Dialog
         {
             case 1:
                 _network.SetFriend(name, isOn);
+                break;
+            case Colors:
+                _network.SetNickColor(name, "");
                 break;
             case 2:
                 _network.SetTrustedSender(name, isOn);

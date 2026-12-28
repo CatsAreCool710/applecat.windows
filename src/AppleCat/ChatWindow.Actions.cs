@@ -312,7 +312,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("detach_channel", "Detac_h", "", () => _ = DetachAsync(_shown!), () => CanDetach(_shown));
         Add("log_in", "_Log in again", "", () => _ = _shown!.Network.LogInAsync(), () => _shown?.Network is { IsConnected: true, HasLogin: true });
         Add("register", "Re_gister account…", "", () => _ = RegisterAccount.AskAsync(this, _shown!.Network), () => _shown?.Network is { IsConnected: true, Account: null });
-        Add("ignored", "I_gnored, friends and relay bots…", "", () => new IgnoredWindow(this, _shown!.Network).ShowDialog(), HasShown);
+        Add("ignored", "I_gnored, friends, relay bots and nick colors…", "", () => new IgnoredWindow(this, _shown!.Network).ShowDialog(), HasShown);
         Add("saved_history", "Saved _history…", "", () => new SavedHistoryWindow(this, _app).ShowDialog());
         Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", OpenBouncer, () => _shown?.Network is { IsConnected: true } its && (its.Config.Bouncer != BouncerKind.None || its.FoundBouncer != BouncerKind.None));
         Add("settings", "_Settings…", "Ctrl+,", () => ChangeSettings());
@@ -1136,6 +1136,14 @@ internal sealed partial class ChatWindow : IClientActions
             Announce(isFriend ? $"{nick} is no longer a friend" : $"{nick} is a friend");
         }, isFriend));
         items.Add(Item("So_und…", () => ChooseSoundOf(network, nick)));
+        items.Add(Item("Nick co_lor…", () =>
+        {
+            var window = new NickColorWindow(this, network, nick);
+            if (window.ShowDialog() == true)
+            {
+                Announce(window.Said);
+            }
+        }));
         var isIgnored = network.HasIgnored(nick);
         items.Add(Item("I_gnore", () =>
         {

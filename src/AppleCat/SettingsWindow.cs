@@ -1037,6 +1037,8 @@ internal sealed class SettingsWindow : Dialog
         Tick(f, "Color rol_es", _p.ColorsRoles, (p, v) => p.ColorsRoles = v);
         Tick(f, "Color _joins, parts and quits", _p.ColorsEvents, (p, v) => p.ColorsEvents = v);
         Tick(f, "Show colors that others _put in messages", _p.ShowsColors, (p, v) => p.ShowsColors = v);
+        Tick(f, "Color conversations with _unread messages", _p.ColorsActivity, (p, v) => p.ColorsActivity = v);
+        f.AddNote("Unread messages, private messages and mentions each have a color, which Change colors has too. A nick that you gave a color yourself, with Nick color in its menu, has it even when nicks aren't colored. The color of a network is in its settings.");
         return f;
     }
 

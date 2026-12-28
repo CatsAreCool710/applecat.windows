@@ -19,6 +19,7 @@ A word says what to do, options with a dash come after it, and the name comes la
 - `/channel add #cats Example` joins a channel there whenever it connects.
 - `/network modify -nick bob Example` changes something later, and `/network remove Example` removes it. `/network remove -history -yes Example` also deletes what was said there. Without `-yes`, it only says how much that is.
 - `/network modify -proxy_address proxy.example.org -proxy_user ann -proxy_password PASSWORD Example` gives it a proxy of its own.
+- `/network modify -color blue Example` marks it and its conversations with a color in the conversation list and tabs.
 - `/network list Example` lists what is set.
 
 `/help network`, `/help server` and `/help channel` have all options.

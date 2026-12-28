@@ -50,6 +50,12 @@ internal static class Theme
     /// <summary>The name of the color of a part of chat, one of <see cref="ChatColors"/>.</summary>
     public static string Chat(string name) => "AppleCat.Chat." + name;
 
+    /// <summary>The name of the color of a conversation in which something is new.</summary>
+    public static string Activity(ActivityKind kind) => "AppleCat.Activity." + kind;
+
+    /// <summary>The colors of the windows now. A contrast theme has others.</summary>
+    public static WindowColors Now { get; private set; } = WindowColors.Light;
+
     /// <summary>Colours or sizes changed.</summary>
     public static event Action? Changed;
 
@@ -117,7 +123,7 @@ internal static class Theme
     {
         var app = Application.Current;
         IsContrast = SystemParameters.HighContrast;
-        var colors = WindowColors.Of(_preferences, IsWindowsDark());
+        var colors = Now = WindowColors.Of(_preferences, IsWindowsDark());
         var isDark = !IsContrast && colors.IsDark;
         var mode = IsContrast ? ThemeMode.None : isDark ? ThemeMode.Dark : ThemeMode.Light;
         if (app.ThemeMode != mode)
@@ -212,6 +218,14 @@ internal static class Theme
             var its = isDetail && preferences.HasFullContrast && ChatColors.OwnOf(preferences, color.Name) is null ? ChatColors.All.First(c => c.Name == "text") : color;
             Put(resources, Chat(color.Name), !IsContrast ? Readable.From(ChatColors.Of(preferences, its, colors.IsDark, colors.Selected))
                 : color.Name == "link" ? SystemColors.HotTrackColor : SystemColors.WindowTextColor);
+        }
+
+        foreach (var kind in Enum.GetValues<ActivityKind>())
+        {
+            if (!IsContrast && ChatColors.OfActivity(preferences, kind, colors) is { } its)
+            {
+                Put(resources, Activity(kind), Readable.From(its));
+            }
         }
     }
 
