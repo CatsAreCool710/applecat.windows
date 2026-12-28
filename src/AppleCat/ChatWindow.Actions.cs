@@ -600,8 +600,8 @@ internal sealed partial class ChatWindow : IClientActions
         Announce("Backing up");
         try
         {
-            await Backup.CreateAsync(_app, picker.FileName, ask.HasHistory, ask.Password);
-            Announce($"Backup saved{(ask.Password.Length > 0 ? ", with your saved passwords" : ", without saved passwords")}");
+            var leftOut = await Backup.CreateAsync(_app, picker.FileName, ask.HasHistory, ask.Password);
+            Announce($"Backup saved{(ask.Password.Length > 0 ? ", with your saved passwords" : ", without saved passwords")}{Backup.LeftOut(leftOut)}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

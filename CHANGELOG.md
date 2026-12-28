@@ -188,6 +188,16 @@ The first version.
 
 ### Fixed
 
+- **How long someone is away** goes by the server's clock, is never said longer than it is, and goes on counting when AppleCat was closed for a short time, as for an update.
+- **No blank before the message box:** while nobody is typing, screen readers no longer find an empty line there.
+- **What a command lists** ends with a line that says how many there are. That was only spoken before.
+- **`/mentions`** has the same mentions as the Mentions window, also after `/clear`, and names the network when two have the same channel.
+- **Encrypted conversations:** a name that differs only in the case of its letters, in any script, can no longer get your message unencrypted.
+- **Passwords and keys** of the proxy and paste site stay out of aliases, shortcuts and logs, and the login for a service with a name of its own is hidden from scripts.
+- **Backups:** certificates whose key isn't protected are only in backups with a password, and restoring leaves other folders alone.
+- **Waits** in the commands to run on connecting stay the same each time you save them. More than 300 means milliseconds.
+- **Bans for a time** stay when someone else sets them again right after you.
+- **Messages you missed:** private chats that the server couldn't tell of are asked for again, and ZNC no longer forgets what was said in detached channels.
 - **Your files stay yours:** Setup, the uninstaller and Create portable copy only touch files that AppleCat's own list names in the usual way. They never touch the `Data` folder, what is behind a link to another folder, or what another program's list names.
 - **Portable copies** are not made when settings and history are in the same folder as the program and nothing tells them apart, so they can't go along by mistake.
 - **Pasted commands** are asked about also when you pasted or wrote something after them.

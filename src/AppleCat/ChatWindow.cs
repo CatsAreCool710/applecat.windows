@@ -952,8 +952,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private void ShowTyping()
     {
-        // Its line stays when it is empty, so that the messages don't jump.
-        _typing.Text = _shown?.TypingText is { Length: > 0 } text ? text : " ";
+        // Its line stays when it is empty, so that the messages don't jump. Hidden, it isn't read as a blank.
+        var text = _shown?.TypingText is { Length: > 0 } known ? known : null;
+        _typing.Text = text ?? " ";
+        _typing.Visibility = text is null ? Visibility.Hidden : Visibility.Visible;
     }
 
     private void ShowReply()
