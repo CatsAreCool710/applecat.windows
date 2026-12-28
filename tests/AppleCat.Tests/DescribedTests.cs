@@ -1314,8 +1314,18 @@ public partial class DescribedTests
         cats.ForgetFirstUnread();
         cats.CountUnread(cats.Lines[3]);
         Jumps(false, true, "with something else unread");
+        list.Answering();
         list.Answered();
         Jumps(false, false, "after writing");
+
+        // A command that goes to a message leaves the list there.
+        list.Answering();
+        list.GoTo(cats.Lines[1]);
+        list.Answered();
+        Is(false, list.IsFollowing, "what a command found stays in view");
+        list.Answering();
+        list.Answered();
+        Is(true, list.IsFollowing, "writing goes to the end");
 
         // Reading a few lines back doesn't stop new messages from being followed, also after another conversation.
         Is("line 58", list.Step(-1)?.Text, "the newest");

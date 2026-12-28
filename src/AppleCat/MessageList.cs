@@ -751,6 +751,7 @@ internal sealed partial class MessageList : RowList
     /// The selected line is one that the user went to, and so what commands are about. Otherwise it
     /// is only where they were, and commands are about the newest.
     /// </summary>
+    private bool _hasMoved;
     private bool _isReading;
     private bool _isShowing;
     private bool _isScrollWaiting;
@@ -914,6 +915,7 @@ internal sealed partial class MessageList : RowList
 
     public void Show(Conversation? conversation)
     {
+        _hasMoved |= conversation != _conversation;
         if (_conversation is { } old)
         {
             old.Lines.CollectionChanged -= OnLinesChanged;
@@ -1064,9 +1066,18 @@ internal sealed partial class MessageList : RowList
         ScrollToEnd();
     }
 
+    /// <summary>The user is about to send something. A command can go to a message or to another buffer.</summary>
+    public void Answering() => _hasMoved = false;
+
     /// <summary>The user wrote something here, so there is no going back to what was missed. The button for it goes away.</summary>
     public void Answered()
     {
+        // What a command went to stays in view.
+        if (_hasMoved)
+        {
+            return;
+        }
+
         _visited = _conversation?.FirstUnread;
         GoToEnd();
         CheckPlaceSoon();
@@ -1075,6 +1086,7 @@ internal sealed partial class MessageList : RowList
     /// <summary>Selects a line and shows it, wherever focus is.</summary>
     public void GoTo(ChatLine line)
     {
+        _hasMoved = true;
         IsFollowing = false;
         _isReading = true;
         if (SelectedItems.Count > 1)

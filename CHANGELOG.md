@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Closing a buffer goes back to the one you used last,** and closing that to the one before it, through all networks. If you would rather go to the next in the list, choose that on the Scrolling and mouse tab of General in Settings.
 - **Plugins and scripts say where they work:** on which systems, and whether in the desktop or the terminal version. When you ask for one that doesn't work here, AppleCat says why.
 - `/import` brings the password of every server of a network, and not only of one.
 - **Buffer** is the word for everything in the list now: servers, channels, private chats and what you make yourself. The command is `/buffer`. `/window`, `/w` and `/wc` still work.
@@ -222,6 +223,7 @@ The first version.
 
 ### Fixed
 
+- `/find` stays at the message it found. The list went back to the end right after it.
 - **EFnet, QuakeNet and Undernet** connect now. They were in the list with encryption, which their servers don't have or have without a valid certificate.
 - **How long someone is away** goes by the server's clock, is never said longer than it is, and goes on counting when AppleCat was closed for a short time, as for an update.
 - **No blank before the message box:** while nobody is typing, screen readers no longer find an empty line there.

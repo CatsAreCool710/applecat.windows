@@ -1288,6 +1288,7 @@ internal sealed partial class SettingsWindow : Dialog
             _apply.Add(() => keep(IsOwn() ? copied.Text.Trim() : copies.SelectedIndex < 0 || copies.SelectedIndex == usual ? "" : ways[copies.SelectedIndex].Format));
         }
 
+        Choice(f, "_Closing a buffer goes to", ["The one you used last", "The next in the list"], (int)_p.AfterClosing, v => _p.AfterClosing = (AfterClosing)Math.Max(0, v));
         Check(f, "Open buffers at the first _unread message", _p.OpensAtUnread, v => _p.OpensAtUnread = v);
         Check(f, "Marks beside the scroll bar", _p.ShowsScrollMarks, v => _p.ShowsScrollMarks = v);
         f.AddNote("They show where mentions, bookmarks, found messages and the first unread one are. A click goes there.");

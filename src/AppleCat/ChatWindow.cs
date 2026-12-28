@@ -196,6 +196,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _messages.Typed += _box.GoOnWith;
         _messages.AllSelected += () => Announce($"{Wording.Count(_messages.Several.Count, "message", "messages")} selected");
         _messages.PictureOpened += p => ((IClientActions)this).ShowPicture(new(p.Title.Length > 0 ? p.Title : "Picture", p.PictureText, p.Image, p.Target));
+        _box.Sending += _messages.Answering;
         _box.Sent += _messages.Answered;
         _box.PageWanted += _messages.Page;
         _messages.SizeChanged += (_, _) => Measure();

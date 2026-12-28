@@ -72,6 +72,9 @@ internal sealed class WriteBox : FieldText
         }
     }
 
+    /// <summary>Something is about to be sent.</summary>
+    public event Action? Sending;
+
     /// <summary>Something was sent.</summary>
     public event Action? Sent;
 
@@ -517,6 +520,7 @@ internal sealed class WriteBox : FieldText
         _commandedAt = IsCommand(text) ? Environment.TickCount64 : null;
 
         var isDone = false;
+        Sending?.Invoke();
         try
         {
             isDone = await Commands.TypedAsync(_app, conversation, text, replyTo);
