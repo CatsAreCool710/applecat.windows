@@ -16,6 +16,9 @@
 ;   /NOSTART              doesn't start it again
 ;   /D=<folder>           where it is; the last one, and without quotes
 ;
+; It ends with 2 when it was canceled or there is nothing to update, 3 when files couldn't
+; be written, and 4 when the folder has other files in it.
+;
 ; A newer installer updates an older AppleCat in its folder, and asks nothing
 ; that was chosen before. Settings, history and passwords are in
 ; %APPDATA%\AppleCat. An update never touches them, and the uninstaller only when it is
@@ -63,6 +66,14 @@ Var Portable
 Var NoStart
 Var WelcomeTitle
 Var WelcomeText
+; What is done with each file of a list, the list, the file or folder, and whether all went well.
+Var Job
+Var ListFile
+Var Entry
+Var IsFolder
+Var Went
+; 1 when another program still uses a file that was to be cleaned up.
+Var Left
 
 !define MUI_ICON "..\src\AppleCat\AppleCat.ico"
 !define MUI_UNICON "..\src\AppleCat\AppleCat.ico"
@@ -78,6 +89,7 @@ Var WelcomeText
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenItself
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE CheckFolder
 !insertmacro MUI_PAGE_DIRECTORY
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipWhenUpdating
 !insertmacro MUI_PAGE_COMPONENTS
@@ -144,46 +156,333 @@ Function ${un}CloseRunning
   ${Loop}
 FunctionEnd
 
-; Deletes what an installer put there, from its list: files, then the folders
-; when nothing else is in them. Nothing of anyone else's is ever deleted.
-Function ${un}RemoveFiles
+; ---- The program's files, by the lists that scripts/pack.sh makes: files, then the
+; folders, the deepest first. Nothing that isn't on a list is moved or deleted, and a
+; folder only when it is empty.
+;
+; A new version is written to applecat-new first. Then what is there goes to applecat-old,
+; and the new one takes its place. While applecat-old\begun is there, that isn't done, and
+; Recover puts the old version back: at once when something fails, or when Setup runs again
+; after the computer went off.
+
+; Sets $0 to 1 when $Entry, from a list, is a place in the program's own folder, or else to 0.
+Function ${un}IsSafe
+  StrCpy $0 0
+  StrCpy $4 $Entry 1
+  ${If} $4 == "\"
+    Return
+  ${EndIf}
+  ; The settings of a portable copy.
+  StrCpy $4 "$Entry\" 5
+  ${If} $4 == "Data\"
+    Return
+  ${EndIf}
+  StrCpy $5 0
+  ${Do}
+    StrCpy $4 $Entry 1 $5
+    ${If} $4 == ""
+      ${Break}
+    ${EndIf}
+    ${If} $4 == ":"
+    ${OrIf} $4 == "*"
+    ${OrIf} $4 == "?"
+    ${OrIf} $4 == "/"
+      Return
+    ${EndIf}
+    StrCpy $4 $Entry 2 $5
+    ${If} $4 == ".."
+      Return
+    ${EndIf}
+    IntOp $5 $5 + 1
+  ${Loop}
+  StrCpy $0 1
+FunctionEnd
+
+; Moves the file $6 to $7. $Went is 0 when that couldn't be done.
+Function ${un}Move
+  ${GetParent} "$7" $8
+  CreateDirectory "$8"
   ClearErrors
-  FileOpen $1 "$INSTDIR\files.lst" r
+  Rename "$6" "$7"
+  ${If} ${Errors}
+    DetailPrint "Couldn't move $6"
+    StrCpy $Went 0
+  ${EndIf}
+FunctionEnd
+
+; Does $Job with one file or folder.
+Function ${un}DoJob
+  StrCpy $6 ""
+  ${If} $Job == "remove"
+    StrCpy $6 "$INSTDIR\$Entry"
+  ${ElseIf} $Job == "clean new"
+    StrCpy $6 "$INSTDIR\applecat-new\$Entry"
+  ${ElseIf} $Job == "clean old"
+    StrCpy $6 "$INSTDIR\applecat-old\$Entry"
+  ${EndIf}
+  ${If} $6 != ""
+    ${If} $IsFolder == 1
+      RMDir "$6"
+    ${Else}
+      Delete "$6"
+      ${If} ${FileExists} "$6"
+        StrCpy $Left 1
+      ${EndIf}
+    ${EndIf}
+    Return
+  ${EndIf}
+
+  ${If} $IsFolder == 1
+    ${If} $Job == "tidy"
+      RMDir "$INSTDIR\$Entry"
+    ${ElseIf} $Job == "put in"
+      CreateDirectory "$INSTDIR\$Entry"
+    ${EndIf}
+    Return
+  ${EndIf}
+
+  ${If} $Job == "put away"
+  ${AndIf} $Went == 1
+  ${AndIf} ${FileExists} "$INSTDIR\$Entry"
+    StrCpy $6 "$INSTDIR\$Entry"
+    StrCpy $7 "$INSTDIR\applecat-old\$Entry"
+  ${ElseIf} $Job == "put in"
+  ${AndIf} $Went == 1
+    StrCpy $6 "$INSTDIR\applecat-new\$Entry"
+    StrCpy $7 "$INSTDIR\$Entry"
+  ${ElseIf} $Job == "take out"
+  ${AndIf} ${FileExists} "$INSTDIR\$Entry"
+  ${AndIfNot} ${FileExists} "$INSTDIR\applecat-new\$Entry"
+    ; The new version was complete before anything was moved, so what is missing there is here.
+    StrCpy $6 "$INSTDIR\$Entry"
+    StrCpy $7 "$INSTDIR\applecat-new\$Entry"
+  ${ElseIf} $Job == "bring back"
+  ${AndIf} ${FileExists} "$INSTDIR\applecat-old\$Entry"
+  ${AndIfNot} ${FileExists} "$INSTDIR\$Entry"
+    StrCpy $6 "$INSTDIR\applecat-old\$Entry"
+    StrCpy $7 "$INSTDIR\$Entry"
+  ${EndIf}
+  ${If} $6 != ""
+    Call ${un}Move
+  ${EndIf}
+FunctionEnd
+
+; Does $Job with everything on the list $ListFile. Without that list, nothing.
+Function ${un}EachIn
+  ClearErrors
+  FileOpen $1 "$ListFile" r
   ${If} ${Errors}
     Return
   ${EndIf}
   ${Do}
     ClearErrors
-    FileRead $1 $2
+    FileRead $1 $Entry
     ${If} ${Errors}
       ${Break}
     ${EndIf}
     ; The end of the line.
     ${Do}
-      StrCpy $3 $2 1 -1
+      StrCpy $3 $Entry 1 -1
       ${If} $3 == "$\r"
       ${OrIf} $3 == "$\n"
-        StrCpy $2 $2 -1
+        StrCpy $Entry $Entry -1
       ${Else}
         ${Break}
       ${EndIf}
     ${Loop}
-    ${If} $2 != ""
-      StrCpy $3 $2 1 -1
-      ${If} $3 == "\"
-        StrCpy $2 $2 -1
-        RMDir "$INSTDIR\$2"
+    StrCpy $IsFolder 0
+    StrCpy $3 $Entry 1 -1
+    ${If} $3 == "\"
+      StrCpy $IsFolder 1
+      StrCpy $Entry $Entry -1
+    ${EndIf}
+    ${If} $Entry != ""
+      Call ${un}IsSafe
+      ${If} $0 == 1
+        Call ${un}DoJob
       ${Else}
-        Delete "$INSTDIR\$2"
+        DetailPrint "Left alone: $Entry"
       ${EndIf}
     ${EndIf}
   ${Loop}
   FileClose $1
-  Delete "$INSTDIR\files.lst"
+FunctionEnd
+
+; Takes the two folders for updating away, with what the lists in them name. When a file
+; is still in use, the lists stay with it, and the next Setup takes it away.
+Function ${un}CleanUp
+  StrCpy $Left 0
+  StrCpy $Job "clean new"
+  StrCpy $ListFile "$INSTDIR\applecat-new\files.lst"
+  Call ${un}EachIn
+  ${If} $Left == 0
+    Delete "$INSTDIR\applecat-new\files.lst"
+    RMDir "$INSTDIR\applecat-new"
+  ${EndIf}
+  StrCpy $Left 0
+  StrCpy $Job "clean old"
+  StrCpy $ListFile "$INSTDIR\applecat-old\files.lst"
+  Call ${un}EachIn
+  StrCpy $ListFile "$INSTDIR\applecat-old\new.lst"
+  Call ${un}EachIn
+  ${If} $Left == 0
+    Delete "$INSTDIR\applecat-old\files.lst"
+    Delete "$INSTDIR\applecat-old\new.lst"
+    RMDir "$INSTDIR\applecat-old"
+  ${EndIf}
+FunctionEnd
+
+; Puts the old version back when a switch to a new one isn't done. $Went is 0 when that
+; couldn't be done either. Everything stays then, for the next time.
+Function ${un}Recover
+  StrCpy $Went 1
+  ${If} ${FileExists} "$INSTDIR\applecat-old\begun"
+    DetailPrint "Putting the version from before back"
+    StrCpy $Job "take out"
+    StrCpy $ListFile "$INSTDIR\applecat-old\new.lst"
+    Call ${un}EachIn
+    StrCpy $Job "tidy"
+    Call ${un}EachIn
+    StrCpy $Job "bring back"
+    Call ${un}EachIn
+    StrCpy $ListFile "$INSTDIR\applecat-old\files.lst"
+    Call ${un}EachIn
+    ${If} $Went == 0
+      Return
+    ${EndIf}
+    ${If} ${FileExists} "$INSTDIR\applecat-old\files.lst"
+      ClearErrors
+      CopyFiles /SILENT "$INSTDIR\applecat-old\files.lst" "$INSTDIR\files.lst"
+      ${If} ${Errors}
+        StrCpy $Went 0
+        Return
+      ${EndIf}
+    ${Else}
+      Delete "$INSTDIR\files.lst"
+    ${EndIf}
+    Delete "$INSTDIR\applecat-old\begun"
+  ${EndIf}
+  Call ${un}CleanUp
 FunctionEnd
 !macroend
 !insertmacro BOTH ""
 !insertmacro BOTH "un."
+
+; Sets $0 to 1 when AppleCat may go into the folder: it is new or empty, or AppleCat is in
+; it already. Or else to 0, as it would get mixed up with what is there.
+Function IsFolderFree
+  StrCpy $0 1
+  ${If} $Portable == 1
+  ${OrIf} ${FileExists} "$INSTDIR\applecat-old\begun"
+    Return
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\${EXE}"
+    ReadRegStr $1 HKCU "${UNINST_KEY}" "InstallLocation"
+    ${If} ${FileExists} "$INSTDIR\files.lst"
+    ${OrIf} $1 == "$INSTDIR"
+      Return
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
+  FindFirst $1 $2 "$INSTDIR\*.*"
+  ${DoUntil} ${Errors}
+    ; The folder for a new version may be left from a Setup that was stopped.
+    ${If} $2 != ""
+    ${AndIf} $2 != "."
+    ${AndIf} $2 != ".."
+    ${AndIf} $2 != "applecat-new"
+      StrCpy $0 0
+      ${Break}
+    ${EndIf}
+    ClearErrors
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
+FunctionEnd
+
+Function CheckFolder
+  Call IsFolderFree
+  ${If} $0 == 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "There are other files in $INSTDIR. Choose an empty folder or a new one, such as $INSTDIR\${APP}." /SD IDOK
+    Abort
+  ${EndIf}
+FunctionEnd
+
+; Writes the new version beside the old one, and then has them change places. $Went is 0
+; when that failed, and the old version is as it was.
+Function PutInPlace
+  Call Recover
+  ${If} $Went == 0
+    Return
+  ${EndIf}
+  SetOutPath "$INSTDIR\applecat-new"
+  SetOverwrite try
+  ClearErrors
+  ; First, so that the next Setup knows what is there if this one is stopped.
+  File "${SOURCE}\files.lst"
+  File /r "${SOURCE}\*.*"
+  ${If} ${Errors}
+    StrCpy $Went 0
+  ${EndIf}
+  ; A folder that is in use can't be deleted.
+  SetOutPath "$INSTDIR"
+
+  ${If} $Went == 1
+    CreateDirectory "$INSTDIR\applecat-old"
+    ClearErrors
+    ${If} ${FileExists} "$INSTDIR\files.lst"
+      CopyFiles /SILENT "$INSTDIR\files.lst" "$INSTDIR\applecat-old\files.lst"
+    ${EndIf}
+    CopyFiles /SILENT "$INSTDIR\applecat-new\files.lst" "$INSTDIR\applecat-old\new.lst"
+    ${IfNot} ${Errors}
+      FileOpen $1 "$INSTDIR\applecat-old\begun" w
+      FileClose $1
+    ${EndIf}
+    ${If} ${Errors}
+    ${OrIfNot} ${FileExists} "$INSTDIR\applecat-old\begun"
+    ${OrIfNot} ${FileExists} "$INSTDIR\applecat-old\new.lst"
+      StrCpy $Went 0
+    ${EndIf}
+  ${EndIf}
+
+  ${If} $Went == 1
+    StrCpy $Job "put away"
+    StrCpy $ListFile "$INSTDIR\applecat-old\files.lst"
+    Call EachIn
+    ; What has the same name as something new, and was on no list.
+    StrCpy $ListFile "$INSTDIR\applecat-old\new.lst"
+    Call EachIn
+  ${EndIf}
+  ${If} $Went == 1
+    StrCpy $Job "tidy"
+    StrCpy $ListFile "$INSTDIR\applecat-old\files.lst"
+    Call EachIn
+    StrCpy $Job "put in"
+    StrCpy $ListFile "$INSTDIR\applecat-old\new.lst"
+    Call EachIn
+  ${EndIf}
+  ${If} $Went == 1
+    ClearErrors
+    CopyFiles /SILENT "$INSTDIR\applecat-old\new.lst" "$INSTDIR\files.lst"
+    ${If} ${Errors}
+    ${OrIfNot} ${FileExists} "$INSTDIR\${EXE}"
+      StrCpy $Went 0
+    ${EndIf}
+  ${EndIf}
+  ${If} $Went == 1
+    ; From here on it is the new version.
+    Delete "$INSTDIR\applecat-old\begun"
+    ${If} ${FileExists} "$INSTDIR\applecat-old\begun"
+      StrCpy $Went 0
+    ${EndIf}
+  ${EndIf}
+  ${If} $Went == 1
+    Call CleanUp
+  ${Else}
+    Call Recover
+    StrCpy $Went 0
+  ${EndIf}
+FunctionEnd
 
 Function SkipWhenItself
   ${If} $Updating == 1
@@ -214,15 +513,19 @@ Section "${APP} (required)" SecMain
       IntOp $3 $3 + 1
     ${Loop}
   ${EndIf}
+  ; A silent install shows no page to choose another one.
+  Call IsFolderFree
+  ${If} $0 == 0
+    MessageBox MB_OK|MB_ICONSTOP "There are other files in $INSTDIR, so ${APP} isn't installed there. Choose an empty folder or a new one." /SD IDOK
+    SetErrorLevel 4
+    Abort
+  ${EndIf}
   Call CloseRunning
-  ; What an older version had and this one doesn't would stay behind.
-  Call RemoveFiles
-  SetOutPath "$INSTDIR"
-  SetOverwrite try
-  ClearErrors
-  File /r "${SOURCE}\*.*"
-  ${If} ${Errors}
-    MessageBox MB_OK|MB_ICONSTOP "Not every file could be written to $INSTDIR. ${APP} isn't installed completely. Run Setup again." /SD IDOK
+  Call PutInPlace
+  ${If} $Went == 0
+    ${If} $Updating != 1
+      MessageBox MB_OK|MB_ICONSTOP "Not every file could be written to $INSTDIR, so nothing was changed there. Another program may be using one of them. Try again later." /SD IDOK
+    ${EndIf}
     SetErrorLevel 3
     Abort
   ${EndIf}
@@ -298,7 +601,12 @@ Function .onInit
     StrCpy $Portable 1
     StrCpy $Updating 1
     SetAutoClose true
-    ${IfNot} ${FileExists} "$INSTDIR\${EXE}"
+    StrCpy $0 0
+    ${If} ${FileExists} "$INSTDIR\${EXE}"
+    ${OrIf} ${FileExists} "$INSTDIR\applecat-old\begun"
+      StrCpy $0 1
+    ${EndIf}
+    ${If} $0 == 0
     ${OrIfNot} ${FileExists} "$INSTDIR\Data\*.*"
       MessageBox MB_OK|MB_ICONSTOP "There is no portable ${APP} in $INSTDIR." /SD IDOK
       SetErrorLevel 2
@@ -309,7 +617,9 @@ Function .onInit
 
   ReadRegStr $Installed HKCU "${UNINST_KEY}" "DisplayVersion"
   ReadRegStr $InstalledNumber HKCU "${UNINST_KEY}" "VersionNumber"
+  ; After a Setup that was cut short it is in applecat-old.
   ${IfNot} ${FileExists} "$INSTDIR\${EXE}"
+  ${AndIfNot} ${FileExists} "$INSTDIR\applecat-old\begun"
     StrCpy $Installed ""
   ${EndIf}
 
@@ -344,7 +654,13 @@ FunctionEnd
 
 Function .onInstFailed
   ${If} $Updating == 1
-    MessageBox MB_OK|MB_ICONSTOP "${APP} couldn't be updated. The page https://github.com/CatsAreCool710/applecat.windows/releases has the installer and the portable copy." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "${APP} couldn't be updated, so you still have the version from before. The page https://github.com/CatsAreCool710/applecat.windows/releases has the installer and the portable copy." /SD IDOK
+    Call IsRunning
+    ${If} $NoStart != 1
+    ${AndIf} $0 == 0
+    ${AndIf} ${FileExists} "$INSTDIR\${EXE}"
+      Exec '"$INSTDIR\${EXE}"'
+    ${EndIf}
   ${EndIf}
 FunctionEnd
 
@@ -379,8 +695,12 @@ FunctionEnd
 Section "un.${APP}" UnMain
   SectionIn RO
   Call un.CloseRunning
+  Call un.Recover
   ExecWait '"$INSTDIR\${EXE}" --unregister'
-  Call un.RemoveFiles
+  StrCpy $Job "remove"
+  StrCpy $ListFile "$INSTDIR\files.lst"
+  Call un.EachIn
+  Delete "$INSTDIR\files.lst"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   ; What Windows has may belong to a copy in another folder by now.
