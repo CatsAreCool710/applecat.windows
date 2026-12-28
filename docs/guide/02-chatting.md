@@ -75,7 +75,13 @@ Find their messages, in the same menu, goes to the message before that one from 
 
 ## Long texts
 
-When what you send has five lines or more, AppleCat asks how: as a text file with one link, where the server takes files, joined into one line, or as it is. The number of lines is on the Typing tab of the General page in Settings.
+When what you send would make five messages or more, AppleCat asks first. One very long line counts too, as it has to be broken into several messages, and so do commands such as `/me` with many lines after them. You can choose to:
+
+- upload it as a text file and send the link, when the server takes files or you have an upload site of your own. AppleCat says where it goes. This isn't offered in an encrypted chat, as everyone with the link could read it.
+- join it into one line.
+- send it as it is. AppleCat says how many messages that makes, and how long it takes if that is more than a few seconds.
+
+Escape goes back to your text. `/cancel` stops one that is still being sent. The number of messages is on the Typing tab of the General page in Settings; 0 turns the question off. AppleCat also asks before a command that you pasted runs.
 
 F4 opens the selected message by itself, in a box where you can read it by letter, word and line, and select and copy a part of it. Below the message are what it answers, its reactions and when it came. `/view` does the same with the last message.
 

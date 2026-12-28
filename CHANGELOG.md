@@ -10,6 +10,8 @@ The first version.
 
 ### Added
 
+- **Who wants to write to you:** when you only take messages from people you accept, AppleCat tells you who else tries, and how to let them.
+- **More services:** `/as` and `/x3` ask AuthServ and X3, on the networks that have them.
 - **Text sizes** of their own for messages, the message box and the conversation list, as the nick list has. They are under Appearance, Window. The setting for the zoom is called `zoom` now, not `text_size`.
 - **Safer updates:** a new version is written completely before it takes the place of the old one, and the old one comes back when that fails. Setup no longer installs into a folder with other files in it.
 - **Bookmarks:** keep a message for later, with a note. They are in the Go menu.
@@ -115,6 +117,9 @@ The first version.
 
 ### Changed
 
+- **Long pastes:** AppleCat also asks about one very long line that makes many messages, and about commands such as `/me` with many lines after them. It says how long sending takes and where an upload goes, offers your own upload site, and no longer offers to upload what you write in an encrypted chat.
+- A connection that breaks every few minutes is retried more slowly each time, until one lasts 10 minutes.
+- For server operators on UnrealIRCd, server notices are sorted by what the server says they are about, not only by their words.
 - **Removing a network** asks about its history only when there is some. For one that never connected it is just yes or no.
 - **New sounds** for kicks, failed file transfers and what you do yourself, which are easier to tell apart.
 - **Settings:** what is about reading is under Speech now, also for timestamps. Links, spam, encryption and privacy have a page together.
@@ -124,6 +129,9 @@ The first version.
 
 ### Fixed
 
+- **A ban behind your bouncer** no longer cuts AppleCat off from the bouncer. You see the message and stay connected.
+- When a server says that you come back too often, AppleCat waits, also after a change of network or waking up. Connect in the AppleCat menu connects at once. It was unavailable while AppleCat waited.
+- People you ignore are held back by the server again when your bouncer reaches its network anew.
 - **Closed private chats stay closed** until someone writes something new there. They could come back after connecting, also for messages that you had read or sent on another device.
 - **What you send from another device,** such as your phone, is read in the background too, as are reactions, deleted messages and channels you join or leave.
 - **Ctrl+Tab** no longer goes through the rows of a list, such as the networks. In windows with tabs it goes to the next one from everywhere, also from the buttons at the bottom.

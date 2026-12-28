@@ -22,4 +22,4 @@ ChanServ keeps a channel yours while you are gone. `/cs help` tells what it can 
 
 ## Server operators
 
-IRCop tools in the Tools menu is for the people who run a network. Server notices there sorts what the server tells them, so that each kind can have a window of its own or be hidden.
+IRCop tools in the Tools menu is for the people who run a network. Server notices there sorts what the server tells them, so that each kind can have a window of its own or be hidden. UnrealIRCd says what each notice is about, and AppleCat goes by that. Other servers only have words for it, so there it can be wrong at times.

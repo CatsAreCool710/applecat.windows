@@ -289,7 +289,8 @@ internal sealed partial class ChatWindow : IClientActions
         bool HasMessage() => Message is not null;
 
         Add("networks", "_Networks…", "Ctrl+N", ShowNetworks);
-        Add("connect", "_Connect", "", () => _ = _shown!.Network.ConnectAsync(), () => _shown?.Network.State == ConnectionState.Disconnected);
+        Add("connect", "_Connect", "", () => _ = _shown!.Network.ConnectAsync(),
+            () => _shown?.Network.State is ConnectionState.Disconnected or ConnectionState.WaitingToReconnect);
         Add("disconnect", "_Disconnect", "", () => _ = _shown!.Network.DisconnectAsync(),
             () => _shown is not null && _shown.Network.State != ConnectionState.Disconnected);
         Add("reconnect", "_Reconnect", "", () => _ = Commands.TypedAsync(_app, _shown!, "/reconnect"), () => _shown?.Network.IsConnected == true);
@@ -1278,8 +1279,16 @@ internal sealed partial class ChatWindow : IClientActions
         menu.Items.Add(Item("_Open", () => Go(conversation, focusesBox: true)));
         if (conversation.Kind == ConversationKind.Server)
         {
-            menu.Items.Add(network.State == ConnectionState.Disconnected
-                ? Item("_Connect", () => _ = network.ConnectAsync()) : Item("_Disconnect", () => _ = network.DisconnectAsync()));
+            if (network.State is ConnectionState.Disconnected or ConnectionState.WaitingToReconnect)
+            {
+                menu.Items.Add(Item("_Connect", () => _ = network.ConnectAsync()));
+            }
+
+            if (network.State != ConnectionState.Disconnected)
+            {
+                menu.Items.Add(Item("_Disconnect", () => _ = network.DisconnectAsync()));
+            }
+
             menu.Items.Add(Item("Edit networ_k…", () => NetworkEditor.Edit(this, _app, network)));
             menu.Items.Add(Item("C_hannel list", () => new ChannelListWindow(this, _app, network).Show()));
         }

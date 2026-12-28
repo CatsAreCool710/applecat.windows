@@ -458,7 +458,7 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Start _replies with the nick they are for", _p.NamesInReplies, v => _p.NamesInReplies = v);
         Check(f, "_Quote the message in replies (for older clients)", _p.QuotesReplies, v => _p.QuotesReplies = v);
         Check(f, "_Separate input history for each conversation", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
-        Number(f, "Ask before sending this many _lines or more (0 for never)", _p.PasteAsksFrom, 0, 1000, v => _p.PasteAsksFrom = v);
+        Number(f, "Ask before sending a _long text, from this many messages (0 for never)", _p.PasteAsksFrom, 0, 1000, v => _p.PasteAsksFrom = v);
         Check(f, "Ask before a _pasted command runs", _p.AsksAboutPastedCommands, v => _p.AsksAboutPastedCommands = v);
         Check(f, "Sh_ow who is typing", _p.ShowsTyping, v => _p.ShowsTyping = v);
         Check(f, "Ask about _Caps Lock after a message in capitals", _p.ChecksCapsLock, v => _p.ChecksCapsLock = v);

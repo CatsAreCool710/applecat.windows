@@ -369,23 +369,6 @@ internal sealed class WriteBox : FieldText
             return true;
         }
 
-        var lines = text.TrimEnd().Split('\n').Length;
-        if (!IsCommand(text) && _app.Preferences.PasteAsksFrom is > 0 and var many && lines >= many)
-        {
-            if (LongMessage.For(Window.GetWindow(this)!, conversation, lines) is not { } how)
-            {
-                return true;
-            }
-
-            if (how == LongMessage.Way.AsFile)
-            {
-                _ = UploadAsync(conversation, text);
-                return true;
-            }
-
-            text = how == LongMessage.Way.InOneLine ? Uploads.JoinLines(text) : text;
-        }
-
         if (IsCommand(text) && _pasted is { } pasted && _app.Preferences.AsksAboutPastedCommands && text.TrimStart().StartsWith(pasted, StringComparison.Ordinal))
         {
             switch (MessageBox.Show(Window.GetWindow(this)!, $"You pasted this command:\n\n{Wording.Shorten(text, 300)}\n\nRun it? No sends it as a message.", "Pasted command",
@@ -399,6 +382,24 @@ internal sealed class WriteBox : FieldText
                 default:
                     return true;
             }
+        }
+
+        if (PasteGuard.Asks(conversation, text) is { } count)
+        {
+            var choices = PasteGuard.Choices(conversation, text);
+            if (PickWindow.For(Window.GetWindow(this)!, PasteGuard.Question(conversation, text, count), "_How", [.. choices.Select(c => c.Text)]) is not { } picked)
+            {
+                return true;
+            }
+
+            if (choices[picked].Choice == PasteChoice.Upload)
+            {
+                _pasted = null;
+                _ = UploadAsync(conversation, text);
+                return true;
+            }
+
+            text = choices[picked].Choice == PasteChoice.InOneLine ? Uploads.JoinLines(text) : text;
         }
 
         _pasted = null;
