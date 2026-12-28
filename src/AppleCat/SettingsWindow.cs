@@ -708,6 +708,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "_Friends going online and offline", _p.SpeaksFriends, v => _p.SpeaksFriends = v);
         Check(f, "Topic when you _join a channel", _p.SpeaksTopicOnJoin, v => _p.SpeaksTopicOnJoin = v);
         Check(f, "T_yping notifications", _p.SpeaksTyping, v => _p.SpeaksTyping = v);
+        Check(f, "Who goes _away and comes back, where that is shown", _p.SpeaksAway, v => _p.SpeaksAway = v);
         Check(f, "The first suggestion _when you pause while typing", _p.SpeaksSuggestions, v => _p.SpeaksSuggestions = v);
         var scripts = Check(f, "Scripts and plu_gins", _p.SpeaksScripts, v => _p.SpeaksScripts = v);
         Number(f, "At most this many things from t_hem in 10 seconds (0 for no limit)", _p.ScriptSpeechLimit, 0, 1000, v => _p.ScriptSpeechLimit = v);
@@ -724,8 +725,9 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Speak incoming messages when AppleCat is in the _background", _p.SpeaksInBackground, v => _p.SpeaksInBackground = v);
         Check(f, "_Only mentions, private messages and notices to me", _p.SpeaksOnlyPersonalInBackground, v => _p.SpeaksOnlyPersonalInBackground = v);
         Check(f, "Who is _typing in the current buffer", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
+        Check(f, "Who goes _away and comes back, where that is shown", _p.SpeaksAwayInBackground, v => _p.SpeaksAwayInBackground = v);
         Check(f, "Speak while the computer is _locked", _p.SpeaksWhenLocked, v => _p.SpeaksWhenLocked = v);
-        f.AddNote("Otherwise it is the same as on the first tab, also for the buffers that are read.");
+        f.AddNote("Typing and going away have their own choice here. Otherwise it is the same as on the first tab, also for the buffers that are read.");
         return f;
     }
 

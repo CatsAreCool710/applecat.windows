@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using AppleCat.Core;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
@@ -34,6 +35,12 @@ internal sealed class SoundPlayer : IDisposable
 
     /// <summary>The user's own file can be a whole song. This much of it is enough.</summary>
     private const int MostSeconds = 15;
+
+    /// <summary>How long the last sounds may go on when AppleCat closes.</summary>
+    private static readonly TimeSpan Ending = TimeSpan.FromSeconds(2);
+
+    /// <summary>What the sound card still has to play after the mixer gave all.</summary>
+    private const int Latency = 60;
 
     private readonly BlockingCollection<(string? Own, string Usual, float Volume)> _waiting = new(16);
     private readonly Dictionary<string, (DateTime Written, float[] Samples)> _loaded = new(StringComparer.OrdinalIgnoreCase);
@@ -95,7 +102,7 @@ internal sealed class SoundPlayer : IDisposable
     public void Dispose()
     {
         _waiting.CompleteAdding();
-        if (_thread.Join(TimeSpan.FromSeconds(2)))
+        if (_thread.Join(Ending + TimeSpan.FromSeconds(1)))
         {
             _waiting.Dispose();
         }
@@ -158,7 +165,7 @@ internal sealed class SoundPlayer : IDisposable
                     Release();
                     _mixer = new MixingSampleProvider(Format) { ReadFully = true };
                     _device = wanted;
-                    var builder = new WasapiPlayerBuilder().WithSharedMode().WithLatency(60);
+                    var builder = new WasapiPlayerBuilder().WithSharedMode().WithLatency(Latency);
                     _output = (Find(wanted) is { } device ? builder.WithDevice(device) : builder).Build();
                     _output.Init(_mixer.ToWaveProvider());
                     _output.Play();
@@ -173,6 +180,18 @@ internal sealed class SoundPlayer : IDisposable
                 ErrorLog.Write(e);
                 Release();
             }
+        }
+
+        // What was asked for last, such as the sound of disconnecting, is heard to its end.
+        var since = Stopwatch.GetTimestamp();
+        while (_output?.PlaybackState == PlaybackState.Playing && _mixer!.MixerInputs.Any() && Stopwatch.GetElapsedTime(since) < Ending)
+        {
+            Thread.Sleep(20);
+        }
+
+        if (_output is not null)
+        {
+            Thread.Sleep(2 * Latency);
         }
 
         Release();

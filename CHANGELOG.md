@@ -10,10 +10,12 @@ The first version.
 
 ### Added
 
+- **More sounds for what you do yourself:** opening and closing a buffer, joining and leaving a channel, a command that didn't work, and an upload that is done. Off at first, and in Settings under Sounds: going to another buffer, copying, the first or last message, and a reminder that isn't the sound of a mention.
+- Closing AppleCat lets the sound of disconnecting play to its end. It was cut off, or not there at all.
 - **The Buffer menu fits what is open:** a server has its connection, features and settings there, a channel its topic and channel tools, a private chat Whois and direct connections, and a buffer of your own Change buffer and Type to. New buffer and Change buffer are in it now, and no longer in the View menu.
 - A command leaves the message box also when there is no network yet, and Up brings it back.
 - Closing a buffer of your own shows the channel in it that you were at. The closed buffer stayed on the screen before.
-- **You are told who goes away in the open channel, and why,** and who is back. There was only a sound before. Settings, Channels, What channels show has what to tell. Your own `/away lunch` repeats your message too.
+- **Who goes away in channels, and why, can be shown and spoken.** It is off at first, as it was before the last update, and only friends and private chats are told of. Turn it on in Settings, Channels, What channels show, or for one channel in its settings. Speech for it can be off in the foreground, the background or both. There was a sound with no words before. Your own `/away lunch` repeats your message too.
 - A network whose buffers are put away in the list shows how many messages are new in them, in the color of what matters most, and its name says so.
 - A split can't be dragged too small to read in.
 - **Closing a buffer goes back to the one you used last,** and closing that to the one before it, through all networks. If you would rather go to the next in the list, choose that on the Scrolling and mouse tab of General in Settings.

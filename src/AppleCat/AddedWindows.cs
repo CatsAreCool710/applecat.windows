@@ -178,6 +178,7 @@ internal sealed class PictureWindow : Dialog
                 try
                 {
                     Clipboard.SetImage(shown);
+                    app.OwnSound(SoundEvent.Copied);
                     app.Announcer.Answer("Copied");
                 }
                 catch (System.Runtime.InteropServices.ExternalException)

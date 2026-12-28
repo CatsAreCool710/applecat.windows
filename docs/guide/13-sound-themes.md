@@ -58,6 +58,7 @@ Short sounds work best: messages can come quickly, and the next one starts while
 - `typing`: Typing
 - `away`: Away reply
 - `ctcp`: CTCP request
+- `reminder`: Reminder of a missed mention
 
 ### Channels
 
@@ -83,6 +84,8 @@ Short sounds work best: messages can come quickly, and the next one starts while
 
 ### You
 
+- `own_join`: You join a channel
+- `own_part`: You leave a channel
 - `kicked`: You are kicked
 - `banned`: You are banned from a channel
 - `locked`: You can't join a channel
@@ -118,6 +121,7 @@ Short sounds work best: messages can come quickly, and the next one starts while
 - `dcc_offer`: File offered
 - `dcc_done`: File transfer complete
 - `dcc_failed`: File transfer failed
+- `upload_done`: Upload complete
 
 ### Encryption
 
@@ -131,3 +135,12 @@ Short sounds work best: messages can come quickly, and the next one starts while
 - `snote_alert`: Kill, ban or flood
 - `snote`: Other server notice
 - `wallops`: Wallops
+
+### Buffers and commands
+
+- `buffer_opened`: You open a buffer
+- `buffer_closed`: You close a buffer
+- `command_failed`: A command didn't work
+- `switched`: You go to another buffer
+- `copied`: Something is copied
+- `edge`: First or last message

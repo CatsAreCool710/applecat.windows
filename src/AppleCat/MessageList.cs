@@ -1212,6 +1212,11 @@ internal sealed partial class MessageList : RowList
 
             OlderWanted?.Invoke(true);
         }
+        else if (!e.Handled && e.Key is Key.Down or Key.PageDown && e.KeyboardDevice.Modifiers == ModifierKeys.None && Items.Count > 0 && ReferenceEquals(FocusedItem, Items[^1]))
+        {
+            // Nothing is newer. The key goes on, as nothing else would happen either.
+            Conversation?.Network.App.OwnSound(SoundEvent.Edge);
+        }
         else if (!e.Handled && e.Key is Key.PageUp or Key.PageDown && Preferences.ScrollsHalfPages && e.KeyboardDevice.Modifiers == ModifierKeys.None && SelectedIndex >= 0)
         {
             e.Handled = true;
