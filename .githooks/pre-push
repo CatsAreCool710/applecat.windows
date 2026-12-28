@@ -18,13 +18,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Before each push: main and dev are never rewritten or deleted, main has
-# nothing that dev lacks, and everything in scripts/check.sh passes.
+# nothing that dev lacks, and everything in scripts/check.sh passes. That looks at the
+# files that are here, so they have to be the ones that are pushed.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 none=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')
+here=$(git rev-parse --verify --quiet 'HEAD^{tree}')
 pushes=no
 while read -r _ new remote_ref old; do
-    [ "$new" = "$none" ] || pushes=yes
+    # What the remote has already was checked when it came there.
+    if [ "$new" != "$none" ] && [ -z "$(git branch --remotes --contains "$new^{commit}" 2>/dev/null)" ]; then
+        pushes=yes
+        if [ "$(git rev-parse --verify --quiet "$new^{tree}")" != "$here" ]; then
+            echo "pre-push: $remote_ref would get other files than those that are here, so they can't be checked. Switch to what you push, and push that alone." >&2
+            exit 1
+        fi
+    fi
     case "$remote_ref" in
         refs/heads/main | refs/heads/dev) ;;
         *) continue ;;
@@ -44,6 +53,13 @@ while read -r _ new remote_ref old; do
 done
 
 [ "$pushes" = yes ] || exit 0
+
+left=$(git status --porcelain) || exit 1
+if [ -n "$left" ]; then
+    echo "pre-push: these changes aren't committed, so the checks wouldn't be about what is pushed. Commit or stash them:" >&2
+    echo "$left" >&2
+    exit 1
+fi
 
 # Git tells hooks where its files are, which would mislead git commands in the tests.
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE

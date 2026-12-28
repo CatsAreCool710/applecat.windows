@@ -19,8 +19,9 @@ permissions:
   contents: read
 
 jobs:
-  site:
-    name: Build and publish
+  # Runs the code of plugins and of the packages they use, so it has no key and only reads.
+  build:
+    name: Build
     # Copies of this repository have no key, and nothing to publish to.
     if: github.repository == 'CatsAreCool710/applecat.windows'
     runs-on: windows-latest
@@ -60,6 +61,24 @@ jobs:
         with:
           global-json-file: dev/global.json
       - run: dev/scripts/site/build.sh main dev plugins scripts site
+      - run: tar -C site -cf site.tar .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: site.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  # Has the key, and only sends what is finished.
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
       - name: Publish
         env:
           KEY: ${{ secrets.SITE_DEPLOY_KEY }}
@@ -72,6 +91,6 @@ jobs:
           umask 077
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
           printf '%s\n' "$HOST" > "$RUNNER_TEMP/hosts"
-          tar -C site -c . | ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o "UserKnownHostsFile=$RUNNER_TEMP/hosts" \
-            -o StrictHostKeyChecking=yes applecat-deploy@kuupiaq.social
+          ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o "UserKnownHostsFile=$RUNNER_TEMP/hosts" \
+            -o StrictHostKeyChecking=yes applecat-deploy@kuupiaq.social < site.tar
           rm "$RUNNER_TEMP/key"

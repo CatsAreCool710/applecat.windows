@@ -33,7 +33,7 @@ same() {
 # What can't be found counts as changed: a build too many is better than one too few.
 at() { git -C "$1" rev-parse --verify --quiet "$2:$3" || echo unknown; }
 
-settings='Directory.Build.props Directory.Packages.props global.json'
+settings='Directory.Build.props Directory.Build.targets Directory.Packages.props global.json'
 # shellcheck disable=SC2086 # Each is a word of its own.
 same . "$1" HEAD src packaging scripts/pack.sh $settings || exit 0
 
