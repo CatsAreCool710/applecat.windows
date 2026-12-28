@@ -84,8 +84,9 @@ The open conversations can be tabs above or below the messages, besides the list
 - **Double-click** a nick for a private chat, or to look them up or write their nick.
 - **The back button** goes to the conversation before.
 - **Marks beside the scroll bar** show where things are in the messages that are loaded: a line across for the first unread message, a dash at the left for one that was found, a dot for a mention, and a ribbon at the right for a bookmark. Point at one to read what it is, and click it to go there. The keyboard has F3, the bookmarks, the mentions and First unread message for the same. `/set scroll_marks off` turns them off.
-- **Jump to latest** shows when a screen or more is below you.
-- **Jump to first unread** shows when that message is out of sight and you haven't been there.
+- **New messages** scroll in by themselves while you are at the bottom, or within two lines of it, and also after you read a few lines back. Scroll further up, and nothing moves until you are back at the bottom, choose Jump to latest or write something.
+- **Jump to latest** shows once a screen and 50 newer messages are below you. Set another number under Settings, or with `/set scroll_jump_latest 20`. 0 never shows it.
+- **Jump to first unread** shows when that message is out of sight and you haven't been there, with the time it is from. It goes away once you go there or write something. `/set scroll_jump_unread off` never shows it.
 - **Drag a conversation**, in the list or in the tabs, to put it in another place. A line shows where it will be. Escape cancels.
 - **Drop files** anywhere on the window to send them.
 - **Point at a time** for the whole date, at a link for where it goes, or at a nick for details.

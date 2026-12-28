@@ -196,7 +196,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _messages.Typed += _box.GoOnWith;
         _messages.AllSelected += () => Announce($"{Wording.Count(_messages.Several.Count, "message", "messages")} selected");
         _messages.PictureOpened += p => ((IClientActions)this).ShowPicture(new(p.Title.Length > 0 ? p.Title : "Picture", p.PictureText, p.Image, p.Target));
-        _box.Sent += _messages.GoToEnd;
+        _box.Sent += _messages.Answered;
         _box.PageWanted += _messages.Page;
         _messages.SizeChanged += (_, _) => Measure();
         WatchPane();
@@ -468,6 +468,11 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>The buttons over the messages are only there while they lead somewhere.</summary>
     private void ShowJumps()
     {
+        if (_messages.IsUnreadAway && _shown?.FirstUnread is { } first)
+        {
+            _toUnread.Content = first.ShownTime is { Length: > 0 } time ? $"Jump to first unread, from {time}" : "Jump to first unread";
+        }
+
         foreach (var (button, isWanted) in new[] { (_toUnread, _messages.IsUnreadAway), (_toLatest, _messages.IsFarBack) })
         {
             if (!isWanted && button.IsKeyboardFocusWithin)

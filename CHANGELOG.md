@@ -189,6 +189,11 @@ The first version.
 
 ### Changed
 
+- The example of a plugin's or script's text has the values of its variables again, not their names.
+- Alternate nicks can be set once for all networks, beside your usual nick (`/set alternate_nick ann_`). A network can still have its own.
+- Drawing with the graphics card can be turned off, for a driver that makes trouble (`/set graphics_acceleration off`).
+- Jump to latest shows once 50 newer messages are below you, instead of 10. You can set another number, or never. Jump to first unread says from which time, goes away when you write something, and can be turned off.
+- Reading a few lines back no longer stops the list from following new messages, also when you go to another conversation and come back.
 - **Conversation tabs** show in words what isn't joined, not connected or away, and a scroll bar when there are more tabs than fit.
 - **Large text:** lists in windows such as Search keep their room at a high zoom, buttons go on in a second row, and tooltips grow too. What has the focus has an outline that shows on every color.
 - **Get more** says how many scripts, plugins or sound themes it found when you stop typing.

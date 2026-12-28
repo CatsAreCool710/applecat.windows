@@ -136,6 +136,7 @@ internal static class Theme
 
     private static void Apply()
     {
+        System.Windows.Media.RenderOptions.ProcessRenderMode = Preferences.UsesGraphicsCard ? System.Windows.Interop.RenderMode.Default : System.Windows.Interop.RenderMode.SoftwareOnly;
         var app = Application.Current;
         IsContrast = SystemParameters.HighContrast;
         Accents.System = new Rgb(SystemColors.AccentColor.R, SystemColors.AccentColor.G, SystemColors.AccentColor.B);

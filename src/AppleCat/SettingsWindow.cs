@@ -194,12 +194,13 @@ internal sealed partial class SettingsWindow : Dialog
     }
 
     private void AddSetting(Form form, Extension extension, ExtensionSetting setting, HashSet<char> letters) =>
-        AddSetting(form, extension.App, setting, letters, extension.Read(setting), t => extension.WhyNot(setting, t), v => extension.Change(setting, v), _apply, _checks);
+        AddSetting(form, extension.App, setting, letters, extension.Read(setting), t => extension.WhyNot(setting, t), v => extension.Change(setting, v), _apply, _checks, extension.VariableSpace);
 
     /// <summary>The field of one setting, for the page of its extension, for those of a conversation, or to ask for it.</summary>
+    /// <param name="space">Whose variables have short names in its text, such as $os for $sysinfo.os.</param>
     internal static void AddSetting(
         Form form, ChatApp app, ExtensionSetting setting, HashSet<char> letters, string value, Func<string, string?> whyNot, Action<string> change,
-        List<Action> apply, List<(TextBox Field, Func<string, string?> WhyNot)> checks)
+        List<Action> apply, List<(TextBox Field, Func<string, string?> WhyNot)> checks, string? space = null)
     {
         var presets = setting.Presets.IsEmpty ? null : form.AddChoice(WithLetter(setting.Label + ": preset", letters), setting.Presets.Select(p => p.Name).Append("Custom"), 0);
         var label = WithLetter(setting.Label, letters);
@@ -234,7 +235,7 @@ internal sealed partial class SettingsWindow : Dialog
                 apply.Add(() => Keep(box.Text.Trim()));
                 if (setting.HasVariables)
                 {
-                    AddExample(form, app, box);
+                    AddExample(form, app, box, space);
                 }
 
                 if (presets is not null)
@@ -279,7 +280,7 @@ internal sealed partial class SettingsWindow : Dialog
     }
 
     /// <summary>Shows what a text with variables comes to in the conversation that is open.</summary>
-    private static void AddExample(Form form, ChatApp app, TextBox box)
+    private static void AddExample(Form form, ChatApp app, TextBox box, string? space)
     {
         var example = form.AddText("Example", "");
         example.IsReadOnly = true;
@@ -287,7 +288,7 @@ internal sealed partial class SettingsWindow : Dialog
         {
             if ((app.Current ?? app.Networks.FirstOrDefault()?.Server) is { } here)
             {
-                var (text, isAction) = Variables.Compose(box.Text, here.Network, here);
+                var (text, isAction) = Variables.Compose(box.Text, here.Network, here, space);
                 example.Text = isAction ? $"{here.Network.Nick} {text}" : text;
             }
         }
@@ -552,6 +553,8 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         Text(f, "Your _usual nick, for new networks", _p.UsualNick, v => _p.UsualNick = v, static t => t.Length > 0 && Field.Word(t) is { } wrong ? wrong : null);
+        Text(f, "Alternat_e nicks for when it is taken, separated by spaces", _p.AlternateNicks, v => _p.AlternateNicks = string.Join(' ', v.Split((char[])[' ', ','], StringSplitOptions.RemoveEmptyEntries)));
+        f.AddNote("They are for networks that have none of their own.");
         Check(f, "_Keep running in the notification area when closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
         Check(f, "_Ask before exiting while connected", _p.AsksBeforeExit, v => _p.AsksBeforeExit = v);
         Check(f, "Keep the co_mputer awake while connected", _p.KeepsAwake, v => _p.KeepsAwake = v);
@@ -673,6 +676,8 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "_Page up and Page down in the message box scroll the messages", _p.PagesFromBox, v => _p.PagesFromBox = v);
         Check(f, "They go _half a page, so that some lines stay in sight", _p.ScrollsHalfPages, v => _p.ScrollsHalfPages = v);
+        Number(f, "Show Jump to _latest once so many newer messages are below (0 for never)", _p.JumpsToLatestAfter, 0, 10000, v => _p.JumpsToLatestAfter = v);
+        Check(f, "Show _Jump to first unread while that message is out of sight", _p.JumpsToUnread, v => _p.JumpsToUnread = v);
         Check(f, "Ctrl with the mouse _wheel changes the zoom", _p.ZoomsWithWheel, v => _p.ZoomsWithWheel = v);
         Choice(f, "A _double click or Enter on a nick", ["Opens a private chat", "Looks them up (WHOIS)", "Writes the nick in the message box"], (int)_p.NickClick, v => _p.NickClick = (NickAction)Math.Max(0, v));
         Choice(f, "The _middle button on a conversation", ["Does nothing", "Closes it", "Opens it in a window of its own, or puts it back"], (int)_p.MiddleClick, v => _p.MiddleClick = (MiddleClick)Math.Max(0, v));

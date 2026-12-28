@@ -143,8 +143,11 @@ public partial class DescribedTests
                 yield return $"What is between them is called {NameOf(sizer)}, and can{(sizer.Focusable ? "" : "'t")} have the keyboard";
             }
 
+            // It asks the real keyboard, on which someone may be holding Ctrl or Shift just now.
+            var isHeld = Keyboard.Modifiers != ModifierKeys.None;
             sizer.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(sizer), 0, Key.Left) { RoutedEvent = Keyboard.KeyDownEvent });
-            if (app.Splits.PercentOf(app.Splits.All[0]) != 65)
+            isHeld |= Keyboard.Modifiers != ModifierKeys.None;
+            if (!isHeld && app.Splits.PercentOf(app.Splits.All[0]) != 65)
             {
                 yield return $"The left arrow makes 70 percent {app.Splits.PercentOf(app.Splits.All[0])}";
             }

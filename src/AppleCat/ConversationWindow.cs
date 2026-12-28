@@ -231,7 +231,7 @@ internal sealed class ConversationWindow : Dialog
         HashSet<char> letters = [];
         foreach (var setting in extension.SettingsOf(_conversation))
         {
-            SettingsWindow.AddSetting(form, extension.App, setting, letters, extension.Read(setting, _conversation), t => extension.WhyNot(setting, t), v => extension.Change(setting, _conversation, v), _apply, _checks);
+            SettingsWindow.AddSetting(form, extension.App, setting, letters, extension.Read(setting, _conversation), t => extension.WhyNot(setting, t), v => extension.Change(setting, _conversation, v), _apply, _checks, extension.VariableSpace);
         }
 
         return form;

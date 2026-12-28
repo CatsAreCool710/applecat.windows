@@ -711,8 +711,8 @@ internal sealed partial class MessageList : RowList
 {
     protected override bool IsSeparator(object item) => item is ChatLine { IsSeparator: true };
 
-    /// <summary>Those that were left while reading further up.</summary>
-    private readonly HashSet<Conversation> _above = [];
+    /// <summary>Those that were left while reading further up, and whether the end was still in view.</summary>
+    private readonly Dictionary<Conversation, bool> _above = [];
     private Conversation? _conversation;
 
     /// <summary>The one whose messages these are. None for the preview in the settings.</summary>
@@ -741,7 +741,7 @@ internal sealed partial class MessageList : RowList
     /// <summary><see cref="IsFarBack"/> or <see cref="IsUnreadAway"/> changed.</summary>
     public event Action? PlaceChanged;
 
-    /// <summary>So far up that a whole screen or more is below, and at least ten lines.</summary>
+    /// <summary>So far up that a whole screen or more is below, and as many messages as the user wants.</summary>
     public bool IsFarBack { get; private set; }
 
     /// <summary>The first unread line is out of sight, and the user hasn't been there yet.</summary>
@@ -920,7 +920,7 @@ internal sealed partial class MessageList : RowList
             _above.Remove(old);
             if (Selected is not null && SelectedIndex < Items.Count - 1)
             {
-                _above.Add(old);
+                _above[old] = IsFollowing;
             }
         }
 
@@ -951,8 +951,16 @@ internal sealed partial class MessageList : RowList
         ShowName();
         conversation.Lines.CollectionChanged += OnLinesChanged;
         CheckPlaceSoon();
-        if (_above.Remove(conversation) && place is not null)
+        if (_above.Remove(conversation, out var wasAtEnd) && place is not null && conversation.Lines.Contains(place))
         {
+            // Whoever only read a few lines back goes on following the newest, with that line still selected.
+            if (wasAtEnd)
+            {
+                GoToEnd();
+                _isReading = true;
+                return;
+            }
+
             _isReading = true;
             IsFollowing = false;
             ScrollIntoView(place);
@@ -1018,8 +1026,8 @@ internal sealed partial class MessageList : RowList
         if (_conversation is { } here && _scroller is { ViewportHeight: > 0 } scroller)
         {
             var bottom = scroller.VerticalOffset + scroller.ViewportHeight;
-            isFar = Items.Count - bottom >= Math.Max(10, scroller.ViewportHeight);
-            if (here.FirstUnread is { } first && first != _visited && here.Lines.IndexOf(first) is >= 0 and var at)
+            isFar = ScrollRules.ShowsLatest(Preferences, Items.Count - bottom, scroller.ViewportHeight);
+            if (Preferences.JumpsToUnread && here.FirstUnread is { } first && first != _visited && here.Lines.IndexOf(first) is >= 0 and var at)
             {
                 var isInView = at >= scroller.VerticalOffset && at < bottom;
 
@@ -1056,6 +1064,14 @@ internal sealed partial class MessageList : RowList
         ScrollToEnd();
     }
 
+    /// <summary>The user wrote something here, so there is no going back to what was missed. The button for it goes away.</summary>
+    public void Answered()
+    {
+        _visited = _conversation?.FirstUnread;
+        GoToEnd();
+        CheckPlaceSoon();
+    }
+
     /// <summary>Selects a line and shows it, wherever focus is.</summary>
     public void GoTo(ChatLine line)
     {
@@ -1089,7 +1105,9 @@ internal sealed partial class MessageList : RowList
         var at = isNowhere && !isExact && Math.Abs(by) == 1 ? Items.Count - 1 : Math.Clamp((isNowhere ? Items.Count - 1 : SelectedIndex) + by, 0, Items.Count - 1);
         var line = (ChatLine)Items[at]!;
         GoTo(line);
-        IsFollowing = at == Items.Count - 1;
+
+        // New messages go on being followed for as long as the line that was gone to is on the last screen.
+        IsFollowing = ScrollRules.StillFollows(Items.Count - 1 - at, _scroller?.ViewportHeight ?? 0);
         return line;
     }
 
@@ -1223,7 +1241,7 @@ internal sealed partial class MessageList : RowList
 
     /// <summary>With focus in the list, only as far as the focused row stays on screen.</summary>
     private bool MayScroll() =>
-        !IsKeyboardFocusWithin || SelectedIndex < 0 || (_scroller is { } s && Items.Count - SelectedIndex < s.ViewportHeight - 2);
+        ScrollRules.MayMove(IsKeyboardFocusWithin && SelectedIndex >= 0, Items.Count - 1 - SelectedIndex, _scroller?.ViewportHeight ?? 0);
 
     private void ScrollToEnd()
     {
@@ -1261,7 +1279,7 @@ internal sealed partial class MessageList : RowList
             return;
         }
 
-        IsFollowing = e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 1;
+        IsFollowing = ScrollRules.IsAtEnd(e.ExtentHeight - e.VerticalOffset - e.ViewportHeight);
         if (e.VerticalOffset == 0 && e.VerticalChange < 0 && e.ExtentHeight > e.ViewportHeight
             && (!IsKeyboardFocusWithin || IsWheeling))
         {

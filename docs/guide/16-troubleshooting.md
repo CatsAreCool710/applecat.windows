@@ -18,7 +18,7 @@
 
 ## Nick and login
 
-**Your nick is taken.** AppleCat takes one of your alternate nicks, or yours with a number, and goes back to yours when it is free. If it is you from a connection that broke, `/ns ghost NICK PASSWORD` or `/ns regain NICK PASSWORD` frees it, depending on the network.
+**Your nick is taken.** AppleCat takes one of your alternate nicks, which are on the page Program of Settings (`/set alternate_nick ann_`) or in the settings of the network, or yours with a number, and goes back to yours when it is free. If it is you from a connection that broke, `/ns ghost NICK PASSWORD` or `/ns regain NICK PASSWORD` frees it, depending on the network.
 
 **The login fails.** Check the account name: it can differ from your nick. If the network has no SASL, choose NickServ as the login method. Some want you to confirm your email address first.
 

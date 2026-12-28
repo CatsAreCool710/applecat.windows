@@ -553,6 +553,7 @@ public partial class DescribedTests
             // @change 1.0.0 The first one
             applecat.variable("mood", "fine", "how it is");
             applecat.setting("format", { about: "Format of what it says", default: "$mood", variables: true, presets: { "Short": "$mood", "Long": "It is $mood" } });
+            applecat.conversationSetting("line", { about: "Line here", default: "It is $mood", variables: true });
             applecat.setting("on", { about: "Format it", default: true });
             applecat.conversationSetting("here", { about: "Greet people here", default: false });
             applecat.setting("count", { about: "How many", default: 3, least: 1, most: 9 });
@@ -658,9 +659,15 @@ public partial class DescribedTests
             dialog.Content = null;
             using var source = new HwndSource(new HwndSourceParameters(name, 1000, 4000) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = content };
             var pages = Under(content).OfType<Pages>().FirstOrDefault();
+            if (name == "Conversation")
+            {
+                wrong.AddRange(LookAtFilled(pages!, name, "It is fine"));
+            }
+
             if (name == "Settings")
             {
                 wrong.AddRange(LookAtFinding(pages!));
+                wrong.AddRange(LookAtFilled(pages!, name, "fine"));
                 wrong.AddRange(LookAtNumberKeys(pages!));
 
                 // A script's own page lists what the script adds, and the others list everything.
@@ -976,6 +983,13 @@ public partial class DescribedTests
 
     private static DependencyObject FormOf(DependencyObject field) => field is Form ? field : FormOf(LogicalTreeHelper.GetParent(field));
 
+    /// <summary>The example of a script's text has what its own variables stand for.</summary>
+    private static IEnumerable<string> LookAtFilled(Pages pages, string name, string expected)
+    {
+        var examples = pages.Fields().Select(f => FormOf(f.Field)).Distinct().SelectMany(Under).OfType<TextBox>().Where(b => b.IsReadOnly && AutomationProperties.GetName(b) == "Example").Select(b => b.Text).ToList();
+        return examples.Contains(expected) ? [] : [$"{name}: the example of a script's text isn't {expected} but {string.Join(" | ", examples)}"];
+    }
+
     private static IEnumerable<DependencyObject> Under(DependencyObject parent) =>
         LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().SelectMany(c => Under(c).Prepend(c));
 
@@ -1279,15 +1293,40 @@ public partial class DescribedTests
         list.ScrollIntoView(cats.Lines[^8]);
         Jumps(false, false, "a little further up");
         list.GoTo(cats.Lines[1]);
+        Jumps(false, false, "with fewer below than is set");
+        list.Preferences = new() { JumpsToLatestAfter = 10 };
         Jumps(true, false, "at the top");
         app.IsActive = false;
         list.ScrollIntoView(cats.Lines[^1]);
         cats.CountUnread(cats.Lines[2]);
         Jumps(false, true, "with something unread out of sight");
+        list.Preferences = new() { JumpsToLatestAfter = 10, JumpsToUnread = false };
+        Jumps(false, false, "when that isn't wanted");
+        list.Preferences = new() { JumpsToLatestAfter = 10 };
+        Jumps(false, true, "when it is again");
         list.GoTo(cats.FirstUnread!);
         Jumps(true, false, "there");
         list.ScrollIntoView(cats.Lines[^1]);
         Jumps(false, false, "and it was seen");
+        cats.ForgetFirstUnread();
+        cats.CountUnread(cats.Lines[3]);
+        Jumps(false, true, "with something else unread");
+        list.Answered();
+        Jumps(false, false, "after writing");
+
+        // Reading a few lines back doesn't stop new messages from being followed, also after another conversation.
+        Is("line 58", list.Step(-1)?.Text, "the newest");
+        Is("line 57", list.Step(-1)?.Text, "a line further up");
+        Is(true, list.IsFollowing, "the newest is still followed");
+        list.Show(dogs);
+        list.Show(cats);
+        Is("line 57", list.Selected?.Text, "the line is still selected");
+        Is(true, list.IsFollowing, "and the newest still followed");
+        list.Step(-40);
+        Is(false, list.IsFollowing, "far up, nothing moves");
+        list.Show(dogs);
+        list.Show(cats);
+        Is(false, list.IsFollowing, "also after coming back");
         list.GoToEnd();
 
         return wrong;
