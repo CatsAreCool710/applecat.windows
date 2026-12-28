@@ -21,6 +21,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
 
@@ -54,6 +55,9 @@ internal sealed class ScriptEditor : Dialog
     private string _sought = "";
     private bool _isDone;
 
+    /// <summary>Runs out two seconds after the last key, and then what isn't saved is kept beside the script.</summary>
+    private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromSeconds(2) };
+
     public ScriptEditor(Window? owner, ChatApp app, string name)
         : base(owner, $"Edit {name}", canResize: true)
     {
@@ -77,6 +81,12 @@ internal sealed class ScriptEditor : Dialog
             MakeButton("Close", Close, isCancel: true));
         _text.PreviewKeyDown += OnTextKey;
         _text.SelectionChanged += (_, _) => ShowPlace();
+        _pause.Tick += (_, _) => Keep();
+        _text.TextChanged += (_, _) =>
+        {
+            _pause.Stop();
+            _pause.Start();
+        };
         ShowPlace();
         if (File.Exists(Draft))
         {
@@ -88,7 +98,11 @@ internal sealed class ScriptEditor : Dialog
         }
 
         _open.Add(this);
-        Closed += (_, _) => _open.Remove(this);
+        Closed += (_, _) =>
+        {
+            _pause.Stop();
+            _open.Remove(this);
+        };
         Loaded += (_, _) => _text.Focus();
     }
 
@@ -118,19 +132,28 @@ internal sealed class ScriptEditor : Dialog
     {
         foreach (var editor in _open)
         {
-            if (editor.IsChanged)
-            {
-                try
-                {
-                    File.WriteAllText(editor.Draft, editor.WithEndings());
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    ErrorLog.Write(e.ToString());
-                }
-            }
-
+            editor.Keep();
             editor._isDone = true;
+        }
+    }
+
+    /// <summary>Keeps what isn't saved, in case AppleCat or the computer stops. Without changes there is nothing to keep.</summary>
+    internal void Keep()
+    {
+        _pause.Stop();
+        if (!IsChanged)
+        {
+            Forget();
+            return;
+        }
+
+        try
+        {
+            File.WriteAllText(Draft, WithEndings());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e.ToString());
         }
     }
 

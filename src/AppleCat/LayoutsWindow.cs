@@ -73,7 +73,9 @@ internal sealed class LayoutsWindow : Dialog
 
     private void Save()
     {
-        if (AskWindow.For(this, "Save layout", "_Name", _list.SelectedItem as string ?? "", t => t.Length == 0 ? "Type a name" : null)?.Trim() is { Length: > 0 } name)
+        if (AskWindow.For(this, "Save layout", "_Name", _list.SelectedItem as string ?? "", t => t.Length == 0 ? "Type a name" : null)?.Trim() is { Length: > 0 } name
+            && (_layouts.Names.FirstOrDefault(n => n.Equals(name, StringComparison.OrdinalIgnoreCase)) is not { } same
+                || MessageBox.Show(this, $"There is a layout {same} already. Replace it?", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes))
         {
             _layouts.Save(name);
             Refresh();

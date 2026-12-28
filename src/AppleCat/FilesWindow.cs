@@ -50,6 +50,7 @@ internal sealed class FilesWindow : Dialog
         Size(620, 400);
         _list.SelectionChanged += (_, _) => ShowSelected();
         _list.Chosen += _ => Choose();
+        _list.ContextMenu = ChatWindow.MakeContextMenu(_list, FillMenu);
         app.Files.Changed += Refresh;
         app.DirectChats.Changed += Refresh;
         _clock.Tick += (_, _) => _list.Redraw();
@@ -127,16 +128,53 @@ internal sealed class FilesWindow : Dialog
         }
     }
 
+    /// <summary>What can be done with the selected one, the same as with the buttons.</summary>
+    private void FillMenu(ContextMenu menu)
+    {
+        void Add(string title, Action run) => menu.Items.Add(ChatWindow.Item(title, run));
+        if (_accept.IsEnabled)
+        {
+            Add("_Accept", Accept);
+        }
+
+        if (OpenChat is { } chat)
+        {
+            Add("_Open chat", () => GoTo(chat));
+        }
+
+        if (_stop.IsEnabled)
+        {
+            Add((string)_stop.Content, Stop);
+        }
+
+        if (_show.IsEnabled)
+        {
+            Add("Show in _folder", () => Show(Transfer!.Path));
+        }
+
+        if (_clear.IsEnabled)
+        {
+            Add("_Clear finished", _app.Files.Clear);
+        }
+    }
+
+    private Conversation? OpenChat => Chat is { State: DirectChatState.Open } open ? open.Network.Find(open.Name) : null;
+
+    private void GoTo(Conversation chat)
+    {
+        Close();
+        _app.Current = chat;
+    }
+
     private void Choose()
     {
         if (_accept.IsEnabled)
         {
             Accept();
         }
-        else if (Chat is { State: DirectChatState.Open } open && open.Network.Find(open.Name) is { } where)
+        else if (OpenChat is { } chat)
         {
-            Close();
-            _app.Current = where;
+            GoTo(chat);
         }
         else if (_show.IsEnabled)
         {

@@ -10,6 +10,12 @@ The first version.
 
 ### Added
 
+- **More from the keyboard:** the first letters of a name go to it in the buffer list and tabs, without the # of a channel. In Settings, they go to a tab. A nick's menu has Details, and Shift+F10 on a file transfer has all that you can do with it.
+- A formatting key pressed a second time says that the style is off, and takes it off selected text that has it.
+- Mention in a nick's menu puts your own sign after the nick, and not always a colon. Several nicks can be invited to a channel that some of them are in already.
+- A pasted command asks with buttons that say what they do: Run it, Send it as a message, or Cancel.
+- A network's settings have the levels to show there that Settings hides. The same server can't be added to a network twice, and a layout isn't replaced without asking.
+- What you change in the script editor is kept every two seconds, so nothing is lost if the computer stops. A buffer's own script settings list the variables you can use.
 - **More sounds for what you do yourself:** opening and closing a buffer, joining and leaving a channel, a command that didn't work, and an upload that is done. Off at first, and in Settings under Sounds: going to another buffer, copying, the first or last message, and a reminder that isn't the sound of a mention.
 - Closing AppleCat lets the sound of disconnecting play to its end. It was cut off, or not there at all.
 - **The Buffer menu fits what is open:** a server has its connection, features and settings there, a channel its topic and channel tools, a private chat Whois and direct connections, and a buffer of your own Change buffer and Type to. New buffer and Change buffer are in it now, and no longer in the View menu.

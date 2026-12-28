@@ -245,6 +245,30 @@ internal sealed partial class ConversationTree : TreeView
         base.OnKeyDown(e);
     }
 
+    private readonly FirstLetters _letters = new();
+
+    /// <summary>The first letters of a name go to it, among all that are open in the tree.</summary>
+    protected override void OnTextInput(TextCompositionEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnTextInput(e);
+        if (e.Handled || string.IsNullOrWhiteSpace(e.Text) || e.Text.Any(char.IsControl))
+        {
+            return;
+        }
+
+        static IEnumerable<ConversationNode> Open(ItemsControl of) =>
+            of.Items.OfType<ConversationNode>().SelectMany(n => n.IsExpanded ? Open(n).Prepend(n) : [n]);
+        List<ConversationNode> all = [.. Open(this)];
+        var at = _letters.Find(e.Text, [.. all.Select(n => n.Conversation.Title)], all.FindIndex(n => n.IsSelected), Environment.TickCount64);
+        e.Handled = true;
+        if (at >= 0)
+        {
+            all[at].Focus();
+            all[at].BringIntoView();
+        }
+    }
+
     /// <summary>The middle button was clicked on a conversation. The user can choose what that does.</summary>
     public event Action<Conversation>? MiddleClicked;
 

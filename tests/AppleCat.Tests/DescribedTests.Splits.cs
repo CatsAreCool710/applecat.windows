@@ -304,6 +304,12 @@ public partial class DescribedTests
         app.ListOrder.SortByName(network);
         var tabs = new ConversationTabs(app);
         tree.Changed += tabs.Refresh;
+        tabs.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, new TextComposition(InputManager.Current, tabs, "b")) { RoutedEvent = TextCompositionManager.TextInputEvent });
+        if (tabs.SelectedConversation?.Name != "#bees")
+        {
+            yield return $"The letter b goes to {tabs.SelectedConversation?.Name} in the tabs";
+        }
+
         foreach (var problem in Drag(tabs, app, isAcross: true))
         {
             yield return "In the tabs: " + problem;

@@ -549,6 +549,7 @@ internal sealed class NetworkEditor : Dialog
     private readonly List<Action> _apply = [];
     private readonly List<(TextBox Field, Func<string, string?> WhyNot)> _checks = [];
     private TextBox? _hidden;
+    private TextBox? _shown;
 
     private void Choice(Form form, string label, string[] choices, int value, Action<int> keep)
     {
@@ -629,6 +630,7 @@ internal sealed class NetworkEditor : Dialog
         _apply.Add(() => c.Filters = SettingsWindow.Lines(texts.Text));
         Own(f, "My _nick is a highlight word", "highlight_nick");
         _hidden = LevelsWindow.AddField(this, f, "Hidden _levels", c.Hidden);
+        _shown = LevelsWindow.AddField(this, f, "Levels to _show here that Settings hides", c.Shown);
         Own(f, "Hide _joins, parts, quits and nick changes from inactive nicks", "smart_filter");
         Own(f, "Look up the _titles of links in new messages", "link_titles");
         return f;
@@ -1007,6 +1009,19 @@ internal sealed class NetworkEditor : Dialog
             password.Length > 0 ? password : typed.Password ?? "",
             isEncrypted);
         var rows = _others.Rows<ServerRow>().ToList();
+        if (First() is { } main && IsSame(main, changed))
+        {
+            MessageBox.Show(this, $"{changed.Server.Host} with that port is the first server already. It is in the fields above the list.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        if (rows.Find(r => r != old && IsSame(r, changed)) is { } twin)
+        {
+            MessageBox.Show(this, $"{changed.Server.Host} is in the list already with that port. Edit that one.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            _others.FocusRow(twin);
+            return;
+        }
+
         if (old is null)
         {
             rows.Add(changed);
@@ -1018,6 +1033,13 @@ internal sealed class NetworkEditor : Dialog
 
         ShowServers(rows);
         _others.FocusRow(changed);
+    }
+
+    /// <summary>One password is kept for each address and port, so the same server twice would lose one.</summary>
+    private bool IsSame(ServerRow one, ServerRow other)
+    {
+        var isEncrypted = _usesTls.IsChecked == true;
+        return one.Server.Host.Equals(other.Server.Host, StringComparison.OrdinalIgnoreCase) && one.Server.PortIn(isEncrypted) == other.Server.PortIn(isEncrypted);
     }
 
     private void RemoveServer()
@@ -1078,6 +1100,13 @@ internal sealed class NetworkEditor : Dialog
                 Refuse(wrong + ".", field);
                 return;
             }
+        }
+
+        if (First() is { } main && _others.Rows<ServerRow>().FirstOrDefault(r => IsSame(r, main)) is { } twin)
+        {
+            _pages.GoTo(_host);
+            Refuse($"{twin.Server.Host} with that port is also in the list of other servers. Change one of them, or remove it from the list.", _host);
+            return;
         }
 
         var c = _config;
@@ -1169,15 +1198,21 @@ internal sealed class NetworkEditor : Dialog
             c.AcceptedCertificates = trusted;
         }
 
-        var hidden = Levels.None;
-        if (LevelText.Change(_hidden!.Text, ref hidden) is not null)
+        foreach (var levels in new[] { _hidden!, _shown! })
         {
-            _pages.GoTo(_hidden);
-            LevelsWindow.Check(this, _hidden, out _);
-            return;
+            if (LevelsWindow.WhyNot(levels.Text) is not null)
+            {
+                _pages.GoTo(levels);
+                LevelsWindow.Check(this, levels, out _);
+                return;
+            }
         }
 
+        var (hidden, shown) = (Levels.None, Levels.None);
+        LevelText.Change(_hidden!.Text, ref hidden);
+        LevelText.Change(_shown!.Text, ref shown);
         c.Hidden = hidden;
+        c.Shown = shown;
         // Channels that are only kept open aren't in the list, and stay as they are.
         var joined = _channels.Rows<Entry>().ToList();
         joined.ForEach(e => NetworkEdits.SetJoinsOnConnect(c, e.Name, e.IsJoined));

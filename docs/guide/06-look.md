@@ -139,6 +139,8 @@ A channel is in one buffer at a time. When you leave one and join it again later
 
 Ctrl+Shift+Page up and Ctrl+Shift+Page down move the open buffer up and down in the list, and its number with it. While you are in the list or the tabs, they move the one you are at there. Dragging one with the mouse does the same. A buffer stays in its network, and pinned ones stay above the others. On a server, the whole network moves. `/buffer order name` puts a network's buffers in the order of their names again.
 
+In the list and the tabs, the first letters of a name go to it. The # of a channel can be left out.
+
 Window order, in the Buffer menu, has the same, and Layouts. A layout keeps the numbers, order and pins of all buffers, which have their own window and which are beside each other, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
 
 Pins that soju keeps for all your programs stay as they are when you load a layout.

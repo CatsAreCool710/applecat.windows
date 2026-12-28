@@ -163,8 +163,8 @@ internal sealed class ScriptsWindow : Dialog
         _load.IsEnabled = row is not null;
         _load.Content = isLoaded ? "Un_load" : "_Load";
         _reload.IsEnabled = isLoaded;
-        _update.IsEnabled = !_isBusy && row?.Update is not null;
-        _updateAll.IsEnabled = !_isBusy && _app.Catalog.Updates.Count > 0;
+        _update.IsEnabled = row?.Update is not null;
+        _updateAll.IsEnabled = _app.Catalog.Updates.Count > 0;
         _news.IsEnabled = row is not null && (row.Update is not null || !_app.Extensions.InfoOf(row.Name, row.IsPlugin).Changes.IsEmpty);
         _remove.IsEnabled = row is not null;
         _edit.IsEnabled = row is { IsPlugin: false };
@@ -200,7 +200,7 @@ internal sealed class ScriptsWindow : Dialog
         }
 
         var has = $"You have {(row.Version.Length > 0 ? row.Version : "a version without a number")}.";
-        var window = row.Update is { } update ? new NewsWindow(this, row.Name, $"{has} {update} is available.", _app.Catalog.News(ItemOf(row)), canUpdate: !_isBusy)
+        var window = row.Update is { } update ? new NewsWindow(this, row.Name, $"{has} {update} is available.", _app.Catalog.News(ItemOf(row)), canUpdate: true)
             : new NewsWindow(this, row.Name, has, ExtensionChange.For(_app.Extensions.InfoOf(row.Name, row.IsPlugin).Changes, _app.Kind), canUpdate: false);
         if (window.ShowDialog() == true)
         {
@@ -217,7 +217,7 @@ internal sealed class ScriptsWindow : Dialog
         }
 
         void Add(string title, Action run) => menu.Items.Add(ChatWindow.Item(title, run));
-        if (row.Update is { } update && !_isBusy)
+        if (row.Update is { } update)
         {
             Add($"_Update to {ChatWindow.Plain(update)}", UpdateSelected);
         }
@@ -306,8 +306,10 @@ internal sealed class ScriptsWindow : Dialog
 
     private async Task UpdateAsync(IReadOnlyList<CatalogItem> items)
     {
+        // The buttons stay on meanwhile, as one that goes off loses focus.
         if (_isBusy)
         {
+            _app.Announcer.Answer("Still busy with the last one");
             return;
         }
 

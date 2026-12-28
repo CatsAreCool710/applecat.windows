@@ -359,6 +359,7 @@ internal sealed class Pages : DockPanel
             // Only the tab tells its name, not the text on it once more.
             var tab = new TabItem { Header = new GroupTitle { Text = part.Title }, Content = Scrolled(part.Form) };
             AutomationProperties.SetName(tab, part.Title);
+            TextSearch.SetText(tab, part.Title);
             tabs.Items.Add(tab);
         }
 
@@ -521,7 +522,13 @@ internal sealed class Pages : DockPanel
 internal sealed class Tabs : TabControl
 {
     // It looks like any other. Styles are otherwise only for the very type.
-    public Tabs() => SetResourceReference(StyleProperty, typeof(TabControl));
+    public Tabs()
+    {
+        SetResourceReference(StyleProperty, typeof(TabControl));
+
+        // The first letters of a tab go to it, while one of them has focus.
+        IsTextSearchEnabled = true;
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -726,6 +733,36 @@ internal sealed class PickWindow : Dialog
     {
         var window = new PickWindow(owner, title, label, choices);
         return window.ShowDialog() == true && window._list.SelectedIndex >= 0 ? window._list.SelectedIndex : null;
+    }
+}
+
+/// <summary>Shows a text and asks what to do with it, with a button for each answer that says what it does.</summary>
+internal sealed class ChoiceWindow : Dialog
+{
+    private int? _chosen;
+
+    internal ChoiceWindow(Window owner, string title, string label, string text, params string[] answers)
+        : base(owner, title)
+    {
+        var form = new Form();
+        var box = form.AddText(label, text, hasLines: true);
+        box.IsReadOnly = true;
+        box.TextWrapping = TextWrapping.Wrap;
+        Fill(form, [.. answers.Select((a, i) => MakeButton(a, () => Choose(i))), MakeButton("Cancel", () => { }, isCancel: true)]);
+        Loaded += (_, _) => box.Focus();
+    }
+
+    private void Choose(int answer)
+    {
+        _chosen = answer;
+        DialogResult = true;
+    }
+
+    /// <summary>The number of the answer, or null when it was cancelled.</summary>
+    public static int? For(Window owner, string title, string label, string text, params string[] answers)
+    {
+        var window = new ChoiceWindow(owner, title, label, text, answers);
+        return window.ShowDialog() == true ? window._chosen : null;
     }
 }
 

@@ -1293,6 +1293,7 @@ internal sealed partial class ChatWindow : IClientActions
             _box.Focus();
         }));
         items.Add(Item("_Copy nick", () => Clipboards.Copy(_app, nick, "Copied")));
+        items.Add(Item("_Details", () => ShowText(nick, string.Join(Environment.NewLine, NickCard.Of(where, nick)))));
         if (ToInviteTo(network, [nick]).Count > 0)
         {
             items.Add(Item("_Invite to channel…", () => Invite(network, [nick])));
@@ -1389,16 +1390,16 @@ internal sealed partial class ChatWindow : IClientActions
         Announce(now.ToString());
     }
 
-    /// <summary>The channels that we are in and none of them is.</summary>
+    /// <summary>The channels that we are in and not all of them are.</summary>
     private static List<Conversation> ToInviteTo(ChatNetwork network, IReadOnlyList<string> nicks) =>
-        [.. network.Conversations.Where(c => c is { Kind: ConversationKind.Channel, IsIn: true } && nicks.All(n => c.FindPerson(n) is null))];
+        [.. network.Conversations.Where(c => c is { Kind: ConversationKind.Channel, IsIn: true } && nicks.Any(n => c.FindPerson(n) is null))];
 
     private void Invite(ChatNetwork network, IReadOnlyList<string> nicks)
     {
         var channels = ToInviteTo(network, nicks);
         if (PickWindow.For(this, $"Invite {Wording.Names([.. nicks])}", "_Channel", [.. channels.Select(c => c.Name)]) is { } picked)
         {
-            foreach (var nick in nicks)
+            foreach (var nick in nicks.Where(n => channels[picked].FindPerson(n) is null))
             {
                 _ = Commands.TypedAsync(_app, channels[picked], $"/invite {nick} {channels[picked].Name}");
             }

@@ -15,7 +15,7 @@ AppleCat also suggests these as you type:
 
 Up on the first line brings back what you sent before.
 
-Ctrl+B is bold, Ctrl+Shift+I italic, Ctrl+U underline and Ctrl+Shift+X strikethrough. Ctrl+O goes back to plain text. Format in the Edit menu also has monospace, reverse and colors.
+Ctrl+B is bold, Ctrl+Shift+I italic, Ctrl+U underline and Ctrl+Shift+X strikethrough. The same key again ends the style, and takes it off selected text that has it. Ctrl+O goes back to plain text. Format in the Edit menu also has monospace, reverse and colors.
 
 ## Answering
 
@@ -84,7 +84,7 @@ When what you send would make five messages or more, AppleCat asks first. One ve
 - send it as it is. AppleCat says how many messages that makes, and how long it takes if that is more than a few seconds.
 - put it on a paste site and send the link. That is dpaste.com, which deletes it after a week. Anyone who has the link can read it, so this isn't offered in an encrypted chat either.
 
-Escape goes back to your text. `/cancel` stops one that is still being sent. AppleCat also asks before a command that you pasted runs.
+Escape goes back to your text. `/cancel` stops one that is still being sent. AppleCat also asks before a command that you pasted runs. You can run it, send it as a message or cancel.
 
 All of this is on the Long pastes tab of the Writing page in Settings: how many messages it takes to be asked, where 0 turns the question off, what to do without asking, the paste site and how long it keeps a text. dpaste.org and paste.rs work too, and so does any site that takes texts from a web form. pastebin.com needs the API key of your account there. privatebin.net, and other sites that run PrivateBin, get the text encrypted: the key is only in the link.
 

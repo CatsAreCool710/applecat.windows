@@ -154,6 +154,7 @@ internal sealed partial class ConversationTabs : RowList
         : base("Buffer tabs", () => new ConversationTabRow())
     {
         _app = app;
+        IsTextSearchEnabled = false; // It would want the # of a channel typed too.
         var panel = new FrameworkElementFactory(typeof(StackPanel));
         panel.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
         ItemsPanel = new ItemsPanelTemplate(panel);
@@ -262,6 +263,25 @@ internal sealed partial class ConversationTabs : RowList
     }
 
     protected override void Choose(object item) => Chosen?.Invoke(((ConversationTab)item).Conversation);
+
+    private readonly FirstLetters _letters = new();
+
+    /// <summary>The first letters of a name go to its tab, as in the list of conversations.</summary>
+    protected override void OnTextInput(TextCompositionEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnTextInput(e);
+        if (e.Handled || string.IsNullOrWhiteSpace(e.Text) || e.Text.Any(char.IsControl))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (_letters.Find(e.Text, [.. _tabs.Select(t => t.Conversation.Title)], SelectedIndex, Environment.TickCount64) is >= 0 and var at)
+        {
+            FocusRow(_tabs[at]);
+        }
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

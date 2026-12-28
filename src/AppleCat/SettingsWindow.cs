@@ -156,6 +156,10 @@ internal sealed partial class SettingsWindow : Dialog
         }
     }
 
+    /// <summary>Its own are what its texts are about. Those of AppleCat work too, and are listed when it has none.</summary>
+    internal static void AddVariablesOf(Extension extension, Form form) =>
+        form.AddVariables(extension.Variables is { Count: > 0 } own ? own : extension.App.AllVariables, hasPlace: true);
+
     private void AddPage(Extension extension)
     {
         var tabs = extension.OwnSettings.GroupBy(s => s.Tab).Select(tab =>
@@ -169,8 +173,7 @@ internal sealed partial class SettingsWindow : Dialog
 
             if (tab.Any(s => s.HasVariables))
             {
-                // Its own are what its texts are about. Those of AppleCat work too, and are listed when it has none.
-                form.AddVariables(extension.Variables is { Count: > 0 } own ? own : extension.App.AllVariables, hasPlace: true);
+                AddVariablesOf(extension, form);
             }
 
             foreach (var key in extension.Keys.Where(k => tab.Contains(k.Setting)))

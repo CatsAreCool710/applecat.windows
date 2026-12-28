@@ -410,6 +410,22 @@ public partial class DescribedTests
             yield return $"The script doesn't load: {editor.State}";
         }
 
+        // What isn't saved is kept beside it, and goes once there is nothing to keep.
+        var draft = app.Extensions.ScriptPath("hello") + ".unsaved";
+        editor.Text.Text += "\n// more";
+        editor.Keep();
+        if (!File.Exists(draft) || !File.ReadAllText(draft).EndsWith("// more", StringComparison.Ordinal))
+        {
+            yield return "What isn't saved isn't kept";
+        }
+
+        editor.Text.Text = editor.Text.Text[..^8];
+        editor.Keep();
+        if (File.Exists(draft))
+        {
+            yield return "What was kept stays";
+        }
+
         app.Extensions.TurnOff("hello");
     }
 
@@ -680,6 +696,7 @@ public partial class DescribedTests
             ("Message", TextWindow.ForMessage(null!, new ChatLine(app.Wording) { Time = DateTimeOffset.Now, Kind = LineKind.Message, Sender = "ann", Text = "See https://example.org" }, () => { }, () => { })),
             ("Edit network with a password", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.Password }, isNew: true)),
             ("Fields", new FieldsWindow(null!, "Fields", "What it is about", new Field("_Name"), new Field("Pass_word", Kind: FieldKind.Password), new Field("_On", "on", FieldKind.Check))),
+            ("Pasted command", new ChoiceWindow(null!, "Pasted command", "You pasted this _command", "/quit", "_Run it", "_Send it as a message")),
             ("Ask", new AskWindow(null!, "Ask", "_First", "", "_Second")),
             ("Certificate", new CertificateWindow(null, "Net", "It expired", "irc.test", "AA:BB")),
         ];
@@ -1271,6 +1288,34 @@ public partial class DescribedTests
                 box.Dispatcher.Invoke(() => { }, DispatcherPriority.SystemIdle);
                 Is(left, box.Text, "what is left after sending " + typed);
             }
+
+            // The same key again ends the style, unless plain text did that before.
+            box.Text = "";
+            List<string> styles = [];
+            void Style(string name)
+            {
+                box.Format('\u0002', "Bold");
+                styles.Add(app.Announcer.Last);
+                Is(name, app.Announcer.Last, "a style at " + box.Text.Length);
+            }
+
+            Style("Bold");
+            Style("Bold off");
+            Style("Bold");
+            box.Format('\u000f', "Plain");
+            Style("Bold");
+            box.Text = "\u0002hi\u0002";
+            box.SelectAll();
+            Style("Bold off");
+            Is("hi", box.Text, "text whose style was taken off");
+
+            // A nick at the start has what the user chose after it.
+            box.Text = "";
+            app.Preferences.NickSuffix = ",";
+            box.Mention("ann");
+            Is("ann, ", box.Text, "a nick at the start");
+            app.Preferences.NickSuffix = ":";
+            box.Text = "";
 
             // Without any network too, and Up brings it back, but no password.
             var empty = new WriteBox(app);

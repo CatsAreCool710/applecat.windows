@@ -125,7 +125,7 @@ internal sealed class WriteBox : FieldText
         var after = Text[(start + SelectionLength)..];
         if (before.Length == 0)
         {
-            text += ":";
+            text += _app.Preferences.NickSuffix;
         }
         else if (before.Length > 0 && !char.IsWhiteSpace(before[^1]))
         {
@@ -152,7 +152,18 @@ internal sealed class WriteBox : FieldText
     public void Format(char code, string name, string value = "")
     {
         var (start, selected) = (SelectionStart, SelectedText);
-        if (selected.Length > 0)
+
+        // The same code again ends it, unless the one for plain text did that before. A color is chosen anew each time.
+        var before = Text[..start];
+        var isEnd = value.Length == 0 && Toggles.Contains(code, StringComparison.Ordinal);
+        var isOff = isEnd && selected.Length == 0 && before[(before.LastIndexOf('\u000f') + 1)..].Count(l => l == code) % 2 == 1;
+        if (isEnd && selected.Length > 2 && selected[0] == code && selected[^1] == code)
+        {
+            isOff = true;
+            SelectedText = selected[1..^1];
+            CaretIndex = start + selected.Length - 2;
+        }
+        else if (selected.Length > 0)
         {
             // A color ends with its code alone, and the others with the same code again.
             SelectedText = code + value + selected + code;
@@ -165,8 +176,11 @@ internal sealed class WriteBox : FieldText
         }
 
         Focus();
-        _app.Announcer.Answer(name);
+        _app.Announcer.Answer(isOff ? name + " off" : name);
     }
+
+    /// <summary>Bold, fixed width, reversed, italic, struck through and underlined.</summary>
+    private const string Toggles = "\u0002\u0011\u0016\u001d\u001e\u001f";
 
     public void CheckSpelling(Preferences preferences, string file)
     {
@@ -412,12 +426,11 @@ internal sealed class WriteBox : FieldText
 
         if (IsPasted && _app.Preferences.AsksAboutPastedCommands)
         {
-            switch (MessageBox.Show(Window.GetWindow(this)!, $"You pasted this command:\n\n{Wording.Shorten(text, 300)}\n\nRun it? No sends it as a message.", "Pasted command",
-                MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel))
+            switch (ChoiceWindow.For(Window.GetWindow(this)!, "Pasted command", "You pasted this _command", Wording.Shorten(text, 300), "_Run it", "_Send it as a message"))
             {
-                case MessageBoxResult.Yes:
+                case 0:
                     break;
-                case MessageBoxResult.No:
+                case 1:
                     text = text[0] == '/' ? "/" + text : "/say " + text;
                     break;
                 default:

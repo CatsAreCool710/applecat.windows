@@ -231,10 +231,16 @@ internal sealed class ConversationWindow : Dialog
     private Form Added(Extension extension)
     {
         var form = new Form();
-        HashSet<char> letters = [];
-        foreach (var setting in extension.SettingsOf(_conversation))
+        var settings = extension.SettingsOf(_conversation).ToList();
+        HashSet<char> letters = settings.Exists(s => s.HasVariables) ? ['R'] : [];
+        foreach (var setting in settings)
         {
             SettingsWindow.AddSetting(form, extension.App, setting, letters, extension.Read(setting, _conversation), t => extension.WhyNot(setting, t), v => extension.Change(setting, _conversation, v), _apply, _checks, extension.VariableSpace);
+        }
+
+        if (settings.Exists(s => s.HasVariables))
+        {
+            SettingsWindow.AddVariablesOf(extension, form);
         }
 
         return form;
