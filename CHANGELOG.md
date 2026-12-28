@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Menu items of scripts as commands:** what a script puts into the menu of messages or nicks can be told which one, such as `/read_thread 3` for the third last message, or `/edit_note bob`.
 - **Connection settings** have a page of their own: prefer IPv4 or IPv6, how to connect again, which channels to join then, and one proxy for all networks. Each network can differ.
 - **No more losing the connection every few minutes** because of IPv6: AppleCat goes over to IPv4 after such a loss. You can turn that off.
 - **Plugins in the status bar:** what is playing, your AI usage, room temperatures or how busy the computer is, in a format of your own. You turn each on under Status bar in the Extras menu. Say status (Ctrl+I) reads them.
