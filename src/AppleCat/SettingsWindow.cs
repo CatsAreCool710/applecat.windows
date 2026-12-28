@@ -73,7 +73,7 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels", Places()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
         _pages.Add("Speech", ("What is spoken", Speech()), ("When it is spoken", WhenSpoken()), ("How it is spoken", Spoken()), ("What you missed", Missed()), ("Lists", ReadLists()));
-        _pages.Add("Sounds", ("Playing", SoundsPage()), ("Flood protection", Floods()), ("Profiles", Profiles()), ("Events", SoundEvents()), ("People", SoundsOfPeople()), ("Your sounds", YourSounds()), ("Themes", Themes()));
+        _pages.Add("Sounds", ("When playing", SoundsPage()), ("Flood protection", Floods()), ("Profiles", Profiles()), ("Events", SoundEvents()), ("People", SoundsOfPeople()), ("Your sounds", YourSounds()), ("Themes", Themes()));
         _pages.Add("Notifications", ("Windows notifications", Notifications()), ("Do not disturb", Quiet()));
         _pages.Add("Default messages", ("Quit, part and kick", Defaults()), ("Away", Away()), ("Away limits", AwayLimits()), ("CTCP replies", Replies()));
         _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
