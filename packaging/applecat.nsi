@@ -167,21 +167,29 @@ FunctionEnd
 ; Recover puts the old version back: at once when something fails, or when Setup runs again
 ; after the computer went off.
 
-; Sets $0 to 1 when $Entry, from a list, is a place in the program's own folder, or else to 0.
+; Sets $0 to 1 when $Entry, from a list, is a name in the program's own folder, written in the
+; only way that lists have it, or else to 0. Windows would find the same file by other ways to
+; write it too. Portable.cs reads lists by the same rules.
 Function ${un}IsSafe
   StrCpy $0 0
-  StrCpy $4 $Entry 1
-  ${If} $4 == "\"
-    Return
-  ${EndIf}
   ; The settings of a portable copy.
   StrCpy $4 "$Entry\" 5
   ${If} $4 == "Data\"
     Return
   ${EndIf}
   StrCpy $5 0
+  ; The character before. No part of the name is empty, or ends with a dot or a space.
+  StrCpy $6 "\"
   ${Do}
     StrCpy $4 $Entry 1 $5
+    ${If} $4 == "\"
+    ${OrIf} $4 == ""
+      ${If} $6 == "\"
+      ${OrIf} $6 == "."
+      ${OrIf} $6 == " "
+        Return
+      ${EndIf}
+    ${EndIf}
     ${If} $4 == ""
       ${Break}
     ${EndIf}
@@ -189,15 +197,90 @@ Function ${un}IsSafe
     ${OrIf} $4 == "*"
     ${OrIf} $4 == "?"
     ${OrIf} $4 == "/"
+    ${OrIf} $4 == "<"
+    ${OrIf} $4 == ">"
+    ${OrIf} $4 == "|"
+    ${OrIf} $4 == '"'
       Return
     ${EndIf}
-    StrCpy $4 $Entry 2 $5
-    ${If} $4 == ".."
+    StrCpy $6 $4
+    IntOp $5 $5 + 1
+  ${Loop}
+  StrCpy $0 1
+FunctionEnd
+
+; Sets $0 to 1 when a folder on the way to $Entry is a link to somewhere else, or else to 0.
+; Files that Windows keeps elsewhere, as OneDrive does, aren't links.
+Function ${un}IsLinked
+  StrCpy $9 "$INSTDIR"
+  ${If} $Job == "clean new"
+    StrCpy $9 "$INSTDIR\applecat-new"
+  ${ElseIf} $Job == "clean old"
+    StrCpy $9 "$INSTDIR\applecat-old"
+  ${EndIf}
+  StrCpy $0 0
+  StrCpy $5 0
+  ${Do}
+    StrCpy $4 $Entry 1 $5
+    ; A file that is a link itself is moved or deleted, and not what it leads to.
+    ${If} $4 == ""
+    ${AndIf} $IsFolder == 0
+      Return
+    ${EndIf}
+    ${If} $4 == "\"
+    ${OrIf} $4 == ""
+      StrCpy $6 $Entry $5
+      StrCpy $6 "$9\$6"
+      System::Call 'kernel32::GetFileAttributesW(w r6) i .r7'
+      ${If} $7 == -1
+        ; It isn't there.
+        Return
+      ${EndIf}
+      IntOp $7 $7 & 0x400
+      ${If} $7 != 0
+        ; Its kind is the tenth number of what Windows finds.
+        System::Call '*(&i592) p .r8'
+        System::Call 'kernel32::FindFirstFileW(w r6, p r8) p .r7'
+        System::Call 'kernel32::FindClose(p r7)'
+        System::Call '*$8(i, i, i, i, i, i, i, i, i, i .r7)'
+        System::Free $8
+        IntOp $7 $7 & 0x20000000
+        ${If} $7 != 0
+          StrCpy $0 1
+          Return
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+    ${If} $4 == ""
       Return
     ${EndIf}
     IntOp $5 $5 + 1
   ${Loop}
-  StrCpy $0 1
+FunctionEnd
+
+; Sets $0 to 1 when $ListFile is a list of AppleCat's files, or else to 0. All of them have
+; AppleCat itself in them, and other programs have files of this name too.
+Function ${un}IsOurList
+  StrCpy $0 0
+  ClearErrors
+  FileOpen $1 "$ListFile" r
+  ${If} ${Errors}
+    Return
+  ${EndIf}
+  ${Do}
+    ClearErrors
+    FileRead $1 $3
+    ${If} ${Errors}
+      ${Break}
+    ${EndIf}
+    ${If} $3 == "${EXE}$\r$\n"
+    ${OrIf} $3 == "${EXE}$\n"
+    ${OrIf} $3 == "${EXE}"
+      StrCpy $0 1
+      ${Break}
+    ${EndIf}
+  ${Loop}
+  FileClose $1
 FunctionEnd
 
 ; Moves the file $6 to $7. $Went is 0 when that couldn't be done.
@@ -269,8 +352,15 @@ Function ${un}DoJob
   ${EndIf}
 FunctionEnd
 
-; Does $Job with everything on the list $ListFile. Without that list, nothing.
+; Does $Job with everything on the list $ListFile. Without that list, or with someone else's, nothing.
 Function ${un}EachIn
+  Call ${un}IsOurList
+  ${If} $0 == 0
+    ${If} ${FileExists} "$ListFile"
+      DetailPrint "Not a list of ${APP}'s files: $ListFile"
+    ${EndIf}
+    Return
+  ${EndIf}
   ClearErrors
   FileOpen $1 "$ListFile" r
   ${If} ${Errors}
@@ -301,9 +391,17 @@ Function ${un}EachIn
     ${If} $Entry != ""
       Call ${un}IsSafe
       ${If} $0 == 1
+        Call ${un}IsLinked
+        IntOp $0 $0 ^ 1
+      ${EndIf}
+      ${If} $0 == 1
         Call ${un}DoJob
       ${Else}
         DetailPrint "Left alone: $Entry"
+        ${If} $Job == "put in"
+          ; A new version without it wouldn't be whole.
+          StrCpy $Went 0
+        ${EndIf}
       ${EndIf}
     ${EndIf}
   ${Loop}
@@ -382,11 +480,15 @@ Function IsFolderFree
     Return
   ${EndIf}
   ${If} ${FileExists} "$INSTDIR\${EXE}"
+    StrCpy $ListFile "$INSTDIR\files.lst"
+    Call IsOurList
     ReadRegStr $1 HKCU "${UNINST_KEY}" "InstallLocation"
-    ${If} ${FileExists} "$INSTDIR\files.lst"
+    ${If} $0 == 1
     ${OrIf} $1 == "$INSTDIR"
+      StrCpy $0 1
       Return
     ${EndIf}
+    StrCpy $0 1
   ${EndIf}
   ClearErrors
   FindFirst $1 $2 "$INSTDIR\*.*"
@@ -562,7 +664,7 @@ Section "${APP} (required)" SecMain
     ${ElseIf} $Broken == 1
       MessageBox MB_OK|MB_ICONSTOP "Not every file could be written to $INSTDIR, and the version from before couldn't be put back whole. Another program may be using a file there. Close it or restart the computer, then run Setup again, which puts that right. Your settings, history and passwords are kept." /SD IDOK
     ${Else}
-      MessageBox MB_OK|MB_ICONSTOP "Not every file could be written to $INSTDIR, so nothing was changed there. Another program may be using one of them. Try again later." /SD IDOK
+      MessageBox MB_OK|MB_ICONSTOP "Not every file could be written to $INSTDIR, so nothing was changed there. Another program may be using one of them, or a folder there is a link to another place. Put that right, then try again." /SD IDOK
     ${EndIf}
     SetErrorLevel 3
     Abort
@@ -742,7 +844,10 @@ Section "un.${APP}" UnMain
   StrCpy $Job "remove"
   StrCpy $ListFile "$INSTDIR\files.lst"
   Call un.EachIn
-  Delete "$INSTDIR\files.lst"
+  Call un.IsOurList
+  ${If} $0 == 1
+    Delete "$INSTDIR\files.lst"
+  ${EndIf}
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   ; What Windows has may belong to a copy in another folder by now.
