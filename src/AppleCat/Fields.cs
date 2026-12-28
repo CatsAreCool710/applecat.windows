@@ -18,6 +18,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 
@@ -162,6 +163,12 @@ internal class FieldText : TextBox
     private sealed class Peer(TextBox owner) : TextBoxAutomationPeer(owner)
     {
         protected override string GetAccessKeyCore() => Fields.Keys(base.GetAccessKeyCore());
+
+        public override object? GetPattern(PatternInterface patternInterface) => base.GetPattern(patternInterface) switch
+        {
+            ITextProvider text when patternInterface == PatternInterface.Text => new ReadText(text),
+            var other => other,
+        };
 
         /// <summary>All that is in it is the theme's button to clear it, which has no name and is for the mouse.</summary>
         protected override List<AutomationPeer>? GetChildrenCore() => null;

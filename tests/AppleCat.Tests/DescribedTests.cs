@@ -20,6 +20,8 @@ using System.Text;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Automation.Text;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -367,6 +369,7 @@ public class DescribedTests
         _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         wrong.AddRange(LookAtPictures());
         wrong.AddRange(LookAtKeys());
+        wrong.AddRange(LookAtLines());
         wrong.AddRange(LookAtMenus());
         wrong.AddRange(LookAtPresets());
         wrong.AddRange(LookAtRefilling());
@@ -586,6 +589,54 @@ public class DescribedTests
         }
 
         app.Announcer.Answered -= said.Add;
+    }
+
+    /// <summary>What a screen reader reads as the caret goes from line to line, and as it goes through the text itself.</summary>
+    private static List<string> LookAtLines()
+    {
+        static string Read(ITextRangeProvider range) => range.GetText(-1).Trim('\r', '\n');
+        List<string> wrong = [];
+        void Is(string expected, string found, string what)
+        {
+            if (expected != found)
+            {
+                wrong.Add($"{what}: {found}, not {expected}");
+            }
+        }
+
+        foreach (var end in new[] { "\r\n", "\n" })
+        {
+            var box = new FieldText { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Text = $"one{end}{end}three{end}{end}{end}six{end}" };
+            using var source = new HwndSource(new HwndSourceParameters("Lines", 400, 300) { ParentWindow = -3, WindowStyle = 0 }) { RootVisual = box };
+            box.UpdateLayout();
+            var text = (ITextProvider)UIElementAutomationPeer.CreatePeerForElement(box).GetPattern(PatternInterface.Text)!;
+            List<string> lines = [];
+            for (var i = 0; i < box.LineCount; i++)
+            {
+                box.CaretIndex = box.GetCharacterIndexFromLineIndex(i);
+                var line = text.GetSelection()[0];
+                line.ExpandToEnclosingUnit(TextUnit.Line);
+                lines.Add(Read(line));
+            }
+
+            Is("one||three|||six|", string.Join('|', lines), "each line where the caret is");
+            var at = text.DocumentRange.Clone();
+            at.MoveEndpointByRange(TextPatternRangeEndpoint.End, at, TextPatternRangeEndpoint.Start);
+            at.ExpandToEnclosingUnit(TextUnit.Line);
+            List<string> gone = [Read(at)];
+            for (var i = 0; i < 5; i++)
+            {
+                at.Move(TextUnit.Line, 1);
+                gone.Add(Read(at));
+            }
+
+            Is("one||three|||six", string.Join('|', gone), "each line when going down without the caret");
+            at.Move(TextUnit.Line, -3);
+            Is("three", Read(at), "three lines up");
+            Is(box.Text, text.DocumentRange.GetText(-1), "the whole text");
+        }
+
+        return wrong;
     }
 
     /// <summary>Every setting can be found by its name, and a plugin's presets fill in its text.</summary>

@@ -146,6 +146,7 @@ The first version.
 
 ### Fixed
 
+- **Blank lines** in the message box, the message viewer and the script editor are read as blank. Windows gave screen readers the line after it instead, which was then read twice.
 - **Connecting:** some networks take IPv6 addresses away every few minutes, and AppleCat lost its connections each time. It uses IPv4 after that has happened once, and connects again sooner.
 - **A ban behind your bouncer** no longer cuts AppleCat off from the bouncer. You see the message and stay connected.
 - When a server says that you come back too often, AppleCat waits, also after a change of network or waking up. Connect in the AppleCat menu connects at once. It was unavailable while AppleCat waited.
