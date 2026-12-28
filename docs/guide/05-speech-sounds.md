@@ -12,13 +12,21 @@ On the Speech page of Settings you choose what is spoken, in which words and in 
 
 On the Speech page, one setting is for messages in the current conversation, and Also read messages from is for the others: none of them, server windows, all of them, or all except server windows. Mentions and private messages have settings of their own, and each conversation can differ from this in its own settings: everything, only mentions, or nothing, whether your own messages are read there, and whether many at once are summarized.
 
-The tab When it is spoken says what is spoken while another program is in front: everything as usual, or only mentions, private messages and notices to you. It also has whether speech goes on while the computer is locked, and how many messages of a busy channel are read before the rest are summarized.
+The Speech page has a tab for each question:
+
+- **What is spoken:** which messages and other news, and from which conversations.
+- **How it is spoken:** how a message is worded. Choose one of the presets, such as with the word "mention" before or after it, with the time last, or only the message. Speech formats, under them, lets you write your own. Timestamps, emoji, links and roles are here too.
+- **In the background:** what is different while another program is in front: everything as usual, or only mentions, private messages and notices to you, and whether speech goes on while the computer is locked.
+- **Summaries:** how many messages of a busy channel are read before the rest are only counted, and what you hear about the messages you missed when you come back.
+- **Lists:** how messages and nicks are read in their lists.
 
 Who is typing in the current conversation is spoken in the background too, and has a sound. The Speech and Sounds pages each have a setting to turn that off, and each conversation can have sound, speech, both or nothing.
 
 ## Messages and the nick list
 
 The time goes before each message that is spoken. On the Speech page of Settings, under How it is spoken, you can have it after the message or not at all, and only while AppleCat is in the foreground, or only while it is in the background.
+
+A message that mentions you has the word "mention" after it in the list. The presets under Lists have it first, after the nick or not at all. In what is spoken as it comes, it is only there with a preset that has it.
 
 What commands answer, from the long lists of `/help` and `/names` to a short reply, is read as it stands in the message list, with its timestamps. You can skip the timestamps of all of it on the same page.
 

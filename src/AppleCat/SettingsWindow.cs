@@ -77,7 +77,7 @@ internal sealed partial class SettingsWindow : Dialog
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
         _pages.Add("Channels", ("Joining", Joining()), ("What channels show", Places()), ("For ops", Ops()));
-        _pages.Add("Speech", ("What is spoken", Speech()), ("When it is spoken", WhenSpoken()), ("How it is spoken", Spoken()), ("What you missed", Missed()), ("Lists", ReadLists()));
+        _pages.Add("Speech", ("What is spoken", Speech()), ("How it is spoken", Spoken()), ("In the background", InBackground()), ("Summaries", Summaries()), ("Lists", ReadLists()));
         _pages.Add("Sounds", ("When playing", SoundsPage()), ("Flood protection", Floods()), ("Profiles", Profiles()), ("Events", SoundEvents()), ("People", SoundsOfPeople()), ("Themes", Themes()));
         _pages.Add("Notifications", ("Windows notifications", Notifications()), ("Do not disturb", Quiet()));
         _pages.Add("Default messages", ("Quit, part and kick", Defaults()), ("Away", Away()), ("Away limits", AwayLimits()), ("CTCP replies", Replies()));
@@ -679,20 +679,6 @@ internal sealed partial class SettingsWindow : Dialog
         return f;
     }
 
-    /// <summary>What is said about messages that came while another program was in front.</summary>
-    private Form Missed()
-    {
-        var f = new Form();
-        Number(f, "Say what I _missed after this many minutes in other programs (0 for never)", _p.CatchUpMinutes, 0, 1440, v => _p.CatchUpMinutes = v);
-        Check(f, "_Who wrote", _p.MissedPeople, v => _p.MissedPeople = v);
-        Check(f, "Who wrote m_ost", _p.MissedMost, v => _p.MissedMost = v);
-        Check(f, "_How many messages mention me", _p.MissedMentions, v => _p.MissedMentions = v);
-        Check(f, "How many _links there are", _p.MissedLinks, v => _p.MissedLinks = v);
-        Check(f, "_From when until when", _p.MissedTimes, v => _p.MissedTimes = v);
-        f.AddNote("/missed tells the same at any time.");
-        return f;
-    }
-
     private Form Speech()
     {
         var f = new Form();
@@ -717,24 +703,41 @@ internal sealed partial class SettingsWindow : Dialog
         return f;
     }
 
-    private Form WhenSpoken()
+    /// <summary>What is different while another program is in front.</summary>
+    private Form InBackground()
     {
         var f = new Form();
         Check(f, "Speak incoming messages when AppleCat is in the _background", _p.SpeaksInBackground, v => _p.SpeaksInBackground = v);
-        Check(f, "In the background, only _mentions, private messages and notices to me", _p.SpeaksOnlyPersonalInBackground, v => _p.SpeaksOnlyPersonalInBackground = v);
-        Check(f, "In the background, speak who is _typing in the current conversation", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
+        Check(f, "_Only mentions, private messages and notices to me", _p.SpeaksOnlyPersonalInBackground, v => _p.SpeaksOnlyPersonalInBackground = v);
+        Check(f, "Who is _typing in the current conversation", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
         Check(f, "Speak while the computer is _locked", _p.SpeaksWhenLocked, v => _p.SpeaksWhenLocked = v);
-        Check(f, "S_ummarize busy channels", _p.SumsUpBusyChannels, v => _p.SumsUpBusyChannels = v);
-        Number(f, "_Read this many messages of a busy channel before summarizing", _p.BusyCount, 1, 100, v => _p.BusyCount = v);
-        Number(f, "Counted in this many _seconds", _p.BusySeconds, 1, 120, v => _p.BusySeconds = v);
+        f.AddNote("Otherwise it is the same as on the first tab, also for the conversations that are read.");
         return f;
     }
 
+    /// <summary>What is told in a few words instead of read message by message.</summary>
+    private Form Summaries()
+    {
+        var f = new Form();
+        Check(f, "_Summarize busy channels", _p.SumsUpBusyChannels, v => _p.SumsUpBusyChannels = v);
+        Number(f, "Read this man_y messages of a busy channel before summarizing", _p.BusyCount, 1, 100, v => _p.BusyCount = v);
+        Number(f, "Counted in this many secon_ds", _p.BusySeconds, 1, 120, v => _p.BusySeconds = v);
+        Number(f, "When I come back, say what I _missed after this many minutes in other programs (0 for never)", _p.CatchUpMinutes, 0, 1440, v => _p.CatchUpMinutes = v);
+        Check(f, "What I missed: _who wrote", _p.MissedPeople, v => _p.MissedPeople = v);
+        Check(f, "What I missed: who wrote m_ost", _p.MissedMost, v => _p.MissedMost = v);
+        Check(f, "What I missed: _how many messages mention me", _p.MissedMentions, v => _p.MissedMentions = v);
+        Check(f, "What I missed: how many lin_ks there are", _p.MissedLinks, v => _p.MissedLinks = v);
+        Check(f, "What I missed: _from when until when", _p.MissedTimes, v => _p.MissedTimes = v);
+        f.AddNote("/missed tells what you missed at any time.");
+        return f;
+    }
+
+    /// <summary>How a message is worded as it comes.</summary>
     private Form Spoken()
     {
         var f = new Form();
         var formats = _p.SpeechFormats;
-        f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Speech, () => formats, v => formats = v, null));
+        FormatsWindow.AddTo(f, this, SpeechFormats.Speech, "_Messages are read as", () => formats, v => formats = v);
         _apply.Add(() => _p.SpeechFormats = formats);
         Choice(f, "_Timestamps", TimePlaces, (int)_p.SpokenTime, v => _p.SpokenTime = (TimePlace)v);
         Choice(f, "Speak timestamps _when AppleCat is", ["In the foreground or background", "Only in the foreground", "Only in the background"], (int)_p.SpokenTimeWhen, v => _p.SpokenTimeWhen = (TimeWhen)Math.Max(0, v));
@@ -745,7 +748,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Roles _before nicks in new messages, such as op ann", _p.SpeaksRoles, v => _p.SpeaksRoles = v);
         Check(f, "Say a nick only _once when the same person writes several in a row", _p.SpeaksNickOnce, v => _p.SpeaksNickOnce = v);
         Choice(f, "_Include network name", ["Always", "Never", "Only with multiple networks"], (int)_p.SpokenNetwork, v => _p.SpokenNetwork = (SpokenNetwork)v);
-        Check(f, "Say when a message is encr_ypted", _p.SpeaksEncrypted, v => _p.SpeaksEncrypted = v);
+        Check(f, "Say when a message is encry_pted", _p.SpeaksEncrypted, v => _p.SpeaksEncrypted = v);
         Check(f, "Leave out symbols in channel n_ames", _p.SpeaksPlainNames, v => _p.SpeaksPlainNames = v);
         return f;
     }
@@ -756,7 +759,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         var reading = _p.ReadFormats;
         _apply.Add(() => _p.ReadFormats = reading);
-        f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Reading, () => reading, v => reading = v, null));
+        FormatsWindow.AddTo(f, this, SpeechFormats.Reading, "Messages in the list are read _as", () => reading, v => reading = v);
         Choice(f, "_Timestamps in the message list", TimePlaces, (int)_p.ListTime, v => _p.ListTime = (TimePlace)v);
         Check(f, "_Read roles first in the nick list, such as op, ann", _p.ReadsRolesFirst, v => _p.ReadsRolesFirst = v);
         return f;

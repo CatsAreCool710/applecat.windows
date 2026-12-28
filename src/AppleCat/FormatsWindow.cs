@@ -91,6 +91,63 @@ internal sealed class FormatsWindow : Dialog
         ["event"] = "_Joins, parts and other events",
     };
 
+    /// <summary>
+    /// The presets on a page of their own, where they are found at once, with the button to write one's
+    /// own under them. Custom is there while a format is the user's own.
+    /// </summary>
+    public static void AddTo(Form f, Window owner, FormatSet set, string label, Func<SpeechFormats> read, Action<SpeechFormats> keep, SpeechFormats? inherited = null)
+    {
+        SpeechFormats? own = null;
+        var isShowing = false;
+        var presets = set.Presets.ToList();
+        var first = inherited is null ? 1 : 2;
+        List<string> names = ["Custom, from the button below"];
+        if (inherited is not null)
+        {
+            names.Add("Same as in the settings");
+        }
+
+        var box = f.AddChoice(label, [.. names, .. presets.Select(p => p.Name)], 0);
+        void Show()
+        {
+            var now = read();
+            var at = inherited is not null && set.All.All(x => SpeechFormats.InUse(x, now, inherited) == SpeechFormats.InUse(x, new(), inherited)) ? 1
+                : presets.FindIndex(p => SpeechFormats.Is(set, now, inherited, p.Formats)) is >= 0 and var preset ? preset + first : 0;
+            own = at == 0 ? now : own;
+            isShowing = true;
+            box.SelectedIndex = at;
+            isShowing = false;
+        }
+
+        // What is the same anyway goes on following the settings.
+        SpeechFormats Chosen(SpeechFormats preset)
+        {
+            var chosen = new SpeechFormats();
+            foreach (var format in set.All)
+            {
+                var text = Shown(format, preset);
+                format.Write(chosen, text == SpeechFormats.InUse(format, new(), inherited) ? "" : text);
+            }
+
+            return chosen;
+        }
+
+        Show();
+        box.SelectionChanged += (_, _) =>
+        {
+            if (!isShowing && box.SelectedIndex >= 0)
+            {
+                // Custom brings back what the user wrote. Without that, the last preset stays, to be changed with the button.
+                keep(box.SelectedIndex >= first ? Chosen(presets[box.SelectedIndex - first].Formats) : box.SelectedIndex > 0 ? new() : own ?? read());
+            }
+        };
+        f.Children.Add(Button(owner, set, read, v =>
+        {
+            keep(v);
+            Show();
+        }, inherited));
+    }
+
     /// <summary>A button that opens this, and hands on what was chosen.</summary>
     public static Button Button(Window owner, FormatSet set, Func<SpeechFormats> read, Action<SpeechFormats> keep, SpeechFormats? inherited)
     {

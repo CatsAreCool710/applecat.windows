@@ -45,9 +45,9 @@ What AppleCat has your screen reader say goes to the braille display as well, wh
 ## Too much, or too little
 
 - **Ctrl+Shift+S** turns all speech on or off, **Ctrl+F5** the speech in the background, and **Shift+F5** the open conversation.
-- Under Speech, When it is spoken, a busy channel can be summarized: after so many messages, you hear how many more there were.
+- Under Speech, Summaries, a busy channel can be summarized: after so many messages, you hear how many more there were.
 - The settings of a conversation have whether everything, only mentions, or nothing is spoken there, and whether joins, parts and quits are.
-- Texts that you never want to hear, such as the lines of a file server, go under "Don't speak messages containing" in the same place.
+- Texts that you never want to hear, such as the lines of a file server, go under "Don't speak messages containing" on the tab What is spoken.
 - Under How it is spoken, a nick can be said only once for several messages in a row, and links and emoji can be shorter or left out.
 
 ## Keys that clash

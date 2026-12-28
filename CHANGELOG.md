@@ -26,6 +26,9 @@ The first version.
 - **A font for the window:** lists, menus, dialogs and the status bar can have another one than messages.
 - **Buttons on the message under the mouse:** Reply, React, Copy and More. They never cover words, and the menu of a message has the same for the keyboard.
 - **A picture behind the messages**, for all conversations or for one, a see-through window, and moving pictures that move. All three are off until you turn them on under Appearance, Window. A picture is always made faint enough to read on.
+- **The Speech page is easier to find your way in:** each tab answers one question: what is spoken, how it is spoken, what is different in the background, what is summarized, and how lists are read. The presets are right there instead of behind a button, also for each network.
+- **More presets for speech:** the word "mention" before or after a message, a short form, only the message, or the time last. The message list has more too, such as without the word "mention".
+- **No more "period comma":** what is added after a message that ends a sentence no longer makes screen readers say its period.
 - **Packages by command:** `/open_packages` has Windows open `.applecat` packages with AppleCat, or no longer.
 - **Presets keep your own text:** after looking through the presets of a script or plugin, choosing Custom brings your own text back.
 - **ZNC modules:** when a command needs one that isn't loaded, you hear how to load it. The guide says more about ZNC and soju.

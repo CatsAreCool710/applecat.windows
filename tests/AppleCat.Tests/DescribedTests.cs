@@ -821,7 +821,7 @@ public partial class DescribedTests
             yield return $"A {field.Field.GetType().Name} in {field.Place} can't be found, because it has no name";
         }
 
-        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("typing background", "In the background, speak who is typing in the current conversation, in Speech, When it is spoken") })
+        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("typing current", "Who is typing in the current conversation, in Speech, In the background") })
         {
             if (FindSettingWindow.Matching(all, text).FirstOrDefault()?.ToString() is var found && found != first)
             {

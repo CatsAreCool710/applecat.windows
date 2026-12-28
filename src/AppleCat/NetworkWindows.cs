@@ -712,9 +712,9 @@ internal sealed class NetworkEditor : Dialog
         var (f, c) = (new Form(), _config);
         var formats = c.SpeechFormats;
         Check(f, "_Speech", c.Spoken.IsOn ?? true, v => c.Spoken.IsOn = v ? null : false);
-        Check(f, "Don't speak in the _background", c.Spoken.InBackground == false, v => c.Spoken.InBackground = v ? false : null);
         Own(f, "Messages in the _current conversation", "speech_open");
         Maybe(f, "Messages in _other channels", c.Spoken.WhenNotOpen, _app.Preferences.SpeaksOtherChannels, v => c.Spoken.WhenNotOpen = v);
+        Own(f, "What ser_vers say while another conversation is open", "speech_servers");
         Own(f, "_Mentions", "speech_mentions");
         Own(f, "_Private messages", "speech_private");
         Own(f, "Your o_wn messages", "speech_own");
@@ -722,15 +722,15 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "_Friends going online and offline", "speech_friends");
         Own(f, "Topic when you _join a channel", "speech_topic_on_join");
         Own(f, "T_yping notifications", "speech_typing");
-        Own(f, "What ser_vers say while another conversation is open", "speech_servers");
+        var silent = f.AddText("_Don't speak messages containing (one per line, * is a wildcard)", string.Join(Environment.NewLine, c.SpeechFilters), hasLines: true);
+        _apply.Add(() => c.SpeechFilters = SettingsWindow.Lines(silent.Text));
+        FormatsWindow.AddTo(f, this, SpeechFormats.Speech, "M_essages are read as", () => formats, v => formats = v, _app.Preferences.SpeechFormats);
+        var name = f.AddText("Spoken _name (blank for network name)", c.SpokenName);
+        _apply.Add(() => c.SpokenName = name.Text.Trim());
+        Check(f, "Don't speak in the _background", c.Spoken.InBackground == false, v => c.Spoken.InBackground = v ? false : null);
         Own(f, "S_ummarize busy channels", "speech_summary");
         Own(f, "Read this many messages of a busy channel before summarizing", "speech_busy_count");
         Own(f, "Counted in this many seconds", "speech_busy_seconds");
-        var silent = f.AddText("_Don't speak messages containing (one per line, * is a wildcard)", string.Join(Environment.NewLine, c.SpeechFilters), hasLines: true);
-        _apply.Add(() => c.SpeechFilters = SettingsWindow.Lines(silent.Text));
-        var name = f.AddText("Spoken _name (blank for network name)", c.SpokenName);
-        _apply.Add(() => c.SpokenName = name.Text.Trim());
-        f.Children.Add(FormatsWindow.Button(this, SpeechFormats.Speech, () => formats, v => formats = v, _app.Preferences.SpeechFormats));
         _apply.Add(() => c.SpeechFormats = formats);
         return f;
     }
