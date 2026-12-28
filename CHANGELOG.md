@@ -115,6 +115,7 @@ The first version.
 
 ### Changed
 
+- **Removing a network** asks about its history only when there is some. For one that never connected it is just yes or no.
 - **New sounds** for kicks, failed file transfers and what you do yourself, which are easier to tell apart.
 - **Settings:** what is about reading is under Speech now, also for timestamps. Links, spam, encryption and privacy have a page together.
 - **Keyboard shortcuts** list commands of scripts and plugins that a key is handy for.
@@ -123,6 +124,7 @@ The first version.
 
 ### Fixed
 
+- **What you send from another device,** such as your phone, is read in the background too, as are reactions, deleted messages and channels you join or leave.
 - **Ctrl+Tab** no longer goes through the rows of a list, such as the networks. In windows with tabs it goes to the next one from everywhere, also from the buttons at the bottom.
 - **Off-the-Record** chats that AppleCat answers by itself always start, also on a slow connection.
 - **Short replies to commands**, such as how to use `/whois`, are lines in the message list and are read with their timestamp. "Skip timestamps when reading command output" is for all of them.

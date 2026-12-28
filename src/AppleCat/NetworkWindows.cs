@@ -268,7 +268,7 @@ internal sealed class NetworksWindow : Dialog
 
     private void Remove() => With(async network =>
     {
-        if (RemoveWindow.For(this, network.Title) is not { } forgetsHistory)
+        if (await RemoveWindow.ForAsync(this, _app, network) is not { } forgetsHistory || !_app.Networks.Contains(network))
         {
             return;
         }
@@ -293,11 +293,11 @@ internal sealed class RemoveWindow : Dialog
 {
     private readonly CheckBox _history;
 
-    internal RemoveWindow(Window owner, string name)
+    internal RemoveWindow(Window owner, string name, string question)
         : base(owner, "Remove " + name)
     {
         var form = new Form();
-        var note = form.AddNote($"Remove {name} and its saved passwords?");
+        var note = form.AddNote(question);
         _history = form.AddCheck("Also delete its _history on this computer (can't be undone)", false);
         var cancel = MakeButton("Cancel", () => { }, isCancel: true);
         Fill(form, MakeButton("_Remove", () => DialogResult = true), cancel);
@@ -305,9 +305,15 @@ internal sealed class RemoveWindow : Dialog
     }
 
     /// <summary>Whether to delete the history too, or null when it was cancelled.</summary>
-    public static bool? For(Window owner, string name)
+    public static async Task<bool?> ForAsync(Window owner, ChatApp app, ChatNetwork network)
     {
-        var window = new RemoveWindow(owner, name);
+        var (question, hasHistory) = await app.AskBeforeRemovingAsync(network);
+        if (!hasHistory)
+        {
+            return MessageBox.Show(owner, question, "Remove network", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes ? false : null;
+        }
+
+        var window = new RemoveWindow(owner, network.Title, question);
         return window.ShowDialog() == true ? window._history.IsChecked == true : null;
     }
 }

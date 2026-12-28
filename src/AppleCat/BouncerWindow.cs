@@ -319,7 +319,7 @@ internal sealed class BouncerWindow : Dialog
         }
     }
 
-    private void RemoveNetwork()
+    private async void RemoveNetwork()
     {
         if (Selected is not { Network: var its })
         {
@@ -335,9 +335,9 @@ internal sealed class BouncerWindow : Dialog
 
         var here = NetworkEdits.FindBouncerNetwork(_app, _network, its);
         Run("remove " + its.Name);
-        if (here is not null && here != _network && RemoveWindow.For(this, here.Title) is { } forgets)
+        if (here is not null && here != _network && await RemoveWindow.ForAsync(this, _app, here) is { } forgets && _app.Networks.Contains(here))
         {
-            _ = _app.RemoveNetworkAsync(here, forgets);
+            await _app.RemoveNetworkAsync(here, forgets);
         }
     }
 

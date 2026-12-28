@@ -405,7 +405,7 @@ public class DescribedTests
             ("Reading order", new FormatsWindow(null, SpeechFormats.Reading, new(), null)),
             ("Message colors", new ColorsWindow(null, new Dictionary<string, string> { ["op"] = "orange", ["bot"] = "what" })),
             ("Speech formats of a network", new FormatsWindow(null, SpeechFormats.Speech, new(), app.Preferences.SpeechFormats)),
-            ("Remove network", new RemoveWindow(null!, "Libera")),
+            ("Remove network", new RemoveWindow(null!, "Libera", "Remove Libera and its saved passwords?")),
             ("Conversation", new ConversationWindow(null!, channel)),
             ("Encryption", new EncryptionWindow(null!, network.OpenChat("ann"))),
             ("Back up", new BackupWindow(null)),
