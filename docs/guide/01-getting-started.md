@@ -9,6 +9,8 @@ AppleCat needs 64-bit Windows 10, version 1809 or later, or Windows 11. There ar
 
 Create portable copy, in the Tools menu, makes one from the AppleCat that you use, with your settings and history.
 
+If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
+
 ## The first start
 
 Setup asks for your nick, how AppleCat looks, and what it speaks and plays. Nothing in it is final: Setup in the Help menu opens it again, and Settings (Ctrl+Comma) has much more.
@@ -27,8 +29,10 @@ Alt+1 opens the first conversation, Alt+2 the second and so on. The [keyboard sh
 
 ## Your account
 
-Most networks let you register your nick, so that nobody else can use it. On many of them, you type this once:
+Most networks let you register your nick, so that nobody else can use it. Register account, in the AppleCat menu, does that on the network you are in, and AppleCat logs in by itself from then on. Some networks send you an email that you have to confirm.
 
-    /ns register PASSWORD you@example.org
+If you have an account already, open the network's settings and fill it in under Identity and login. Passwords are kept encrypted by Windows.
 
-Then open the network's settings and fill in Login. AppleCat logs in by itself from then on. Passwords are kept encrypted by Windows.
+## If something doesn't work
+
+[Troubleshooting](troubleshooting) has the usual reasons, and how to report a problem. [With a screen reader](screen-readers) says what AppleCat does with yours.

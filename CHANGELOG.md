@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **More guides:** the words and commands of IRC, bouncers and Ergo, what AppleCat does with a screen reader, Linux and the Mac, making a sound theme, and troubleshooting. F1 opens them.
 - **Who wants to write to you:** when you only take messages from people you accept, AppleCat tells you who else tries, and how to let them.
 - **More services:** `/as` and `/x3` ask AuthServ and X3, on the networks that have them.
 - **Text sizes** of their own for messages, the message box and the conversation list, as the nick list has. They are under Appearance, Window. The setting for the zoom is called `zoom` now, not `text_size`.

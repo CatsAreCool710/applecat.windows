@@ -37,7 +37,7 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **IRCop tools:** logging in as an operator, server bans, moving and disconnecting users, announcements and statistics.
 - **Windows and levels:** every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a window of your own can collect the lines of any of them.
 - **Times:** before or after each line, in your own format, on screen and in speech.
-- **Sounds:** 58 events, each with a sound that can be turned off or replaced, protection against floods, sound profiles, your own too, and sound themes.
+- **Sounds:** 67 events, each with a sound that can be turned off or replaced, protection against floods, sound profiles, your own too, and sound themes.
 - **History and logs:** kept on this computer and searchable, and written to text files if you want: one for each conversation, network or everything, in folders and with names of your choice, starting anew by the hour, day, week, month, year or size. More logs can take only some lines, such as mentions. AppleCat starts where you left off. Servers and bouncers that keep messages fill in what was missed.
 - **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken and in which words and order, also for each network and conversation. Everything is, except in channels that aren't open. The Windows voice speaks only if you turn it on.
 - **Encryption:** FiSH keys for channels and private chats, and Off-the-Record (OTR) for private chats, with proof of who is there. What is said there stays out of files, notifications and scripts unless you choose otherwise.

@@ -88,7 +88,7 @@ public class DescribedTests
             }
         }
 
-        var file = Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "docs", "guide", "11-keys.md");
+        var file = Path.Combine(Path.GetDirectoryName(Here())!, "..", "..", "docs", "guide", "17-keys.md");
         if (Environment.GetEnvironmentVariable("APPLECAT_WRITE_KEYS") == "1")
         {
             File.WriteAllText(file, text.ToString());
@@ -96,7 +96,7 @@ public class DescribedTests
 
         if (File.ReadAllText(file).ReplaceLineEndings("\n") != text.ToString())
         {
-            yield return "docs/guide/11-keys.md is out of date. Run the tests with APPLECAT_WRITE_KEYS=1 to write it anew.";
+            yield return "docs/guide/17-keys.md is out of date. Run the tests with APPLECAT_WRITE_KEYS=1 to write it anew.";
         }
     }
 
