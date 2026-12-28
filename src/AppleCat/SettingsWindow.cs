@@ -246,19 +246,36 @@ internal sealed class SettingsWindow : Dialog
         }
     }
 
-    /// <summary>Choosing a preset puts its text in the box, and the choice follows what is typed there.</summary>
-    private static void LinkPresets(ComboBox presets, ExtensionSetting setting, TextBox box)
+    /// <summary>
+    /// Choosing a preset puts its text in the box, and the choice follows what is typed there. Custom
+    /// brings back the user's own text, so that looking through the presets doesn't lose it.
+    /// </summary>
+    internal static void LinkPresets(ComboBox presets, ExtensionSetting setting, TextBox box)
     {
         int Now() => setting.Presets.Select(p => p.Value).ToList().IndexOf(box.Text.Trim()) is >= 0 and var at ? at : setting.Presets.Length;
         presets.SelectedIndex = Now();
+        var own = presets.SelectedIndex == setting.Presets.Length ? box.Text : null;
         presets.SelectionChanged += (_, _) =>
         {
             if (presets.SelectedIndex >= 0 && presets.SelectedIndex < setting.Presets.Length)
             {
                 box.Text = setting.Presets[presets.SelectedIndex].Value;
             }
+            else if (presets.SelectedIndex == setting.Presets.Length && own is not null && box.Text != own)
+            {
+                box.Text = own;
+            }
         };
-        box.TextChanged += (_, _) => presets.SelectedIndex = Now();
+        box.TextChanged += (_, _) =>
+        {
+            var now = Now();
+            if (now == setting.Presets.Length)
+            {
+                own = box.Text;
+            }
+
+            presets.SelectedIndex = now;
+        };
     }
 
     /// <summary>Shows what a text with variables comes to in the conversation that is open.</summary>

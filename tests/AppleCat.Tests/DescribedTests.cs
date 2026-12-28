@@ -29,6 +29,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using AppleCat.Core;
+using AppleCat.Core.Extensions;
 using AppleCat.Core.Tests;
 using AppleCat.Irc.Session;
 
@@ -386,6 +387,33 @@ public class DescribedTests
         }
     }
 
+    /// <summary>Going through the presets of a plugin's text and back to Custom gives the user's own text again.</summary>
+    private static IEnumerable<string> LookAtOwnText()
+    {
+        var setting = new ExtensionSetting("format", "Text", "a") { Presets = [("Short", "a"), ("Long", "a b")] };
+        var form = new Form();
+        var presets = form.AddChoice("Preset", ["Short", "Long", "Custom"], 0);
+        var box = form.AddText("Text", "mine");
+        SettingsWindow.LinkPresets(presets, setting, box);
+        var seen = new List<string> { $"{presets.SelectedIndex} {box.Text}" };
+        foreach (var index in new[] { 1, 0, 2 })
+        {
+            presets.SelectedIndex = index;
+            seen.Add($"{presets.SelectedIndex} {box.Text}");
+        }
+
+        box.Text = "a b";
+        seen.Add($"{presets.SelectedIndex} {box.Text}");
+        box.Text = "a b!";
+        presets.SelectedIndex = 0;
+        presets.SelectedIndex = 2;
+        seen.Add($"{presets.SelectedIndex} {box.Text}");
+        if (!seen.SequenceEqual(["2 mine", "1 a b", "0 a", "2 mine", "1 a b", "2 a b!"]))
+        {
+            yield return $"Presets and own text: {string.Join(" | ", seen)}";
+        }
+    }
+
     /// <summary>Tab goes from the last link of a help page to its Close button, and doesn't stay in the page.</summary>
     private static IEnumerable<string> LookAtHelp()
     {
@@ -451,6 +479,7 @@ public class DescribedTests
         wrong.AddRange(LookAtWriting());
         wrong.AddRange(LookAtAccent());
         wrong.AddRange(LookAtPresets());
+        wrong.AddRange(LookAtOwnText());
         wrong.AddRange(LookAtRefilling());
         wrong.AddRange(LookAtHelp());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });

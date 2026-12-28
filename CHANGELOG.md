@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Presets keep your own text:** after looking through the presets of a script or plugin, choosing Custom brings your own text back.
 - **ZNC modules:** when a command needs one that isn't loaded, you hear how to load it. The guide says more about ZNC and soju.
 - **Commands that show nothing:** with a ^ before its name, as in `/^msg NickServ …`, a command shows and speaks nothing. This works in aliases, shortcuts, timers and the commands to run on connecting. What goes wrong is told anyway.
 - **More commands:** `/foreach channel` runs a command in every channel, `/cat` shows a text file, `/beep` plays a sound, and server operators have `/sconnect`, `/squit`, `/trace` and more.
