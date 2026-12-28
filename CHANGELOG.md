@@ -11,6 +11,10 @@ The first version.
 ### Added
 
 - **More color themes:** 16 new ones, among them Lilac and Twilight in purple with pink and blue, Cotton candy, Berry, Sky, Ocean and Forest.
+- **Bouncers stay out of the way:** soju or ZNC itself is only in the list while you are at it or while it can't connect. Ctrl+Shift+B opens its window from anywhere, with a button for its messages, and `/soju`, `/znc` and `/bouncer` work on any network. To have it in the list as before, type `/set show_bouncers on`.
+- **Networks window:** it says why a network isn't connected, also when the bouncer is what can't reach it.
+- **Networks added elsewhere:** AppleCat tells you once about a network that you added to your bouncer from another program, or adds it by itself with `/set bouncer_add_networks on`.
+- **soju's message about channels and users on the bouncer connection** no longer comes after connecting.
 - **Examples of color themes:** the Colors tab and the list of themes show conversations, messages and a button in the colors of a theme before you use it, and say in words what it looks like. `/colortheme show Twilight` does it in a conversation.
 - **Color manager:** it has the same example, says each color in words and how well it can be read, makes colors lighter or darker, and saves them as a theme. The colors of a theme can be changed too.
 - **Accent color:** that of the theme, the same as in Windows, or one that you choose (`/set accent purple`).

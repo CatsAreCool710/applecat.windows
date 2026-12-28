@@ -72,7 +72,7 @@ internal sealed partial class SettingsWindow : Dialog
         _keys = new(actions, preferences);
         _pages.Add("General", ("Program", Program()), ("Scrolling and mouse", Scrolling()), ("Running programs", Programs()), ("Updates", Updates()));
         _pages.Add("Writing", ("Typing", Typing()), ("Long pastes", Pastes()), ("Spelling", Spelling()));
-        _pages.Add("Connection", ("Connecting", Connecting()), ("Reconnecting", Reconnecting()), ("Sending speed", Sending()), ("Proxy", Proxy()));
+        _pages.Add("Connection", ("Connecting", Connecting()), ("Reconnecting", Reconnecting()), ("Bouncers", Bouncers()), ("Sending speed", Sending()), ("Proxy", Proxy()));
         _pages.Add("Appearance", ("Window", Look()), ("Colors", ColorsPage()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
@@ -510,6 +510,15 @@ internal sealed partial class SettingsWindow : Dialog
         Choice(f, "_Channels to join again", RejoinKinds, (int)_p.Rejoins, v => _p.Rejoins = (RejoinKind)v);
         Number(f, "Seconds _between two checks that the server is still there", _p.PingSeconds, 10, 600, v => _p.PingSeconds = v);
         Number(f, "Seconds that the server has to _answer such a check", _p.PingTimeout, 5, 600, v => _p.PingTimeout = v);
+        return f;
+    }
+
+    private Form Bouncers()
+    {
+        var f = new Form();
+        Check(f, "_Show bouncers themselves in the conversation list, also when all is well", _p.ShowsBouncers, v => _p.ShowsBouncers = v);
+        Check(f, "_Add networks that were added to my bouncer elsewhere, without asking", _p.AddsBouncerNetworks, v => _p.AddsBouncerNetworks = v);
+        f.AddNote("Otherwise soju or ZNC itself is only in the list while you are at it, or while it can't connect. Ctrl+Shift+B opens its window from anywhere.");
         return f;
     }
 

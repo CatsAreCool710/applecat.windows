@@ -64,22 +64,22 @@ internal sealed class WriteBox : FieldText
     private long? _commandedAt;
 
     /// <summary>Hands over what is written here, to be saved.</summary>
-    public void KeepDraft() => _conversation?.Draft = Text;
+    public void KeepDraft()
+    {
+        if (_conversation is { } here)
+        {
+            (here.Draft, here.IsDraftTyped) = (Text, !IsPasted);
+        }
+    }
 
     /// <summary>Something was sent.</summary>
     public event Action? Sent;
 
     public void Show(Conversation? conversation)
     {
-        if (_conversation is { } old)
+        KeepDraft();
+        if (_conversation is not null)
         {
-            old.Draft = Text;
-            _pastedInto.Remove(old);
-            if (_pasted is { } its && its.Line == _back)
-            {
-                _pastedInto.Add(old, its.Command);
-            }
-
             Tell(TypingState.Done);
         }
 
@@ -87,7 +87,7 @@ internal sealed class WriteBox : FieldText
         _back = 0;
         _changed.Clear();
         SetText(conversation?.Draft ?? "");
-        _pasted = conversation is not null && _pastedInto.TryGetValue(conversation, out var pasted) ? (pasted, 0) : null;
+        _pasted = conversation is { IsDraftTyped: false } && IsCommand(Text) ? (NameIn(Text), 0) : null;
         _emptied = null;
 
         // Undo must not bring back what was written to someone else.
@@ -362,7 +362,6 @@ internal sealed class WriteBox : FieldText
         }
     }
 
-
     private int CaretLine() => GetLineIndexFromCharacterIndex(CaretIndex);
 
     private void SetText(string text)
@@ -461,9 +460,6 @@ internal sealed class WriteBox : FieldText
             _pasted = null;
         }
     }
-
-    /// <summary>The same for what was left unsent in other conversations, in any window.</summary>
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Conversation, string> _pastedInto = [];
 
     /// <summary>The text stays where it is until it is at the server or the paste site.</summary>
     private async Task UploadAsync(Conversation conversation, string text, PasteChoice where)

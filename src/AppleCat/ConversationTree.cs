@@ -294,17 +294,7 @@ internal sealed partial class ConversationTree : TreeView
         foreach (var network in e.OldItems?.OfType<ChatNetwork>() ?? [])
         {
             network.PropertyChanged -= OnNetworkChanged;
-            network.Conversations.CollectionChanged -= OnConversationsChanged;
-            if (!_nodes.TryGetValue(network.Server, out var top))
-            {
-                continue;
-            }
-
-            Items.Remove(top);
-            foreach (var conversation in network.Conversations)
-            {
-                Forget(conversation);
-            }
+            Hide(network);
         }
 
         foreach (var network in e.NewItems?.OfType<ChatNetwork>() ?? [])
@@ -361,7 +351,7 @@ internal sealed partial class ConversationTree : TreeView
     private void Add(ChatNetwork network)
     {
         network.PropertyChanged += OnNetworkChanged;
-        if (network.IsShown)
+        if (network.IsListed)
         {
             Show(network);
         }
@@ -370,10 +360,91 @@ internal sealed partial class ConversationTree : TreeView
     private void OnNetworkChanged(object? sender, PropertyChangedEventArgs e)
     {
         var network = (ChatNetwork)sender!;
-        if (e.PropertyName == nameof(ChatNetwork.IsShown) && network.IsShown && !_nodes.ContainsKey(network.Server))
+        if (e.PropertyName != nameof(ChatNetwork.IsListed) || network.IsListed == _nodes.ContainsKey(network.Server))
+        {
+            return;
+        }
+
+        if (network.IsListed)
         {
             Show(network);
         }
+        else
+        {
+            Hide(network);
+        }
+    }
+
+    /// <summary>One of a network's own came into the list or left it, while the network stays.</summary>
+    private void OnConversationChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        var conversation = (Conversation)sender!;
+        if (e.PropertyName != nameof(Conversation.IsListed) || conversation.Kind == ConversationKind.Server
+            || !_nodes.TryGetValue(conversation.Network.Server, out var top) || conversation.IsListed == _nodes.ContainsKey(conversation))
+        {
+            return;
+        }
+
+        if (conversation.IsListed)
+        {
+            Insert(top, conversation);
+        }
+        else
+        {
+            Remove(top, conversation, movesFocus: true);
+        }
+    }
+
+    private void Hide(ChatNetwork network)
+    {
+        if (!_nodes.TryGetValue(network.Server, out var top))
+        {
+            return;
+        }
+
+        network.Conversations.CollectionChanged -= OnConversationsChanged;
+        var hadFocus = top.IsKeyboardFocusWithin;
+        var index = Items.IndexOf(top);
+        Items.Remove(top);
+        foreach (var conversation in network.Conversations)
+        {
+            conversation.PropertyChanged -= OnConversationChanged;
+            Forget(conversation);
+        }
+
+        if (hadFocus)
+        {
+            ((UIElement?)(Items.Count > 0 ? (ConversationNode)Items[Math.Min(index, Items.Count - 1)]! : null) ?? this).Focus();
+        }
+    }
+
+    /// <summary>In the order of the network's conversations. The network itself is the first, but isn't among its own children.</summary>
+    private ConversationNode Insert(ConversationNode top, Conversation conversation)
+    {
+        var made = Make(conversation);
+        top.Items.Insert(conversation.Network.Conversations.Skip(1).TakeWhile(c => c != conversation).Count(_nodes.ContainsKey), made);
+        return made;
+    }
+
+    /// <summary>Takes one away, and gives whether the keyboard was at it.</summary>
+    private bool Remove(ConversationNode top, Conversation conversation, bool movesFocus)
+    {
+        if (!_nodes.TryGetValue(conversation, out var node))
+        {
+            return false;
+        }
+
+        var hadFocus = node.IsKeyboardFocusWithin;
+        var index = top.Items.IndexOf(node);
+        top.Items.Remove(node);
+        Forget(conversation);
+        if (hadFocus && movesFocus)
+        {
+            // To its neighbor, so that focus doesn't fall out of the tree.
+            (top.Items.Count > 0 ? (ConversationNode)top.Items[Math.Min(index, top.Items.Count - 1)]! : top).Focus();
+        }
+
+        return hadFocus;
     }
 
     private void Show(ChatNetwork network)
@@ -381,7 +452,11 @@ internal sealed partial class ConversationTree : TreeView
         var top = Make(network.Server);
         foreach (var conversation in network.Conversations.Skip(1))
         {
-            top.Items.Add(Make(conversation));
+            conversation.PropertyChanged += OnConversationChanged;
+            if (conversation.IsListed)
+            {
+                top.Items.Add(Make(conversation));
+            }
         }
 
         // In the order of the list of networks, whenever it comes up.
@@ -397,24 +472,19 @@ internal sealed partial class ConversationTree : TreeView
         var wasFocused = false;
         foreach (var conversation in e.OldItems?.OfType<Conversation>() ?? [])
         {
-            var node = _nodes[conversation];
-            var hadFocus = node.IsKeyboardFocusWithin;
-            var index = top.Items.IndexOf(node);
-            top.Items.Remove(node);
-            Forget(conversation);
-            wasFocused |= hadFocus;
-            if (hadFocus && !isMove)
-            {
-                // To its neighbour, so that focus doesn't fall out of the tree.
-                (top.Items.Count > 0 ? (ConversationNode)top.Items[Math.Min(index, top.Items.Count - 1)]! : top).Focus();
-            }
+            conversation.PropertyChanged -= OnConversationChanged;
+            wasFocused |= Remove(top, conversation, movesFocus: !isMove);
         }
 
         foreach (var conversation in e.NewItems?.OfType<Conversation>() ?? [])
         {
-            // The network itself is the first, but isn't among its own children.
-            var made = Make(conversation);
-            top.Items.Insert(all.IndexOf(conversation) - 1, made);
+            conversation.PropertyChanged += OnConversationChanged;
+            if (!conversation.IsListed)
+            {
+                continue;
+            }
+
+            var made = Insert(top, conversation);
             if (isMove && (wasFocused || (top.IsKeyboardFocusWithin && Shown == conversation)))
             {
                 made.Focus();

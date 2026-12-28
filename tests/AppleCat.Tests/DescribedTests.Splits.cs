@@ -22,6 +22,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using AppleCat.Core;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Tests;
 
@@ -194,6 +195,37 @@ public partial class DescribedTests
         {
             yield return $"Opened below, it is called {NameOf(window.Split.Active.Box)}";
         }
+    }
+
+    /// <summary>A bouncer comes into the list and the tabs, and leaves them, without leaving anything behind.</summary>
+    private static IEnumerable<string> LookAtHiddenBouncer()
+    {
+        var app = new TestApp().App;
+        var bouncer = app.AddNetwork(new NetworkConfig { Name = "soju", Host = "bnc.example", Nick = "me", Bouncer = BouncerKind.Soju, BouncerUser = "me", ConnectAtStart = true });
+        var tree = new ConversationTree(app);
+        var tabs = new ConversationTabs(app);
+        tree.Changed += tabs.Refresh;
+        bool IsIn(Conversation c) => tree.Items.OfType<ConversationNode>().Any(n => n.Conversation == c || n.Items.OfType<ConversationNode>().Any(i => i.Conversation == c));
+        string? Wrong(string when, bool isWanted, params Conversation[] all) => all.FirstOrDefault(c => IsIn(c) != isWanted) is { } its
+            ? $"{when}, {(its.Title.Length > 0 ? its.Title : "the bouncer")} {(isWanted ? "isn't" : "is")} in the list" : null;
+        var chat = bouncer.Open("BouncerServ", ConversationKind.Chat);
+        List<string?> wrong = [Wrong("At first", false, bouncer.Server, chat)];
+        app.Current = bouncer.Server;
+        wrong.Add(Wrong("When opened", true, bouncer.Server, chat));
+        if (tree.Items.IndexOf(tree.Items.OfType<ConversationNode>().FirstOrDefault(n => n.Conversation == bouncer.Server)) != 1)
+        {
+            wrong.Add("The bouncer isn't at its place among the networks");
+        }
+
+        app.Current = app.Networks[0].Server;
+        wrong.Add(Wrong("When left", false, bouncer.Server, chat));
+        app.Networks[0].Open("#ants", ConversationKind.Channel);
+        wrong.Add(Wrong("Afterwards", true, app.Networks[0].Find("#ants")!));
+        app.Preferences.ShowsBouncers = true;
+        app.ApplyPreferences();
+        wrong.Add(Wrong("With the setting", true, bouncer.Server, chat));
+        tabs.Release();
+        return wrong.OfType<string>();
     }
 
     private static IEnumerable<string> LookAtDragging()

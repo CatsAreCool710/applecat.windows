@@ -314,7 +314,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("register", "Re_gister account…", "", () => _ = RegisterAccount.AskAsync(this, _shown!.Network), () => _shown?.Network is { IsConnected: true, Account: null });
         Add("ignored", "I_gnored, friends, relay bots and nick colors…", "", () => new IgnoredWindow(this, _shown!.Network).ShowDialog(), HasShown);
         Add("saved_history", "Saved _history…", "", () => new SavedHistoryWindow(this, _app).ShowDialog());
-        Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", OpenBouncer, () => _shown?.Network is { IsConnected: true } its && (its.Config.Bouncer != BouncerKind.None || its.FoundBouncer != BouncerKind.None));
+        Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", () => OpenBouncer(), () => _app.Bouncers.Count > 0);
         Add("settings", "_Settings…", "Ctrl+,", () => ChangeSettings());
         Add("do_not_disturb", "D_o not disturb", "Ctrl+Shift+D", () =>
         {
@@ -1786,7 +1786,7 @@ internal sealed partial class ChatWindow : IClientActions
     }
 
     /// <summary>Opens the bouncer's window as soon as it is connected, unless it never is.</summary>
-    private void OpenWhenConnected(ChatNetwork bouncer)
+    private void OpenWhenConnected(ChatNetwork bouncer, bool isAskedFor = false)
     {
         void See(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
@@ -1796,18 +1796,47 @@ internal sealed partial class ChatWindow : IClientActions
             }
 
             bouncer.PropertyChanged -= See;
-            if (bouncer.IsConnected && _shown?.Network == bouncer)
+            if (bouncer.IsConnected && (isAskedFor || _shown?.Network == bouncer))
             {
-                OpenBouncer();
+                OpenBouncer(bouncer);
             }
         }
 
         bouncer.PropertyChanged += See;
     }
 
-    private void OpenBouncer()
+    /// <summary>Opens the window of the bouncer that the open network is on, of the only one, or of the one that the user chooses.</summary>
+    private void OpenBouncer(ChatNetwork? network = null)
     {
-        var network = _shown!.Network;
+        var all = _app.Bouncers;
+        if (network is null && _shown?.Network is { } here && (here.Config.Bouncer != BouncerKind.None || here.FoundBouncer != BouncerKind.None))
+        {
+            network = here.IsConnected ? here : all.FirstOrDefault(n => n.IsOnSameBouncer(here)) ?? here;
+        }
+
+        if (network is null)
+        {
+            var chosen = all.Count == 1 ? 0
+                : PickWindow.For(this, "Bouncer", "_Bouncers", [.. all.Select(n => n.IsWholeBouncer ? n.Title : $"{ChatNetwork.NameOf(n.Config.Bouncer)}, with {n.Title}")]);
+            if (chosen is not { } index)
+            {
+                return;
+            }
+
+            network = all[index];
+        }
+
+        if (!network.IsConnected)
+        {
+            if (MessageBox.Show(this, $"{network.Title} is {network.StateText}. Do you want to connect?", "Bouncer", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            {
+                OpenWhenConnected(network, isAskedFor: true);
+                _ = network.ConnectAsync();
+            }
+
+            return;
+        }
+
         if (network.Config.Bouncer == BouncerKind.None)
         {
             var name = ChatNetwork.NameOf(network.FoundBouncer);
@@ -1824,7 +1853,7 @@ internal sealed partial class ChatWindow : IClientActions
             }
         }
 
-        new BouncerWindow(this, _app, network).Show();
+        new BouncerWindow(this, _app, network, c => Go(c, focusesBox: true)).Show();
     }
 
     private void ChangeSettings(string? page = null, Window? owner = null)

@@ -36,7 +36,8 @@ internal sealed class BouncerWindow : Dialog
     private readonly RowList _answers = new("Answers from the bouncer") { Height = 110 };
     private readonly System.Collections.ObjectModel.ObservableCollection<RowText> _said = [];
 
-    public BouncerWindow(Window owner, ChatApp app, ChatNetwork network)
+    /// <param name="goesTo">Opens what the bouncer itself said, which is hidden otherwise.</param>
+    public BouncerWindow(Window owner, ChatApp app, ChatNetwork network, Action<Conversation>? goesTo = null)
         : base(owner, $"{(network.Config.Bouncer == BouncerKind.Znc ? "ZNC" : "soju")}: {network.Title}", canResize: true)
     {
         Size(780, 640);
@@ -56,7 +57,13 @@ internal sealed class BouncerWindow : Dialog
         said.Children.Add(new FieldLabel { Content = "A_nswers:", Target = _answers, Padding = new Thickness(0, 0, 0, 2) });
         _answers.ItemsSource = _said;
         said.Children.Add(_answers);
-        Fill(Stack(null, pages, said), MakeButton("Close", Close, isCancel: true));
+        Fill(Stack(null, pages, said),
+            MakeButton("Messages from the _bouncer", () =>
+            {
+                Close();
+                goesTo?.Invoke((app.Networks.FirstOrDefault(n => n.IsWholeBouncer && n.IsOnSameBouncer(network)) ?? network).Server);
+            }),
+            MakeButton("Close", Close, isCancel: true));
 
         network.BouncerChanged += Refresh;
         network.ServiceSpoke += Hear;

@@ -16,9 +16,22 @@ If you added a soju or ZNC as an ordinary network, AppleCat recognizes it when i
 
 If the bouncer can't connect to a network because its certificate has expired or isn't signed, edit that network in the Bouncer window and fill in the fingerprint of the certificate to trust, or type `/bouncer trust NAME FINGERPRINT`. Get the fingerprint from the people who run the network.
 
+### Where the bouncer itself is
+
+Its networks are in the conversation list, and the bouncer itself usually isn't: it has nothing to talk in. It is there while you are at it, while it can't connect, and while it is the only one you have. Its services, such as BouncerServ or `*status`, are left out in the same way.
+
+- **To see it,** press Ctrl+Shift+B and choose Messages from the bouncer.
+- **To always have it in the list,** turn that on in Settings under Connection, Bouncers, or type `/set show_bouncers on`. In a network's settings, under Bouncer, it is for one of them.
+
+You hear about what goes wrong anyway. If the bouncer can't reach one of its networks, that is told in the network's own window, and the Networks window (Ctrl+N) says why for each.
+
+### Networks that you add elsewhere
+
+If you add a network to your bouncer from another program or your phone, AppleCat tells you once and how to add it here. To have them added without being asked, type `/set bouncer_add_networks on`. One that you removed here isn't offered or added again, but you can still bring it in from the Bouncer window.
+
 ## The Bouncer window
 
-Ctrl+Shift+B opens it. It has:
+Ctrl+Shift+B opens it from anywhere. With more than one bouncer, it asks which one, unless you are on one of its networks. It has:
 
 - **Networks:** new ones, changing and removing them, connecting and disconnecting, the bouncer's own login on each, and commands it sends when it connects. With soju also whether you are away while no client is connected, and a certificate to log in with.
 - **Channels:** with soju what a detached channel passes on, and what brings it back. With ZNC how many lines it keeps. When you are connected to soju without a network, type the network too, such as `#cats/libera`.
@@ -27,7 +40,7 @@ Ctrl+Shift+B opens it. It has:
 
 ## The bouncer by command
 
-`/bouncer` works in any window of the bouncer's networks. Options come before the name, as with `/network`.
+`/bouncer` works anywhere, and so do `/soju` and `/znc`, which tell the bouncer something directly. The answers come where you typed it. If you have more than one bouncer, type it on a network of the one that you mean. Options come before the name, as with `/network`.
 
 - `/bouncer add -name Example -import irc.example.org` adds a network to the bouncer, and to AppleCat too.
 - `/bouncer modify -nick bob Example` changes one, and `/bouncer remove Example` removes one.

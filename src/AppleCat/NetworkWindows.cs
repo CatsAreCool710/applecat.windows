@@ -131,7 +131,7 @@ internal sealed class NetworksWindow : Dialog
 
     private void OnNetworkChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
+        if (e.PropertyName is nameof(ChatNetwork.StateText) or nameof(ChatNetwork.State) or nameof(ChatNetwork.Title))
         {
             Refill(Selected);
         }
@@ -139,7 +139,7 @@ internal sealed class NetworksWindow : Dialog
 
     private void Refill(ChatNetwork? selected)
     {
-        _list.Refill([.. _app.Networks.Select(n => new Entry(n, $"{n.Title}, {Wording.State(n.State).ToLowerInvariant()}{(n.Config.ConnectAtStart ? ", auto-connect" : "")}"))], e => e.Network);
+        _list.Refill([.. _app.Networks.Select(n => new Entry(n, $"{n.Title}, {n.StateText}{(n.Config.ConnectAtStart ? ", auto-connect" : "")}"))], e => e.Network);
         if (_list.Rows<Entry>().FirstOrDefault(e => e.Network == selected) is { } entry)
         {
             _list.SelectedItem = entry;
@@ -479,6 +479,7 @@ internal sealed class NetworkEditor : Dialog
         _usesPinned = bouncer.AddCheck("Log in with the _certificate instead of the password", config.UsesBouncerCertificate);
         _sharesMutes = bouncer.AddCheck("Share _muted conversations with your other clients", config.SharesMutes);
         _sharesPins = bouncer.AddCheck("Share pinned conversations with your _other clients", config.SharesPins);
+        Own(bouncer, "_Show the bouncer itself in the conversation list, also when all is well", "show_bouncers");
 
         var certificate = new Form();
         _certificate = certificate.AddText("Certificate _file (blank for none)", config.CertificateFile);

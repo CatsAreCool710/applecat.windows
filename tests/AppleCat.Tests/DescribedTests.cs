@@ -537,6 +537,7 @@ public partial class DescribedTests
         wrong.AddRange(LookAtTabs());
         wrong.AddRange(LookAtSplits());
         wrong.AddRange(LookAtDragging());
+        wrong.AddRange(LookAtHiddenBouncer());
         wrong.AddRange(LookAtChannelTools());
         wrong.AddRange(LookAtSearching());
         wrong.AddRange(LookAtTimers());
