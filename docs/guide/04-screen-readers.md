@@ -1,14 +1,13 @@
 # With a screen reader
 
-This page is about what AppleCat does with your screen reader, and what has been tried.
+This page is about what AppleCat does with your screen reader.
 
-## What has been tried
+## Which screen readers
 
 - **NVDA:** used every day by AppleCat's maintainer, and what AppleCat was made with.
-- **JAWS:** AppleCat speaks through it in the same way. We don't know of anyone who has tried it.
-- **Narrator:** gets what AppleCat says through Windows. It hasn't been tried either.
-- **SuperNova, ZoomText and System Access:** may work, as the library that AppleCat speaks with knows them. They haven't been tried.
-- **Orca, Cthulhu, Fenrir and VoiceOver** are for the other systems. See [On Linux and the Mac](linux-mac).
+- **JAWS:** AppleCat speaks through it in the same way.
+- **Narrator:** gets what AppleCat says through Windows.
+- **SuperNova, ZoomText and System Access:** the library that AppleCat speaks with knows them too.
 
 If something reads badly with yours, that is a bug. [Troubleshooting](troubleshooting) says how to report it.
 
@@ -41,7 +40,7 @@ Each message is one item, read in one go: who, what, and whatever else you chose
 
 ## Braille
 
-What AppleCat has your screen reader say goes to the braille display as well, where the screen reader does that. How long it stays there is up to your screen reader. The message list is read from the list itself, so it stays for as long as you are on it. AppleCat has hardly been tried with braille yet.
+What AppleCat has your screen reader say goes to the braille display as well, where the screen reader does that. How long it stays there is up to your screen reader. The message list is read from the list itself, so it stays for as long as you are on it.
 
 ## Too much, or too little
 

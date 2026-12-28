@@ -1,6 +1,6 @@
 # On Linux and the Mac
 
-AppleCat is also there for Linux, for the desktop and for the terminal, and for the Mac. They are newer than the one for Windows and less tried. This guide is written for Windows. Commands, settings and what they do are the same everywhere, and so are scripts. A plugin can be for some systems only, and AppleCat says so.
+AppleCat is also there for Linux, for the desktop and for the terminal, and for the Mac. This guide is written for Windows. Commands, settings and what they do are the same everywhere, and so are scripts. A plugin can be for some systems only, and AppleCat says so.
 
 ## Getting it
 
@@ -30,8 +30,8 @@ Everything is a command there. `/help` lists them, `/set` the settings and `/sho
 
 ## Screen readers
 
-- **Orca and Cthulhu** on the Linux desktop: a program read what Orca would say, and that was right. It has hardly been heard yet, and Cthulhu hasn't been tried.
-- **Fenrir** in the terminal: not tried yet.
-- **VoiceOver** on the Mac: only just begun.
+- **Orca and Cthulhu** on the Linux desktop.
+- **Fenrir** in the Linux terminal.
+- **VoiceOver** on the Mac.
 
-If you do, please [say how it went](troubleshooting).
+If something reads badly, please [say so](troubleshooting).

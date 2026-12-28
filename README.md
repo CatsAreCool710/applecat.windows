@@ -2,7 +2,7 @@
 
 An IRC client for Windows that works as well with a screen reader as without one. It is written in C# with WPF. Everything but the windows is in [AppleCat.Core](https://github.com/CatsAreCool710/applecat.core), and IRC itself in [AppleCat.Irc](https://github.com/CatsAreCool710/applecat.irc), so that AppleCat can come to other systems.
 
-Status: the first version is written, and not released yet. Its logic is tested automatically, partly against a real Ergo server. The windows are tried out by hand, and ZNC and soju haven't been tried yet. Much of the code is written with AI: see [How AppleCat is made](#how-applecat-is-made).
+Status: the first version is written, and not released yet. Its logic is tested automatically, partly against a real Ergo server. The windows are tried out by hand. Much of the code is written with AI: see [How AppleCat is made](#how-applecat-is-made).
 
 ## Running it
 

@@ -10,7 +10,8 @@ The first version.
 
 ### Added
 
-- **More guides:** the words and commands of IRC, bouncers and Ergo, what AppleCat does with a screen reader, Linux and the Mac, making a sound theme, and troubleshooting. F1 opens them.
+- **Roles and notes from scripts and plugins:** they can say what someone is on a network that AppleCat doesn't know well, such as a subscriber, and add a note to a message. They can also make a new password before each connection.
+- **More guides:** the words and commands of IRC, bouncers and Ergo, what AppleCat does with a screen reader, making a sound theme, and troubleshooting. F1 opens them.
 - **Who wants to write to you:** when you only take messages from people you accept, AppleCat tells you who else tries, and how to let them.
 - **More services:** `/as` and `/x3` ask AuthServ and X3, on the networks that have them.
 - **Text sizes** of their own for messages, the message box and the conversation list, as the nick list has. They are under Appearance, Window. The setting for the zoom is called `zoom` now, not `text_size`.
@@ -118,6 +119,7 @@ The first version.
 
 ### Changed
 
+- The help is about Windows only. Linux and the Mac have a page on the website.
 - **Long pastes:** AppleCat also asks about one very long line that makes many messages, and about commands such as `/me` with many lines after them. It says how long sending takes and where an upload goes, offers your own upload site, and no longer offers to upload what you write in an encrypted chat.
 - A connection that breaks every few minutes is retried more slowly each time, until one lasts 10 minutes.
 - For server operators on UnrealIRCd, server notices are sorted by what the server says they are about, not only by their words.
