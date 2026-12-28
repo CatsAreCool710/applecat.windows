@@ -12,6 +12,7 @@ The first version.
 
 - **The Buffer menu fits what is open:** a server has its connection, features and settings there, a channel its topic and channel tools, a private chat Whois and direct connections, and a buffer of your own Change buffer and Type to. New buffer and Change buffer are in it now, and no longer in the View menu.
 - A command leaves the message box also when there is no network yet, and Up brings it back.
+- Closing a buffer of your own shows the channel in it that you were at. The closed buffer stayed on the screen before.
 - **You are told who goes away in the open channel, and why,** and who is back. There was only a sound before. Settings, Channels, What channels show has what to tell. Your own `/away lunch` repeats your message too.
 - A network whose buffers are put away in the list shows how many messages are new in them, in the color of what matters most, and its name says so.
 - A split can't be dragged too small to read in.
