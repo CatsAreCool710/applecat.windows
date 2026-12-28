@@ -409,6 +409,8 @@ internal sealed class NetworkEditor : Dialog
         Own(advanced, "_Local address (blank for any)", "local_address");
         Own(advanced, "Seconds that a server has to _take the connection", "connect_timeout");
         Choice(advanced, "_Sending speed", ["Normal", "Slow", "Fast", "Unlimited (your own server)"], (int)config.Pace, v => config.Pace = (NetworkPace)v);
+        Own(advanced, "_Milliseconds between lines at normal speed (0 for no wait)", "send_delay");
+        Own(advanced, "Li_nes that go out before that wait begins", "send_at_once");
         _encoding = advanced.AddText("Fallback encodin_g, such as windows-1251", config.OldEncoding);
         Check(advanced, "_Write in that encoding too", config.SendsOldEncoding, v => config.SendsOldEncoding = v);
         // Not Click, which doesn't come when a screen reader or voice control changes the box.

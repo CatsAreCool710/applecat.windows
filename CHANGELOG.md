@@ -10,6 +10,10 @@ The first version.
 
 ### Added
 
+- **Paste sites:** a long text can go to dpaste.com, dpaste.org, paste.rs or a site of your own, for one link in place of many messages. AppleCat offers that when it asks about a long text, and `/paste` does it with a file. Everything about long texts has a tab of its own in Settings, under Writing.
+- **Sending speed:** choose how fast many lines go out, for all networks or one, on the Sending speed tab of the Connection page.
+- **Floods:** spam protection can take many messages of one person in a short time for spam, and ignore who sent it for some minutes. Both are off at first.
+- **Stop a program that sends too much:** `/exec -close` ends every program that `/exec` runs, and sends no more of what it wrote. `/exec -o -limit 10 ipconfig` sends only the first 10 lines.
 - **Color themes:** six to choose from, such as Paper, Midnight and two that are friendly to color blind people. Save your own, and share them as files. They are on the Colors tab of Appearance in Settings, or use `/colortheme`.
 - **Colors of everything:** the background, the accent color, and the 16 colors that others put in messages can be yours too. Text always stays readable.
 - **All 99 colors for what you write:** Ctrl+K has them by name, with a background color, or any other color.

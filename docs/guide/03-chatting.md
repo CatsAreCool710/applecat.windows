@@ -10,7 +10,7 @@ AppleCat also suggests these as you type:
 
 - Tab uses the first suggestion.
 - The Down and Up arrows choose another, and then Enter or Tab uses it.
-- Enter without choosing sends what you typed. To have it use the first suggestion instead, turn on "Enter uses the first suggestion" on the Typing page of Settings.
+- Enter without choosing sends what you typed. To have it use the first suggestion instead, turn on "Enter uses the first suggestion" on the Typing tab of the Writing page in Settings.
 - Escape puts the suggestions away.
 
 Up on the first line brings back what you sent before.
@@ -21,7 +21,7 @@ Ctrl+B is bold, Ctrl+Shift+I italic, Ctrl+U underline and Ctrl+Shift+X strikethr
 
 The context menu of a message has Reply, React, Copy and what else can be done with it. Which of them are there depends on the server.
 
-Older programs don't show which message a reply is for. AppleCat can quote it for them: turn on "Quote the message in replies" on the Typing tab of the General page in Settings.
+Older programs don't show which message a reply is for. AppleCat can quote it for them: turn on "Quote the message in replies" on the Typing tab of the Writing page in Settings.
 
 ## Mentions
 
@@ -80,8 +80,13 @@ When what you send would make five messages or more, AppleCat asks first. One ve
 - upload it as a text file and send the link, when the server takes files or you have an upload site of your own. AppleCat says where it goes. This isn't offered in an encrypted chat, as everyone with the link could read it.
 - join it into one line.
 - send it as it is. AppleCat says how many messages that makes, and how long it takes if that is more than a few seconds.
+- put it on a paste site and send the link. That is dpaste.com, which deletes it after a week. Anyone who has the link can read it, so this isn't offered in an encrypted chat either.
 
-Escape goes back to your text. `/cancel` stops one that is still being sent. The number of messages is on the Typing tab of the General page in Settings; 0 turns the question off. AppleCat also asks before a command that you pasted runs.
+Escape goes back to your text. `/cancel` stops one that is still being sent. AppleCat also asks before a command that you pasted runs.
+
+All of this is on the Long pastes tab of the Writing page in Settings: how many messages it takes to be asked, where 0 turns the question off, what to do without asking, the paste site and how long it keeps a text. dpaste.org and paste.rs work too, and so does any site that takes texts from a web form. `/paste` puts a text file there without the message box.
+
+How fast many lines go out is on the Sending speed tab of the Connection page, and each network can have its own. Servers disconnect who sends too fast.
 
 F4 opens the selected message by itself, in a box where you can read it by letter, word and line, and select and copy a part of it. Below the message are what it answers, its reactions and when it came. `/view` does the same with the last message.
 
@@ -95,7 +100,7 @@ Private messages from strangers can wait until you accept them. Turn that on und
 
 ### Spam and scams
 
-Spam protection, under Privacy and security in Settings or with `/spam on`, is off at first. With it on, a message that comes again and again, or that names many people at once, isn't read out and makes no sound. It is still in the list, unless you choose otherwise. You also set how many times it takes. People you know are never taken for spam, and `/spam` shows what was caught.
+Spam protection, under Privacy and security in Settings or with `/spam on`, is off at first. With it on, a message that comes again and again, or that names many people at once, isn't read out and makes no sound. It is still in the list, unless you choose otherwise. You also set how many times it takes, whether many messages of one person in a short time count too, and whether who sent spam is ignored for some minutes. People you know are never taken for spam, and `/spam` shows what was caught.
 
 AppleCat warns you when a stranger's nick passes for NickServ or a friend of yours, and when someone wants you to type a command that could give them your account.
 

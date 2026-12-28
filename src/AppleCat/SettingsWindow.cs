@@ -67,8 +67,9 @@ internal sealed class SettingsWindow : Dialog
         _actions = actions;
         _menus = menus ?? [];
         _keys = new(actions, preferences);
-        _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()), ("Scrolling and mouse", Scrolling()), ("Running programs", Programs()), ("Updates", Updates()));
-        _pages.Add("Connection", ("Connecting", Connecting()), ("Reconnecting", Reconnecting()), ("Proxy", Proxy()));
+        _pages.Add("General", ("Program", Program()), ("Scrolling and mouse", Scrolling()), ("Running programs", Programs()), ("Updates", Updates()));
+        _pages.Add("Writing", ("Typing", Typing()), ("Long pastes", Pastes()), ("Spelling", Spelling()));
+        _pages.Add("Connection", ("Connecting", Connecting()), ("Reconnecting", Reconnecting()), ("Sending speed", Sending()), ("Proxy", Proxy()));
         _pages.Add("Appearance", ("Window", Look()), ("Colors", ColorsPage()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Channels", Places()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
@@ -455,6 +456,15 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
+    private Form Sending()
+    {
+        var f = new Form();
+        Number(f, "_Milliseconds between lines when many are sent (0 for no wait)", _p.SendDelay, 0, 60_000, v => _p.SendDelay = v);
+        Number(f, "_Lines that go out before that wait begins", _p.SendAtOnce, 1, 50, v => _p.SendAtOnce = v);
+        f.AddNote("Servers disconnect who sends too fast. A bouncer paces lines itself, so nothing waits here with one. A network can have its own numbers, or another speed, under Connection, Advanced in its settings.");
+        return f;
+    }
+
     private Form Proxy()
     {
         var f = new Form();
@@ -524,6 +534,29 @@ internal sealed class SettingsWindow : Dialog
         return f;
     }
 
+    private Form Pastes()
+    {
+        var f = new Form();
+        Number(f, "A text is _long from this many messages on (0 for never)", _p.PasteAsksFrom, 0, 1000, v => _p.PasteAsksFrom = v);
+        Choice(f, "_What to do with a long text", ["Ask", "Upload it to the server or your upload site", "Join it into one line", "Send it as it is", "Put it on the paste site"], (int)_p.LongPaste, v => _p.LongPaste = (LongPaste)Math.Max(0, v));
+        string[] sites = [.. PasteSite.Known, "Another", "None"];
+        var isNone = _p.PasteSite is "" or PasteSite.None;
+        var at = isNone ? sites.Length - 1 : Array.FindIndex(sites, s => s.Equals(_p.PasteSite, StringComparison.OrdinalIgnoreCase)) is >= 0 and var known ? known : sites.Length - 2;
+        var site = f.AddChoice("_Paste site", sites, at);
+        var own = f.AddText("_Address of another site, which starts with https://", at == sites.Length - 2 ? _p.PasteSite : "");
+        bool IsOwn() => site.SelectedIndex == sites.Length - 2;
+        _checks.Add((own, t => !IsOwn() ? null : t.Trim().Length == 0 ? "Type an address that starts with https://" : PasteSite.WhyNot(t)));
+        _apply.Add(() => _p.PasteSite = IsOwn() ? own.Text.Trim() : site.SelectedIndex == sites.Length - 1 ? PasteSite.None : sites[site.SelectedIndex]);
+        var field = Text(f, "What that site calls the text in its _form (blank when it takes the text as it is)", _p.PasteField, v => _p.PasteField = v);
+        void Changed() => own.IsEnabled = field.IsEnabled = IsOwn();
+        site.SelectionChanged += (_, _) => Changed();
+        Changed();
+        Number(f, "Have the site _delete it after this many days", _p.PasteDays, 1, 365, v => _p.PasteDays = v);
+        Check(f, "Ask before a pasted _command runs", _p.AsksAboutPastedCommands, v => _p.AsksAboutPastedCommands = v);
+        f.AddNote("Anyone who has the link can read what is on a paste site. The site sees your address, or that of your proxy. dpaste.org keeps texts for 7 or 30 days, and paste.rs decides itself.");
+        return f;
+    }
+
     private Form Typing()
     {
         var f = new Form();
@@ -538,8 +571,6 @@ internal sealed class SettingsWindow : Dialog
         Check(f, "Start _replies with the nick they are for", _p.NamesInReplies, v => _p.NamesInReplies = v);
         Check(f, "_Quote the message in replies (for older clients)", _p.QuotesReplies, v => _p.QuotesReplies = v);
         Check(f, "_Separate input history for each conversation", _p.KeepsSentApart, v => _p.KeepsSentApart = v);
-        Number(f, "Ask before sending a _long text, from this many messages (0 for never)", _p.PasteAsksFrom, 0, 1000, v => _p.PasteAsksFrom = v);
-        Check(f, "Ask before a _pasted command runs", _p.AsksAboutPastedCommands, v => _p.AsksAboutPastedCommands = v);
         Check(f, "Show how formatted text looks, abo_ve the message box", _p.ShowsFormatPreview, v => _p.ShowsFormatPreview = v);
         Check(f, "Show buttons for formattin_g, color and emoji", _p.ShowsFormatBar, v => _p.ShowsFormatBar = v);
         Check(f, "Sh_ow who is typing", _p.ShowsTyping, v => _p.ShowsTyping = v);
@@ -1864,6 +1895,8 @@ internal sealed class SettingsWindow : Dialog
         Number(f, "It is spam when the same text comes this many _times", _p.SpamRepeats, 2, 50, v => _p.SpamRepeats = v);
         Number(f, "In this _many seconds", _p.SpamSeconds, 5, 3600, v => _p.SpamSeconds = v);
         Number(f, "And when a message _names this many people in the channel (0 for no limit)", _p.SpamNames, 0, 100, v => _p.SpamNames = v);
+        Number(f, "Or when one person writes this many messa_ges in that time (0 for no limit)", _p.SpamLines, 0, 100, v => _p.SpamLines = v);
+        Number(f, "_Ignore who sent spam for this many minutes (0 for not at all)", _p.SpamIgnoreMinutes, 0, 10080, v => _p.SpamIgnoreMinutes = v);
         Rest(f, guard);
         f.AddNote("Messages from friends, people with a status in the channel and people you have written to are never spam. /spam lists what was caught.");
         return f;

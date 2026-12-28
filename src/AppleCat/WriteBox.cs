@@ -386,20 +386,25 @@ internal sealed class WriteBox : FieldText
 
         if (PasteGuard.Asks(conversation, text) is { } count)
         {
-            var choices = PasteGuard.Choices(conversation, text);
-            if (PickWindow.For(Window.GetWindow(this)!, PasteGuard.Question(conversation, text, count), "_How", [.. choices.Select(c => c.Text)]) is not { } picked)
+            if (PasteGuard.Usual(conversation, text) is not { } choice)
             {
-                return true;
+                var choices = PasteGuard.Choices(conversation, text);
+                if (PickWindow.For(Window.GetWindow(this)!, PasteGuard.Question(conversation, text, count), "_How", [.. choices.Select(c => c.Text)]) is not { } picked)
+                {
+                    return true;
+                }
+
+                choice = choices[picked].Choice;
             }
 
-            if (choices[picked].Choice == PasteChoice.Upload)
+            if (choice is PasteChoice.Upload or PasteChoice.Site)
             {
                 _pasted = null;
-                _ = UploadAsync(conversation, text);
+                _ = UploadAsync(conversation, text, choice);
                 return true;
             }
 
-            text = choices[picked].Choice == PasteChoice.InOneLine ? Uploads.JoinLines(text) : text;
+            text = choice == PasteChoice.InOneLine ? Uploads.JoinLines(text) : text;
         }
 
         _pasted = null;
@@ -413,15 +418,15 @@ internal sealed class WriteBox : FieldText
     /// <summary>The same for what was left unsent in other conversations, in any window.</summary>
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Conversation, string> _pastedInto = [];
 
-    /// <summary>The text stays where it is until its file is at the server.</summary>
-    private async Task UploadAsync(Conversation conversation, string text)
+    /// <summary>The text stays where it is until it is at the server or the paste site.</summary>
+    private async Task UploadAsync(Conversation conversation, string text, PasteChoice where)
     {
         if (_conversation == conversation)
         {
             SetText("");
         }
 
-        if (!await _app.Uploads.SendTextAsync(conversation, text))
+        if (!await (where == PasteChoice.Site ? _app.Uploads.PasteAsync(conversation, text) : _app.Uploads.SendTextAsync(conversation, text)))
         {
             if (_conversation == conversation && Text.Length == 0)
             {
