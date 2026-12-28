@@ -50,7 +50,9 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+B**: Bold
 - **Ctrl+Shift+I**: Italic
 - **Ctrl+U**: Underline
+- **Ctrl+Shift+X**: Strikethrough
 - **Ctrl+K**: Color
+- **Ctrl+O**: Plain text
 
 ## View menu
 
@@ -66,8 +68,10 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+P**: Private chat
 - **Ctrl+Shift+L**: Channel list
 - **Ctrl+T**: Say topic
+- **F2**: Change topic
 - **Ctrl+Shift+M**: Channel tools
 - **Ctrl+Shift+U**: Upload file
+- **Ctrl+Shift+R**: Mark all as read
 - **Ctrl+Shift+O**: Load older messages
 - **Shift+F5**: Speech here
 - **Ctrl+Shift+Page up**: Move up
@@ -82,10 +86,12 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+Shift+Tab**: Previous conversation
 - **Ctrl+Page down**: Next server
 - **Ctrl+Page up**: Previous server
+- **Ctrl+Shift+Q**: Last viewed conversation
 - **Ctrl+Q**: Last private chat
 - **Ctrl+Shift+A**: Next unread
 - **Ctrl+Shift+E**: Previous unread
 - **Ctrl+Shift+N**: First unread message
+- **Ctrl+Shift+H**: Mentions of you
 - **Ctrl+M**: Messages
 - **F6**: Next pane
 - **Shift+F6**: Previous pane
@@ -116,5 +122,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+L**: Open link
 - **Alt+Up**: Previous message
 - **Alt+Down**: Next message
+- **Alt+Shift+Up**: Previous mention
+- **Alt+Shift+Down**: Next mention
 - **Alt+Home**: First message
 - **Alt+End**: Last message

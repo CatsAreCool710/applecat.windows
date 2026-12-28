@@ -41,6 +41,9 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>The menu that also has what scripts and plugins add.</summary>
     private const string ToolsMenu = "Too_ls";
 
+    /// <summary>How the text in the message box looks.</summary>
+    private const string FormatMenu = "_Format";
+
     /// <summary>What goes from person to person, past the server.</summary>
     private const string DirectMenu = "_DCC";
 
@@ -56,7 +59,7 @@ internal sealed partial class ChatWindow : IClientActions
     private readonly List<(string Title, string[] Ids)> _menus =
     [
         ("Apple_Cat", ["networks", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "exit"]),
-        ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "bold", "italic", "underline", "color", "plain"]),
+        ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
         ("_View", ["full_screen", "own_window", "new_window", "", "nick_list", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         ("Co_nversation", ["join", "ask_for_invite", "chat", "channels", "look_up", "", "topic", "change_topic", "channel_modes", "", "send_file", "send_to_person", "direct_chat", "", "mark_read", "mark_all_read", "history", "clear", "",
             "speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for", "pinned", "move_up", "move_down", "layouts", "encryption", "conversation_settings", "", "leave", "detach_channel", "close"]),
@@ -298,8 +301,8 @@ internal sealed partial class ChatWindow : IClientActions
         Add("change_nick", "Change nic_k…", "", ChangeNick, () => _shown?.Network.IsConnected == true);
         Add("away", "_Away", "", () => _ = Commands.TypedAsync(_app, _shown!, "/away"), () => _shown?.Network.IsConnected == true, () => _shown?.Network.IsAway == true);
         Add("mark_read", "Mar_k as read", "", () => _ = Commands.TypedAsync(_app, _shown!, "/markread"), HasShown);
-        Add("mark_all_read", "Mark a_ll as read", "", () => _ = Commands.TypedAsync(_app, _shown!, "/markread all"), HasShown);
-        Add("mentions_window", "Mentions _of you…", "", () => _ = ShowFoundAsync(isLinks: false));
+        Add("mark_all_read", "Mark a_ll as read", "Ctrl+Shift+R", () => _ = Commands.TypedAsync(_app, _shown!, "/markread all"), HasShown);
+        Add("mentions_window", "Mentions _of you…", "Ctrl+Shift+H", () => _ = ShowFoundAsync(isLinks: false));
         Add("links_window", "Lin_ks…", "", () => _ = ShowFoundAsync(isLinks: true));
         Add("find_older", "Find ol_der", "F3", () => _ = FindAgainAsync(isNewer: false), HasShown);
         Add("find_newer", "Find ne_wer", "Shift+F3", () => _ = FindAgainAsync(isNewer: true), HasShown);
@@ -392,7 +395,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("next", "_Next conversation", "Ctrl+Tab", () => Go(_app.Neighbor(1)), HasShown);
         Add("previous", "Pre_vious conversation", "Ctrl+Shift+Tab", () => Go(_app.Neighbor(-1)), HasShown);
         Add("new_window", "_New window…", "", MakeWindow, () => _app.Networks.Count > 0);
-        Add("last_window", "L_ast viewed conversation", "", () => Go(_app.Previous), () => _app.Previous is not null);
+        Add("last_window", "L_ast viewed conversation", "Ctrl+Shift+Q", () => Go(_app.Previous), () => _app.Previous is not null);
         Add("next_network", "Next _server", "Ctrl+Page down", () => GoToNetwork(1), HasShown);
         Add("previous_network", "Previous serve_r", "Ctrl+Page up", () => GoToNetwork(-1), HasShown);
         Add("last_query", "Last private c_hat", "Ctrl+Q", () =>
@@ -426,22 +429,25 @@ internal sealed partial class ChatWindow : IClientActions
         Add("activity", "Next _unread", "Ctrl+Shift+A", () => GoToUnread(isBack: false), HasShown);
         Add("previous_activity", "Previous unrea_d", "Ctrl+Shift+E", () => GoToUnread(isBack: true), HasShown);
         Add("topic", "Say _topic", "Ctrl+T", () => Announce(_topic.Text.Length > 0 ? _topic.Text : "No topic"), IsChannel);
-        Add("change_topic", "Chan_ge topic…", "", ChangeTopic, IsChannel);
+        Add("change_topic", "Chan_ge topic…", "F2", ChangeTopic, IsChannel);
         Add("channel_modes", "Ch_annel tools…", "Ctrl+Shift+M", () => new ChannelWindow(this, _shown!).ShowDialog(), () => IsChannel() && _shown!.IsIn);
         Add("message_requests", "Message re_quests…", "", () => _ = Commands.TypedAsync(_app, _shown!, "/requests"), HasShown);
         Add("timers", "_Timers…", "", () => new TimersWindow(this, _app, _shown!).ShowDialog(), HasShown);
         Add("operator", "_IRCop tools…", "", () => new OperatorWindow(this, _app, _shown!).ShowDialog(), () => _shown?.Network.IsConnected == true);
-        Add("bold", "_Bold", "Ctrl+B", () => _box.Format('\u0002', "Bold"), HasShown);
-        Add("italic", "_Italic", "Ctrl+Shift+I", () => _box.Format('\u001d', "Italic"), HasShown);
-        Add("underline", "Underli_ne", "Ctrl+U", () => _box.Format('\u001f', "Underline"), HasShown);
+        Add("bold", "_Bold", "Ctrl+B", () => _box.Format('\u0002', "Bold"), HasShown, group: FormatMenu);
+        Add("italic", "_Italic", "Ctrl+Shift+I", () => _box.Format('\u001d', "Italic"), HasShown, group: FormatMenu);
+        Add("underline", "Underli_ne", "Ctrl+U", () => _box.Format('\u001f', "Underline"), HasShown, group: FormatMenu);
         Add("color", "C_olor…", "Ctrl+K", () =>
         {
             if (PickWindow.For(this, "Color", "_Colors", Colors) is { } color)
             {
                 _box.Format('\u0003', Colors[color], color.ToString("00", System.Globalization.CultureInfo.InvariantCulture));
             }
-        }, HasShown);
-        Add("plain", "P_lain text", "", () => _box.Format('\u000f', "Plain text"), HasShown);
+        }, HasShown, group: FormatMenu);
+        Add("strikethrough", "_Strikethrough", "Ctrl+Shift+X", () => _box.Format('\u001e', "Strikethrough"), HasShown, group: FormatMenu);
+        Add("monospace", "_Monospace", "", () => _box.Format('\u0011', "Monospace"), HasShown, group: FormatMenu);
+        Add("reverse", "Re_verse colors", "", () => _box.Format('\u0016', "Reverse colors"), HasShown, group: FormatMenu);
+        Add("plain", "P_lain text", "Ctrl+O", () => _box.Format('\u000f', "Plain text"), HasShown, group: FormatMenu);
         Add("encryption", "Encr_yption…", "", () =>
         {
             var shown = _shown!;
@@ -470,6 +476,8 @@ internal sealed partial class ChatWindow : IClientActions
         Add("delete", "_Delete…", "", () => Delete(Message!), () => CanDelete(Message));
         Add("message_up", "_Previous message", "Alt+Up", () => Read(-1), HasShown);
         Add("message_down", "_Next message", "Alt+Down", () => Read(1), HasShown);
+        Add("mention_up", "Previous mention", "Alt+Shift+Up", () => ReadMention(isBack: true), HasShown);
+        Add("mention_down", "Next mention", "Alt+Shift+Down", () => ReadMention(isBack: false), HasShown);
         Add("message_first", "_First message", "Alt+Home", () => Read(-1_000_000), HasShown);
         Add("message_last", "L_ast message", "Alt+End", () => Read(1_000_000), HasShown);
 
@@ -1438,6 +1446,15 @@ internal sealed partial class ChatWindow : IClientActions
         }
     }
 
+    private void ReadMention(bool isBack)
+    {
+        var line = _messages.StepToMention(isBack);
+        if (line is null || !_messages.IsKeyboardFocusWithin)
+        {
+            Announce(line?.ToString() ?? (isBack ? "No earlier mention here" : "No later mention here"));
+        }
+    }
+
     private void Reply(Conversation shown, ChatLine line)
     {
         if (shown != _shown)
@@ -1794,7 +1811,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void ChangeSettings(string? page = null, Window? owner = null)
     {
-        var window = new SettingsWindow(owner ?? this, _app.Preferences, _actions, Main._outside!.Play, Announce, _app.DataFolder, _app.Extensions.Loaded, _app);
+        var window = new SettingsWindow(owner ?? this, _app.Preferences, _actions, Main._outside!.Play, Announce, _app.DataFolder, _app.Extensions.Loaded, _app, _menus);
         window.Show(page);
         if (window.ShowDialog() == true)
         {
@@ -1843,7 +1860,7 @@ internal sealed partial class ChatWindow : IClientActions
     private void ShowCommands() => HelpWindow.Show(this, "Commands", HelpPage.Commands(_app), OpenLink);
 
     private void ShowKeys() => HelpWindow.Show(
-        this, "Keyboard shortcuts", HelpPage.Lists("Most of these can be changed on the Keyboard shortcuts page of Settings, which can also give a key to a command.", KeysByMenu()), OpenLink);
+        this, "Keyboard shortcuts", HelpPage.Lists("Most of these can be changed on the Keyboard shortcuts page of Settings, which can also give one to anything else, or to a command.", KeysByMenu()), OpenLink);
 
     /// <summary>What every key does, by the menu that it is in.</summary>
     internal IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> KeysByMenu() =>

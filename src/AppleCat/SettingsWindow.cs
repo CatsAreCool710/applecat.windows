@@ -33,10 +33,8 @@ internal sealed class SettingsWindow : Dialog
     private readonly List<Action> _apply = [];
     private readonly Preferences _p;
     private readonly IReadOnlyList<AppAction> _actions;
-    private readonly Dictionary<string, string> _keys;
-
-    /// <summary>Shortcuts that commands had, and actions get instead.</summary>
-    private readonly Dictionary<string, string> _commandKeys;
+    private readonly IReadOnlyList<(string Title, string[] Ids)> _menus;
+    private readonly ShortcutEdits _keys;
     private readonly RowList _keyList = new("Keyboard shortcuts") { Height = 320 };
 
     private readonly RowList _soundList = new("Sounds") { Height = 260 };
@@ -54,7 +52,7 @@ internal sealed class SettingsWindow : Dialog
 
     public SettingsWindow(
         Window owner, Preferences preferences, IReadOnlyList<AppAction> actions, Action<SoundEvent, IReadOnlyDictionary<SoundEvent, string>, int> play,
-        Action<string>? say = null, string dataFolder = "", IEnumerable<Extension>? extensions = null, ChatApp? app = null)
+        Action<string>? say = null, string dataFolder = "", IEnumerable<Extension>? extensions = null, ChatApp? app = null, IReadOnlyList<(string Title, string[] Ids)>? menus = null)
         : base(owner, "Settings", canResize: true)
     {
         _say = say ?? (static _ => { });
@@ -67,8 +65,8 @@ internal sealed class SettingsWindow : Dialog
         _folder = dataFolder;
         _theme = preferences.SoundTheme;
         _actions = actions;
-        _keys = new Dictionary<string, string>(preferences.Keys);
-        _commandKeys = new Dictionary<string, string>(preferences.CommandKeys);
+        _menus = menus ?? [];
+        _keys = new(actions, preferences);
         _pages.Add("General", ("Program", Program()), ("Typing", Typing()), ("Spelling", Spelling()), ("Scrolling and mouse", Scrolling()), ("Running programs", Programs()), ("Updates", Updates()));
         _pages.Add("Connection", ("Connecting", Connecting()), ("Reconnecting", Reconnecting()), ("Proxy", Proxy()));
         _pages.Add("Appearance", ("Window", Look()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
@@ -81,7 +79,7 @@ internal sealed class SettingsWindow : Dialog
         _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
         _pages.Add("Privacy and security", ("Links", LinkGuarding()), ("Spam protection", Spam()), ("Encryption", Encryption()), ("Privacy", Private()));
         _pages.Add("File transfers", Files());
-        _pages.Add("Keyboard shortcuts", ("All shortcuts", KeysPage()), ("Number keys", NumberPage()));
+        _pages.Add("Keyboard shortcuts", ("Shortcuts", KeysPage()), ("Number keys", NumberPage()));
         _pages.Add("Aliases", Aliases());
         foreach (var extension in extensions?.Where(e => e.OwnSettings.Count > 0) ?? [])
         {
@@ -1860,163 +1858,98 @@ internal sealed class SettingsWindow : Dialog
         }
     }
 
+    /// <summary>Only what has keys. Everything else that could have some is in the list to choose from when adding.</summary>
     private Form KeysPage()
     {
         var f = new Form();
         f.Add("_Keyboard shortcuts", _keyList);
-        _keyList.Chosen += _ => ChangeKeys();
-        var change = MakeButton("_Change shortcut…", ChangeKeys);
-        change.Margin = new Thickness(0);
-        var command = MakeButton("Change c_ommand…", ChangeCommand);
-        var reset = MakeButton("Reset to _default", () => SetKeys(null));
-        _keyList.SelectionChanged += (_, _) =>
+        _keyList.Chosen += row => ChangeShortcut(row as Shortcut);
+        _keyList.KeyDown += (_, e) =>
         {
-            command.IsEnabled = _keyList.SelectedItem is KeyEntry { Action: null, IsOffered: false };
-            reset.IsEnabled = _keyList.SelectedItem is KeyEntry { Action: not null };
+            if (e.Key == Key.Delete)
+            {
+                e.Handled = true;
+                RemoveShortcut();
+            }
         };
+        var add = MakeButton("_Add…", () => ChangeShortcut(null));
+        add.Margin = new Thickness(0);
+        var reset = MakeButton("Reset to _default", ResetShortcut);
+        _keyList.SelectionChanged += (_, _) => reset.IsEnabled = _keyList.SelectedItem is Shortcut its && ShortcutEdits.CanReset(its);
         f.Children.Add(new WrapPanel
         {
-            Children = { change, MakeButton("_Remove shortcut", () => SetKeys("")), reset, command, MakeButton("_New shortcut for a command…", AddCommand) },
+            Children =
+            {
+                add, MakeButton("_Change…", () => WithShortcut(ChangeShortcut)), MakeButton("_Remove", RemoveShortcut), reset,
+                MakeButton("Reset a_ll…", ResetShortcuts),
+            },
         });
-        FillKeys(_actions.Count > 0 ? _actions[0].Id : "");
+        FillKeys();
+        _keyList.SelectedIndex = 0;
         _apply.Add(() =>
         {
-            _p.Keys = _keys;
-            _p.CommandKeys = _commandKeys;
+            _p.Keys = _keys.OfActions;
+            _p.CommandKeys = _keys.OfCommands;
         });
         return f;
     }
 
-    /// <summary>What the menus can do comes first, then the user's own commands by their keys.</summary>
-    private void FillKeys(string selected)
+    private void FillKeys(string? at = null)
     {
-        var map = new KeyMap(_actions, _keys);
-        List<KeyEntry> rows =
-        [
-            .. _actions.Select(a => new KeyEntry(a.Id, a.Name, map.KeysOf(a) is { } keys ? KeyText.Shown(keys) : "no shortcut", a)),
-            .. _commandKeys.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => new KeyEntry(k.Key, Commands.HasSecret(k.Value) ? "A command with a password in it" : k.Value, KeyText.Shown(k.Key), null)),
-        ];
-        rows.InsertRange(_actions.Count, (_app is null ? [] : Commands.WorthKeys(_app)).Where(c => !_commandKeys.ContainsValue(c.Command))
-            .Select(c => new KeyEntry(c.Command, $"{c.Command}, {c.About}", "no shortcut", null) { IsOffered = true }));
-        _keyList.Refill(rows, e => (e.Id, e.Action is null));
-        _keyList.SelectedItem = rows.Find(r => r.Id == selected) ?? _keyList.SelectedItem;
-    }
-
-    /// <summary>Asks for keys, and whether to take them from what has them. Null when the user doesn't want to after all.</summary>
-    private string? AskKeys(string what, string own, string? wanted = null)
-    {
-        if ((wanted ?? KeysWindow.For(this, what)) is not { } keys)
+        _keyList.Refill(_keys.All, s => s.Keys);
+        if (_keyList.Rows<Shortcut>().FirstOrDefault(s => s.Keys == at) is { } row)
         {
-            return null;
-        }
-
-        var map = new KeyMap(_actions, _keys);
-        if (KeyText.Blocker(keys, map.All.Concat(_commandKeys.Keys).Where(k => k != own)) is { } blocker)
-        {
-            MessageBox.Show(this, $"{KeyText.Shown(blocker)} is a shortcut, so {KeyText.Shown(keys)} can't be one.", "Keyboard shortcuts", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return null;
-        }
-
-        var other = map.Find(keys);
-        if (keys == own || (other?.Name ?? (_commandKeys.TryGetValue(keys, out var command) ? Commands.HasSecret(command) ? "a command with a password in it" : command : KeyText.ByNumber(keys))) is not { } had)
-        {
-            return keys;
-        }
-
-        if (MessageBox.Show(this, $"{KeyText.Shown(keys)} is the shortcut for {had}. Use it for {what} instead?", "Keyboard shortcuts",
-            MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-        {
-            return null;
-        }
-
-        _commandKeys.Remove(keys);
-        if (other is not null)
-        {
-            _keys[other.Id] = "";
-        }
-
-        return keys;
-    }
-
-    private void ChangeKeys()
-    {
-        if (_keyList.SelectedItem is KeyEntry entry
-            && AskKeys(entry.IsOffered ? entry.Id : entry.Name, entry.IsOffered ? "" : entry.Action is null ? entry.Id : new KeyMap(_actions, _keys).KeysOf(entry.Action) ?? "") is { } keys)
-        {
-            SetKeys(keys);
+            _keyList.FocusRow(row);
         }
     }
 
-    /// <summary>Gives the selected one other keys, none when empty, and its usual ones for null.</summary>
-    private void SetKeys(string? keys)
+    private void WithShortcut(Action<Shortcut> act)
     {
-        if (_keyList.SelectedItem is not KeyEntry entry)
+        if (_keyList.SelectedItem is Shortcut its)
         {
-            return;
-        }
-
-        var selected = entry.Id;
-        if (entry.IsOffered)
-        {
-            if (keys is not { Length: > 0 })
-            {
-                return;
-            }
-
-            _commandKeys[selected = keys] = entry.Id;
-        }
-        else if (entry.Action is null)
-        {
-            if (_commandKeys.Remove(entry.Id, out var command) && keys is { Length: > 0 })
-            {
-                _commandKeys[selected = keys] = command;
-            }
-        }
-        else if (keys is null)
-        {
-            // Something else can have been given them since.
-            var usual = entry.Action.UsualKeys;
-            if (usual.Length > 0 && AskKeys(entry.Name, new KeyMap(_actions, _keys).KeysOf(entry.Action) ?? "", usual) is null)
-            {
-                return;
-            }
-
-            _keys.Remove(entry.Id);
+            act(its);
         }
         else
         {
-            _keys[entry.Id] = keys;
-        }
-
-        FillKeys(selected);
-        if (!_keyList.IsKeyboardFocusWithin && _keyList.SelectedItem is { } row)
-        {
-            // In the list, the row tells of its change itself.
-            _say(entry.Action is null && keys is not { Length: > 0 } ? $"{entry.Keys} removed" : row.ToString()!);
+            _say("No shortcut is selected");
         }
     }
 
-    private static string? WhyNoCommand(string text) => text.Trim() is ['/', not ' ', ..] ? null : "A command starts with a slash, such as /away Lunch";
-
-    private void AddCommand()
+    private void ChangeShortcut(Shortcut? old)
     {
-        if (AskWindow.For(this, "New shortcut", "_Command, such as /away Lunch", "/", WhyNoCommand)?.Trim() is not { } command || AskKeys(command, "") is not { } keys)
+        var window = new ShortcutWindow(this, _keys, old, () => BindChoice.All(_actions, _menus, _app, _keys), _say);
+        if (window.ShowDialog() == true && window.Its is var (does, keys))
         {
-            return;
+            _keys.Bind(does, keys, old);
+            FillKeys(keys);
         }
-
-        _commandKeys[keys] = command;
-        FillKeys(keys);
-        _keyList.FocusRow();
     }
 
-    private void ChangeCommand()
+    private void RemoveShortcut() => WithShortcut(its =>
     {
-        if (_keyList.SelectedItem is KeyEntry { Action: null, IsOffered: false } entry
-            && AskWindow.For(this, $"Command for {entry.Keys}", "_Command", _commandKeys[entry.Id], WhyNoCommand)?.Trim() is { } command)
+        var at = _keyList.SelectedIndex;
+        _keys.Remove(its);
+        _say($"{its} removed");
+        var left = _keys.All;
+        FillKeys(left.Count == 0 ? null : left[Math.Min(at, left.Count - 1)].Keys);
+    });
+
+    private void ResetShortcut() => WithShortcut(its =>
+    {
+        if (its.Action is { } action && KeyText.Canon(action.UsualKeys) is { } usual && ShortcutWindow.MayTake(this, _keys, usual, its.Name, its.Keys))
         {
-            _commandKeys[entry.Id] = command;
-            FillKeys(entry.Id);
+            _keys.Bind(action.Id, usual, its);
+            FillKeys(usual);
+        }
+    });
+
+    private void ResetShortcuts()
+    {
+        if (MessageBox.Show(this, "Give every action its usual shortcut again, or none if it has none? Shortcuts for commands stay as they are.", "Keyboard shortcuts",
+            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        {
+            _keys.ResetAll();
+            FillKeys(_keys.All is [var first, ..] ? first.Keys : null);
         }
     }
 
@@ -2075,73 +2008,4 @@ internal sealed class SettingsWindow : Dialog
 
     internal static List<string> Lines(string text) =>
         [.. text.Split((char[])['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
-
-    /// <summary>A row of the shortcuts. One without an action is for a command, and its id is its keys.</summary>
-    private sealed record KeyEntry(string Id, string Name, string Keys, AppAction? Action)
-    {
-        /// <summary>A command without keys that is worth some. Its id is the command.</summary>
-        public bool IsOffered { get; init; }
-
-        public override string ToString() => $"{Name}: {Keys}";
-    }
-}
-
-/// <summary>Waits for new keys to be pressed. They can be typed as a text too, which is the way to those of several, such as Ctrl+D, C.</summary>
-internal sealed class KeysWindow : Dialog
-{
-    private string? _keys;
-
-    internal KeysWindow(Window? owner, string what)
-        : base(owner, $"Shortcut for {what}")
-    {
-        var text = new Label { Content = "Press the new shortcut", Focusable = true, Padding = new Thickness(16) };
-        AutomationProperties.SetName(text, "Press the new shortcut");
-        var type = MakeButton("_Type it…", () =>
-        {
-            if (AskWindow.For(this, Title, "_Shortcut, such as Ctrl+Shift+A or Ctrl+D, C", "", KeyText.WhyNot) is { } typed)
-            {
-                _keys = KeyText.Canon(typed);
-                DialogResult = true;
-            }
-        });
-        var cancel = MakeButton("Cancel", () => { }, isCancel: true);
-        Fill(text, type, cancel);
-        PreviewKeyDown += (_, e) =>
-        {
-            // Tab goes to the buttons, and there the keys are the buttons'.
-            if (!text.IsKeyboardFocused || (e is { Key: Key.Tab } && e.KeyboardDevice.Modifiers is ModifierKeys.None or ModifierKeys.Shift))
-            {
-                return;
-            }
-
-            e.Handled = true;
-            if (KeyChord.From(e) is not { } keys)
-            {
-                return;
-            }
-
-            if (keys is { Key: Key.Escape, Modifiers: ModifierKeys.None })
-            {
-                DialogResult = false;
-            }
-            else if (KeyText.WhyNot(keys.ToString()) is { } problem)
-            {
-                text.Content = problem;
-                AutomationProperties.SetName(text, problem);
-            }
-            else
-            {
-                _keys = keys.ToString();
-                DialogResult = true;
-            }
-        };
-        Loaded += (_, _) => text.Focus();
-    }
-
-    /// <summary>The keys as they are saved, or null when it was canceled.</summary>
-    public static string? For(Window owner, string what)
-    {
-        var window = new KeysWindow(owner, what);
-        return window.ShowDialog() == true ? window._keys : null;
-    }
 }

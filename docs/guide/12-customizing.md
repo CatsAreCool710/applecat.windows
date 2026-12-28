@@ -2,13 +2,15 @@
 
 ## Keyboard shortcuts
 
-Every action can have a shortcut, on the Keyboard shortcuts page of Settings. A shortcut can also run a command:
+The Keyboard shortcuts page of Settings lists every shortcut there is. Add makes one: type what it does, or find it in the list of everything that can have one, and then type or press the shortcut. What it does is an action, such as `search`, or a command with its slash. Reset all gives every action its usual shortcut again.
+
+`/bind` does the same:
 
     /bind Ctrl+F2 /away Lunch
     /bind Ctrl+D,A /join #cats
     /bind Ctrl+F3 /away Lunch; /disconnect Lunch
 
-The second has two keys: Ctrl+D, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all of them, `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. New shortcut for a command, on the same page of Settings, does this without typing it.
+The second has two keys: Ctrl+D, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does.
 
 The tab Number keys has what to hold with a number to go to a conversation or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. A shortcut of your own goes before the numbers, so you can put something else on Alt+Q, for example.
 

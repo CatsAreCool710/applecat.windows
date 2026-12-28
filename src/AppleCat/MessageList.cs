@@ -1017,7 +1017,7 @@ internal sealed class MessageList : RowList
     /// Goes so many lines on without moving focus, and gives the line that is now selected. From
     /// nowhere, one step is to the newest.
     /// </summary>
-    public ChatLine? Step(int by)
+    public ChatLine? Step(int by, bool isExact = false)
     {
         if (Items.Count == 0)
         {
@@ -1025,11 +1025,20 @@ internal sealed class MessageList : RowList
         }
 
         var isNowhere = !_isReading || SelectedIndex < 0;
-        var at = isNowhere && Math.Abs(by) == 1 ? Items.Count - 1 : Math.Clamp((isNowhere ? Items.Count - 1 : SelectedIndex) + by, 0, Items.Count - 1);
+        var at = isNowhere && !isExact && Math.Abs(by) == 1 ? Items.Count - 1 : Math.Clamp((isNowhere ? Items.Count - 1 : SelectedIndex) + by, 0, Items.Count - 1);
         var line = (ChatLine)Items[at]!;
         GoTo(line);
         IsFollowing = at == Items.Count - 1;
         return line;
+    }
+
+    /// <summary>Goes to the nearest message that mentions the user, from where they are reading. Null when there is none that way.</summary>
+    public ChatLine? StepToMention(bool isBack)
+    {
+        var from = _isReading && SelectedIndex >= 0 ? SelectedIndex : Items.Count;
+        var all = Enumerable.Range(0, Items.Count).Where(i => Items[i] is ChatLine { IsMention: true });
+        var at = isBack ? all.LastOrDefault(i => i < from, -1) : all.FirstOrDefault(i => i > from, -1);
+        return at < 0 ? null : Step(at - (SelectedIndex >= 0 && _isReading ? SelectedIndex : Items.Count - 1), isExact: true);
     }
 
     /// <summary>Older lines came in above: what was on screen stays there.</summary>

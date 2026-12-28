@@ -433,6 +433,8 @@ public class DescribedTests
             ("Search", new SearchWindow(null!, app, channel, "")),
             ("Timers", new TimersWindow(null, app, channel)),
             ("Add sound of a person", new PersonSoundWindow(null, null, "", app.DataFolder, ["Net"], _ => { }, _ => null)),
+            ("Add shortcut", new ShortcutWindow(null, new(actions, new()), null, () => [])),
+            ("Choose what it does", new BindChoiceWindow(null, BindChoice.All(actions, [("_File", ["networks"])], app, new(actions, new())))),
             ("Manage people sounds", new PeopleSoundsWindow(null, app.DataFolder, _ => { }, _ => { }, _ => ["ann"], (_, _) => { })),
             ("Change sound of a person", new PersonSoundWindow(null, new() { Who = "ann", Sound = @"C:\ann.wav", Place = PersonPlace.Channels, Channels = "#a,#b", Network = "Net" }, "", app.DataFolder, ["Net"], _ => { }, _ => null)),
             ("Add timer", new FieldsWindow(null!, "Add timer", null, TimersWindow.Fields("timer1"))),
@@ -614,9 +616,9 @@ public class DescribedTests
             yield return $"Space is {space.SelectedItem} for relaxed spacing with compact lists";
         }
 
-        if (!Of<RowList>("Keyboard shortcuts").Rows<object>().Any(r => r.ToString()!.StartsWith("/names -count, ", StringComparison.Ordinal)))
+        if (Of<RowList>("Keyboard shortcuts").Rows<Shortcut>() is var bound && (!bound.Any() || bound.Any(s => s.Keys.Length == 0) || bound.Any(s => s.Does.StartsWith('/'))))
         {
-            yield return "Commands that are worth a key aren't among the shortcuts";
+            yield return "The shortcuts have something in them that has no keys";
         }
 
         var preset = (ComboBox)all.Single(f => f.Name == "Format of what it says: preset").Field;
@@ -889,6 +891,7 @@ public class DescribedTests
         Is(31, said, "all are selected");
         list.GoTo(cats.Lines.First(l => !l.IsSeparator));
         Is("line 0", list.Selected?.Text, "the first of several");
+        Is(null, list.StepToMention(isBack: false)?.Text, "nothing mentions the user");
         Is(0, list.Several.Count, "is then the only one");
         list.GoToEnd();
 
@@ -897,6 +900,22 @@ public class DescribedTests
         var box = new WriteBox(app);
         using (var window = new HwndSource(new HwndSourceParameters("Box", 300, 100) { ParentWindow = -3, WindowStyle = 0 }) { RootVisual = box })
         {
+            // Mentions are gone through from where the user is reading, or from the end.
+            var other = new TestApp(new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Channels = [new() { Name = "#birds" }] }).App;
+            var birds = other.Networks[0].Find("#birds")!;
+            for (var i = 0; i < 5; i++)
+            {
+                birds.Add(new(other.Wording) { Time = new DateTimeOffset(2026, 12, 26, 13, 0, i, TimeSpan.Zero), Kind = LineKind.Message, Level = Levels.Public, Sender = "ann", Text = $"bird {i}", IsMention = i is 1 or 4 });
+            }
+
+            var mentions = new MessageList();
+            mentions.Show(birds);
+            Is("bird 4", mentions.StepToMention(isBack: true)?.Text, "the newest mention, also when it is the last message");
+            Is("bird 1", mentions.StepToMention(isBack: true)?.Text, "the one before it");
+            Is(null, mentions.StepToMention(isBack: true)?.Text, "none before that");
+            Is("bird 1", mentions.Selected?.Text, "which stays there");
+            Is("bird 4", mentions.StepToMention(isBack: false)?.Text, "and the next one");
+
             List<nint> told = [];
             var arrived = 0;
             void See(ref MSG message, ref bool isHandled)

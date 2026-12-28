@@ -10,6 +10,9 @@ The first version.
 
 ### Added
 
+- **Keyboard shortcuts** lists only what has a shortcut. Add takes an action or a command, which you can type or choose from a list of everything, and the shortcut, which you can type or press. `/bind -list` shows every action.
+- **More shortcuts:** Alt+Shift+Up and Alt+Shift+Down go through the mentions of you, Ctrl+Shift+H lists all of them, Ctrl+Shift+R marks everything as read, Ctrl+Shift+Q goes to the last viewed conversation, and F2 changes the topic.
+- **More text styles:** strikethrough (Ctrl+Shift+X), monospace and reverse, under Format in the Edit menu. Ctrl+O goes back to plain text.
 - **Menu items of scripts as commands:** what a script puts into the menu of messages or nicks can be told which one, such as `/read_thread 3` for the third last message, or `/edit_note bob`.
 - **Connection settings** have a page of their own: prefer IPv4 or IPv6, how to connect again, which channels to join then, and one proxy for all networks. Each network can differ.
 - **No more losing the connection every few minutes** because of IPv6: AppleCat goes over to IPv4 after such a loss. You can turn that off.

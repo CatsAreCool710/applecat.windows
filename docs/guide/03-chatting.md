@@ -15,7 +15,7 @@ AppleCat also suggests these as you type:
 
 Up on the first line brings back what you sent before.
 
-Ctrl+B is bold, Ctrl+Shift+I italic and Ctrl+U underline. The Edit menu has colors too.
+Ctrl+B is bold, Ctrl+Shift+I italic, Ctrl+U underline and Ctrl+Shift+X strikethrough. Ctrl+O goes back to plain text. Format in the Edit menu also has monospace, reverse and colors.
 
 ## Answering
 
@@ -29,7 +29,7 @@ A message mentions you when your nick is in it as a word of its own. "apples" do
 
 Highlight words count as mentions too. They can be for everywhere, one network or one channel, and a `*` in one stands for any letters.
 
-Mentions of you in the Go menu has all of them, from every conversation. Enter goes to one, and the next time it starts where you were. `/mentions` lists the latest ones here instead.
+Alt+Shift+Up and Alt+Shift+Down read the mentions of you in the open conversation. Mentions of you in the Go menu, or Ctrl+Shift+H, has all of them, from every conversation. Enter goes to one, and the next time it starts where you were. `/mentions` lists the latest ones here instead.
 
 ## Copying
 

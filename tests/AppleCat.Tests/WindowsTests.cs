@@ -516,4 +516,38 @@ public sealed class WindowsTests : IDisposable
 
         Assert.Equal(["irc://irc.example.org/cats", ""], called);
     });
+
+    [Fact]
+    public void Shortcuts_are_added_changed_and_reset()
+    {
+        AppAction Of(string id, string keys) => new(id, id.ToUpperInvariant(), keys, () => { });
+        AppAction[] actions = [Of("networks", "Ctrl+N"), Of("search", "Ctrl+F"), Of("lag", "")];
+        var preferences = new Preferences { CommandKeys = { ["F7"] = "/away Lunch" } };
+        var keys = new ShortcutEdits(actions, preferences);
+        string Now() => string.Join("; ", keys.All);
+        Assert.Equal("NETWORKS: Ctrl+N; SEARCH: Ctrl+F; /away Lunch: F7", Now());
+        Assert.Equal(["networks", "/back now", null, null], new[] { "Networks", " /back now ", "back", "" }.Select(keys.Read));
+
+        // What had the keys loses them. More keys for an action are listed by its name too.
+        keys.Bind("lag", "Ctrl+N");
+        keys.Bind("search", "F3");
+        Assert.Equal("SEARCH: Ctrl+F; LAG: Ctrl+N; SEARCH: F3; /away Lunch: F7", Now());
+        Assert.Equal("/search", keys.OfCommands["F3"]);
+
+        // Changing one gives its old keys back.
+        keys.Bind("/back", "F7", keys.All[3]);
+        keys.Bind("search", "F4", keys.All[0]);
+        Assert.Equal("SEARCH: F4; LAG: Ctrl+N; SEARCH: F3; /back: F7", Now());
+        Assert.True(ShortcutEdits.CanReset(keys.All[0]));
+        keys.Bind("search", "Ctrl+F", keys.All[0]);
+        Assert.False(keys.OfActions.ContainsKey("search"));
+        keys.Remove(keys.All[0]);
+        Assert.Equal("LAG: Ctrl+N; SEARCH: F3; /back: F7", Now());
+
+        // A command keeps keys that an action usually has.
+        keys.Bind("/clear", "Ctrl+F");
+        keys.ResetAll();
+        Assert.Equal("NETWORKS: Ctrl+N; /clear: Ctrl+F; SEARCH: F3; /back: F7", Now());
+        Assert.Equal("/away Lunch", preferences.CommandKeys["F7"]);
+    }
 }
