@@ -6,7 +6,7 @@ Each network has its own nick, login, channels to join, and commands to run on c
 
 ## Several servers
 
-A network can have more than one server. When the first can't be reached, AppleCat tries the others in turn. The list is under Connection, Server in the network's settings. Each server has its own port and encryption, and can have its own password and kind of address. Make it the first moves the chosen one to the top.
+A network can have more than one server. When the first can't be reached, AppleCat tries the others in turn. The list is under Connection, Server in the network's settings. Each server has its own port and encryption, and can have its own password and kind of address. Make it the first moves the chosen one to the top, as `/server modify -first irc2.example.org` does.
 
 An address can be typed in any usual way: `irc.example.org`, `irc.example.org:6697`, `irc.example.org/+6697`, or a link such as `ircs://irc.example.org`.
 
@@ -17,7 +17,8 @@ A word says what to do, options with a dash come after it, and the name comes la
 - `/network add -nick ann -realname "Ann Cat" Example` adds a network.
 - `/server add -network Example irc.example.org +6697` gives it a server.
 - `/channel add #cats Example` joins a channel there whenever it connects.
-- `/network modify -nick bob Example` changes something later, and `/network remove Example` removes it.
+- `/network modify -nick bob Example` changes something later, and `/network remove Example` removes it. With `-history`, what was said there is deleted too.
+- `/network modify -proxy_address proxy.example.org -proxy_user ann -proxy_password PASSWORD Example` gives it a proxy of its own.
 - `/network list Example` lists what is set.
 
 With `-wizard`, as in `/network add -wizard Example`, the window opens with what you typed already. `/help network`, `/help server` and `/help channel` have all options.
@@ -30,7 +31,7 @@ Under On connect in the network's settings is the list of channels. For each you
 
 Import, in Networks (Ctrl+N), reads the settings files of common IRC programs and a phone's backup. Choose the file, then turn the networks that you want on or off with Space. Those you changed something in are on already.
 
-Nicks, logins, channels and passwords come along if the file has them. Commands to run on connecting don't. Nothing connects by itself until you turn that on. In the chat, `/import FILE` does the same.
+Nicks, logins, channels and passwords come along if the file has them. Commands to run on connecting don't. Nothing connects by itself until you turn that on. In the chat, `/import FILE` does the same. `/import -list FILE` shows what is in it, and `/import -network Example FILE` adds only one.
 
 ## Logging in
 
@@ -38,7 +39,7 @@ Nicks, logins, channels and passwords come along if the file has them. Commands 
 - **NickServ** is for networks without SASL.
 - **Certificate** needs no password. `/certificate make` makes one, and `/certificate add` tells your account about it.
 
-Register account, in the AppleCat menu, makes an account on the network you are in, with the server itself or with NickServ. AppleCat logs in to it from then on.
+Register account, in the AppleCat menu, makes an account on the network you are in, with the server itself or with NickServ. AppleCat logs in to it from then on. By command, it is `/network register -email you@example.org -password PASSWORD`, and `/network verify CODE` with the code you were sent.
 
 ## Encryption on the way
 

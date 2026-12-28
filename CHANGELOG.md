@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **More by command:** what only windows could do. `/network` takes a proxy, a bouncer and its password, makes an account with `register`, and deletes the history too with `remove -history`. `/bouncer add` and `modify` have options as `/network` has. `/exceptions` and `/invites` add and remove, `/kick ann,bob` kicks several people, `/dcc trust` takes someone's files without asking, `/import -list` shows what a file has, and `/chanset` knows the settings of scripts and plugins.
 - **Several servers for a network:** its settings have a list of them, with a password, port and kind of address for each. They are tried in turn, and you can choose which is the first.
 - **Commands for networks:** `/network add -nick ann Example irc.example.org` adds a network with all that goes with it, and `/server` and `/channel` do so for its servers and channels. Add, modify, remove and list work with all three. A server can be typed in any usual way, such as `irc.example.org:+6697`. With `-wizard`, the window opens with what you typed.
 - **Channels of a network** can have commands to run after joining, only when a certain bot is there if you like, and can be kept without joining them.

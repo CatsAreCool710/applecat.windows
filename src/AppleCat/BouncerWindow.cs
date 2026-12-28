@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -125,6 +126,16 @@ internal sealed class BouncerWindow : Dialog
         Refresh();
     }
 
+    /// <summary>The same without typing it, for what has passwords and spaces in it.</summary>
+    private async void Do(Task<bool> work)
+    {
+        await work;
+        Refresh();
+    }
+
+    /// <summary>What was left blank is up to the bouncer.</summary>
+    private static string? Filled(string text) => text.Trim() is { Length: > 0 } filled ? filled : null;
+
     private async void Tell(string command)
     {
         await _network.TellBouncerAsync(command);
@@ -228,27 +239,28 @@ internal sealed class BouncerWindow : Dialog
         }
     }
 
-    /// <summary>Values go between quotes, so they can't have any.</summary>
-    private static string? Quotable(string text) => text.Contains('"', StringComparison.Ordinal) ? "Leave out the quotation marks" : null;
-
     internal static string? Port(string text) => ushort.TryParse(text, out var port) && port > 0 ? null : "Type a port from 1 to 65535";
 
     private void MakeNetwork()
     {
         if (FieldsWindow.For(this, "New network on the bouncer", null,
-            new Field(_isZnc ? "_Name" : "_Name (blank for its address)") { WhyNot = n => _isZnc ? Field.Word(n) : Quotable(n) },
-            new Field("Server _address, such as irc.libera.chat") { WhyNot = a => Field.Word(a) ?? Quotable(a) },
+            new Field(_isZnc ? "_Name" : "_Name (blank for its address)") { WhyNot = n => _isZnc ? Field.Word(n) : null },
+            new Field("Server _address, such as irc.libera.chat") { WhyNot = Field.Word },
             new Field("_Port", "6697") { WhyNot = Port },
             new Field("_Encrypt connection (TLS)", "on", FieldKind.Check),
-            new Field("Ni_ck (blank for the bouncer's)") { WhyNot = Quotable },
-            new Field("_Username (blank for the bouncer's)") { WhyNot = Quotable },
-            new Field("_Real name (blank for the bouncer's)") { WhyNot = Quotable },
-            new Field("Server pass_word (if required)", Kind: FieldKind.Password) { WhyNot = Quotable },
+            new Field("Ni_ck (blank for the bouncer's)"),
+            new Field("_Username (blank for the bouncer's)"),
+            new Field("_Real name (blank for the bouncer's)"),
+            new Field("Server pass_word (if required)", Kind: FieldKind.Password),
             new Field("Add _it to AppleCat too", "on", FieldKind.Check))
             is [var name, var host, var port, var tls, var nick, var user, var real, var password, var isWanted])
         {
-            var values = new[] { ("name", name), ("host", host), ("port", port), ("tls", tls == "on" ? "1" : "0"), ("nickname", nick), ("username", user), ("realname", real), ("pass", password), ("import", isWanted == "on" ? "yes" : "") };
-            Run("add " + string.Join(' ', values.Where(v => v.Item2.Length > 0).Select(v => $"{v.Item1}=\"{v.Item2}\"")));
+            var draft = new BouncerDraft
+            {
+                Name = Filled(name), Address = host.Trim(), Port = ushort.Parse(port, CultureInfo.InvariantCulture), UsesTls = tls == "on",
+                Nick = Filled(nick), UserName = Filled(user), RealName = Filled(real), Password = password.Length > 0 ? password : null,
+            };
+            Do(Commands.AddToBouncerAsync(_app, _network, draft, isWanted == "on"));
         }
     }
 
@@ -265,33 +277,35 @@ internal sealed class BouncerWindow : Dialog
         {
             if (FieldsWindow.For(this, $"Edit {its.Name}", "What is left blank stays as it is.",
                 new Field("Ni_ck"), new Field("_Alternate nick"), new Field("_Username (ident)"), new Field("_Real name"),
-                new Field("Add a _server, such as irc.example.org +6697")) is not [var nick, var other, var user, var real, var server])
+                new Field("Add a _server, such as irc.example.org +6697") { WhyNot = s => s.Length == 0 ? null : TypedServer.Read(s).Problem }) is not [var nick, var other, var user, var real, var address])
             {
                 return;
             }
 
-            foreach (var (what, value) in new[] { ("Nick", nick), ("AltNick", other), ("Ident", user), ("RealName", real) }.Where(v => v.Item2.Length > 0))
+            // ZNC's own way to write a server has a plus where it is encrypted.
+            var added = address.Length > 0 ? TypedServer.Read(address).Server : null;
+            var draft = new BouncerDraft
             {
-                _ = _network.SendAsync("ZNC", "*controlpanel", $"SetNetwork {what} $me {its.Name} {value}");
-            }
-
-            if (server.Length > 0)
+                Nick = Filled(nick), OtherNick = Filled(other), UserName = Filled(user), RealName = Filled(real),
+                Address = added?.Host, Port = added?.Port, UsesTls = added is null ? null : added.UsesTls ?? added.Port is null or 6697, Password = added?.Password,
+            };
+            if (draft != new BouncerDraft())
             {
-                _ = _network.SendAsync("ZNC", "*controlpanel", $"AddServer $me {its.Name} {server}");
+                Do(Commands.ChangeOnBouncerAsync(_app, _network, its.Name, draft));
             }
 
             return;
         }
 
         if (FieldsWindow.For(this, $"Edit {its.Name}", null,
-            new Field("_Name", its.Name) { WhyNot = n => Field.Needed(n) ?? Quotable(n) },
-            new Field("Server _address", Now("host")) { WhyNot = a => Field.Word(a) ?? Quotable(a) },
+            new Field("_Name", its.Name) { WhyNot = Field.Needed },
+            new Field("Server _address", Now("host")) { WhyNot = Field.Word },
             new Field("_Port", Now("port") is { Length: > 0 } p ? p : "6697") { WhyNot = Port },
             new Field("_Encrypt connection (TLS)", Now("tls") == "0" ? "off" : "on", FieldKind.Check),
-            new Field("Ni_ck", Now("nickname")) { WhyNot = Quotable },
-            new Field("_Username", Now("username")) { WhyNot = Quotable },
-            new Field("_Real name", Now("realname")) { WhyNot = Quotable },
-            new Field("New server pass_word (blank to keep it)", Kind: FieldKind.Password) { WhyNot = Quotable },
+            new Field("Ni_ck", Now("nickname")),
+            new Field("_Username", Now("username")),
+            new Field("_Real name", Now("realname")),
+            new Field("New server pass_word (blank to keep it)", Kind: FieldKind.Password),
             new Field("Trust the certificate with this _fingerprint (blank to change nothing)")
             {
                 WhyNot = f => f.Length == 0 || OwnCertificate.ReadFingerprint(f) is not null ? null : OwnCertificate.NoFingerprint,
@@ -307,15 +321,21 @@ internal sealed class BouncerWindow : Dialog
             _ = _network.TellBouncerAsync(SojuCommands.TrustCertificate(its.Name, fingerprint));
         }
 
-        var changes = new[]
-            {
-                ("name", newName, its.Name), ("host", host, Now("host")), ("port", port, Now("port")), ("tls", tls == "on" ? "1" : "0", Now("tls") == "0" ? "0" : "1"),
-                ("nickname", newNick, Now("nickname")), ("username", username, Now("username")), ("realname", realname, Now("realname")), ("pass", password, ""),
-            }
-            .Where(v => v.Item2 != v.Item3).Select(v => $"{v.Item1}=\"{v.Item2}\"").ToList();
-        if (changes.Count > 0)
+        static string? Changed(string now, string before) => now == before ? null : now;
+        var changes = new BouncerDraft
         {
-            Run($"change {its.Name} {string.Join(' ', changes)}");
+            Name = Changed(newName, its.Name),
+            Address = Changed(host, Now("host")),
+            Port = Changed(port, Now("port")) is { } changed ? ushort.Parse(changed, CultureInfo.InvariantCulture) : null,
+            UsesTls = (tls == "on") == (Now("tls") != "0") ? null : tls == "on",
+            Nick = Changed(newNick, Now("nickname")),
+            UserName = Changed(username, Now("username")),
+            RealName = Changed(realname, Now("realname")),
+            Password = password.Length > 0 ? password : null,
+        };
+        if (changes != new BouncerDraft())
+        {
+            Do(Commands.ChangeOnBouncerAsync(_app, _network, its.Name, changes));
         }
     }
 
@@ -334,7 +354,7 @@ internal sealed class BouncerWindow : Dialog
         }
 
         var here = NetworkEdits.FindBouncerNetwork(_app, _network, its);
-        Run("remove " + its.Name);
+        Do(Commands.RemoveFromBouncerAsync(_app, _network, its.Name));
         if (here is not null && here != _network && await RemoveWindow.ForAsync(this, _app, here) is { } forgets && _app.Networks.Contains(here))
         {
             await _app.RemoveNetworkAsync(here, forgets);
@@ -471,7 +491,7 @@ internal sealed class BouncerWindow : Dialog
                 if (FieldsWindow.For(this, "Add user", null, new Field("_Name") { WhyNot = Field.Word }, new Field("Pass_word", Kind: FieldKind.Password) { WhyNot = Field.Word },
                     new Field("_Administrator", "off", FieldKind.Check)) is [var name, var password, var isAdmin])
                 {
-                    Run($"user add {name} {password}{(isAdmin == "on" ? " admin" : "")}");
+                    Do(Commands.AddBouncerUserAsync(_app, _network, name, password, isAdmin == "on"));
                 }
             }),
             MakeButton("_Remove user…", () =>
@@ -479,7 +499,7 @@ internal sealed class BouncerWindow : Dialog
                 if (FieldsWindow.For(this, "Remove user", "The user's networks and settings on the bouncer are deleted too. This can't be undone.", new Field("_Name") { WhyNot = Field.Word }) is [var name]
                     && MessageBox.Show(this, $"Delete the user {name}?", "Remove user", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
                 {
-                    Run("user remove " + name);
+                    Run("user remove -yes " + name);
                 }
             }),
             MakeButton("Send a noti_ce…", () =>

@@ -1256,7 +1256,6 @@ internal sealed partial class ChatWindow : IClientActions
         var network = where.Network;
         var items = menu.Items;
         void Run(string command) => _ = Commands.TypedAsync(_app, where, $"/{command}");
-        void Each(Func<string, string> command) => nicks.ForEach(n => Run(command(n)));
         items.Add(Item($"_Mention {nicks.Count} nicks", () =>
         {
             _box.Insert(string.Join(", ", nicks));
@@ -1284,8 +1283,8 @@ internal sealed partial class ChatWindow : IClientActions
         power.Items.Add(Item("De_op", () => Run($"deop {all}")));
         power.Items.Add(Item("_Voice", () => Run($"voice {all}")));
         power.Items.Add(Item("De_voice", () => Run($"devoice {all}")));
-        power.Items.Add(Item("_Kick…", () => AskReason("Kick", $"{nicks.Count} nicks", reason => Each(n => $"kick {n} {reason}"))));
-        power.Items.Add(Item("Kick and _ban…", () => AskReason("Kick and ban", $"{nicks.Count} nicks", reason => Each(n => $"kickban {n} {reason}"))));
+        power.Items.Add(Item("_Kick…", () => AskReason("Kick", $"{nicks.Count} nicks", reason => Run($"kick {string.Join(',', nicks)} {reason}"))));
+        power.Items.Add(Item("Kick and _ban…", () => AskReason("Kick and ban", $"{nicks.Count} nicks", reason => Run($"kickban {string.Join(',', nicks)} {reason}"))));
         items.Add(power);
     }
 

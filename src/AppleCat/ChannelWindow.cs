@@ -239,11 +239,18 @@ internal sealed class ChannelWindow : Dialog
         _ = _channel.Network.SetModesAsync(_channel, _switches.ToDictionary(s => s.Key, s => s.Value.IsChecked == true), _key.Text, limit);
     }
 
-    private void Add()
+    private async void Add()
     {
         if (AskWindow.For(this, "Add to " + _kinds[Math.Max(0, _kind.SelectedIndex)].Name.ToLowerInvariant(), "_Nick or mask",
             whyNot: m => m.Length == 0 || m.Any(char.IsWhiteSpace) ? "Type a nick or a mask, such as *!*@host" : null)?.Trim() is { } mask)
         {
+            if (Kind is var kind and ('e' or 'I'))
+            {
+                await Commands.TypedAsync(_channel.Network.App, _channel, $"/{(kind == 'e' ? "exceptions" : "invites")} add {_channel.Name} {mask}");
+                await _channel.Network.AskListAsync(_channel, kind);
+                return;
+            }
+
             _ = _channel.Network.ChangeListAsync(_channel, Kind, mask.IndexOfAny(['!', '@', '*', '$', '~', ':']) < 0 ? mask + "!*@*" : mask, isAdded: true);
         }
     }

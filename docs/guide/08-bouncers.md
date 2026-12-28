@@ -8,6 +8,8 @@ A bouncer stays connected while your computer is off, and keeps what you miss. Y
 2. Choose soju or ZNC, and fill in its address and your login there. It doesn't need to have any networks yet.
 3. Once AppleCat is connected, the Bouncer window opens with the networks it has. New network adds one to the bouncer, and to AppleCat too unless you turn that off. Add to AppleCat and Add all bring in those it already has.
 
+By command, that is `/network add -bouncer soju -bouncer_user ann -bouncer_password PASSWORD Home bouncer.example.org`, with `znc` for ZNC.
+
 Each of its networks is then one of your networks here. What you change about the bouncer itself is under Bouncer in the AppleCat menu.
 
 If you added a soju or ZNC as an ordinary network, AppleCat recognizes it when it connects. Bouncer in the AppleCat menu, or `/bouncer use`, sets it up as one with the same login.
@@ -22,6 +24,17 @@ Ctrl+Shift+B opens it. It has:
 - **Channels:** with soju what a detached channel passes on, and what brings it back. With ZNC how many lines it keeps. When you are connected to soju without a network, type the network too, such as `#cats/libera`.
 - **Certificates:** logging in to the bouncer without a password.
 - **Administration:** users, a notice to everyone and the status, if you run the bouncer.
+
+## The bouncer by command
+
+`/bouncer` works in any window of the bouncer's networks. Options come before the name, as with `/network`.
+
+- `/bouncer add -name Example -import irc.example.org` adds a network to the bouncer, and to AppleCat too.
+- `/bouncer modify -nick bob Example` changes one, and `/bouncer remove Example` removes one.
+- `/bouncer channel modify -relay highlight #cats` passes on only highlights while the channel is detached, with soju. With ZNC, `-buffer 500` sets how many lines it keeps.
+- `/bouncer user add -admin bob PASSWORD` adds a user, if you run the bouncer.
+
+`/help bouncer` has all of it.
 
 ## What you missed
 
@@ -74,7 +87,7 @@ These stay here: the order of conversations, layouts, which private chats are op
 
 Ergo is an IRC server with much of a bouncer in it, so you don't need one there. What it allows is up to whoever runs it.
 
-1. **Make an account** with Register account in the AppleCat menu, or with `/register * you@example.org PASSWORD`.
+1. **Make an account** with Register account in the AppleCat menu, or with `/network register -email you@example.org -password PASSWORD`.
 2. **Log in** with a password (SASL), under Identity and login in the network's settings.
 3. **Stay connected:** `/persistence set on` keeps you on the server while AppleCat is closed. `/persistence get` asks whether it does.
 
