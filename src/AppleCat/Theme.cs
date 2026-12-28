@@ -62,6 +62,13 @@ internal static class Theme
     /// </summary>
     public static Color TextBackground { get; private set; } = Readable.From(WindowColors.Light.Selected);
 
+    /// <summary>
+    /// What text is fitted to with some preferences: the background it is hardest to read on, and the
+    /// contrast it has there at least. The preview in the settings has others than those in use.
+    /// </summary>
+    public static (Color Background, double Contrast) FitOf(Preferences preferences) =>
+        (IsContrast || ReferenceEquals(preferences, _preferences) ? TextBackground : Readable.From(WindowColors.Of(preferences, IsWindowsDark()).Selected), ContrastOf(preferences));
+
     /// <summary>A font made for people with low vision, which comes with AppleCat.</summary>
     public const string OwnFont = "Atkinson Hyperlegible";
 
@@ -76,7 +83,9 @@ internal static class Theme
     public static double RowSpace => _preferences.IsCompact ? 0 : 2;
 
     /// <summary>The contrast that text has at least.</summary>
-    public static double Contrast => _preferences.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough;
+    public static double Contrast => ContrastOf(_preferences);
+
+    private static double ContrastOf(Preferences preferences) => preferences.HasHighContrast ? ReadableColors.Strong : ReadableColors.Enough;
 
     /// <summary>How much larger than usual everything is.</summary>
     public static double Scale { get; private set; } = 1;
@@ -159,6 +168,13 @@ internal static class Theme
 
         PaintChat(resources, _preferences, colors);
         resources[Focus] = FocusStyle();
+
+        // They are windows of their own, which the size of the one below doesn't reach.
+        var tip = new Style(typeof(ToolTip));
+        tip.Setters.Add(new Setter(FrameworkElement.LayoutTransformProperty, Scale == 1 ? Transform.Identity : new ScaleTransform(Scale, Scale)));
+        resources.Remove(typeof(ToolTip));
+        tip.BasedOn = app.TryFindResource(typeof(ToolTip)) as Style;
+        resources[typeof(ToolTip)] = tip;
         resources[Target] = TargetSize;
         resources[RowPadding] = new Thickness(6, RowSpace, 6, RowSpace);
         Changed?.Invoke();
@@ -228,13 +244,26 @@ internal static class Theme
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Accessibility", "TextScaleFactor", 100) is int percent
             ? Math.Clamp(percent, 100, 225) / 100.0 : 1;
 
+    /// <summary>
+    /// Two lines, one in the color of text and one in that of the background. Whatever is under them,
+    /// such as a button in the accent color, at least one of them stands out.
+    /// </summary>
     private static Style FocusStyle()
     {
-        var outline = new FrameworkElementFactory(typeof(Rectangle));
-        outline.SetValue(Shape.StrokeThicknessProperty, _preferences.HasThickFocus ? 4.0 : 2.0);
-        outline.SetValue(FrameworkElement.MarginProperty, new Thickness(0));
-        outline.SetValue(UIElement.SnapsToDevicePixelsProperty, true);
-        outline.SetResourceReference(Shape.StrokeProperty, Text);
+        var width = _preferences.HasThickFocus ? 4.0 : 2.0;
+        static FrameworkElementFactory Line(double width, double inside, string color)
+        {
+            var line = new FrameworkElementFactory(typeof(Rectangle));
+            line.SetValue(Shape.StrokeThicknessProperty, width);
+            line.SetValue(FrameworkElement.MarginProperty, new Thickness(inside));
+            line.SetValue(UIElement.SnapsToDevicePixelsProperty, true);
+            line.SetResourceReference(Shape.StrokeProperty, color);
+            return line;
+        }
+
+        var outline = new FrameworkElementFactory(typeof(Grid));
+        outline.AppendChild(Line(width, 0, Text));
+        outline.AppendChild(Line(1, width, Back));
         var style = new Style();
         style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate { VisualTree = outline }));
         style.Seal();

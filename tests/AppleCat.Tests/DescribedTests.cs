@@ -39,7 +39,7 @@ namespace AppleCat.Tests;
 /// What the dialogs tell screen readers. They are only made and measured, never shown. With
 /// APPLECAT_DUMP set to a file, everything they tell is written there.
 /// </summary>
-public class DescribedTests
+public partial class DescribedTests
 {
     private static readonly nint MessageOnly = -3;
 
@@ -482,6 +482,12 @@ public class DescribedTests
         wrong.AddRange(LookAtOwnText());
         wrong.AddRange(LookAtRefilling());
         wrong.AddRange(LookAtHelp());
+        wrong.AddRange(LookAtPlaces());
+        wrong.AddRange(LookAtFit());
+        wrong.AddRange(LookAtTabs());
+        wrong.AddRange(LookAtChannelTools());
+        wrong.AddRange(LookAtSearching());
+        wrong.AddRange(LookAtTimers());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, ProxyUse = ProxyUse.On, AcceptedCertificates = ["x"] };
         var data = Directory.CreateTempSubdirectory("applecat-test-").FullName;

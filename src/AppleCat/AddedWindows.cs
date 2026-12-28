@@ -44,11 +44,11 @@ internal sealed class ListWindow : Dialog
         var top = new Form();
         if (content.About.Length > 0)
         {
-            top.AddNote(content.About).Width = double.NaN;
+            top.AddNote(content.About).MaxWidth = double.PositiveInfinity;
         }
 
         _filter = content.HasFilter ? top.AddText("_Find", "") : null;
-        var body = Stack(top.Children.Count > 0 ? top : null, _list, _state);
+        var body = WithList(top.Children.Count > 0 ? top : null, _list, _state);
         Fill(body, [.. _buttons.Select(b => b.Button), MakeButton("Close", Close, isCancel: true)]);
         Size(680, 460);
         if (_filter is not null)

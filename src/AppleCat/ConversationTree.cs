@@ -61,6 +61,11 @@ internal sealed class ConversationNode : TreeViewItem
     /// <summary>The settings or colors changed.</summary>
     public void Redraw() => Update();
 
+    /// <summary>What is shown after the name of a conversation that one can't talk in, or whose other side isn't there: " (not joined)", or nothing.</summary>
+    internal static string StateOf(Conversation c) => c.Kind == ConversationKind.Server
+        ? c.Network.IsConnected ? "" : $" ({Wording.State(c.Network.State).ToLowerInvariant()})"
+        : (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not joined)" : c.IsOnline == false ? " (offline)" : c.Away is not null ? " (away)" : "") + (c.Encryption is { Length: > 0 } encryption ? $" ({encryption})" : "");
+
     protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
         base.OnGotKeyboardFocus(e);
@@ -97,9 +102,7 @@ internal sealed class ConversationNode : TreeViewItem
     {
         var c = Conversation;
         AutomationProperties.SetName(this, c.Spoken);
-        _name.Text = c.Kind == ConversationKind.Server
-            ? c.Network.Title + (c.Network.IsConnected ? "" : $" ({Wording.State(c.Network.State).ToLowerInvariant()})")
-            : c.Name + (c.Kind == ConversationKind.Channel && !c.IsIn ? " (not joined)" : c.IsOnline == false ? " (offline)" : c.Away is not null ? " (away)" : "") + (c.Encryption is { Length: > 0 } encryption ? $" ({encryption})" : "");
+        _name.Text = (c.Kind == ConversationKind.Server ? c.Network.Title : c.Name) + StateOf(c);
         _name.ToolTip = _name.Text;
         _name.FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal;
         _icon.Child = c.Kind == ConversationKind.Server ? Avatar.Of(c.Network.App.Avatars.OfNetwork(c.Network), Math.Round(FontSize * 1.2)) : null;

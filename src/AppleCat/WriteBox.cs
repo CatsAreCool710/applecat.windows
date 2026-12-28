@@ -94,13 +94,20 @@ internal sealed class WriteBox : FieldText
         IsUndoEnabled = true;
     }
 
-    /// <summary>Puts text at the caret, with spaces around it where they are needed.</summary>
+    /// <summary>Puts text at the caret, or in place of what is selected, just as it is.</summary>
     public void Insert(string text)
+    {
+        SelectedText = text;
+        CaretIndex = SelectionStart + SelectionLength;
+    }
+
+    /// <summary>Puts nicks at the caret, with spaces around them where they are needed, and a colon after them at the start.</summary>
+    public void Mention(string text)
     {
         var start = SelectionStart;
         var before = Text[..start];
         var after = Text[(start + SelectionLength)..];
-        if (before.Length == 0 && !Commands.IsCommand(text, _app.Preferences) && !IsChannelName(text))
+        if (before.Length == 0)
         {
             text += ":";
         }
@@ -122,8 +129,7 @@ internal sealed class WriteBox : FieldText
     public void GoOnWith(string text)
     {
         Focus();
-        SelectedText = text;
-        CaretIndex = SelectionStart + SelectionLength;
+        Insert(text);
     }
 
     /// <summary>Puts a formatting code at the caret, or around what is selected.</summary>
@@ -341,7 +347,6 @@ internal sealed class WriteBox : FieldText
         }
     }
 
-    private static bool IsChannelName(string text) => text.Length > 0 && text[0] is '#' or '&';
 
     private int CaretLine() => GetLineIndexFromCharacterIndex(CaretIndex);
 

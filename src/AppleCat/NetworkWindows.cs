@@ -479,7 +479,7 @@ internal sealed class NetworkEditor : Dialog
         var certificate = new Form();
         _certificate = certificate.AddText("Certificate _file (blank for none)", config.CertificateFile);
         _certificatePassword = certificate.AddPassword("Certificate pass_word", Secret(Secrets.Certificate(config.Id)));
-        var files = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        var files = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         var browse = MakeButton("_Browse…", Browse);
         browse.Margin = new Thickness(0);
         files.Children.Add(browse);
@@ -495,7 +495,7 @@ internal sealed class NetworkEditor : Dialog
         channels.Add("C_hannels", _channels);
         ShowChannels([.. config.Channels.Where(c => !c.IsLeft).Select(c => new Entry(c.Name, c.HasKey, NetworkEdits.JoinsOnConnect(config, c.Name), c.Bots, Secret(Secrets.ChannelCommand(config.Id, c.Name)) ?? ""))]);
         _channels.Chosen += r => ChangeChannel(r as Entry);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         var add = MakeButton("_Add…", () => ChangeChannel(null));
         add.Margin = new Thickness(0);
         buttons.Children.Add(add);
@@ -899,7 +899,11 @@ internal sealed class NetworkEditor : Dialog
             this,
             old is null ? "Add channel" : "Edit channel",
             null,
-            new("_Channel", old?.Name ?? "#") { WhyNot = static c => ServerRules.Default.ReadChannelName(c) is null ? "Invalid channel name" : null },
+            new("_Channel", old?.Name ?? "#")
+            {
+                WhyNot = c => ServerRules.Default.ReadChannelName(c) is not { } typed ? "Invalid channel name"
+                    : _channels.Rows<Entry>().Any(e => e != old && e.Name.Equals(typed, StringComparison.OrdinalIgnoreCase)) ? $"{typed} is in the list already. Edit that one" : null,
+            },
             new("_Key (optional)", key, FieldKind.Password),
             new("_Join when connecting", old?.IsJoined == false ? "off" : "on", FieldKind.Check),
             new("Commands to _run after joining, with ; between them", old?.Commands ?? ""),

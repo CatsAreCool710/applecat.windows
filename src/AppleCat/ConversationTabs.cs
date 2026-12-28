@@ -115,6 +115,18 @@ internal sealed class ConversationTabRow : Row
         }
 
         parts.Children.Add(name);
+        if (ConversationNode.StateOf(c) is { Length: > 0 } state)
+        {
+            // By itself, so that a long name doesn't push it out.
+            var shown = new TextBlock { Text = state };
+            if (!Theme.IsContrast)
+            {
+                shown.SetResourceReference(TextBlock.ForegroundProperty, Theme.Dim);
+            }
+
+            parts.Children.Add(shown);
+        }
+
         if (c.Unread > 0)
         {
             parts.Children.Add(new TextBlock { Text = c.Mentions > 0 ? $"{c.Unread} @" : $"{c.Unread}", FontWeight = FontWeights.Bold, Margin = new Thickness(6, 0, 0, 0) });
@@ -142,7 +154,9 @@ internal sealed class ConversationTabs : RowList
         ItemsPanel = new ItemsPanelTemplate(panel);
         VirtualizingPanel.SetIsVirtualizing(this, false);
         ScrollViewer.SetCanContentScroll(this, false);
-        ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Hidden);
+
+        // It is there while there are more tabs than fit, and says so.
+        ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Auto);
         ScrollViewer.SetVerticalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
         BorderThickness = new Thickness(0);
         Padding = new Thickness(0);

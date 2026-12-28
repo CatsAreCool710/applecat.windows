@@ -308,7 +308,8 @@ internal sealed class MessageRow(MessageList list) : Row
         var nick = new Run(line.Sender) { FontWeight = FontWeights.SemiBold };
         if (preferences.ColorsNicks && !line.IsOwn && !Theme.IsContrast)
         {
-            nick.Foreground = Brush(Readable.ForNick(line.Sender, Theme.TextBackground));
+            var (background, contrast) = Theme.FitOf(preferences);
+            nick.Foreground = Brush(Readable.ForNick(line.Sender, background, contrast));
         }
         else
         {
@@ -642,16 +643,22 @@ internal sealed class MessageRow(MessageList list) : Row
             return;
         }
 
+        if (front is null && back is null)
+        {
+            return;
+        }
+
+        var (behind, contrast) = Theme.FitOf(preferences);
         if (back is { } b)
         {
             var background = Readable.From(ChatColors.Of(preferences, b));
             run.Background = Brush(background);
-            run.Foreground = Brush(front is not { } f ? Readable.On(background, Theme.TextBackground)
-                : f == b ? background : Readable.On(background, Readable.From(ChatColors.Of(preferences, f))));
+            run.Foreground = Brush(front is not { } f ? Readable.On(background, behind, contrast)
+                : f == b ? background : Readable.On(background, Readable.From(ChatColors.Of(preferences, f)), contrast));
         }
         else if (front is { } f)
         {
-            run.Foreground = Brush(Readable.On(Theme.TextBackground, Readable.From(ChatColors.Of(preferences, f))));
+            run.Foreground = Brush(Readable.On(behind, Readable.From(ChatColors.Of(preferences, f)), contrast));
         }
     }
 

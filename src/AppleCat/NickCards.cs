@@ -77,7 +77,6 @@ internal static class NickCards
             all.Children.Add(new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
         }
 
-        Theme.Size(all);
         card.Content = all;
         return true;
     }

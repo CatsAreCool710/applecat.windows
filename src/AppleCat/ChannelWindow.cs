@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using AppleCat.Core;
@@ -51,7 +52,12 @@ internal sealed class ChannelWindow : Dialog
     private readonly RowList _entries = new("Entries") { Height = 180 };
     private readonly Button _remove;
     private readonly TextBox _topic;
+    private string _knownTopic;
     private readonly List<Button> _onUsers = [];
+
+    /// <summary>What only operators can use.</summary>
+    private readonly List<UIElement> _forOperators = [];
+    private bool _isCheckWaiting;
 
     public ChannelWindow(Window owner, Conversation channel, string? nick = null)
         : base(owner, $"Channel tools: {channel.Name}", canResize: true)
@@ -59,10 +65,11 @@ internal sealed class ChannelWindow : Dialog
         Size(720, 560);
         _channel = channel;
         var form = new Form();
-        _topic = form.AddText("Topi_c", channel.Topic, hasLines: true);
+        _knownTopic = channel.FormattedTopic;
+        _topic = form.AddText("Topi_c", _knownTopic, hasLines: true);
         _topic.AcceptsReturn = false;
         _topic.TextWrapping = TextWrapping.Wrap;
-        var setTopic = MakeButton("Set to_pic", () => _ = channel.Network.SetTopicAsync(channel.Name, _topic.Text.Trim()));
+        var setTopic = MakeButton("Set to_pic", SetTopic);
         setTopic.HorizontalAlignment = HorizontalAlignment.Left;
         setTopic.Margin = new Thickness(0, 0, 0, 12);
         form.Children.Add(setTopic);
@@ -101,14 +108,10 @@ internal sealed class ChannelWindow : Dialog
         pages.Add("Bans and other lists", lists);
         pages.Add("Users", Users(nick));
         Fill(pages, MakeButton("Close", Close, isCancel: true));
-        if (!channel.IsOperator)
-        {
-            // Anyone may change the topic of a channel without +t.
-            foreach (var control in _switches.Values.Append<UIElement>(_key).Append(_limit).Append(apply).Append(add).Append(_remove).Concat(_onUsers))
-            {
-                control.IsEnabled = false;
-            }
-        }
+        // Anyone may change the topic of a channel without +t.
+        _forOperators.AddRange([.. _switches.Values, _key, _limit, apply, add, _remove, .. _onUsers]);
+        _forOperators.ForEach(c => c.LostKeyboardFocus += (_, _) => CheckSoon());
+        Allow();
 
         if (nick is not null)
         {
@@ -116,7 +119,14 @@ internal sealed class ChannelWindow : Dialog
         }
 
         channel.RulesChanged += Refresh;
-        Closed += (_, _) => channel.RulesChanged -= Refresh;
+        channel.PropertyChanged += OnChannelChanged;
+        channel.People.CollectionChanged += OnPeopleChanged;
+        Closed += (_, _) =>
+        {
+            channel.RulesChanged -= Refresh;
+            channel.PropertyChanged -= OnChannelChanged;
+            channel.People.CollectionChanged -= OnPeopleChanged;
+        };
         Loaded += (_, _) =>
         {
             Refresh();
@@ -124,6 +134,60 @@ internal sealed class ChannelWindow : Dialog
             Load();
             pages.FocusName();
         };
+    }
+
+    /// <summary>Sends the topic with its colors, when it was changed.</summary>
+    private void SetTopic()
+    {
+        var topic = _topic.Text.Trim();
+        if (topic == _channel.FormattedTopic.Trim())
+        {
+            _channel.Network.App.Announcer.Answer("The topic is the same as before");
+            return;
+        }
+
+        _ = _channel.Network.SetTopicAsync(_channel.Name, topic);
+    }
+
+    private void OnChannelChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is "" or nameof(Conversation.Topic))
+        {
+            // What the user is writing stays.
+            var now = _channel.FormattedTopic;
+            if (_topic.Text == _knownTopic && now != _knownTopic)
+            {
+                _topic.Text = now;
+            }
+
+            _knownTopic = now;
+        }
+    }
+
+    private void OnPeopleChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => CheckSoon();
+
+    /// <summary>Someone with another status leaves the list and comes back into it, so it is only looked at after that, and once for many.</summary>
+    private void CheckSoon()
+    {
+        if (!_isCheckWaiting)
+        {
+            _isCheckWaiting = true;
+            Dispatcher.BeginInvoke(() =>
+            {
+                _isCheckWaiting = false;
+                Allow();
+            });
+        }
+    }
+
+    private void Allow()
+    {
+        var isOperator = _channel.IsOperator;
+        foreach (var control in _forOperators)
+        {
+            // Focus would be gone from one that is turned off, so that waits until the user leaves it.
+            control.IsEnabled = isOperator || control.IsKeyboardFocusWithin;
+        }
     }
 
     private static WrapPanel Row(params Button[] buttons)

@@ -71,6 +71,7 @@ internal sealed class CatalogWindow : Dialog
         _page = MakeButton("Open _web page", () => UpdateWindow.Browse(Catalog.PageOf(Selected!.Item.Info)));
         Fill(new StackPanel { Children = { top, _tabs, form } }, _install, _updateAll, _page, MakeButton("Close", Close, isCancel: true));
         _search.TextChanged += (_, _) => Refresh();
+        WhenTypingPauses(_search, () => app.Announcer.Answer(Found()));
         Refresh();
         Loaded += (_, _) =>
         {
@@ -124,6 +125,16 @@ internal sealed class CatalogWindow : Dialog
 
         ShowSelected();
     }
+
+    /// <summary>How many there are on each tab of what was looked for.</summary>
+    private string Found() => _state.Length > 0 && _app.Catalog.Items.IsEmpty ? _state
+        : (_lists[0].Items.Count, _lists[1].Items.Count) switch
+        {
+            (0, 0) => "Nothing found",
+            (var plugins, 0) => Wording.Count(plugins, "plugin", "plugins"),
+            (0, var scripts) => Wording.Count(scripts, "script", "scripts"),
+            var (plugins, scripts) => $"{Wording.Count(plugins, "plugin", "plugins")}, {Wording.Count(scripts, "script", "scripts")}",
+        };
 
     private void ShowSelected()
     {

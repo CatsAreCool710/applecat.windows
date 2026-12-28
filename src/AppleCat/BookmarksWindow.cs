@@ -41,7 +41,7 @@ internal sealed class BookmarksWindow : Dialog
         _list.Chosen += _ => GoTo();
         _list.ContextMenu = ChatWindow.MakeContextMenu(_list, FillMenu);
         Fill(
-            Stack(form, _list, new Border()),
+            WithList(form, _list, new Border()),
             MakeButton("_Go to message", GoTo),
             MakeButton("_Note…", ChangeNote),
             MakeButton("_Copy message", Copy),

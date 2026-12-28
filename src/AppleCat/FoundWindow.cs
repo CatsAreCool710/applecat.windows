@@ -62,7 +62,7 @@ internal sealed class FoundWindow : Dialog
         Button[] buttons = isLinks
             ? [MakeButton("_Open link", () => Use(isOpened: true)), MakeButton("_Go to message", () => Use(isOpened: false)), MakeButton("_Copy link", Copy), MakeButton("Close", Close, isCancel: true)]
             : [MakeButton("_Go to message", () => Use(isOpened: false)), MakeButton("_Copy message", Copy), MakeButton("Close", Close, isCancel: true)];
-        Fill(Stack(form, _list, new Border()), buttons);
+        Fill(WithList(form, _list, new Border()), buttons);
         Loaded += (_, _) => _list.FocusRow(_list.Rows<Hit>().FirstOrDefault(h => h.Found == _last) ?? _list.Rows<object>().FirstOrDefault());
     }
 

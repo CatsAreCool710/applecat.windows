@@ -361,7 +361,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 _ = _shown!.Network.WhoisAsync(nick);
                 break;
             case NickAction.Mention:
-                _box.Insert(nick);
+                _box.Mention(nick);
                 _box.Focus();
                 break;
             default:

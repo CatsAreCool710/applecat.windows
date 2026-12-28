@@ -55,7 +55,7 @@ internal sealed partial class ChatWindow : IClientActions
     [
         ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
-        ("_View", ["full_screen", "own_window", "new_window", "", "nick_list", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
+        ("_View", ["full_screen", "own_window", "new_window", "", "conversation_list", "nick_list", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         ("Co_nversation", ["join", "ask_for_invite", "chat", "channels", "look_up", "", "topic", "change_topic", "channel_modes", "", "send_file", "send_to_person", "direct_chat", "", "mark_read", "mark_all_read", "history", "clear", "",
             "speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for", "pinned", "move_up", "move_down", "layouts", "encryption", "conversation_settings", "", "leave", "detach_channel", "close"]),
         ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
@@ -550,6 +550,9 @@ internal sealed partial class ChatWindow : IClientActions
             Tell(Registration.Try(() => Registration.Own.OpenLinks(wanted)), "Open irc: links with AppleCat", Registration.Own.OpensLinks);
             AskWindowsForLinks(wanted);
         }, isOn: () => Registration.Own.OpensLinks);
+        Add("open_packages", "Open .applecat packages with AppleCat", "", () => Tell(Registration.Try(
+            () => Registration.Own.OpenPackages(!Registration.Own.OpensPackages)), "Open .applecat packages with AppleCat", Registration.Own.OpensPackages),
+            isOn: () => Registration.Own.OpensPackages);
 
         Add("help", "AppleCat _help", "F1", ShowHelp);
         Add("commands", "_Commands", "Ctrl+Shift+Slash", ShowCommands);
@@ -1115,7 +1118,7 @@ internal sealed partial class ChatWindow : IClientActions
         items.Add(Item("_Whois", () => _ = network.WhoisAsync(nick)));
         items.Add(Item("_Mention", () =>
         {
-            _box.Insert(nick);
+            _box.Mention(nick);
             _box.Focus();
         }));
         items.Add(Item("_Copy nick", () => Clipboards.Copy(_app, nick, "Copied")));
@@ -1238,7 +1241,7 @@ internal sealed partial class ChatWindow : IClientActions
         void Run(string command) => _ = Commands.TypedAsync(_app, where, $"/{command}");
         items.Add(Item($"_Mention {nicks.Count} nicks", () =>
         {
-            _box.Insert(string.Join(", ", nicks));
+            _box.Mention(string.Join(", ", nicks));
             _box.Focus();
         }));
         items.Add(Item("_Copy nicks", () => Clipboards.Copy(_app, string.Join(", ", nicks), $"Copied {nicks.Count} nicks")));
@@ -1868,6 +1871,9 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>What every key does, by the menu that it is in.</summary>
     internal IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> KeysByMenu() =>
         KeyHelp.ByMenu(_actions, _menus, _keys, _app.Preferences.CommandKeys.Select(k => (k.Key, k.Value)), _app.Preferences);
+
+    /// <summary>What can only be done with keys and commands, for the tests.</summary>
+    internal IEnumerable<string> InNoMenu => _actions.Where(a => !a.IsAdded && !_menus.Exists(m => m.Ids.Contains(a.Id))).Select(a => a.Id);
 }
 
 /// <summary>What every key does. The guides have the same list.</summary>

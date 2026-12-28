@@ -30,7 +30,8 @@ internal sealed class TextColorWindow : Dialog
     /// <summary>What was chosen last is where the next one starts.</summary>
     private static (int Text, int Back) _last;
 
-    private readonly Preferences _preferences;
+    /// <summary>The user's own, but with colors, as the sample is about them.</summary>
+    private readonly Preferences _sampled;
     private readonly RowList _text;
     private readonly ComboBox _back;
     private readonly TextBlock _sample = new() { Padding = new Thickness(6, 2, 6, 2), HorizontalAlignment = HorizontalAlignment.Left };
@@ -38,7 +39,8 @@ internal sealed class TextColorWindow : Dialog
     internal TextColorWindow(Window? owner, Preferences preferences)
         : base(owner, "Color")
     {
-        _preferences = preferences;
+        _sampled = new Settings { Preferences = preferences }.Copy().Preferences;
+        _sampled.ShowsColors = true;
         var form = new Form();
         _text = form.Add("_Text color", new RowList("Text color", () => new ColorRow(preferences)) { Height = 300, ItemsSource = Enumerable.Range(0, ColorNames.All.Length).Select(i => new Numbered(i)).ToList() });
         _back = form.AddChoice("_Background", ColorNames.All.Prepend("None"), _last.Back);
@@ -88,7 +90,7 @@ internal sealed class TextColorWindow : Dialog
     {
         var run = new Run("What it looks like");
         var style = new TextStyle { Foreground = TextColor.Numbered(Math.Max(0, _text.SelectedIndex)), Background = _back.SelectedIndex > 0 ? TextColor.Numbered(_back.SelectedIndex - 1) : null };
-        MessageRow.Dress(run, style, new Preferences { ColorTheme = _preferences.ColorTheme, Colors = _preferences.Colors });
+        MessageRow.Dress(run, style, _sampled);
         _sample.Inlines.Clear();
         _sample.Inlines.Add(run);
     }

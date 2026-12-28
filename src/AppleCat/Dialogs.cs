@@ -143,6 +143,29 @@ internal class Dialog : Window
         return grid;
     }
 
+    /// <summary>
+    /// Fields, a list that takes what is left, and a line about it. With large text there may be
+    /// hardly anything left. Then the list keeps some rows, and all of it scrolls.
+    /// </summary>
+    protected static ScrollViewer WithList(FrameworkElement? top, RowList list, FrameworkElement bottom)
+    {
+        var least = Math.Max(list.MinHeight, 120);
+        var whole = Stack(top, list, bottom);
+
+        // Never without a height, or the list would make a row for everything in it.
+        whole.Height = least;
+        var scroller = new ScrollViewer { Content = whole, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        void Fit() => whole.Height = Math.Max(scroller.ActualHeight, (top?.DesiredSize.Height ?? 0) + least + bottom.DesiredSize.Height);
+        scroller.SizeChanged += (_, _) => Fit();
+        bottom.SizeChanged += (_, _) => Fit();
+        if (top is not null)
+        {
+            top.SizeChanged += (_, _) => Fit();
+        }
+
+        return scroller;
+    }
+
     protected static Button MakeButton(string title, Action click, bool isDefault = false, bool isCancel = false)
     {
         var button = new FieldButton
@@ -265,7 +288,8 @@ internal sealed class Form : StackPanel
             TextWrapping = TextWrapping.Wrap,
             BorderThickness = new Thickness(0),
             Background = System.Windows.Media.Brushes.Transparent,
-            Width = 420, // The text grows with the zoom, and its window with it.
+            MaxWidth = 420, // The text grows with the zoom, and its window with it.
+            HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 0, 0, 8),
         };
         AutomationProperties.SetName(note, "Note");
@@ -351,7 +375,12 @@ internal sealed class Pages : DockPanel
         }
     }
 
-    private static ScrollViewer Scrolled(Form form) => new() { Content = form, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+    private static ScrollViewer Scrolled(Form form)
+    {
+        // These windows have a width of their own. With large text it can be less than a form has elsewhere, and what doesn't fit goes on in the next line.
+        form.MinWidth = 0;
+        return new() { Content = form, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+    }
 
     /// <summary>What all pages and tabs are called. No two may be the same.</summary>
     public IEnumerable<string> Names => _all.SelectMany(p => p.Body is TabControl tabs
@@ -590,7 +619,7 @@ internal sealed class EncryptionWindow : Dialog
                 }
 
                 Do($"/setkey {conversation.Name} {_key.Password}");
-            }),
+            }, isDefault: true),
         };
         if (hasKey)
         {
@@ -745,6 +774,7 @@ internal sealed class TextWindow : Dialog
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            FlowDirection = Fields.DirectionOf(text),
         };
         _text = box;
         AutomationProperties.SetName(box, title);
@@ -845,14 +875,17 @@ internal sealed class SearchWindow : Dialog
         _onBouncer = form.AddCheck("What the _bouncer keeps, too", false);
         Form.Show(_onBouncer, app.Networks.Any(n => n.CanSearch));
         _found.Chosen += Open;
-        Fill(Stack(form, _found, _count), MakeButton("Search", Search, isDefault: true), MakeButton("Close", Close, isCancel: true));
+        Fill(WithList(form, _found, _count), MakeButton("Search", () => _ = SearchAsync(), isDefault: true), MakeButton("Close", Close, isCancel: true));
+
+        // What still comes has nobody to go to.
+        Closed += (_, _) => _search++;
         Loaded += (_, _) =>
         {
             _text.Focus();
             _text.SelectAll();
             if (text.Length > 0)
             {
-                Search();
+                _ = SearchAsync();
             }
         };
     }
@@ -860,8 +893,13 @@ internal sealed class SearchWindow : Dialog
     /// <summary>The message to go to.</summary>
     public event Action<FoundLine>? Opened;
 
-    private async void Search()
+    /// <summary>The number of the newest search. What an older one finds is no longer asked for.</summary>
+    private int _search;
+
+    internal async Task SearchAsync()
     {
+        var search = ++_search;
+        var from = Keyboard.FocusedElement;
         var hasName = _conversation.IsTalk;
         var scope = _where.SelectedIndex + (hasName ? 0 : 1);
         var network = scope < 2 ? _conversation.Network : null;
@@ -873,10 +911,18 @@ internal sealed class SearchWindow : Dialog
         else if (asksBouncer)
         {
             _count.Text = "Asking the bouncer…";
+            _app.Announcer.Answer(_count.Text);
         }
 
         var found = await _app.Finding.SearchAsync(
             _text.Text, network, scope == 0 ? _conversation.Name : null, _sender.Text.Trim() is { Length: > 0 } sender ? sender : null, asksBouncer);
+        if (search != _search)
+        {
+            return;
+        }
+
+        // It can take a while, and whoever went on to something else stays there. In the list, the row they were on is gone.
+        var takesFocus = _found.IsKeyboardFocusWithin || (from is not null && Keyboard.FocusedElement == from);
 
         // Two networks can both have a #cats.
         var networks = scope == 2 ? _app.Networks.ToDictionary(n => n.Config.Id, n => n.Title) : [];
@@ -888,9 +934,13 @@ internal sealed class SearchWindow : Dialog
             _ => Wording.Count(found.Length, "message found", "messages found"),
         };
         _app.Announcer.Answer(_count.Text);
-        if (found.Length > 0)
+        if (takesFocus && found.Length > 0)
         {
             _found.FocusRow(_found.Items[0]);
+        }
+        else if (takesFocus && Keyboard.FocusedElement != from)
+        {
+            _text.Focus();
         }
     }
 
@@ -943,7 +993,7 @@ internal sealed class ChannelListWindow : Dialog
         });
         _order.SelectionChanged += (_, _) => Filter();
         _channels.Chosen += _ => Join();
-        Fill(Stack(form, _channels, _count), MakeButton("_Join", Join), MakeButton("_Refresh", Ask), MakeButton("Close", Close, isCancel: true));
+        Fill(WithList(form, _channels, _count), MakeButton("_Join", Join, isDefault: true), MakeButton("_Refresh", Ask), MakeButton("Close", Close, isCancel: true));
         app.ChannelsListed += OnListed;
         Closed += (_, _) => app.ChannelsListed -= OnListed;
         Loaded += (_, _) =>

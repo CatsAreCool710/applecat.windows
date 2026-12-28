@@ -38,7 +38,26 @@ public sealed class WindowsTests : IDisposable
         {
             Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
             Assert.All(names, n => Assert.True(voice.Use(n, 50, 100, 60), n));
+
+            // None in particular is the one that Windows has, also after another.
+            using var usual = WindowsVoice.Make();
+            Assert.True(voice.Use("", 50, 100, 60));
+            Assert.Equal(usual!.Name, voice.Name);
         }
+    }
+
+    [Fact]
+    public void An_alias_does_not_take_the_place_of_another()
+    {
+        string[] taken = ["hi", "Bye"];
+        Assert.Null(SettingsWindow.WhyNotAlias("hello", taken, null));
+        Assert.Contains("There is an alias Bye already", SettingsWindow.WhyNotAlias("bye", taken, null), StringComparison.Ordinal);
+        Assert.NotNull(SettingsWindow.WhyNotAlias("hi", taken, "Bye"));
+        Assert.Null(SettingsWindow.WhyNotAlias("HI", taken, "hi"));
+        Assert.NotNull(SettingsWindow.WhyNotAlias("two words", taken, null));
+        var name = TimersWindow.Fields("timer1", n => n == "tea")[^1];
+        Assert.NotNull(name.WhyNot!("tea"));
+        Assert.Null(name.WhyNot("timer1"));
     }
 
     [Fact]

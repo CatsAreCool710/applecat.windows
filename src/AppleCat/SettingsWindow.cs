@@ -1057,7 +1057,7 @@ internal sealed class SettingsWindow : Dialog
         {
             var asked = FieldsWindow.For(this, old is null ? "Add alias" : "Change alias",
                 "$* is all that you type after the name, $0 the first word of it, and $1- all from the second on. A ; goes between commands. /variables lists what else can be in it.",
-                new Field("_Name, such as hi", old?.Name ?? "") { WhyNot = t => Commands.AliasProblem(t.TrimStart('/')) },
+                new Field("_Name, such as hi", old?.Name ?? "") { WhyNot = t => WhyNotAlias(t.TrimStart('/'), aliases.Keys, old?.Name) },
                 new Field("_Command, such as /me waves at $*", old?.Text ?? "") { WhyNot = Field.Needed });
             if (asked is [var name, var text])
             {
@@ -1093,7 +1093,7 @@ internal sealed class SettingsWindow : Dialog
             }
         };
         f.Add("_Aliases, names of your own for commands", list);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         var add = MakeButton("A_dd…", () => Change(null));
         add.Margin = new Thickness(0);
         buttons.Children.Add(add);
@@ -1116,6 +1116,11 @@ internal sealed class SettingsWindow : Dialog
         });
         return f;
     }
+
+    /// <summary>What is wrong with the name of an alias, or null. The one of another alias is taken.</summary>
+    internal static string? WhyNotAlias(string name, IEnumerable<string> taken, string? now) => Commands.AliasProblem(name)
+        ?? (taken.FirstOrDefault(t => t.Equals(name, StringComparison.OrdinalIgnoreCase) && !t.Equals(now, StringComparison.OrdinalIgnoreCase)) is { } other
+            ? $"There is an alias {other} already. Type another name, or change that one" : null);
 
     /// <summary>An alias in the list. One with a password says so instead.</summary>
     private sealed record AliasRow(string Name, string Text, bool IsSecret)

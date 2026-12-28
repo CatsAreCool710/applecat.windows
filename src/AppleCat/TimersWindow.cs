@@ -18,6 +18,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -31,6 +32,7 @@ internal sealed class TimersWindow : Dialog
     private readonly Conversation _where;
     private readonly RowList _list = new("Timers") { Height = 220 };
     private readonly Button _stop;
+    private readonly DispatcherTimer _look = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public TimersWindow(Window? owner, ChatApp app, Conversation where)
         : base(owner, "Timers")
@@ -42,32 +44,44 @@ internal sealed class TimersWindow : Dialog
         _stop = MakeButton("_Stop", Stop);
         Fill(form, MakeButton("_Add…", Add), _stop, MakeButton("Close", Close, isCancel: true));
         Refresh();
-        Loaded += (_, _) => _list.FocusRow();
+
+        // They run and end by themselves.
+        _look.Tick += (_, _) => Refresh();
+        _stop.LostKeyboardFocus += (_, _) => Refresh();
+        Closed += (_, _) => _look.Stop();
+        Loaded += (_, _) =>
+        {
+            _list.FocusRow();
+            _look.Start();
+        };
     }
 
     /// <summary>What to fill in for a new one.</summary>
-    internal static Field[] Fields(string name) =>
+    /// <param name="isTaken">Whether a timer has that name already, which would end.</param>
+    internal static Field[] Fields(string name, Func<string, bool>? isTaken = null) =>
     [
         new("_Command or message", "/speak Tea is ready") { WhyNot = Field.Needed },
         new("_After", "5") { WhyNot = Whole(1) },
         new("_Unit", "1", FieldKind.Choice) { Choices = [.. Units.Select(u => u.Name)] },
         new("How _often, or 0 until stopped", "1") { WhyNot = Whole(0) },
-        new("_Name", name) { WhyNot = Field.Word },
+        new("_Name", name) { WhyNot = n => Field.Word(n) ?? (isTaken?.Invoke(n) == true ? $"There is a timer {n} already. Type another name, or stop that one first" : null) },
     ];
 
     private static Func<string, string?> Whole(int least) =>
         text => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= least && n <= 100_000 ? null : $"Type a number from {least} to 100000";
 
-    private void Refresh()
+    internal void Refresh()
     {
-        _list.Refill([.. _app.Timers.Select(t => new Row(t))], r => r.Timer);
-        _stop.IsEnabled = _app.Timers.Count > 0;
+        _list.Refill([.. _app.Timers.Select(t => new Row(t, $"{t.Spoken}, in {t.Where.Title}"))], r => r.Timer);
+
+        // Turned off, it would lose focus.
+        _stop.IsEnabled = _app.Timers.Count > 0 || _stop.IsKeyboardFocused;
     }
 
     private void Add()
     {
         var number = Enumerable.Range(1, _app.Timers.Count + 1).First(n => _app.Timers.TrueForAll(t => t.Name != $"timer{n}"));
-        if (FieldsWindow.For(this, "Add timer", null, Fields($"timer{number}")) is not [var text, var after, var unit, var times, var name])
+        if (FieldsWindow.For(this, "Add timer", null, Fields($"timer{number}", n => _app.Timers.Exists(t => t.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))) is not [var text, var after, var unit, var times, var name])
         {
             return;
         }
@@ -87,10 +101,15 @@ internal sealed class TimersWindow : Dialog
             Refresh();
             _list.FocusRow();
         }
+        else
+        {
+            _app.Announcer.Answer("Nothing selected");
+        }
     }
 
-    private sealed record Row(CommandTimer Timer)
+    /// <summary>A timer, and what is told of it at the moment.</summary>
+    private sealed record Row(CommandTimer Timer, string Text)
     {
-        public override string ToString() => $"{Timer.Spoken}, in {Timer.Where.Title}";
+        public override string ToString() => Text;
     }
 }

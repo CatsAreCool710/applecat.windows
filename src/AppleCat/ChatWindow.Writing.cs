@@ -100,6 +100,7 @@ internal sealed partial class ChatWindow
         var hasLook = spans.Any(s => s.Style != default);
         if (hasLook)
         {
+            _look.FlowDirection = Fields.DirectionOf(string.Concat(spans.Select(s => s.Text)));
             _look.Inlines.Clear();
             foreach (var span in spans)
             {

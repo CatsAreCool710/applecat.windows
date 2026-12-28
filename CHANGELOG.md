@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Packages by command:** `/open_packages` has Windows open `.applecat` packages with AppleCat, or no longer.
 - **Presets keep your own text:** after looking through the presets of a script or plugin, choosing Custom brings your own text back.
 - **ZNC modules:** when a command needs one that isn't loaded, you hear how to load it. The guide says more about ZNC and soju.
 - **Commands that show nothing:** with a ^ before its name, as in `/^msg NickServ …`, a command shows and speaks nothing. This works in aliases, shortcuts, timers and the commands to run on connecting. What goes wrong is told anyway.
@@ -26,8 +27,8 @@ The first version.
 - **Typed emphasis:** `*this*` is bold and `_this_` underlined. Slashes for italics, several words, and leaving out the signs are settings too.
 - **A quit only once:** someone's quit can be shown in one channel, with the names of all they were in.
 - **Lag in the status bar** shows when it is more than a second. You can change that, on the Window tab of Appearance.
-- **More by command:** what only windows could do. `/network` takes a proxy, a bouncer and its password, makes an account with `register`, and deletes the history too with `remove -history`. `/bouncer add` and `modify` have options as `/network` has. `/exceptions` and `/invites` add and remove, `/kick ann,bob` kicks several people, `/dcc trust` takes someone's files without asking, `/import -list` shows what a file has, and `/chanset` knows the settings of scripts and plugins.
-- **Commands for what only windows could do:** `/backup create` and `/backup restore`, `/portable_copy`, `/update -install`, `/history list`, `/format` for the presets of how messages look and are spoken, `/soundtheme save`, `/soundprofile rename`, `/resend` for a message that didn't go out, and `/bind -reset -all` and `/colors -reset`. Type `/help` and the name for examples.
+- **More by command:** what only windows could do. `/network` takes a proxy, a bouncer and its password, makes an account with `register`, and deletes the history too with `remove -history -yes`. `/bouncer add` and `modify` have options as `/network` has. `/exceptions` and `/invites` add and remove, `/kick ann,bob` kicks several people, `/dcc trust` takes someone's files without asking, `/import -list` shows what a file has, and `/chanset` knows the settings of scripts and plugins.
+- **Commands for what only windows could do:** `/backup create` and `/backup restore`, `/portable_copy`, `/update -install`, `/history list`, `/format` for the presets of how messages look and are spoken, `/soundtheme save`, `/soundprofile rename`, `/resend` for a message that didn't go out, and `/bind -reset -all -yes` and `/colors -reset -yes`. Type `/help` and the name for examples.
 - **One word of a list:** `/set -add spelling_words purr` adds to a setting that is a list, and `-remove` takes out. It works for networks and channels too.
 - **Copy and search with options:** `/copy -last 5` copies several messages, with `-words`, `-time` or `-nick`. `/gsearch` takes a nick, network and channel, and asks your bouncer with `-server`.
 - **Numbers for mentions and links:** `/mentions` and `/urls` show them, and `/mentions goto 2` and `/url goto 2` go there.
@@ -79,7 +80,7 @@ The first version.
 - **Find their messages** goes back through what one person said.
 - **Do not disturb** can turn itself on every day, in hours you choose.
 - **Keys for sites:** a script or plugin that needs one signs in with its own command, such as `/roomtemp signin`, or on its page in Settings.
-- **Names of variables** from scripts and plugins start with the name of what they are from, such as `$nowplaying.title`, so that no two are the same.
+- **Names of variables** from scripts and plugins start with a name for what they are from, such as `$np.title`, so that no two are the same.
 - **Shortcuts of your own** go before the number keys, so Alt+Q and the like can do something else.
 - **Extras menu:** scripts and plugins can put what they add in a menu of its own. It is only there when something is in it.
 - **Script editor:** New script and Edit, under Scripts and plugins, or `/script new` and `/script edit`. F5 saves a script and loads it again, and a mistake is read out with its line.
@@ -120,7 +121,7 @@ The first version.
 - **Selecting several:** messages to copy at once, and nicks to mention, invite, ignore, op or kick together.
 - **Long texts** can go out as a file with one link, or joined into one line, in place of many messages.
 - **Networks** can be moved up and down in the list. `/server` with an address connects right away.
-- **Link titles:** a message's menu can look up what its link goes to, and Messages in Settings can do it for all new links, with pictures if you like.
+- **Link titles:** a message's menu can look up what its link goes to, and Privacy and security, Links in Settings can have it done for all new links, with pictures if you like.
 - **Server notices** for IRCops can be sorted by kind, each into a window of its own, or hidden.
 - **Timers** in the Tools menu run a command after a time, once or again and again.
 - **Conversation menu:** Ask for an invite, and Look up someone, also who had a nick before.
@@ -169,6 +170,9 @@ The first version.
 
 ### Changed
 
+- **Conversation tabs** show in words what isn't joined, not connected or away, and a scroll bar when there are more tabs than fit.
+- **Large text:** lists in windows such as Search keep their room at a high zoom, buttons go on in a second row, and tooltips grow too. What has the focus has an outline that shows on every color.
+- **Get more** says how many scripts, plugins or sound themes it found when you stop typing.
 - What a command answers is in the message list, and no longer only spoken. That goes for scripts and plugins too, such as `/np -me`.
 - Timestamps are spoken before new messages, as they are read in the message list. You can turn that off on the Speech page of Settings.
 - The help is about Windows only. Linux and the Mac have a page on the website.
@@ -184,6 +188,15 @@ The first version.
 
 ### Fixed
 
+- **Channel tools** keep the bold and colors of a topic, send it only when you changed it, and notice when you become an operator or are one no longer.
+- **Search** only tells what the newest search found, says that it is asking the bouncer, and no longer takes the focus from where you went meanwhile.
+- **The Windows voice** goes back to the usual one at once when you choose Default.
+- **Names that are taken:** an alias, a timer or a channel in the settings of a network no longer replaces another one with the same name. You are told to choose another name or edit that one.
+- **The preview of colors** in Settings shows nicks and text as they will be in the theme that you are choosing.
+- **Right to left:** the preview line and windows that show a text have Hebrew and Arabic the right way around.
+- **Timers** leave their window when they end.
+- **Enter** encrypts the chat in the Encryption window, and joins the channel in the channel list.
+- `/input` puts only your text in the message box, without a colon after it.
 - **Portable copies:** updating one with Create portable copy changes all of it or nothing, and an AppleCat that is installed is never made into one.
 - **Setup** also finishes the update of a portable copy that was cut short, and tells you when it couldn't put the version from before back.
 - **Blank lines** in the message box, the message viewer and the script editor are read as blank. Windows gave screen readers the line after it instead, which was then read twice.

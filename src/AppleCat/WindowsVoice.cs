@@ -30,7 +30,8 @@ internal sealed class WindowsVoice : IDisposable
 
     private const int IsMarkup = 1 | 8;
 
-    private readonly dynamic _voice;
+    private dynamic _voice;
+    private string _chosen = "";
     private int _pitch;
 
     private WindowsVoice(object voice) => _voice = voice;
@@ -40,7 +41,7 @@ internal sealed class WindowsVoice : IDisposable
     {
         try
         {
-            return Type.GetTypeFromProgID("SAPI.SpVoice") is { } type && Activator.CreateInstance(type) is { } voice ? new WindowsVoice(voice) : null;
+            return Fresh() is { } voice ? new WindowsVoice(voice) : null;
         }
         catch (Exception e) when (IsKnown(e))
         {
@@ -48,6 +49,12 @@ internal sealed class WindowsVoice : IDisposable
             return null;
         }
     }
+
+    /// <summary>One that speaks as Windows is set to.</summary>
+    private static object? Fresh() => Type.GetTypeFromProgID("SAPI.SpVoice") is { } type ? Activator.CreateInstance(type) : null;
+
+    /// <summary>The voice that speaks now.</summary>
+    internal string Name => (string)_voice.Voice.GetDescription();
 
     /// <summary>The voices there are, by name, without those that are there twice.</summary>
     public IReadOnlyList<string> Names() => [.. All().Select(v => v.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -57,6 +64,14 @@ internal sealed class WindowsVoice : IDisposable
     {
         try
         {
+            if (!name.Equals(_chosen, StringComparison.OrdinalIgnoreCase) && Fresh() is { } fresh)
+            {
+                // Without a name it is Windows' own choice again, which only a new one has.
+                Silence();
+                Marshal.FinalReleaseComObject((object)_voice);
+                (_voice, _chosen) = (fresh, name);
+            }
+
             if (All().FirstOrDefault(v => v.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Token is { } token)
             {
                 _voice.Voice = (dynamic)token;
