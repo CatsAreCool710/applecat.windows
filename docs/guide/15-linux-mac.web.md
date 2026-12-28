@@ -15,7 +15,7 @@ Neither updates itself. On Linux your package manager does, or you download the 
 - **F1** lists the commands there, and doesn't open this guide.
 - **Passwords:** the key to them is in your keychain on the Mac, and in the keyring of your desktop on Linux. Where there is no keyring, such as on a server, systemd protects the key if it can. Without any of these, they are forgotten when AppleCat closes, and it says so.
 - **Settings and history** are in `~/Library/Application Support/AppleCat` on the Mac. On Linux they are in `~/.local/share/applecat`.
-- **The system's own voice,** which this guide calls the Windows voice, is the Mac's own there, and comes from Speech Dispatcher on Linux.
+- **The fallback voice** is the Mac's own there, and comes from Speech Dispatcher on Linux.
 - **Not there yet:** suggestions while you type, pictures inside the message list, icons for joins and other events, and selecting several messages. On Linux also spell checking and the icon in the tray.
 
 ## In the terminal

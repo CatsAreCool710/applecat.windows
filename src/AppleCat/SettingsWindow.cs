@@ -74,7 +74,7 @@ internal sealed partial class SettingsWindow : Dialog
         _pages.Add("Writing", ("Typing", Typing()), ("Long pastes", Pastes()), ("Spelling", Spelling()));
         _pages.Add("Connection", ("Connecting", Connecting()), ("Reconnecting", Reconnecting()), ("Bouncers", Bouncers()), ("Sending speed", Sending()), ("Proxy", Proxy()));
         _pages.Add("Appearance", ("Window", Look()), ("Colors", ColorsPage()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
-        _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Windows voice", Voice()));
+        _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Fallback voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
         _pages.Add("Channels", ("Joining", Joining()), ("What channels show", Places()), ("For ops", Ops()));
         _pages.Add("Speech", ("What is spoken", Speech()), ("How it is spoken", Spoken()), ("In the background", InBackground()), ("Summaries", Summaries()), ("Lists", ReadLists()));
@@ -1406,7 +1406,7 @@ internal sealed partial class SettingsWindow : Dialog
     private Form Voice()
     {
         var f = new Form();
-        Check(f, "_Use a Windows voice when no screen reader is running", _p.UsesWindowsVoice, v => _p.UsesWindowsVoice = v);
+        Check(f, "_Use the fallback voice when no screen reader is running", _p.UsesWindowsVoice, v => _p.UsesWindowsVoice = v);
         _voice = WindowsVoice.Make();
         var names = _voice?.Names() ?? [];
         if (_p.Voice.Length > 0 && !names.Contains(_p.Voice, StringComparer.OrdinalIgnoreCase))

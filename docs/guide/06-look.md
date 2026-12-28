@@ -101,7 +101,7 @@ The Accessibility page in Settings has what makes AppleCat easier to see and hea
 
 - **Vision:** zoom, high contrast in light and dark, bold text, full contrast for details, a thicker focus outline, and larger buttons and rows. Shapes before nicks tell people apart without colors.
 - **Hearing:** the name of each sound in the status bar, and a frame around the window when you're mentioned or get a private message. It shows once and doesn't blink.
-- **Windows voice:** reads messages when no screen reader is running, with the voice, speed and volume you choose.
+- **Fallback voice:** reads messages when no screen reader is running, with the voice, speed and volume you choose.
 
 What is spoken, and how, is on the Speech page. The font is under Appearance.
 

@@ -45,7 +45,7 @@
 3. Is AppleCat in the background? Ctrl+F5 is for that.
 4. Is Do not disturb on? Ctrl+Shift+D turns it on or off, and it can turn itself on at the hours you chose.
 
-Without a screen reader, nothing is spoken unless the Windows voice is on.
+Without a screen reader, nothing is spoken unless the fallback voice is on.
 
 **Too much is spoken.** See [With a screen reader](screen-readers).
 

@@ -177,7 +177,7 @@ The first version.
 - **Bouncers:** Add bouncer in Networks connects to soju or ZNC, also before it has any networks, and its window adds them. It looks after networks, channels, playback, certificates and users. A server that turns out to be a bouncer can be set up as one. Missed messages are fetched, each once.
 - **Messages:** replies, reactions, deleting, formatting, links and typing notifications, where the server has them. Replies can quote what they answer, for people with older clients.
 - **Typing:** screen readers read words as you type them. There are suggestions for commands, @nicks, #channels and :emoji, which say how to choose them, tab completion, spelling, and a question when a message was all in capitals.
-- **Speech:** through NVDA, JAWS and others, or Narrator. You choose what is spoken, in which words and order, and where the network's name and the word mention go. A Windows voice can read when no screen reader is running, with its own speed and volume. Typing in the current buffer is heard in the background too, unless you turn that off.
+- **Speech:** through NVDA, JAWS and others, or Narrator. You choose what is spoken, in which words and order, and where the network's name and the word mention go. The fallback voice, one of those of Windows, can read when no screen reader is running, with its own speed and volume. Typing in the current buffer is heard in the background too, unless you turn that off.
 - **Accessibility:** a page in the settings with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names, and a frame around the window for mentions.
 - **Look:** light, dark or your contrast theme, four message layouts, one of them your own, and your choice of colors, fonts, icons and spacing. Zoom with Ctrl+Plus, Ctrl+Minus or Ctrl and the mouse wheel.
 - **Windows:** full screen with F11, and a window of its own for any buffer with Ctrl+Shift+W, on any screen. Everything comes back in its place.
@@ -252,7 +252,7 @@ The first version.
 - **Resetting a section** of the settings puts back all of it, also keys that you had swapped.
 - **Channel tools** keep the bold and colors of a topic, send it only when you changed it, and notice when you become an operator or are one no longer.
 - **Search** only tells what the newest search found, says that it is asking the bouncer, and no longer takes the focus from where you went meanwhile.
-- **The Windows voice** goes back to the usual one at once when you choose Default.
+- **The fallback voice** goes back to the usual one at once when you choose Default.
 - **Names that are taken:** an alias, a timer or a channel in the settings of a network no longer replaces another one with the same name. You are told to choose another name or edit that one.
 - **The preview of colors** in Settings shows nicks and text as they will be in the theme that you are choosing.
 - **Right to left:** the preview line and windows that show a text have Hebrew and Arabic the right way around.

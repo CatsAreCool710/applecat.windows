@@ -2,7 +2,7 @@
 
 ## Speech
 
-AppleCat speaks through your screen reader. It speaks everything in the buffer that is open, and mentions and private messages from the others. The Windows voice is only used if you turn it on.
+AppleCat speaks through your screen reader. It speaks everything in the buffer that is open, and mentions and private messages from the others. The fallback voice is only used if you turn it on.
 
 On the Speech page of Settings you choose what is spoken, in which words and in what order. A network or a buffer can have its own.
 
