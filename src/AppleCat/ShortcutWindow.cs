@@ -56,7 +56,7 @@ internal sealed class ShortcutEdits(IReadOnlyList<AppAction> actions, Preference
     }
 
     /// <summary>What to call a command, or an action that has more than one shortcut.</summary>
-    public string NameOf(string command) => Commands.HasSecret(command) ? "A command with a password in it"
+    private string NameOf(string command) => Commands.HasSecret(command) ? "A command with a password in it"
         : actions.FirstOrDefault(a => command.Equals("/" + a.Id, StringComparison.OrdinalIgnoreCase))?.Name ?? command;
 
     /// <summary>What someone typed, as it is kept: the name of an action, or a command. Null when it is neither.</summary>
