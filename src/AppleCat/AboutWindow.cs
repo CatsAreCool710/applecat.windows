@@ -59,6 +59,7 @@ internal sealed class AboutWindow : Dialog
         new("Sounds", "By Jeremiah Ticket and Storm Dragon. Those that aren't under this license are under AppleCat's own.", "WTFPL"),
         new("SQLitePCLRaw", "Copyright © 2014-2025 SourceGear, LLC. The SQLite library itself is in the public domain.", "Apache-2.0"),
         new("Tolk", "Copyright © Davy Kager", "LGPL-3.0"),
+        new("XmpCore", "Copyright © Adobe Systems Incorporated, and Drew Noakes for .NET", "BSD-3-Clause"),
     ];
 
     private readonly RowList _parts = new("Licenses") { Height = 200, ItemsSource = Parts };
