@@ -35,6 +35,7 @@ internal sealed class ScriptsWindow : Dialog
     private readonly TextBox _about;
     private readonly Button _load;
     private readonly Button _reload;
+    private readonly Button _how;
     private readonly Button _update;
     private readonly Button _news;
     private readonly Action<string, Window>? _openSettings;
@@ -66,12 +67,13 @@ internal sealed class ScriptsWindow : Dialog
         _load = MakeButton("_Load", Toggle);
         _load.Margin = new Thickness(0);
         _reload = MakeButton("_Reload", () => Load(Selected!));
+        _how = MakeButton("_How to use it…", () => ShowHelp(Selected!));
         _update = MakeButton("_Update", UpdateSelected);
         _news = MakeButton("What's _new…", ShowNews);
         _remove = MakeButton("Re_move…", Remove);
         _edit = MakeButton("_Edit…", Edit);
         _new = MakeButton("Ne_w script…", Make);
-        form.Children.Add(new WrapPanel { Children = { _load, _reload, _update, _news, _edit, _remove, _new } });
+        form.Children.Add(new WrapPanel { Children = { _load, _reload, _how, _update, _news, _edit, _remove, _new } });
         _updateAll = MakeButton("Update _all", () => _ = UpdateAsync(_app.Catalog.Updates));
         var whole = new StackPanel { Children = { _tabs, form } };
         Fill(whole, _updateAll, MakeButton("_Get more…", GetMore), MakeButton("_Install from file…", Install), MakeButton("Open _folder", OpenFolder), MakeButton("Close", Close, isCancel: true));
@@ -159,10 +161,11 @@ internal sealed class ScriptsWindow : Dialog
     private void ShowSelected()
     {
         var row = Selected;
-        var (hadFocus, isLoaded) = (new[] { _load, _reload, _update, _news, _updateAll, _remove, _edit }.Any(b => b.IsKeyboardFocused), row?.IsLoaded == true);
+        var (hadFocus, isLoaded) = (new[] { _load, _reload, _how, _update, _news, _updateAll, _remove, _edit }.Any(b => b.IsKeyboardFocused), row?.IsLoaded == true);
         _load.IsEnabled = row is not null;
         _load.Content = isLoaded ? "Un_load" : "_Load";
         _reload.IsEnabled = isLoaded;
+        _how.IsEnabled = isLoaded;
         _update.IsEnabled = row?.Update is not null;
         _updateAll.IsEnabled = _app.Catalog.Updates.Count > 0;
         _news.IsEnabled = row is not null && (row.Update is not null || !_app.Extensions.InfoOf(row.Name, row.IsPlugin).Changes.IsEmpty);
@@ -231,6 +234,7 @@ internal sealed class ScriptsWindow : Dialog
         if (row.IsLoaded)
         {
             Add("_Reload", () => Load(row));
+            Add("_How to use it…", () => ShowHelp(row));
         }
 
         if (_openSettings is not null && _app.Extensions.Find(row.Name) is { OwnSettings.Count: > 0 } loaded && loaded.IsPlugin == row.IsPlugin)
@@ -254,6 +258,15 @@ internal sealed class ScriptsWindow : Dialog
         (watch.IsCheckable, watch.IsChecked) = (true, isWatched);
         menu.Items.Add(watch);
         Add("Re_move…", Remove);
+    }
+
+    /// <summary>What /help plugin NAME tells, as a page.</summary>
+    private void ShowHelp(Row row)
+    {
+        if (_app.Extensions.Find(row.Name) is { } loaded && loaded.IsPlugin == row.IsPlugin)
+        {
+            HelpWindow.Show(this, $"How to use {loaded.Title}", HelpPage.Of(loaded, _app.Current), l => Outside.Browse(_app, l));
+        }
     }
 
     /// <summary>For whoever makes it: what to mend before others get it.</summary>

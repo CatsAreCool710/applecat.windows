@@ -52,11 +52,21 @@ Ctrl+F in Settings finds a setting by any words in its name or the name of its p
 
 Everything in Settings has a name for `/set`, and everything with a name is in a window. The [settings](settings) page lists them. Only what Windows itself keeps has commands instead: `/start_with_windows`, `/open_irc_links` and `/open_packages` each turn something on, and off when you type them again. `/set -default NAME` puts one back as it was at first. For a setting that is a list, `/set -add spelling_words purr` adds one word, and `-remove` takes one out.
 
+`/help set NAME` tells what a setting can be, what it is now and what it was at first. `/set -default NAME` puts it back, and `/set -add NAME` and `/set -remove NAME` change one entry of a list.
+
 ## Scripts and plugins
 
 `/script find` and `/plugin find` list what you can get, and so does Get more in the window for them, in the Tools menu. `/script refresh` and `/plugin refresh` look for what is new there right away. Before anything is installed, AppleCat shows who made it, its license and what it does.
 
 That window has a tab for plugins and one for scripts. Each tab tells how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Their settings are in Settings, on a page for each. What one has for a single channel or private chat, such as announcing new tracks there, is on its page in Buffer settings, which Alt+Enter opens.
+
+`/help plugin` and the name of a plugin tells how to use it, and `/help script` does that for a script. All of it can be set by typing:
+
+- `/help plugin NowPlaying`: its commands, settings, texts and variables, with examples
+- `/help NowPlaying.format`: one setting. `/set NowPlaying.format` shows what it is now
+- `/set -preset NowPlaying.format`: the texts that it offers, with what each would say now. Put a number or name after it to take one
+- `/set NowPlaying.format /me is listening to $title[ by $artist]`: a text of your own. What starts with `$` is filled in, and a part in square brackets is left out when there is nothing to fill in
+- `/chanset NowPlaying.announce on`: a setting that every channel and private chat has for itself
 
 Some need a key for a site, such as RoomTemps for Sensibo. Each signs in with a command of its own, such as `/roomtemp signin`, or with the button on its page in Settings. The page where you get the key opens in your browser, and you paste the key into AppleCat, which keeps it encrypted. `/roomtemp signout` forgets it. No script or plugin asks for the password of your account.
 

@@ -10,6 +10,8 @@ The first version.
 
 ### Added
 
+- **Help for everything that can be set:** `/help` and the name of a setting tells what it can be, what it is now and how to change it, with examples. `/help timestamps`, `/help speech` and other subjects tell how things work and which settings they have. The Help window has the settings by subject too.
+- **Help for scripts and plugins:** `/help plugin NowPlaying` tells its commands, settings, texts and variables, with examples, and `/help np` tells about one command. For a script it is `/help script` and its name. How to use it, in the window for scripts and plugins, shows the same as a page. `/set -preset NowPlaying.format` lists the texts that it offers and takes one of them, and `/set -add` and `-remove` work for its lists.
 - **Going to new private chats:** when someone writes to you and their chat opens, AppleCat can go there by itself. It is off, and is under Messages, Private chats in Settings, or `/set autofocus_query on`. It never happens while something is in the message box.
 - **Narrowing a search down:** `from:ann`, `in:#cats`, `on:Example`, `before:`, `after:` and `during:` with a year, month or day, `has:link`, `mentions:me` and `"exact words"` work wherever you search.
 - **Importing old logs:** Import old logs in the Tools menu puts text logs from other chat programs into the history, single ones or whole folders, and says for each which channel it is for. `/import_log` does it for one.
