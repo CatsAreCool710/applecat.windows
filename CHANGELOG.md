@@ -265,6 +265,8 @@ The first version.
 
 ### Fixed
 
+- **Encrypted private chats:** about one key in 200 was saved wrongly, and nobody could start an encrypted chat with it. AppleCat keeps keys exactly now, and replaces a damaged one when you need it.
+- The menus Splits, Format, DCC, Mute and Window order are read without an underscore, and their letters work.
 - A long message that couldn't be uploaded isn't lost when you began another meanwhile. The Up key brings it back.
 - **Changes in the script editor aren't lost when they can't be kept,** such as with a full disk. AppleCat asks before it closes, updates or restores a backup: try again, close and lose the changes, or stay. While you type, Problems says it once.
 - Changes to a script that you undid just before closing the editor are no longer back the next time.

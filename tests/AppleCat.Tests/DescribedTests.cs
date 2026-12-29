@@ -282,11 +282,20 @@ public partial class DescribedTests
 
         static IEnumerable<string> Doubled(string name, System.Windows.Controls.ItemCollection items)
         {
+            // Two of them are read as one, and only what comes from others has any in its name. Nothing here does.
+            foreach (var one in items.OfType<System.Windows.Controls.MenuItem>().Where(i => i.Header is string text && text.Contains("__", StringComparison.Ordinal)))
+            {
+                yield return $"\"{one.Header}\" is read with an underscore";
+            }
+
             var all = items.OfType<System.Windows.Controls.MenuItem>().ToList();
             var letters = all.Select(i => (Title: (string)i.Header, At: ((string)i.Header).Replace("__", "  ", StringComparison.Ordinal).IndexOf('_', StringComparison.Ordinal)))
                 .Where(i => i.At >= 0).GroupBy(i => char.ToUpperInvariant(i.Title[i.At + 1]));
-            return letters.Where(l => l.Count() > 1).Select(l => $"{name}: {l.Key} is for {string.Join(" and ", l.Select(i => i.Title))}")
-                .Concat(all.Where(i => i.HasItems).SelectMany(i => Doubled($"{name}, {i.Header}", i.Items)));
+            foreach (var wrong in letters.Where(l => l.Count() > 1).Select(l => $"{name}: {l.Key} is for {string.Join(" and ", l.Select(i => i.Title))}")
+                .Concat(all.Where(i => i.HasItems).SelectMany(i => Doubled($"{name}, {i.Header}", i.Items))))
+            {
+                yield return wrong;
+            }
         }
     }
 

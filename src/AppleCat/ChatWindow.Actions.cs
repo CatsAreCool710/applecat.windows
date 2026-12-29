@@ -780,15 +780,18 @@ internal sealed partial class ChatWindow : IClientActions
         _ => null,
     };
 
+    /// <summary>What a menu within a menu is called. Ours have an access key in the name, and those of scripts and plugins are names.</summary>
+    private static string GroupOf(AppAction action) => action.IsAdded ? Plain(action.Group) : action.Group;
+
     /// <summary>The menu for a group within a menu, which is made for the first in it.</summary>
-    private static ItemCollection GroupIn(ItemCollection items, string group)
+    /// <param name="title">Its title, where an underscore is before the access key.</param>
+    private static ItemCollection GroupIn(ItemCollection items, string title)
     {
-        if (group.Length == 0)
+        if (title.Length == 0)
         {
             return items;
         }
 
-        var title = Plain(group);
         if (items.OfType<MenuItem>().FirstOrDefault(i => i.HasItems && (string)i.Header == title) is not { } menu)
         {
             menu = new MenuItem { Header = title };
@@ -847,7 +850,7 @@ internal sealed partial class ChatWindow : IClientActions
                         Show(item, item.IsEnabled);
                     }
                 });
-                GroupIn(menu.Items, action.Group).Add(item);
+                GroupIn(menu.Items, GroupOf(action)).Add(item);
             }
 
             menu.SubmenuOpened += (_, e) =>
@@ -939,7 +942,7 @@ internal sealed partial class ChatWindow : IClientActions
                     needsLine = false;
                 }
 
-                GroupIn(into, group.Length > 0 ? group : action.Group).Add(Item(action, id == "conversation_settings" ? SettingsTitle(shown?.Kind) : null));
+                GroupIn(into, group.Length > 0 ? group : GroupOf(action)).Add(Item(action, id == "conversation_settings" ? SettingsTitle(shown?.Kind) : null));
             }
         }
 
@@ -1190,7 +1193,7 @@ internal sealed partial class ChatWindow : IClientActions
         items.Add(new Separator());
         foreach (var action in actions)
         {
-            GroupIn(items, action.Group).Add(Item(Plain(action.About), () => action.RunOn!(target), action.IsOn?.Invoke(target)));
+            GroupIn(items, Plain(action.Group)).Add(Item(Plain(action.About), () => action.RunOn!(target), action.IsOn?.Invoke(target)));
         }
     }
 
