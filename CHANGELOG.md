@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **`/notifications status`** tells what you are notified of, what holds notifications back, whether Windows shows them, and what became of the last one. **`/notifications test`** sends one after five seconds, and Settings has a button for it.
 - **Arranging the window,** in Settings, Appearance, Arrangement: the buffer list and the nick list at either side, only unread buffers in the list, no menu bar until you press Alt, how many lines the topic and the message box have, and dialogs that keep the size you give them.
 - **Widths of the lists by keyboard:** the edges of the lists are the last Tab stops in the window. Left and Right move one, and Enter or a double click fits the list to its longest name. Fit lists to their names in the View menu does both.
 - **Narrow windows and high zoom:** when there is no room, the nick list goes away first and then the buffer list, so that the messages stay readable. F6 still goes to them.

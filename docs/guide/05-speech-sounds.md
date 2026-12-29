@@ -62,6 +62,8 @@ When a lot happens at once, sounds are held back. The Flood protection tab has t
 
 They come from Windows, for mentions, private messages and more, each of which you can turn off. You can answer in the notification itself, mark the buffer as read, or mute it for an hour.
 
+`/notifications status` tells what you are notified of, what holds notifications back, whether Windows shows them, and what became of the last one. `/notifications test` sends one after five seconds, so that you can go to another program first. The Notifications page of Settings has a button for that too.
+
 ## Quiet
 
 - **Do not disturb** holds back speech, sounds and notifications, for a time, every day in hours that you choose, or until you turn it off. People you choose still get through.

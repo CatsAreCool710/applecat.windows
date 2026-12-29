@@ -147,7 +147,7 @@ internal sealed partial class Outside : IDisposable
     private void OnAlert(Alert alert)
     {
         var p = _app.Preferences;
-        if (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || _app.IsAt(alert.Conversation))))
+        if (alert.Kind != AlertKind.Test && (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || _app.IsAt(alert.Conversation)))))
         {
             return;
         }
@@ -157,13 +157,32 @@ internal sealed partial class Outside : IDisposable
             Flash();
         }
 
-        if (p.ShowsNotifications && !_notifications.Show(alert, _app.Networks.Count(n => n.IsConnected) > 1, p.PopsUpSpoken || !alert.IsSpoken) && _icon.IsVisible)
+        if (!p.ShowsNotifications)
+        {
+            return;
+        }
+
+        var isTaken = _notifications.Show(alert, _app.Networks.Count(n => n.IsConnected) > 1, p.PopsUpSpoken || !alert.IsSpoken);
+        if (!isTaken && _icon.IsVisible)
         {
             // The old kind, for a Windows that has the others turned off or broken.
-            _notifiedAbout = alert.Conversation;
+            _notifiedAbout = About(alert);
             _icon.ShowText(alert.Title, alert.Text);
         }
+
+        var at = _app.Wording.Time(_app.Clock.GetUtcNow());
+        _last = isTaken ? $"Windows took the last one at {at}"
+            : _icon.IsVisible ? $"Windows refused the last one at {at}, so the icon in the notification area showed it" : $"Windows refused the last one at {at}";
     }
+
+    private string _last = "None came since AppleCat started";
+
+    /// <summary>What to go to from it. One that was tried out is about nothing.</summary>
+    private static Conversation? About(Alert? alert) => alert is { Kind: not AlertKind.Test } ? alert.Conversation : null;
+
+    /// <summary>For /notifications status.</summary>
+    public string Describe() => string.Join('\n', Notifications.Describe(Notifications.Allowed()), _last,
+        _app.Preferences.FlashesTaskbar ? "The taskbar button flashes too" : "The taskbar button doesn't flash");
 
     /// <summary>Takes away the notifications about what was read since.</summary>
     public void Clean() => _notifications.Clean(_app.IsActive);
@@ -196,7 +215,7 @@ internal sealed partial class Outside : IDisposable
             case "read" or "mute":
                 break;
             default:
-                Open(alert?.Conversation);
+                Open(About(alert));
                 break;
         }
     }

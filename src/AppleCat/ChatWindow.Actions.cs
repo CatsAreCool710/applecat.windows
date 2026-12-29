@@ -120,6 +120,8 @@ internal sealed partial class ChatWindow : IClientActions
         return true;
     }))];
 
+    string? IClientActions.DescribeNotifications() => Main._outside?.Describe();
+
     TimeSpan? IClientActions.IdleTime => Outside.IdleTime();
 
     string IClientActions.Input

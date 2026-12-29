@@ -20,6 +20,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AppleCat.Core;
 using Microsoft.Toolkit.Uwp.Notifications;
+using Windows.UI.Notifications;
 
 namespace AppleCat;
 
@@ -77,10 +78,34 @@ internal sealed class Notifications
         }
     }
 
+    /// <summary>What Windows says about showing ours, or null when it can't be asked.</summary>
+    public static NotificationSetting? Allowed()
+    {
+        try
+        {
+            return ToastNotificationManagerCompat.CreateToastNotifier().Setting;
+        }
+        catch (Exception e) when (IsOfWindows(e))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>What stops them in Windows, or that nothing does.</summary>
+    internal static string Describe(NotificationSetting? allowed) => allowed switch
+    {
+        NotificationSetting.Enabled => "Windows shows notifications of AppleCat",
+        NotificationSetting.DisabledForApplication => "Windows has notifications of AppleCat turned off, in its settings under System, Notifications",
+        NotificationSetting.DisabledForUser => "Windows has all notifications turned off, in its settings under System, Notifications",
+        NotificationSetting.DisabledByGroupPolicy => "Whoever manages this computer has turned notifications off",
+        _ => "Windows doesn't say whether it shows notifications of AppleCat",
+    };
+
     /// <summary>Takes away those about what was read since.</summary>
     public void Clean(bool isActive)
     {
-        foreach (var (key, alert) in _shown.ToList())
+        // One that was tried out is about nothing that could be read.
+        foreach (var (key, alert) in _shown.Where(s => s.Value.Kind != AlertKind.Test).ToList())
         {
             if (alert.Conversation.IsTalk ? alert.Conversation.Unread == 0 && alert.Kind != AlertKind.Reaction || isActive && alert.Conversation == alert.Conversation.Network.App.Current : isActive)
             {

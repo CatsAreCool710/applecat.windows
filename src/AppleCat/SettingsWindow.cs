@@ -1524,6 +1524,14 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Pop up even if a _screen reader has read the message", _p.PopsUpSpoken, v => _p.PopsUpSpoken = v);
         Check(f, "While AppleCat is in front too, for buffers that aren't open", _p.NotifiesInFront, v => _p.NotifiesInFront = v);
         Rest(f, shows);
+        if (_app is { Networks.Count: > 0 } app)
+        {
+            var test = MakeButton("Sen_d a test notification", () => _ = Commands.TypedAsync(app, app.Current ?? app.Networks[0].Server, "/notifications test"));
+            test.HorizontalAlignment = HorizontalAlignment.Left;
+            test.Margin = new Thickness(0, 0, 0, 8);
+            f.Children.Add(test);
+        }
+
         Check(f, "Flash the task_bar button", _p.FlashesTaskbar, v => _p.FlashesTaskbar = v);
         Check(f, "Show how many wait _on the taskbar button", _p.ShowsWaitingOnTaskbar, v => _p.ShowsWaitingOnTaskbar = v);
         Number(f, "Repeat the so_und until read, every (minutes, 0 for never)", _p.RemindMinutes, 0, 1440, v => _p.RemindMinutes = v);
