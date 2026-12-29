@@ -441,7 +441,7 @@ internal sealed partial class ChatWindow : IClientActions
                 Announce("There is no other channel in this buffer");
             }
         }, HasShown);
-        Add("last_window", "L_ast viewed buffer", "Ctrl+Shift+Q", () => Go(_app.Previous), () => _app.Previous is not null);
+        Add("last_window", "L_ast viewed buffer", "Ctrl+Shift+Q", () => Go(_app.GoingBack()), () => _app.Previous is not null);
         Add("next_network", "Next _server", "Ctrl+Page down", () => GoToNetwork(1), HasShown);
         Add("previous_network", "Previous serve_r", "Ctrl+Page up", () => GoToNetwork(-1), HasShown);
         Add("last_query", "Last private c_hat", "Ctrl+Q", () =>

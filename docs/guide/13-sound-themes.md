@@ -142,5 +142,8 @@ Short sounds work best: messages can come quickly, and the next one starts while
 - `buffer_closed`: You close a buffer
 - `command_failed`: A command didn't work
 - `switched`: You go to another buffer
+- `switched_private`: You go to a private chat
+- `switched_channel`: You go to a channel
+- `switched_back`: You go back to where you were
 - `copied`: Something is copied
 - `edge`: First or last message

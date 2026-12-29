@@ -393,7 +393,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         };
         MouseDown += (_, e) =>
         {
-            if (e.ChangedButton == MouseButton.XButton1 && _main is null && _app.Previous is { } previous)
+            if (e.ChangedButton == MouseButton.XButton1 && _main is null && _app.GoingBack() is { } previous)
             {
                 e.Handled = true;
                 Go(previous);
