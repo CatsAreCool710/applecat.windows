@@ -274,6 +274,7 @@ The first version.
 
 ### Fixed
 
+- When only mentions and private messages are read in the background, connecting, losing the connection and friends who come and go are quiet there too. Their sounds and notifications stay.
 - **Encrypted private chats:** about one key in 200 was saved wrongly, and nobody could start an encrypted chat with it. AppleCat keeps keys exactly now, and replaces a damaged one when you need it.
 - The menus Splits, Format, DCC, Mute and Window order are read without an underscore, and their letters work.
 - A long message that couldn't be uploaded isn't lost when you began another meanwhile. The Up key brings it back.
