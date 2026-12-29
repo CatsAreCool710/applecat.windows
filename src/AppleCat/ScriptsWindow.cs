@@ -253,6 +253,11 @@ internal sealed class ScriptsWindow : Dialog
         }
 
         Add("Chec_k for mistakes…", () => Check(row));
+        if (!row.IsPlugin)
+        {
+            Add("_Test in a pretend channel…", () => Test(row));
+        }
+
         var isWatched = _app.Extensions.Watched(row.IsPlugin).Contains(row.Name);
         var watch = ChatWindow.Item("Reload when sa_ved", () => Watch(row, !isWatched));
         (watch.IsCheckable, watch.IsChecked) = (true, isWatched);
@@ -274,6 +279,36 @@ internal sealed class ScriptsWindow : Dialog
     {
         var found = _app.Extensions.Check(row.Name, row.IsPlugin);
         new TextWindow(this, $"Check of {row.Name}", found.Count == 0 ? "Nothing to mend." : string.Join(Environment.NewLine, found.Select(f => f + ".")), false).ShowDialog();
+    }
+
+    private async void Test(Row row)
+    {
+        if (_app.Extensions.WhyNoTrial(row.Name) is { } why)
+        {
+            _app.Announcer.Answer(why);
+            return;
+        }
+
+        _app.Announcer.Answer($"Trying out {row.Name}. This can take a minute");
+        string text;
+        try
+        {
+            text = string.Join(Environment.NewLine, (await _app.Extensions.TryOutAsync(row.Name)).Select(l => l + "."));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            text = $"{row.Name} couldn't be tried out: {e.Message}";
+        }
+
+        // The window may be closed by now, and then the answer is only spoken.
+        if (IsLoaded)
+        {
+            new TextWindow(this, $"Test of {row.Name}", text, false).ShowDialog();
+        }
+        else
+        {
+            _app.Announcer.Answer(text);
+        }
     }
 
     private void Watch(Row row, bool isOn)
@@ -413,13 +448,14 @@ internal sealed class ScriptsWindow : Dialog
         if (Selected is { } row
             && MessageBox.Show(this, $"Delete {row.Name} from this computer? Its settings are kept, and so are keys and passwords that it has.", "Remove", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
         {
+            var gone = _app.Extensions.InfoOf(row.Name, row.IsPlugin);
             if (_app.Extensions.Remove(row.Name, row.IsPlugin) is { } problem)
             {
                 MessageBox.Show(this, problem, row.Name, MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             else
             {
-                _app.Announcer.Answer($"{row.Name} removed");
+                _app.Announcer.Answer(_app.Extensions.Farewell(gone));
             }
         }
     }

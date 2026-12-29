@@ -28,6 +28,7 @@ internal sealed class InstallWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly ExtensionPackage _package;
+    private bool _isBusy;
     private readonly CheckBox? _loads;
 
     public InstallWindow(Window? owner, ChatApp app, ExtensionPackage package)
@@ -49,7 +50,7 @@ internal sealed class InstallWindow : Dialog
                 _loads = form.AddCheck("_Load it now and each time AppleCat starts", true);
             }
 
-            Fill(form, MakeButton(app.Extensions.Has(package) ? "_Replace" : "_Install", Install, isDefault: true), MakeButton("Cancel", Close, isCancel: true));
+            Fill(form, MakeButton(app.Extensions.Has(package) ? "_Replace" : "_Install", () => _ = InstallAsync(), isDefault: true), MakeButton("Cancel", Close, isCancel: true));
         }
 
         Loaded += (_, _) => note.Focus();
@@ -91,6 +92,7 @@ internal sealed class InstallWindow : Dialog
             lines.Add(info.Places);
         }
 
+        lines.AddRange(info.Libraries.Where(l => all.WhyNoLibrary(l) is not null).Select(l => $"Gets the library {l.Name} from AppleCat's site, which it needs"));
         lines.AddRange(info.Files.Select(f => $"Comes with {f}"));
         if (all.WhyNot(package) is { } problem)
         {
@@ -117,9 +119,23 @@ internal sealed class InstallWindow : Dialog
         return string.Join('\n', lines);
     }
 
-    private void Install()
+    private async Task InstallAsync()
     {
-        if (_app.Extensions.Install(_package, _loads?.IsChecked == true) is { } problem)
+        // Libraries that it needs may have to be fetched, and pressing it again meanwhile does nothing.
+        if (_isBusy)
+        {
+            return;
+        }
+
+        _isBusy = true;
+        var problem = await _app.Catalog.InstallAsync(_package, _loads?.IsChecked == true);
+        _isBusy = false;
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        if (problem is not null)
         {
             MessageBox.Show(this, problem, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
             return;

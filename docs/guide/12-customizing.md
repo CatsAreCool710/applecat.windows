@@ -56,7 +56,9 @@ Everything in Settings has a name for `/set`, and everything with a name is in a
 
 ## Scripts and plugins
 
-`/script find` and `/plugin find` list what you can get, and so does Get more in the window for them, in the Tools menu. `/script refresh` and `/plugin refresh` look for what is new there right away. Before anything is installed, AppleCat shows who made it, its license and what it does.
+`/script find` and `/plugin find` list what you can get, and so does Get more in the window for them, in the Tools menu. `/script refresh` and `/plugin refresh` look for what is new there right away. Get more can show one category at a time, such as Channel games, and `/script find -category` lists the categories. Before anything is installed, AppleCat shows who made it, its license and what it does.
+
+Some scripts use a library, which is a script with functions for others. It is installed and updated along with them, and AppleCat tells you so. It isn't removed while a script needs it.
 
 That window has a tab for plugins and one for scripts. Each tab tells how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Their settings are in Settings, on a page for each. What one has for a single channel or private chat, such as announcing new tracks there, is on its page in Buffer settings, which Alt+Enter opens.
 
@@ -72,9 +74,9 @@ Some need a key for a site, such as RoomTemps for Sensibo. Each signs in with a 
 
 What they add to the [variables](variables) starts with their name or a short one, such as `$np.title` for NowPlaying. In their own settings, the short name is enough.
 
-Scripts are written in JavaScript. [How to write one](scripting) has everything they can do.
+Scripts are written in JavaScript. [How to write one](scripting) has everything they can do, and there are pages about [games](games) and [plugins](plugins).
 
-If you use another editor, `/script watch hello` loads the script again each time that you save it. `/script check hello` says what to mend before you give it to others. Both are in the menu on Shift+F10 too. For plugins, `/plugin new Hello` begins one.
+If you use another editor, `/script watch hello` loads the script again each time that you save it. `/script check hello` says what to mend before you give it to others. `/script test hello` tries it out in a pretend channel, with people, a bot and a lost connection, and says what went wrong. Nothing goes to a real network. All three are in the menu on Shift+F10 too. For plugins, `/plugin new Hello` begins one.
 
 New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`. What you change there is kept every two seconds. If AppleCat or the computer stops before you save, it is there the next time that you open the script.
 

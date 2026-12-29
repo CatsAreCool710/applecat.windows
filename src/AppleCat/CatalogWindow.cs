@@ -28,6 +28,7 @@ internal sealed class CatalogWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly TextBox _search;
+    private readonly ComboBox _category;
     private readonly Tabs _tabs = new() { Margin = new Thickness(8, 0, 8, 0) };
     private readonly RowList[] _lists = [new("Plugins") { Height = 220 }, new("Scripts") { Height = 220 }];
     private readonly TextBox _about;
@@ -43,6 +44,7 @@ internal sealed class CatalogWindow : Dialog
         _app = app;
         var top = new Form();
         _search = top.AddText("_Find", "");
+        _category = top.AddChoice("_Category", ["All", .. Categories.All], 0);
         AutomationProperties.SetName(_tabs, "Scripts and plugins");
         foreach (var list in _lists)
         {
@@ -71,6 +73,11 @@ internal sealed class CatalogWindow : Dialog
         _page = MakeButton("Open _web page", () => UpdateWindow.Browse(Catalog.PageOf(Selected!.Item.Info)));
         Fill(new StackPanel { Children = { top, _tabs, form } }, _install, _updateAll, _page, MakeButton("Close", Close, isCancel: true));
         _search.TextChanged += (_, _) => Refresh();
+        _category.SelectionChanged += (_, _) =>
+        {
+            Refresh();
+            app.Announcer.Answer(Found());
+        };
         WhenTypingPauses(_search, () => app.Announcer.Answer(Found()));
         Refresh();
         Loaded += (_, _) =>
@@ -103,21 +110,21 @@ internal sealed class CatalogWindow : Dialog
     private void Refresh()
     {
         var text = _search.Text.Trim();
-        bool Has(string where) => where.Contains(text, StringComparison.CurrentCultureIgnoreCase);
-        var rows = _app.Catalog.Items.Where(i => Has(i.Info.Name) || Has(i.Info.About) || Has(i.Info.Group))
+        var category = _category.SelectedIndex > 0 ? Categories.All[_category.SelectedIndex - 1] : null;
+        var rows = _app.Catalog.Items.Where(i => Categories.IsListed(i.Info, category, text, _app.Catalog.IsUpdate(i)))
             .Select(i => new Row(i, _app.Catalog.VersionHere(i), _app.Catalog.IsUpdate(i))).OrderByDescending(r => r.IsUpdate).ToList();
         for (var i = 0; i < _lists.Length; i++)
         {
             List<Row> own = [.. rows.Where(r => r.Item.Info.IsPlugin == (i == 0))];
             _lists[i].Refill(own, r => r.Item.Info.Name);
             var updates = own.Count(r => r.IsUpdate);
-            var title = (i == 0 ? "Plugins" : "Scripts") + (updates > 0 ? $" ({Wording.Count(updates, "update", "updates")})" : text.Length > 0 ? $" ({own.Count} found)" : "");
+            var title = (i == 0 ? "Plugins" : "Scripts") + (updates > 0 ? $" ({Wording.Count(updates, "update", "updates")})" : text.Length > 0 || category is not null ? $" ({own.Count} found)" : "");
             var tab = (TabItem)_tabs.Items[i];
             ((GroupTitle)tab.Header).Text = title;
             AutomationProperties.SetName(tab, title);
         }
 
-        if (text.Length > 0 && List.Items.Count == 0 && Array.FindIndex(_lists, l => l.Items.Count > 0) is >= 0 and var other)
+        if ((text.Length > 0 || category is not null) && List.Items.Count == 0 && Array.FindIndex(_lists, l => l.Items.Count > 0) is >= 0 and var other)
         {
             // What was looked for is on the other tab only.
             _tabs.SelectedIndex = other;
@@ -168,7 +175,7 @@ internal sealed class CatalogWindow : Dialog
         List<string> lines =
         [
             info.About, "", $"Version: {info.Version}{(row.Here is { Length: > 0 } here && here != info.Version ? $" (you have {here})" : "")}",
-            "Author: " + info.Author, "License: " + info.License,
+            "Category: " + (info.Group.Length > 0 ? info.Group : "none"), "Author: " + info.Author, "License: " + info.License,
             "Uses: " + (info.IsPlugin ? "anything, as every plugin can" : row.Item.Uses.IsEmpty ? "nothing outside AppleCat" : string.Join(", ", row.Item.Uses)),
         ];
         if (info.Needs.Length > 0)
@@ -181,6 +188,12 @@ internal sealed class CatalogWindow : Dialog
             lines.Add(info.Places);
         }
 
+        if (info.IsLibrary)
+        {
+            lines.Add("A library: it does nothing by itself, and comes along with the scripts that need it");
+        }
+
+        lines.AddRange(info.Libraries.Select(l => $"Comes with the library {l.Name}"));
         lines.AddRange(info.Files.Select(f => $"Comes with {f}"));
 
         // Before an update only what it brings.
