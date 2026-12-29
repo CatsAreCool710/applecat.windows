@@ -99,8 +99,8 @@ public partial class DescribedTests
         var window = ChatWindow.Unseen(app);
         string[] known =
         [
-            "copy", "copy_nick", "copy_with_time", "copy_words", "delete", "link", "mention_down", "mention_up", "message_down", "message_first", "message_last", "message_up",
-            "open_irc_links", "open_packages", "react", "reply", "start_with_windows",
+            "copy", "copy_nick", "copy_with_time", "copy_words", "delete", "link", "link_down", "link_up", "mention_down", "mention_up", "message_down", "message_first", "message_last", "message_up",
+            "open_irc_links", "open_packages", "person_down", "person_up", "react", "reply", "start_with_windows",
         ];
         foreach (var id in window.InNoMenu.Except(known))
         {
@@ -337,6 +337,40 @@ public partial class DescribedTests
         if (said.Count > 0)
         {
             yield return $"A search goes on after its window is closed: {string.Join("|", said)}";
+        }
+    }
+
+    /// <summary>Scheduled messages go out while their window is open.</summary>
+    private static IEnumerable<string> LookAtLater()
+    {
+        var app = new TestApp().App;
+        var where = app.Networks[0].Open("#cats", ConversationKind.Channel);
+        var now = app.Clock.GetUtcNow();
+        app.Later.Add(where, "one", now.AddHours(1));
+        app.Later.Add(where, "two", now.AddHours(2));
+        var window = new LaterWindow(null, app);
+        var list = LogicalTree(window).OfType<RowList>().First();
+        list.SelectedIndex = 1;
+        app.Later.Remove(app.Later.All[0]);
+        if (list.Rows<object>().Select(r => r.ToString()).ToList() is not [{ } only] || !only.EndsWith(": two", StringComparison.Ordinal) || list.SelectedIndex != 0)
+        {
+            yield return $"The scheduled messages are {string.Join("|", list.Rows<object>())}";
+        }
+
+        app.Later.Remove(app.Later.All[0]);
+        if (list.Items.Count > 0 || ButtonOf(window, "Remove").IsEnabled)
+        {
+            yield return "A scheduled message that is gone is still shown";
+        }
+
+        window.Close();
+
+        // An old time can stay when the text changes, and nothing isn't a time.
+        var old = LaterWindow.Fields(app, "hi", "2020-01-01 8:00")[1].WhyNot!;
+        var fresh = LaterWindow.Fields(app, "hi", "")[1].WhyNot!;
+        if (old("2020-01-01 8:00") is not null || old("2020-01-01 9:00") is null || fresh("") is null || fresh("10m") is not null || fresh("soon") is null)
+        {
+            yield return "The time of a scheduled message is checked wrong";
         }
     }
 

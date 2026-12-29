@@ -31,6 +31,14 @@ Highlight words count as mentions too. They can be for everywhere, one network o
 
 Alt+Shift+Up and Alt+Shift+Down read the mentions of you in the open buffer. Mentions of you in the Go menu, or Ctrl+Shift+H, has all of them, from every buffer. Enter goes to one, and the next time it starts where you were. `/mentions` lists the latest ones here instead, with numbers, and `/mentions goto 2` goes to the second newest.
 
+Alt+Page up and Alt+Page down go to the messages of the person who wrote the one you are at, or the newest one. Alt+Shift+Page up and Alt+Shift+Page down go to messages with a link.
+
+## Sending later
+
+Send later in the Buffer menu asks when what you wrote should go out: after a time, such as 10m, or at one, such as 18:30, tomorrow 9:00 or friday 18:00. `/schedule 18:30 hello` does the same. Scheduled messages in the Tools menu lists those that wait, to change, send or remove them.
+
+AppleCat has to be running and connected at that time. When it wasn't, and more than 10 minutes have passed, the message isn't sent: you are told, and it stays in the list. Messages to an encrypted chat can't wait, as they would have to be saved without encryption.
+
 ## Copying
 
 Ctrl+C in the message list copies the message, in the format that you choose under Messages, Reading and copying in Settings. Ctrl+Shift+C copies only its link. `/copy -words` copies only what was said last, `/copy -time` puts the time before it, and `/copy -last 5` copies the last five messages.

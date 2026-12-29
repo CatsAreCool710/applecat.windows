@@ -706,6 +706,7 @@ public partial class DescribedTests
         wrong.AddRange(LookAtChannelTools());
         wrong.AddRange(LookAtSearching());
         wrong.AddRange(LookAtTimers());
+        wrong.AddRange(LookAtLater());
         wrong.AddRange(LookAtMarking());
         wrong.AddRange(LookAtWindowLook());
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
@@ -781,6 +782,8 @@ public partial class DescribedTests
             ("Manage people sounds", new PeopleSoundsWindow(null, app.DataFolder, _ => { }, _ => { }, _ => ["ann"], (_, _) => { })),
             ("Change sound of a person", new PersonSoundWindow(null, new() { Who = "ann", Sound = @"C:\ann.wav", Place = PersonPlace.Channels, Channels = "#a,#b", Network = "Net" }, "", app.DataFolder, ["Net"], _ => { }, _ => null)),
             ("Add timer", new FieldsWindow(null!, "Add timer", null, TimersWindow.Fields("timer1"))),
+            ("Scheduled messages", new LaterWindow(null, app)),
+            ("Send later", new FieldsWindow(null!, "Send later to #cats", null, LaterWindow.Fields(app, "hello", ""))),
             ("Bookmarks", new BookmarksWindow(null, app)),
             ("Layouts", new LayoutsWindow(null!, app)),
             ("Mentions", new FoundWindow(null, app, channel, isLinks: false)),
@@ -1358,7 +1361,7 @@ public partial class DescribedTests
         Is(31, said, "all are selected");
         list.GoTo(cats.Lines.First(l => !l.IsSeparator));
         Is("line 0", list.Selected?.Text, "the first of several");
-        Is(null, list.StepToMention(isBack: false)?.Text, "nothing mentions the user");
+        Is(null, list.StepTo(cats, StepTo.Mention, isBack: false).Line?.Text, "nothing mentions the user");
         Is(0, list.Several.Count, "is then the only one");
         list.GoToEnd();
 
@@ -1377,11 +1380,13 @@ public partial class DescribedTests
 
             var mentions = new MessageList();
             mentions.Show(birds);
-            Is("bird 4", mentions.StepToMention(isBack: true)?.Text, "the newest mention, also when it is the last message");
-            Is("bird 1", mentions.StepToMention(isBack: true)?.Text, "the one before it");
-            Is(null, mentions.StepToMention(isBack: true)?.Text, "none before that");
+            Is("bird 4", mentions.StepTo(birds, StepTo.Mention, isBack: true).Line?.Text, "the newest mention, also when it is the last message");
+            Is("bird 1", mentions.StepTo(birds, StepTo.Mention, isBack: true).Line?.Text, "the one before it");
+            Is(null, mentions.StepTo(birds, StepTo.Mention, isBack: true).Line?.Text, "none before that");
             Is("bird 1", mentions.Selected?.Text, "which stays there");
-            Is("bird 4", mentions.StepToMention(isBack: false)?.Text, "and the next one");
+            Is("bird 4", mentions.StepTo(birds, StepTo.Mention, isBack: false).Line?.Text, "and the next one");
+            Is("bird 3", mentions.StepTo(birds, StepTo.SamePerson, isBack: true).Line?.Text, "one of the same person");
+            Is("No earlier link here", mentions.StepTo(birds, StepTo.Link, isBack: true).Problem, "no links");
 
             List<nint> told = [];
             var arrived = 0;

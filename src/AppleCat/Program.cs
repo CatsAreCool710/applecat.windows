@@ -147,6 +147,11 @@ internal static partial class Program
             {
                 folder = Path.GetFullPath(args[++i]);
             }
+            else if (IconMenu.Read(args.AsSpan(i)) is { } call)
+            {
+                link = call;
+                break;
+            }
             else if (IsPackage(args[i]))
             {
                 link = Path.GetFullPath(args[i]);
@@ -217,10 +222,12 @@ internal static partial class Program
         _ = instance.ListenAsync(text => window.Called(text));
         window.ShowFirst(isQuiet);
         window.Begin(store.Problem, store.IsOlder, problem, link);
+        _iconMenu = new IconMenu(chat, folder == Read([]).Folder ? "" : folder);
         _ = Task.Run(() => Updater.CleanAsync(folder));
     }
 
     private static ChatApp? _chat;
+    private static IconMenu? _iconMenu;
     private static (string Text, long At) _told;
 
     /// <summary>Nothing can stop AppleCat from ending now, so what was said goes to the disk first.</summary>

@@ -526,6 +526,41 @@ public sealed class WindowsTests : IDisposable
     }
 
     [Fact]
+    public void The_menu_of_the_icon_leads_back_to_its_buffers() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var app = t.App;
+        string[] names = ["#cats", "#a\"b --data C:\\x", "#a/b c"];
+        foreach (var name in names)
+        {
+            app.Networks[0].Open(name, ConversationKind.Channel);
+        }
+
+        app.Current = app.Networks[0].Server;
+        app.Preferences.IconMenuBuffers = 20;
+        var entries = IconMenu.Entries(app, _folder);
+        foreach (var name in names)
+        {
+            var entry = Assert.Single(entries, e => e.Title.StartsWith(name + ",", StringComparison.Ordinal));
+
+            // Whatever is in a name, it is one word, and the folder stays the user's.
+            var words = entry.Arguments[(entry.Arguments.IndexOf(IconMenu.GoTo, StringComparison.Ordinal))..].Split(' ');
+            Assert.Equal(2, words.Length);
+            Assert.DoesNotContain('"', words[1]);
+            var (folder, call) = Program.Read(["--data", _folder, .. words]);
+            Assert.Equal(_folder, folder);
+            Assert.True(IconMenu.IsCall(call!));
+            Assert.Equal(name, IconMenu.Find(app, call!)?.Name);
+        }
+
+        Assert.Equal(IconMenu.Quiet, Program.Read([IconMenu.Quiet]).Link);
+        Assert.Null(IconMenu.Find(app, "--go nothing/here"));
+        Assert.False(IconMenu.IsCall("irc://irc.example.org/cats"));
+        app.Preferences.IconMenuBuffers = 0;
+        Assert.False(Assert.Single(IconMenu.Entries(app, "")).IsBuffer);
+    });
+
+    [Fact]
     public void Windows_can_open_links_with_AppleCat_and_start_it()
     {
         // A key of our own, so that nothing of the user's is touched.

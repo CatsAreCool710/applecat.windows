@@ -592,8 +592,15 @@ internal sealed partial class ChatWindow : Window, IDisposable
             return;
         }
 
+        // It isn't about the window, and the user is in another program.
+        if (text == IconMenu.Quiet)
+        {
+            ToggleQuiet();
+            return;
+        }
+
         Front.ComeBack();
-        if (Program.IsPackage(text) || IrcLink.Parse(text) is not null)
+        if (IconMenu.IsCall(text) || Program.IsPackage(text) || IrcLink.Parse(text) is not null)
         {
             // Several can come while a dialog is open.
             if (!_toOpen.Contains(text) && _toOpen.Count < 20)
@@ -616,6 +623,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
     }
 
     public void Announce(string text) => _app.Announcer.Answer(text);
+
+    private void ToggleQuiet()
+    {
+        _app.Quiet.Toggle();
+        Announce(_app.Quiet.Text);
+    }
 
     // ---- Layout.
 

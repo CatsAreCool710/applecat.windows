@@ -107,6 +107,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+F5**: Speech in the background
 - **Ctrl+Shift+D**: Do not disturb
 - **F12**: Repeat last speech
+- **Shift+F12**: Repeat earlier speech
 - **Ctrl+I**: Say status
 - **Ctrl+Shift+G**: Say lag
 
@@ -129,5 +130,9 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Alt+Down**: Next message
 - **Alt+Shift+Up**: Previous mention
 - **Alt+Shift+Down**: Next mention
+- **Alt+Page up**: Previous message of the same person
+- **Alt+Page down**: Next message of the same person
+- **Alt+Shift+Page up**: Previous message with a link
+- **Alt+Shift+Page down**: Next message with a link
 - **Alt+Home**: First message
 - **Alt+End**: Last message

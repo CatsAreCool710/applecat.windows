@@ -34,7 +34,7 @@ Each message is one item, read in one go: who, what, and whatever else you chose
 ## Without leaving the message box
 
 - **Ctrl+1 to Ctrl+0** read the last ten messages, the newest first. Press twice to copy one, and three times to copy its link.
-- **F12** says the last thing again.
+- **F12** says the last thing again. **Shift+F12** goes back: each press says what came before that.
 - **Ctrl+I** says where you are, how you are connected and what is unread.
 - **Alt+1 to Alt+0** open the first ten buffers. Alt+Q to Alt+P open the next ten, and the row of letters below that the ten after those.
 

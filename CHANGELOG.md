@@ -10,6 +10,11 @@ The first version.
 
 ### Added
 
+- **Send later,** in the Buffer menu or with `/schedule 18:30 hello`: a message goes out at a time, or after one, such as 10m. Scheduled messages in the Tools menu lists those that wait. One that couldn't go out in time isn't sent late: you are told, and it stays in the list.
+- **Hidden data in pictures is removed before you upload them,** such as where and when a photo was taken. Your own file stays as it is. `/upload -keep FILE` sends one as it is, and Settings has a check box for it.
+- **From message to message:** Alt+Page up and Alt+Page down go to the messages of the same person, and Alt+Shift+Page up and Alt+Shift+Page down to those with a link.
+- **Shift+F12** goes back through what was spoken, one thing with each press. F12 still says the last thing again.
+- **AppleCat's button on the taskbar** has your recent buffers and Do not disturb in its menu, which comes with the context menu key or a right click. `/set icon_menu_buffers 0` keeps the names of your buffers out of it.
 - **Changes of modes are shown with their letters,** such as Modes: +nt by irc.example.org. `/set show_modes_in_words on` tells them in words, which Settings has too. After you join, a channel's modes are told once, and lines aren't shown again when this computer's clock and the server's differ.
 - **`/notifications status`** tells what you are notified of, what holds notifications back, whether Windows shows them, and what became of the last one. **`/notifications test`** sends one after five seconds, and Settings has a button for it.
 - **Arranging the window,** in Settings, Appearance, Arrangement: the buffer list and the nick list at either side, only unread buffers in the list, no menu bar until you press Alt, how many lines the topic and the message box have, and dialogs that keep the size you give them.

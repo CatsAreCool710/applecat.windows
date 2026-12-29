@@ -1158,13 +1158,12 @@ internal sealed partial class MessageList : RowList
         return line;
     }
 
-    /// <summary>Goes to the nearest message that mentions the user, from where they are reading. Null when there is none that way.</summary>
-    public ChatLine? StepToMention(bool isBack)
+    /// <summary>Goes to the nearest message of a kind, from where the user is reading. Without one, it is what to say.</summary>
+    public (ChatLine? Line, string Problem) StepTo(Conversation where, StepTo to, bool isBack)
     {
         var from = _isReading && SelectedIndex >= 0 ? SelectedIndex : Items.Count;
-        var all = Enumerable.Range(0, Items.Count).Where(i => Items[i] is ChatLine { IsMention: true });
-        var at = isBack ? all.LastOrDefault(i => i < from, -1) : all.FirstOrDefault(i => i > from, -1);
-        return at < 0 ? null : Step(at - (SelectedIndex >= 0 && _isReading ? SelectedIndex : Items.Count - 1), isExact: true);
+        var (at, problem) = Stepping.Find(where.Buffer, [.. Items.Cast<object>().Select(i => i as ChatLine)], from, isBack, to);
+        return at < 0 ? (null, problem) : (Step(at - (SelectedIndex >= 0 && _isReading ? SelectedIndex : Items.Count - 1), isExact: true), "");
     }
 
     /// <summary>Older lines came in above: what was on screen stays there.</summary>

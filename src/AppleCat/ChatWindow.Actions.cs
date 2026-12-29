@@ -59,7 +59,7 @@ internal sealed partial class ChatWindow : IClientActions
     private static readonly string[] ConnectionIds = ["connect", "disconnect", "reconnect", "log_in", "change_nick", "away"];
 
     /// <summary>What is about a channel or a person.</summary>
-    private static readonly string[] TalkIds = ["topic", "change_topic", "ask_for_invite", "channel_modes", "whois", "", "send_file", "send_to_person", "direct_chat", "encryption"];
+    private static readonly string[] TalkIds = ["topic", "change_topic", "ask_for_invite", "channel_modes", "whois", "", "send_file", "send_later", "send_to_person", "direct_chat", "encryption"];
 
     private static readonly string[] HereIds = ["speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for"];
 
@@ -90,8 +90,8 @@ internal sealed partial class ChatWindow : IClientActions
             "mark_read", "mark_all_read", "history", "clear", "", .. HereIds, "pinned", "move_up", "move_down", "layouts", "",
             "change_window", TypeTo, "conversation_settings", "network_settings", "", "leave", "detach_channel", "close", "reopen"]),
         ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
-        ("_Speech", ["speech", "speech_background", "do_not_disturb", "", "repeat", "status", "lag"]),
-        (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "timers", "saved_history", "import_logs", "operator", "capabilities", "raw", "", "backup", "restore", "portable_copy"]),
+        ("_Speech", ["speech", "speech_background", "do_not_disturb", "", "repeat", "earlier_speech", "status", "lag"]),
+        (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "timers", "scheduled", "saved_history", "import_logs", "operator", "capabilities", "raw", "", "backup", "restore", "portable_copy"]),
         (ExtrasMenu, []),
         ("_Help", ["help", "commands", "shortcuts", "setup", "", "whats_new", "update", "about"]),
     ];
@@ -356,11 +356,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("import_logs", "Import old _logs…", "", () => new ImportLogsWindow(this, _app).ShowDialog());
         Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", () => OpenBouncer(), () => _app.Bouncers.Count > 0);
         Add("settings", "_Settings…", "Ctrl+,", () => ChangeSettings());
-        Add("do_not_disturb", "D_o not disturb", "Ctrl+Shift+D", () =>
-        {
-            _app.Quiet.Toggle();
-            Announce(_app.Quiet.Text);
-        }, isOn: () => _app.Quiet.IsOn);
+        Add("do_not_disturb", "D_o not disturb", "Ctrl+Shift+D", ToggleQuiet, isOn: () => _app.Quiet.IsOn);
         Add("raw", "_Raw log", "", Main.ShowRaw);
         Add("backup", "Bac_k up…", "", () => _ = BackUpAsync());
         Add("restore", "R_estore a backup…", "", () => _ = RestoreAsync());
@@ -481,6 +477,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("channel_modes", "Ch_annel tools…", "Ctrl+Shift+M", () => new ChannelWindow(this, _shown!).ShowDialog(), () => IsChannel() && _shown!.IsIn);
         Add("message_requests", "Message re_quests…", "", () => _ = Commands.TypedAsync(_app, _shown!, "/requests"), HasShown);
         Add("timers", "_Timers…", "", () => new TimersWindow(this, _app, _shown!).ShowDialog(), HasShown);
+        Add("scheduled", "Sched_uled messages…", "", () => new LaterWindow(this, _app).ShowDialog());
         Add("operator", "_IRCop tools…", "", () => new OperatorWindow(this, _app, _shown!).ShowDialog(), () => _shown?.Network.IsConnected == true);
         Add("bold", "_Bold", "Ctrl+B", () => _box.Format('\u0002', "Bold"), HasShown, group: FormatMenu);
         Add("italic", "_Italic", "Ctrl+Shift+I", () => _box.Format('\u001d', "Italic"), HasShown, group: FormatMenu);
@@ -521,8 +518,12 @@ internal sealed partial class ChatWindow : IClientActions
         Add("delete", "_Delete…", "", () => Delete(Message!), () => CanDelete(Message));
         Add("message_up", "_Previous message", "Alt+Up", () => Read(-1), HasShown);
         Add("message_down", "_Next message", "Alt+Down", () => Read(1), HasShown);
-        Add("mention_up", "Previous mention", "Alt+Shift+Up", () => ReadMention(isBack: true), HasShown);
-        Add("mention_down", "Next mention", "Alt+Shift+Down", () => ReadMention(isBack: false), HasShown);
+        Add("mention_up", "Previous mention", "Alt+Shift+Up", () => ReadTo(StepTo.Mention, isBack: true), HasShown);
+        Add("mention_down", "Next mention", "Alt+Shift+Down", () => ReadTo(StepTo.Mention, isBack: false), HasShown);
+        Add("person_up", "Previous message of the same person", "Alt+Page up", () => ReadTo(StepTo.SamePerson, isBack: true), HasShown);
+        Add("person_down", "Next message of the same person", "Alt+Page down", () => ReadTo(StepTo.SamePerson, isBack: false), HasShown);
+        Add("link_up", "Previous message with a link", "Alt+Shift+Page up", () => ReadTo(StepTo.Link, isBack: true), HasShown);
+        Add("link_down", "Next message with a link", "Alt+Shift+Page down", () => ReadTo(StepTo.Link, isBack: false), HasShown);
         Add("message_first", "_First message", "Alt+Home", () => Read(-1_000_000), HasShown);
         Add("message_last", "L_ast message", "Alt+End", () => Read(1_000_000), HasShown);
 
@@ -534,6 +535,14 @@ internal sealed partial class ChatWindow : IClientActions
         Add("direct_chat", "DCC _chat", "", () => _ = Commands.DoAsync(_app, _shown!, "/dcc chat " + _shown!.Nick),
             () => _shown is { IsPrivate: true, Network.IsConnected: true } and not { Kind: ConversationKind.Direct, IsIn: true }, group: DirectMenu);
         Add("files", "File trans_fers and direct chats…", "Ctrl+Shift+F", () => new FilesWindow(this, _app).ShowDialog());
+        Add("send_later", "Send later…", "", () =>
+        {
+            var (where, box) = (_shown!, _box);
+            if (LaterWindow.Add(this, _app, where, box.Text))
+            {
+                box.Put("");
+            }
+        }, () => _shown is { IsTalk: true, Kind: not ConversationKind.Direct });
         Add("send_file", "Upload _file…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanSendFiles == true);
         Add("pinned", "Pi_nned", "", () =>
         {
@@ -590,6 +599,7 @@ internal sealed partial class ChatWindow : IClientActions
         }, HasShown, () => _shown?.NotificationsMutedUntil is not null, group: MuteMenu);
         Add("conversation_settings", "Buffer s_ettings…", "Alt+Enter", () => new ConversationWindow(this, _shown!).ShowDialog(), HasShown);
         Add("repeat", "_Repeat last speech", "F12", _app.Announcer.Repeat);
+        Add("earlier_speech", "Repeat _earlier speech", "Shift+F12", _app.Announcer.Earlier);
         Add("status", "Say s_tatus", "Ctrl+I", () => Announce(string.Join(". ",
             [.. _shown is null ? ["Not connected"] : (string[])[_shown.Spoken, Wording.StateOf(_shown.Network)], .. _app.Extensions.StatusTexts])));
         Add("zoom_in", "_Zoom in", "Ctrl++", () => Scale(_app.Preferences.TextScale + 0.1));
@@ -917,7 +927,7 @@ internal sealed partial class ChatWindow : IClientActions
             "pinned" => kind != ConversationKind.Server,
             "topic" or "change_topic" or "channel_modes" or "leave" or "detach_channel" => shown?.Kind == ConversationKind.Channel && (own is null || id is not ("leave" or "detach_channel")),
             "whois" or "send_to_person" or "direct_chat" => shown?.IsPrivate == true,
-            "send_file" or "encryption" => shown?.IsTalk == true,
+            "send_file" or "send_later" or "encryption" => shown?.IsTalk == true,
             _ => true,
         };
         var needsLine = false;
@@ -1698,12 +1708,12 @@ internal sealed partial class ChatWindow : IClientActions
         }
     }
 
-    private void ReadMention(bool isBack)
+    private void ReadTo(StepTo to, bool isBack)
     {
-        var line = _messages.StepToMention(isBack);
+        var (line, problem) = _messages.StepTo(_shown!, to, isBack);
         if (line is null || !_messages.IsKeyboardFocusWithin)
         {
-            Announce(line?.ToString() ?? (isBack ? "No earlier mention here" : "No later mention here"));
+            Announce(line?.ToString() ?? problem);
         }
     }
 
@@ -1912,6 +1922,24 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>Opens an irc: link or a package. They can come from anywhere, so nothing is joined or installed unasked.</summary>
     private void OpenLink(string text)
     {
+        if (IconMenu.IsCall(text))
+        {
+            if (text == IconMenu.Quiet)
+            {
+                ToggleQuiet();
+            }
+            else if (IconMenu.Find(_app, text) is { } wanted)
+            {
+                Go(wanted, focusesBox: true);
+            }
+            else
+            {
+                Announce("That buffer isn't open any more");
+            }
+
+            return;
+        }
+
         if (Program.IsPackage(text))
         {
             InstallWindow.Open(this, _app, text);
