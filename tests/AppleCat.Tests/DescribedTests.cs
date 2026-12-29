@@ -495,8 +495,32 @@ public partial class DescribedTests
             yield return $"Once a draft can be written again, the editor says {editor.State} or closing asks";
         }
 
+        // Undone, and closed before the pause in typing is over.
         editor.Text.Text = saved;
         editor.Keep();
+        var brief = new ScriptEditor(null, app, "hello");
+        brief.Text.Text = saved + "\n// three";
+        brief.Keep();
+        brief.Text.Text = saved;
+        brief.Close();
+        if (File.Exists(draft))
+        {
+            yield return "Changes that were undone are back the next time";
+        }
+
+        // One that can't be read isn't taken away unseen.
+        File.WriteAllText(draft, "// four");
+        using (File.Open(draft, FileMode.Open, FileAccess.Read, FileShare.Delete))
+        {
+            new ScriptEditor(null, app, "hello").Close();
+        }
+
+        if (!File.Exists(draft))
+        {
+            yield return "A draft that couldn't be read is gone";
+        }
+
+        File.Delete(draft);
     }
 
     private static ScreenContent SampleScreen()

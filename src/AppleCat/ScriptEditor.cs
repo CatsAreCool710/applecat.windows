@@ -55,6 +55,9 @@ internal sealed class ScriptEditor : Dialog
     private string _sought = "";
     private bool _isDone;
 
+    /// <summary>There is a draft that couldn't be read, so nobody has seen what is in it.</summary>
+    private bool _isDraftUnread;
+
     /// <summary>What Problems says about a draft that couldn't be written, until one can be.</summary>
     private string? _told;
 
@@ -196,7 +199,7 @@ internal sealed class ScriptEditor : Dialog
         _pause.Stop();
         if (!IsChanged)
         {
-            Forget();
+            ForgetUnlessUnread();
             return null;
         }
 
@@ -206,6 +209,7 @@ internal sealed class ScriptEditor : Dialog
             var half = Draft + ".new";
             File.WriteAllText(half, WithEndings());
             File.Move(half, Draft, overwrite: true);
+            _isDraftUnread = false;
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -242,13 +246,15 @@ internal sealed class ScriptEditor : Dialog
 
     private void Read()
     {
+        _isDraftUnread = File.Exists(Draft);
         try
         {
             var text = File.ReadAllText(_path);
             _ending = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
             _saved = text.ReplaceLineEndings("\n");
             _writtenAt = File.GetLastWriteTimeUtc(_path);
-            _text.Text = File.Exists(Draft) ? File.ReadAllText(Draft) : text;
+            _text.Text = _isDraftUnread ? File.ReadAllText(Draft) : text;
+            _isDraftUnread = false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -317,6 +323,14 @@ internal sealed class ScriptEditor : Dialog
         }
     }
 
+    private void ForgetUnlessUnread()
+    {
+        if (!_isDraftUnread)
+        {
+            Forget();
+        }
+    }
+
     private void Forget()
     {
         try
@@ -333,8 +347,15 @@ internal sealed class ScriptEditor : Dialog
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_isDone || !IsChanged)
+        if (_isDone)
         {
+            return;
+        }
+
+        if (!IsChanged)
+        {
+            // Changes that were undone since the last pause are in the draft still.
+            ForgetUnlessUnread();
             return;
         }
 
