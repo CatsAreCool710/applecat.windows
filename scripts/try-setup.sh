@@ -69,8 +69,10 @@ NSIS
         /^!macro BOTH un$/ { copies = 1 }
         /^!insertmacro BOTH "un\."$/ { copies = 0 }
         /^Function (IsFolderFree|PutInPlace)$/ { copies = 1; ends = 1 }
+        /^Function un\.RemoveFiles$/ { copies = 1; ends = 1; only = 1 }
+        only { gsub(/un\./, "") }
         copies { print }
-        ends && /^FunctionEnd$/ { copies = ends = 0 }'
+        ends && /^FunctionEnd$/ { copies = ends = only = 0 }'
     cat <<'NSIS'
 Section
   ${GetParameters} $R0
@@ -81,10 +83,8 @@ Section
     Call PutInPlace
     StrCpy $0 $Went
   ${Else}
-    StrCpy $Job "remove"
-    StrCpy $ListFile "$INSTDIR\files.lst"
-    Call EachIn
-    StrCpy $0 1
+    Call RemoveFiles
+    IntOp $0 $Left ^ 1
   ${EndIf}
   SetErrorLevel $0
 SectionEnd
@@ -155,11 +155,32 @@ about="someone else's list"
 old
 printf 'mine.txt\r\nmy AppleCat.exe\r\n' > "$to/files.lst"
 does free 0
-does remove 1
+does remove 0
+has AppleCat.exe old
 has mine.txt mine
 does put 1
 has mine.txt mine
 has AppleCat.exe new
+
+# A folder by the name of a file can't be deleted as one, like a file in use.
+about="a removal that isn't complete"
+old
+rm "$to/gone.dll"
+mkdir "$to/gone.dll"
+does remove 0
+gone AppleCat.exe
+gone Sounds
+[ -e "$to/files.lst" ] || fail "the list is gone before everything is removed"
+rmdir "$to/gone.dll"
+does remove 1
+gone files.lst
+has mine.txt mine
+old
+rm "$to/AppleCat.exe"
+mkdir "$to/AppleCat.exe"
+does remove 0
+has gone.dll old
+has Sounds/a.wav old
 
 about="a folder that is a link"
 old

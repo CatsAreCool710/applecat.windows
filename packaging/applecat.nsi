@@ -17,7 +17,8 @@
 ;   /D=<folder>           where it is; the last one, and without quotes
 ;
 ; It ends with 2 when it was canceled or there is nothing to update, 3 when files couldn't
-; be written, and 4 when the folder has other files in it.
+; be written, and 4 when the folder has other files in it. The uninstaller ends with 3 when
+; files couldn't be deleted.
 ;
 ; A newer installer updates an older AppleCat in its folder, and asks nothing
 ; that was chosen before. Settings, history and passwords are in
@@ -74,8 +75,9 @@ Var IsFolder
 Var Went
 ; 1 when the version from before couldn't be put back, so that parts of both are there.
 Var Broken
-; 1 when another program still uses a file that was to be cleaned up.
+; 1 when another program still uses a file that was to be deleted, and the first of them.
 Var Left
+Var FirstLeft
 
 !define MUI_ICON "..\src\AppleCat\AppleCat.ico"
 !define MUI_UNICON "..\src\AppleCat\AppleCat.ico"
@@ -311,6 +313,10 @@ Function ${un}DoJob
     ${Else}
       Delete "$6"
       ${If} ${FileExists} "$6"
+        DetailPrint "Couldn't delete $6"
+        ${If} $Left == 0
+          StrCpy $FirstLeft "$6"
+        ${EndIf}
         StrCpy $Left 1
       ${EndIf}
     ${EndIf}
@@ -817,8 +823,11 @@ Section /o "un.Settings, history, passwords, scripts and plugins" UnData
   Return
   delete:
   Call un.CloseRunning
+  ; It may be gone already, when not everything could be removed the last time.
+  ClearErrors
   ExecWait '"$INSTDIR\${EXE}" --delete-data' $0
-  ${If} $0 != 0
+  ${If} ${Errors}
+  ${OrIf} $0 != 0
     MessageBox MB_OK|MB_ICONEXCLAMATION "Not everything in $APPDATA\AppleCat could be deleted." /SD IDOK
   ${EndIf}
 SectionEnd
@@ -836,17 +845,70 @@ Function un.onInit
 !endif
 FunctionEnd
 
+; Deletes the program's files. $Left is 1 when some are still there, with $FirstLeft one of them.
+; The list stays then, for the next time. scripts/try-setup.sh tries this too.
+Function un.RemoveFiles
+  StrCpy $Left 1
+  StrCpy $ListFile "$INSTDIR\files.lst"
+  Call un.IsOurList
+  ${If} $0 == 1
+    ; AppleCat itself first. While it can't be deleted, everything it needs stays with it.
+    Delete "$INSTDIR\${EXE}"
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\${EXE}"
+    ; It is in use, or no list says what else belongs to it.
+    StrCpy $FirstLeft "$INSTDIR\${EXE}"
+    Return
+  ${EndIf}
+  ${If} $0 == 0
+  ${AndIf} ${FileExists} "$ListFile"
+    ClearErrors
+    FileOpen $1 "$ListFile" r
+    ${If} ${Errors}
+      StrCpy $FirstLeft "$ListFile"
+      Return
+    ${EndIf}
+    FileClose $1
+  ${EndIf}
+
+  StrCpy $Left 0
+  StrCpy $Job "remove"
+  Call un.EachIn
+  ; CleanUp takes these lists away once nothing of an update is left.
+  ${If} $Left == 0
+    ${If} ${FileExists} "$INSTDIR\applecat-old\files.lst"
+    ${OrIf} ${FileExists} "$INSTDIR\applecat-old\new.lst"
+      StrCpy $Left 1
+      StrCpy $FirstLeft "$INSTDIR\applecat-old"
+    ${ElseIf} ${FileExists} "$INSTDIR\applecat-new\files.lst"
+      StrCpy $Left 1
+      StrCpy $FirstLeft "$INSTDIR\applecat-new"
+    ${EndIf}
+  ${EndIf}
+  ${If} $Left == 0
+    Call un.IsOurList
+    ${If} $0 == 1
+      Delete "$INSTDIR\files.lst"
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
 Section "un.${APP}" UnMain
   SectionIn RO
   Call un.CloseRunning
   Call un.Recover
   ExecWait '"$INSTDIR\${EXE}" --unregister'
-  StrCpy $Job "remove"
-  StrCpy $ListFile "$INSTDIR\files.lst"
-  Call un.EachIn
-  Call un.IsOurList
-  ${If} $0 == 1
-    Delete "$INSTDIR\files.lst"
+  Call un.RemoveFiles
+  ${If} $Left == 1
+    ; The uninstaller and what Windows has about it stay too, or nothing could remove the rest.
+    StrCpy $1 ""
+    ${If} ${FileExists} "$INSTDIR\${EXE}"
+      ; Setup takes the folder while AppleCat is in it, and writes the list anew.
+      StrCpy $1 " If that doesn't help, install ${APP} again in the same folder first."
+    ${EndIf}
+    MessageBox MB_OK|MB_ICONEXCLAMATION "${APP} isn't completely removed. This is still there: $FirstLeft$\r$\n$\r$\nAnother program may be using it. Close that program or restart the computer, then uninstall ${APP} again.$1" /SD IDOK
+    SetErrorLevel 3
+    Abort
   ${EndIf}
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
