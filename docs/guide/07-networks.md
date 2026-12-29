@@ -38,7 +38,9 @@ A network that you have already isn't added a second time. The list says what it
 
 If you use ZNC or soju there, on this computer or anywhere else, AppleCat uses it too and doesn't go around it. A network that you reached directly before goes through the bouncer from then on, with its channels and history. AppleCat asks once whether to trust the bouncer's own certificate, if it has one.
 
-From a file that has `servers = (` and `chatnets = {` in it, everything about networks, servers and channels comes along. That is also commands on connecting and after joining, bots to wait for, channels that aren't joined by themselves, your modes, how fast to send, the IP version and your certificate, which AppleCat copies. Commands that start programs or scripts stay behind, as such a file could be from someone else. AppleCat tells you when it left some out. From other files, commands on connecting stay behind too.
+Some things don't come along, and AppleCat says so each time. A server whose address has nothing in common with the network isn't added to it. Passwords for an encrypted server aren't used for one without encryption, and an encrypted network never goes through a bouncer without encryption by itself, unless that is on your computer or at home.
+
+From a file that has `servers = (` and `chatnets = {` in it, everything about networks, servers and channels comes along. That is also commands on connecting and after joining, bots to wait for, channels that aren't joined by themselves, your modes, how fast to send, the IP version and your certificate, which AppleCat copies. Only commands that tell the network something come along, such as `/msg` and `/mode`, as such a file could be from someone else and others could start programs. AppleCat tells you when it left some out. From other files, commands on connecting stay behind too.
 
 ## Logging in
 
