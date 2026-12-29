@@ -24,7 +24,7 @@ The first version.
 - **The website has a section for each version:** Windows, Mac, the Linux desktop and the terminal, each with its own guides, commands and settings, and a page about where they differ.
 - **Ctrl+Tab in Settings** and other windows with pages goes round the tabs of the open page. After the last tab it went on to the next page. That is Ctrl+Page down, from anywhere in the window.
 - **Who is typing:** when more than two people are, their number is shown, such as "3 people are typing". Settings, Writing, Typing has how many to name, or everyone. It is `/set typing_names` too.
-- **The last private chat is on Ctrl+D now,** instead of Ctrl+Q, which closes programs on other systems. If you chose other keys for it, those stay. A command that you put on Ctrl+D or any other key also goes before what AppleCat has there.
+- **The last private chat is on Ctrl+Q.** It was on Ctrl+D for a few versions. If you chose other keys for it, those stay. A command that you put on any key goes before what AppleCat has there.
 - **Import for bouncers:** every network that goes through your ZNC or soju comes along and goes through it here too. Only the last of them was left before. If you imported such networks earlier, import the file again, and AppleCat puts them right.
 - **Import puts networks together:** one that you have already isn't added twice. It keeps what you set and gets what it lacks. Older files, and files with small mistakes in them, can be read too.
 - **Connecting after importing:** networks that connected by themselves in the other program connect right away. You can choose all or none instead. For `/import`, that is `-connect` and `-noconnect`.

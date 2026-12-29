@@ -91,7 +91,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+Page down**: Next server
 - **Ctrl+Page up**: Previous server
 - **Ctrl+Shift+Q**: Last viewed buffer
-- **Ctrl+D**: Last private chat
+- **Ctrl+Q**: Last private chat
 - **Ctrl+Shift+K**: Type to next channel
 - **Ctrl+Shift+A**: Next unread
 - **Ctrl+Shift+E**: Previous unread
