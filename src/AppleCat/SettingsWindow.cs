@@ -878,6 +878,7 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "_Open a private chat when you use /msg", _p.OpensOwnChats, v => _p.OpensOwnChats = v);
+        Check(f, "_Go to a private chat when it opens", _p.GoesToNewChats, v => _p.GoesToNewChats = v);
         Check(f, "_Keep the chat when someone writes from another nick, but the same address", _p.FollowsChats, v => _p.FollowsChats = v);
         LevelsField(f, "Levels that open a _private chat", _p.ChatLevels, v => _p.ChatLevels = v);
         Number(f, "_Close inactive private chats after (minutes, 0 for never)", _p.ChatsCloseAfter, 0, 525600, v => _p.ChatsCloseAfter = v);

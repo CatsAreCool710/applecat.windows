@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Going to new private chats:** when someone writes to you and their chat opens, AppleCat can go there by itself. It is off, and is under Messages, Private chats in Settings, or `/set autofocus_query on`. It never happens while something is in the message box.
 - **Narrowing a search down:** `from:ann`, `in:#cats`, `on:Example`, `before:`, `after:` and `during:` with a year, month or day, `has:link`, `mentions:me` and `"exact words"` work wherever you search.
 - **Importing old logs:** Import old logs in the Tools menu puts text logs from other chat programs into the history, single ones or whole folders, and says for each which channel it is for. `/import_log` does it for one.
 - **Reopen closed buffer:** Ctrl+Shift+T opens the last one again and joins its channel, as in a browser, and pressed again, the one before. It is in the Buffer menu and is `/reopen` too. Read as text has moved from that key to Ctrl+Shift+Y. If you chose keys of your own, those stay.

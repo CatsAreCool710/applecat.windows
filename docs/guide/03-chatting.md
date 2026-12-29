@@ -98,6 +98,8 @@ F4 opens the selected message by itself, in a box where you can read it by lette
 
 `/query nick` opens one, and so does Enter in the nick list, unless you choose something else for it under General, Scrolling and mouse in Settings. Ctrl+Q goes to the last one.
 
+When someone writes to you, their chat opens by itself, and you stay where you are. To go there right away, turn on "Go to a private chat when it opens" under Messages, Private chats in Settings, for all networks, or in a network's own settings. It also goes there when `/msg` opens a chat. It never does while something is in the message box, so what you are writing doesn't go to the wrong person. The command is `/set autofocus_query on`.
+
 ### Message requests
 
 Private messages from strangers can wait until you accept them. Turn that on under Messages, Private chats in Settings. You hear once that someone wrote. Message requests in the Tools menu, or `/requests`, shows who is waiting, and there you accept, refuse or ignore them. Friends, people you wrote to and people in your channels aren't strangers. A setting in the same place makes those in your channels strangers too.

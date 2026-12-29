@@ -703,6 +703,7 @@ internal sealed class NetworkEditor : Dialog
     {
         var (f, c) = (new Form(), _config);
         Own(f, "_Open a private chat when you use /msg", "autocreate_own_query");
+        Own(f, "Go to a pri_vate chat when it opens", "autofocus_query");
         Own(f, "_Keep the chat when someone writes from another nick, but the same address", "query_track_nick_changes");
         Own(f, "_Levels that open a private chat", "autocreate_query_level");
         var known = f.AddText("People whose messages never wait as _requests, one nick per line", string.Join(Environment.NewLine, c.Known), hasLines: true);
