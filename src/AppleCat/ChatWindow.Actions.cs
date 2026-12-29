@@ -659,6 +659,11 @@ internal sealed partial class ChatWindow : IClientActions
                     return;
                 }
 
+                if (!ScriptEditor.MayClose())
+                {
+                    return;
+                }
+
                 Announce("Restoring");
                 await PrepareRestoreAsync(picker.FileName, ask.Password);
                 await Main.ExitAsync();

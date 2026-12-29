@@ -426,7 +426,77 @@ public partial class DescribedTests
             yield return "What was kept stays";
         }
 
+        foreach (var problem in LookAtDrafts(editor, app, draft))
+        {
+            yield return problem;
+        }
+
         app.Extensions.TurnOff("hello");
+    }
+
+    /// <summary>A draft that can't be written leaves the last one whole, is told once, and holds up closing until the user has said what to do.</summary>
+    private static IEnumerable<string> LookAtDrafts(ScriptEditor editor, ChatApp app, string draft)
+    {
+        var saved = editor.Text.Text;
+        editor.Text.Text = saved + "\n// one";
+        editor.Keep();
+        var one = File.ReadAllText(draft);
+
+        // Nothing can be written where a folder is.
+        var inTheWay = Directory.CreateDirectory(draft + ".new");
+        editor.Text.Text = saved + "\n// two";
+        List<string> asked = [];
+        Func<ScriptEditor, string, string, UnkeptAnswer> Answering(params UnkeptAnswer[] answers) => (_, name, _) =>
+        {
+            asked.Add(name);
+            return answers[asked.Count - 1];
+        };
+        if (editor.Keep() is null || File.ReadAllText(draft) != one)
+        {
+            yield return "A draft that can't be written doesn't leave the last one as it was";
+        }
+
+        editor.KeepWhileTyping();
+        var told = editor.State;
+        if (!told.StartsWith("Your unsaved changes can't be kept", StringComparison.Ordinal) || editor.State != told || app.Announcer.Last != told)
+        {
+            yield return $"A draft that can't be written is told as {told}, then {editor.State}, and {app.Announcer.Last} is spoken";
+        }
+
+        app.Announcer.Hint("something else");
+        editor.KeepWhileTyping();
+        if (app.Announcer.Last != "something else")
+        {
+            yield return "A draft that can't be written is told at every pause";
+        }
+
+        if (ScriptEditor.MayClose(Answering(UnkeptAnswer.TryAgain, UnkeptAnswer.Stay)) || !asked.SequenceEqual(["hello", "hello"]))
+        {
+            yield return $"Trying again and then staying asks about {string.Join(", ", asked)} or closes";
+        }
+
+        asked.Clear();
+        if (!ScriptEditor.MayClose(Answering(UnkeptAnswer.Close)) || !ScriptEditor.MayClose(Answering()) || asked.Count != 1)
+        {
+            yield return "Letting go of the changes doesn't close, or is asked again";
+        }
+
+        editor.Text.Text += "!";
+        asked.Clear();
+        if (ScriptEditor.MayClose(Answering(UnkeptAnswer.Stay)))
+        {
+            yield return "Changes since the last question are lost without one";
+        }
+
+        inTheWay.Delete();
+        editor.KeepWhileTyping();
+        if (editor.State != "None" || !ScriptEditor.MayClose(Answering()) || !File.ReadAllText(draft).EndsWith("// two!", StringComparison.Ordinal))
+        {
+            yield return $"Once a draft can be written again, the editor says {editor.State} or closing asks";
+        }
+
+        editor.Text.Text = saved;
+        editor.Keep();
     }
 
     private static ScreenContent SampleScreen()
@@ -649,6 +719,7 @@ public partial class DescribedTests
             ("Files", new FilesWindow(null!, app)),
             ("Scripts", new ScriptsWindow(null!, app)),
             ("Edit script", Editor(app)),
+            ("Changes that can't be kept", new UnkeptWindow(null, "hello", "There is not enough space on the disk.")),
             ("What's new", new NewsWindow(null, "Example", "You have 1.0.0. 1.1.0 is available.", [new("1.1.0", ["Something new"])], canUpdate: true)),
             ("Get scripts and plugins", new CatalogWindow(null, app)),
             ("List", new ListWindow(null, SampleList())),
@@ -1044,7 +1115,7 @@ public partial class DescribedTests
         {
             yield return "nothing is told";
         }
-        else if (told[^1] is not { Type: AutomationControlType.Button, Name: "OK" or "Cancel" or "Close" or "Later" })
+        else if (told[^1] is not { Type: AutomationControlType.Button, Name: "OK" or "Cancel" or "Close" or "Later" or "Stay" })
         {
             yield return $"\"{told[^1].Name}\" comes after the last button";
         }

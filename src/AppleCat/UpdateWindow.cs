@@ -81,6 +81,14 @@ internal sealed class UpdateWindow : Dialog
             setup = await _updater.GetAsync(_release, new Progress<int>(p => _progress.Value = p), stop);
             stop.ThrowIfCancellationRequested();
 
+            // Asked before the installer runs, which waits for AppleCat to end.
+            if (!ScriptEditor.MayClose())
+            {
+                Updater.Discard(setup);
+                Close();
+                return;
+            }
+
             // This window stays until the installer runs, to tell when it can't.
             _install(setup);
             Close();

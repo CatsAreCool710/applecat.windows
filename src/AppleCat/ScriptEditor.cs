@@ -55,6 +55,12 @@ internal sealed class ScriptEditor : Dialog
     private string _sought = "";
     private bool _isDone;
 
+    /// <summary>What Problems says about a draft that couldn't be written, until one can be.</summary>
+    private string? _told;
+
+    /// <summary>The text that the user lets go of when AppleCat closes.</summary>
+    private string? _givenUp;
+
     /// <summary>Runs out two seconds after the last key, and then what isn't saved is kept beside the script.</summary>
     private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromSeconds(2) };
 
@@ -81,7 +87,7 @@ internal sealed class ScriptEditor : Dialog
             MakeButton("Close", Close, isCancel: true));
         _text.PreviewKeyDown += OnTextKey;
         _text.SelectionChanged += (_, _) => ShowPlace();
-        _pause.Tick += (_, _) => Keep();
+        _pause.Tick += (_, _) => KeepWhileTyping();
         _text.TextChanged += (_, _) =>
         {
             _pause.Stop();
@@ -127,6 +133,50 @@ internal sealed class ScriptEditor : Dialog
         new ScriptEditor(owner, app, name).Show();
     }
 
+    private static bool _isAsking;
+
+    /// <summary>
+    /// Whether AppleCat may close: what isn't saved is kept for the next time, and only when that
+    /// can't be done the user is asked. What they let go of isn't asked about again.
+    /// </summary>
+    public static bool MayClose() => MayClose(UnkeptWindow.Ask);
+
+    internal static bool MayClose(Func<ScriptEditor, string, string, UnkeptAnswer> ask)
+    {
+        // Exit can be chosen again while the question is open.
+        if (_isAsking)
+        {
+            return false;
+        }
+
+        _isAsking = true;
+        try
+        {
+            foreach (var editor in _open.ToList())
+            {
+                while (editor._text.Text != editor._givenUp && editor.Keep() is { } problem)
+                {
+                    switch (ask(editor, editor._name, problem))
+                    {
+                        case UnkeptAnswer.Close:
+                            editor._givenUp = editor._text.Text;
+                            break;
+                        case UnkeptAnswer.Stay:
+                            return false;
+                        default:
+                            break;
+                    }
+                }
+            }
+
+            return true;
+        }
+        finally
+        {
+            _isAsking = false;
+        }
+    }
+
     /// <summary>AppleCat closes: what isn't saved is there again the next time, and nothing is asked.</summary>
     public static void KeepAll()
     {
@@ -137,23 +187,48 @@ internal sealed class ScriptEditor : Dialog
         }
     }
 
-    /// <summary>Keeps what isn't saved, in case AppleCat or the computer stops. Without changes there is nothing to keep.</summary>
-    internal void Keep()
+    /// <summary>
+    /// Keeps what isn't saved, in case AppleCat or the computer stops. Without changes there is nothing
+    /// to keep. Returns what is wrong, or null.
+    /// </summary>
+    internal string? Keep()
     {
         _pause.Stop();
         if (!IsChanged)
         {
             Forget();
-            return;
+            return null;
         }
 
         try
         {
-            File.WriteAllText(Draft, WithEndings());
+            // Written whole before it takes the place of the last one, which stays when this fails.
+            var half = Draft + ".new";
+            File.WriteAllText(half, WithEndings());
+            File.Move(half, Draft, overwrite: true);
+            return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             ErrorLog.Write(e.ToString());
+            return e.Message;
+        }
+    }
+
+    /// <summary>The same after a pause in typing. That it doesn't work is told once, and not at every pause.</summary>
+    internal void KeepWhileTyping()
+    {
+        var problem = Keep();
+        if (problem is not null && _told is null)
+        {
+            _state.Text = _told = $"Your unsaved changes can't be kept in case AppleCat stops: {problem}";
+            _app.Announcer.Hint(_told);
+        }
+        else if (problem is null && _told is not null)
+        {
+            // Something else can be there by now.
+            _state.Text = _state.Text == _told ? "None" : _state.Text;
+            _told = null;
         }
     }
 
@@ -205,7 +280,7 @@ internal sealed class ScriptEditor : Dialog
             return false;
         }
 
-        (_saved, _writtenAt) = (text.ReplaceLineEndings("\n"), File.GetLastWriteTimeUtc(_path));
+        (_saved, _writtenAt, _told) = (text.ReplaceLineEndings("\n"), File.GetLastWriteTimeUtc(_path), null);
         Forget();
         if (ExtensionList.FindMistake(_saved) is { } mistake)
         {
@@ -247,6 +322,7 @@ internal sealed class ScriptEditor : Dialog
         try
         {
             File.Delete(Draft);
+            File.Delete(Draft + ".new");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -402,5 +478,51 @@ internal sealed class ScriptEditor : Dialog
         _text.Select(at, _sought.Length);
         var line = Place().Line;
         _app.Announcer.Answer($"Line {line}: {text.Split('\n')[line - 1].Trim()}");
+    }
+}
+
+/// <summary>What to do about changes that can't be kept when AppleCat closes.</summary>
+internal enum UnkeptAnswer
+{
+    Stay,
+    TryAgain,
+    Close,
+}
+
+/// <summary>Asks before AppleCat closes and changes to a script are lost.</summary>
+internal sealed class UnkeptWindow : Dialog
+{
+    private UnkeptAnswer _answer = UnkeptAnswer.Stay;
+
+    internal UnkeptWindow(Window? owner, string name, string problem)
+        : base(owner, $"Changes to {name} can't be kept")
+    {
+        var form = new Form();
+        var box = form.AddText("_What is wrong",
+            $"You haven't saved your changes to {name}, and AppleCat can't keep them for the next time: {problem}\n\nTry again, close AppleCat anyway and lose the changes to {name}, or stay to save them or copy them somewhere else.",
+            hasLines: true);
+        box.IsReadOnly = true;
+        box.TextWrapping = TextWrapping.Wrap;
+        Fill(
+            form,
+            MakeButton("_Try again", () => Choose(UnkeptAnswer.TryAgain)),
+            MakeButton("_Close and lose the changes", () => Choose(UnkeptAnswer.Close)),
+            MakeButton("_Stay", () => { }, isCancel: true));
+        Loaded += (_, _) => box.Focus();
+    }
+
+    private void Choose(UnkeptAnswer answer)
+    {
+        _answer = answer;
+        DialogResult = true;
+    }
+
+    public static UnkeptAnswer Ask(ScriptEditor editor, string name, string problem)
+    {
+        // Whoever stays is where the changes are.
+        BringUp(editor);
+        var window = new UnkeptWindow(editor, name, problem);
+        window.ShowDialog();
+        return window._answer;
     }
 }

@@ -1485,7 +1485,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private Task? _exit;
 
-    private Task ExitAsync() => _exit ??= LeaveAsync();
+    /// <summary>Exits, unless the user stays for changes to a script that can't be kept.</summary>
+    private Task ExitAsync() => _exit is not null || ScriptEditor.MayClose() ? LeaveOnceAsync() : Task.CompletedTask;
+
+    private Task LeaveOnceAsync() => _exit ??= LeaveAsync();
 
     /// <summary>
     /// Windows is shutting down or signing out. It ends every program that isn't done within
@@ -1497,7 +1500,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Native.ShutdownBlockReasonCreate(window, "Saving your messages and settings");
         _app.LeavingLimit = TimeSpan.FromSeconds(2);
         var frame = new DispatcherFrame();
-        ExitAsync().ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+
+        // Nothing can be asked now. What can't be kept is in the error log.
+        LeaveOnceAsync().ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
         var limit = new DispatcherTimer(TimeSpan.FromSeconds(4), DispatcherPriority.Send, (_, _) => frame.Continue = false, Dispatcher);
         Dispatcher.PushFrame(frame);
         limit.Stop();
