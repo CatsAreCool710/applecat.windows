@@ -86,12 +86,9 @@ internal static class Theme
     public static (Color Background, double Contrast) FitOf(Preferences preferences) =>
         (IsContrast || ReferenceEquals(preferences, _preferences) ? TextBackground : Readable.From(WindowColors.Of(preferences, IsWindowsDark()).Selected), ContrastOf(preferences));
 
-    /// <summary>A font made for people with low vision, which comes with AppleCat.</summary>
-    public const string OwnFont = "Atkinson Hyperlegible";
-
     /// <summary>The font for messages, or Windows' own when there is none of that name.</summary>
-    public static FontFamily Family(string name) => name == OwnFont
-        ? new FontFamily(new Uri("pack://application:,,,/AppleCat;component/"), "./Fonts/#" + OwnFont + ", Segoe UI") : new FontFamily(name + ", Segoe UI");
+    public static FontFamily Family(string name) => OwnFonts.Find(name) is { } own
+        ? new FontFamily(new Uri("pack://application:,,,/AppleCat;component/"), "./Fonts/#" + own + ", Segoe UI") : new FontFamily(name + ", Segoe UI");
 
     /// <summary>The least height of what can be clicked, or 0 for what it has by itself.</summary>
     public static double TargetSize => _preferences.HasLargeTargets ? 44 : 0;

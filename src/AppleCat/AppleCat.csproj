@@ -20,12 +20,13 @@
     <None Include="native/*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
     <!-- What the About window shows, and what has to come with every copy. -->
     <None Include="Licenses/*.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses/OFL-1.1.txt" />
+    <None Include="../../applecat.core/src/AppleCat.Core/Fonts/AtkinsonHyperlegible/OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses/OFL-1.1.txt" />
+    <None Include="../../applecat.core/src/AppleCat.Core/Fonts/OpenDyslexic/OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses/OFL-1.1 OpenDyslexic.txt" />
     <None Include="native/LGPL-2.1.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses/LGPL-2.1.txt" />
     <None Include="../../LICENSE" CopyToOutputDirectory="PreserveNewest" Link="Licenses/GPL-3.0.txt" />
     <EmbeddedResource Include="../../CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <Resource Include="AppleCat.ico" />
-    <Resource Include="Fonts/*.ttf" />
+    <Resource Include="../../applecat.core/src/AppleCat.Core/Fonts/*/*.?tf" Link="Fonts/%(Filename)%(Extension)" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" />
     <PackageReference Include="NAudio.Wasapi" />

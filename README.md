@@ -72,7 +72,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how it is put together, and [CHANGELO
 - [Tolk](https://github.com/dkager/tolk) by Davy Kager, for reaching screen readers: LGPL 3.
 - The [NVDA controller client](https://github.com/nvaccess/nvda) by NV Access: LGPL 2.1.
 - [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet): MIT.
-- [Atkinson Hyperlegible](src/AppleCat/Fonts/OFL.txt), a font by the Braille Institute: SIL Open Font License 1.1.
 - The [Windows Community Toolkit](https://github.com/CommunityToolkit/WindowsCommunityToolkit), for notifications: MIT.
 - [NAudio](https://github.com/naudio/NAudio) by Mark Heath, for playing sounds: MIT.
 

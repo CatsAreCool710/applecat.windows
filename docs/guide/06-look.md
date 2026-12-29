@@ -6,7 +6,7 @@ Under Appearance in Settings:
 - **Color theme:** a set of colors that go together, also on the Colors tab. See Colors below.
 - **Zoom:** Ctrl+Plus, Ctrl+Minus, or Ctrl with the mouse wheel. The View menu has the default zoom. The text size in Windows' settings counts too.
 - **Text sizes:** messages, the message box, the buffer list and the nick list each have their own, in percent of the zoom. 150% for messages makes only those larger. The first three are under Appearance, Window, and the last under Nick list. By command: `/set message_size 150`, `box_size`, `tree_size` and `nicklist_size`. `/set zoom 150` changes everything.
-- **Font:** for messages, any that Windows has, or Atkinson Hyperlegible, which was made for people with low vision.
+- **Font:** for messages, any that Windows has, or one of the two that come with AppleCat: Atkinson Hyperlegible, made for people with low vision, and OpenDyslexic, made for people with dyslexia. By command, `/set font OpenDyslexic`.
 - **Font of the window:** another one for lists, menus, dialogs, the message box and the status bar. By command, `/set window_font Verdana`.
 - **Title bar:** it has the colors of the theme. `/set color_title_bar off` leaves it to Windows. Windows 10 only makes it light or dark.
 - **Space:** compact, normal or relaxed. It sets how far apart messages and lines are, and how much room lists and bars take. Each of these has a setting of its own too.

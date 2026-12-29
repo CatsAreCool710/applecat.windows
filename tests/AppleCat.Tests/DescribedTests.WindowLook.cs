@@ -117,7 +117,17 @@ public partial class DescribedTests
         var app = new TestApp().App;
         var channel = app.Networks[0].Open("#cats", ConversationKind.Channel);
         HashSet<string>? usual = null;
-        foreach (var font in new[] { "", Theme.OwnFont, "Verdana" })
+        foreach (var (own, weight, style) in OwnFonts.All.SelectMany(own => new[] { (own, FontWeights.Normal, FontStyles.Normal), (own, FontWeights.Bold, FontStyles.Normal), (own, FontWeights.Normal, FontStyles.Italic), (own, FontWeights.Bold, FontStyles.Italic) }))
+        {
+            // It is AppleCat's own file, and has these letters without any that are drawn bold or slanted from others.
+            if (!new Typeface(Theme.Family(own.ToUpperInvariant()), style, weight, FontStretches.Normal).TryGetGlyphTypeface(out var drawn)
+                || !drawn.FontUri.ToString().Contains("/fonts/", StringComparison.OrdinalIgnoreCase) || drawn.StyleSimulations != StyleSimulations.None)
+            {
+                yield return $"The font {own} isn't there in {weight} and {style}";
+            }
+        }
+
+        foreach (var font in new[] { "", OwnFonts.LowVision, OwnFonts.Dyslexia, "Verdana" })
         {
             var preferences = new Preferences { Theme = ThemeChoice.Light, WindowFont = font };
             Theme.Use(preferences);

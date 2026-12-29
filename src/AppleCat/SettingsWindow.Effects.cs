@@ -30,7 +30,7 @@ internal sealed partial class SettingsWindow
     private static readonly int[] _opacities = [100, 95, 90, 85, 80, 70, 60, 50, WindowOpacity.Least];
 
     /// <summary>The fonts there are, after the usual one. One that is set stays, even when it isn't there.</summary>
-    private static string[] FontsWith(string now) => [.. Fonts.SystemFontFamilies.Select(s => s.Source).Append(now).Append(Theme.OwnFont).Where(n => n.Length > 0)
+    private static string[] FontsWith(string now) => [.. Fonts.SystemFontFamilies.Select(s => s.Source).Append(now).Concat(OwnFonts.All).Where(n => n.Length > 0)
         .Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).Prepend("Default")];
 
     private void AddFrame(Form f)

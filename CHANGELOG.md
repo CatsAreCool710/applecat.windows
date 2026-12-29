@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **A font for people with dyslexia:** OpenDyslexic comes with AppleCat. Choose it in Settings under Appearance, for messages, for the rest of the window or for both, or with `/set font OpenDyslexic` and `/set window_font OpenDyslexic`.
 - **Send later,** in the Buffer menu or with `/schedule 18:30 hello`: a message goes out at a time, or after one, such as 10m. Scheduled messages in the Tools menu lists those that wait. One that couldn't go out in time isn't sent late: you are told, and it stays in the list.
 - **Hidden data in pictures is removed before you upload them,** such as where and when a photo was taken. Your own file stays as it is. `/upload -keep FILE` sends one as it is, and Settings has a check box for it.
 - **From message to message:** Alt+Page up and Alt+Page down go to the messages of the same person, and Alt+Shift+Page up and Alt+Shift+Page down to those with a link.

@@ -26,8 +26,8 @@ namespace AppleCat;
 /// <summary>The version, who made it, and what it is made with, with every license.</summary>
 internal sealed class AboutWindow : Dialog
 {
-    /// <summary>One thing that is in AppleCat. The license's text is in a file of that name in Licenses.</summary>
-    internal sealed record Part(string Name, string By, string License)
+    /// <summary>One thing that is in AppleCat. The license's text is in a file of that name in Licenses, or in one of its own.</summary>
+    internal sealed record Part(string Name, string By, string License, string? File = null)
     {
         public override string ToString() => $"{Name}, {License}";
     }
@@ -57,6 +57,7 @@ internal sealed class AboutWindow : Dialog
         new("NuGet.Versioning", "Copyright © Microsoft Corporation", "Apache-2.0"),
         new("NVDA controller client", "Copyright © NV Access Limited and contributors", "LGPL-2.1"),
         new("Sounds", "By Jeremiah Ticket and Storm Dragon. Those that aren't under this license are under AppleCat's own.", "WTFPL"),
+        new("OpenDyslexic font", "Copyright © 2019 Abbie Gonzalez, with Reserved Font Name OpenDyslexic", "OFL-1.1", "OFL-1.1 OpenDyslexic"),
         new("SQLitePCLRaw", "Copyright © 2014-2025 SourceGear, LLC. The SQLite library itself is in the public domain.", "Apache-2.0"),
         new("Tolk", "Copyright © Davy Kager", "LGPL-3.0"),
         new("XmpCore", "Copyright © Adobe Systems Incorporated, and Drew Noakes for .NET", "BSD-3-Clause"),
@@ -95,7 +96,7 @@ internal sealed class AboutWindow : Dialog
     /// <summary>A license's text, or null if its file is gone.</summary>
     internal static string? TextOf(Part part)
     {
-        var file = Path.Combine(AppContext.BaseDirectory, "Licenses", part.License + ".txt");
+        var file = Path.Combine(AppContext.BaseDirectory, "Licenses", (part.File ?? part.License) + ".txt");
         return File.Exists(file) ? $"{part.Name}\n{part.By}\n\n{File.ReadAllText(file)}" : null;
     }
 
@@ -112,7 +113,7 @@ internal sealed class AboutWindow : Dialog
         }
         else
         {
-            MessageBox.Show(this, $"The file Licenses\\{part.License}.txt is missing.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, $"The file Licenses\\{part.File ?? part.License}.txt is missing.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
