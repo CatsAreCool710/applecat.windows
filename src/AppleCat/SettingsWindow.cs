@@ -2032,6 +2032,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Text(f, "_Away message", _p.AwayMessage, v => _p.AwayMessage = v);
         Text(f, "Away m_essage when AppleCat marks me away (blank for the same)", _p.AutoAwayMessage, v => _p.AutoAwayMessage = v);
+        Text(f, "_Nick while I'm away, such as $N|away (blank to keep mine)", _p.AwayNick, v => _p.AwayNick = string.Concat(v.Where(c => !char.IsWhiteSpace(c))));
         Number(f, "Mark me away after (_minutes without keyboard or mouse, 0 for never)", _p.AutoAwayMinutes, 0, 1440, v => _p.AutoAwayMinutes = v);
         Check(f, "Mark me away while the computer is _locked", _p.IsAwayWhenLocked, v => _p.IsAwayWhenLocked = v);
         Check(f, "Do _both on bouncers too", _p.AutoAwayOnBouncers, v => _p.AutoAwayOnBouncers = v);

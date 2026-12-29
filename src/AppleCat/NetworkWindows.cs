@@ -813,6 +813,7 @@ internal sealed class NetworkEditor : Dialog
         Text("_Part message", c.PartMessage, v => c.PartMessage = v);
         Text("_Kick message", c.KickMessage, v => c.KickMessage = v);
         Text("_Away message", c.AwayMessage, v => c.AwayMessage = v);
+        Text("_Nick while I'm away, such as $N|away", c.AwayNick, v => c.AwayNick = string.Concat(v.Where(x => !char.IsWhiteSpace(x))));
         f.AddVariables(_app.AllVariables, hasPlace: true);
         return f;
     }

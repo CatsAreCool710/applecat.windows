@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Nick while I'm away,** in Settings, Default messages, Away, and in each network's settings: another nick while you are away, and your usual one again when you are back.
 - **Get more** shows one category at a time, such as Channel games or Notes and reminders.
 - Scripts can use libraries. AppleCat installs them along with a script, and tells you which.
 - **Test in a pretend channel,** in the menu of a script, and `/script test` try out a script before others have it.
