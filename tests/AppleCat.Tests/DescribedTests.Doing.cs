@@ -62,6 +62,35 @@ public partial class DescribedTests
 
     private static Button ButtonOf(Window window, string title) => LogicalTree(window).OfType<Button>().First(b => ((b.Content as string) ?? "").Replace("_", "", StringComparison.Ordinal) == title);
 
+    /// <summary>What a menu has answers as other commands do when it is typed: with a line, spoken once, and not at all when that isn't wanted.</summary>
+    private static IEnumerable<string> LookAtAnswers()
+    {
+        var test = new TestApp();
+        var app = test.App;
+        var cats = app.Networks[0].Open("#cats", ConversationKind.Channel);
+        app.Current = cats;
+        var window = ChatWindow.Unseen(app);
+        app.Client = window;
+        window.ShowSplits();
+        foreach (var command in new[] { "speech_here", "sounds_here", "nick_list", "pinned", "status", "activity" })
+        {
+            foreach (var isQuiet in new[] { true, false })
+            {
+                test.Listener.Take();
+                var before = cats.Lines.Count(l => !l.IsSeparator);
+                _ = Commands.TypedAsync(app, cats, (isQuiet ? "/^" : "/") + command);
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                var said = test.Listener.Take();
+                var added = cats.Lines.Count(l => !l.IsSeparator) - before;
+                var wanted = isQuiet ? 0 : 1;
+                if (said.Length != wanted || added != wanted || (!isQuiet && said[0] != "! " + cats.Lines[^1].Text))
+                {
+                    yield return $"/{(isQuiet ? "^" : "")}{command} adds {added} lines and says {string.Join(" | ", said)}";
+                }
+            }
+        }
+    }
+
     /// <summary>Everything is in a menu, or on a list of what needn't be. And what is put in the message box stays as it is.</summary>
     private static IEnumerable<string> LookAtPlaces()
     {

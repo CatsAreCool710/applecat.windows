@@ -63,6 +63,20 @@ internal sealed partial class ChatWindow : IClientActions
 
     private static readonly string[] HereIds = ["speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for"];
 
+    /// <summary>
+    /// What is done at once and waits for nobody, so that as commands these answer as other commands do:
+    /// with a line where they were typed, and not at all after /^. None may open a dialog, or need what
+    /// is in the message box, which is empty while a command is done.
+    /// </summary>
+    private static readonly HashSet<string> AnsweringIds =
+    [
+        "speech_here", "speech_background", "do_not_disturb", "mute_here", "sounds_here", "notifications_here", "status",
+        "nick_list", "conversation_list", "topic_bar", "status_bar", "always_on_top", "full_screen", "zoom_in", "zoom_out", "default_zoom",
+        "next", "previous", "next_channel", "last_window", "last_query", "next_network", "previous_network", "activity", "previous_activity", "first_unread",
+        "pinned", "move_up", "move_down", "split_beside", "split_below", "swap_splits", "copy_words", "copy_with_time", "copy_nick",
+        "mark_read", "mark_all_read", "capabilities", "start_with_windows", "open_packages",
+    ];
+
     /// <summary>The menu that is only there when a script or plugin has put something in it.</summary>
     private const string ExtrasMenu = "E_xtras";
 
@@ -93,6 +107,12 @@ internal sealed partial class ChatWindow : IClientActions
         if (!a.CanRun())
         {
             return false;
+        }
+
+        if (AnsweringIds.Contains(a.Id))
+        {
+            a.Run();
+            return true;
         }
 
         // Not inside the script or command that asks: a dialog would keep it waiting past its time.
