@@ -53,9 +53,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private readonly ConversationTree? _tree;
     private readonly ConversationTabs? _tabs;
     private readonly RowList _people;
-    private readonly GridSplitter _peopleSplitter;
     private readonly ColumnDefinition _treeColumn = new() { MinWidth = 80 };
-    private GridSplitter? _treeSplitter;
     private readonly ColumnDefinition _peopleColumn = new();
     private readonly TextBlock _status = new();
 
@@ -95,7 +93,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences, () => _shown)) { SelectionMode = SelectionMode.Extended };
         _panes = [_active = new ChatPane(app)];
         _area = new SplitArea(() => _app.Splits, Announce);
-        _peopleSplitter = MakeSplitter();
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat;component/AppleCat.ico"));
         UseLayoutRounding = true;
         SetResourceReference(BackgroundProperty, Theme.Back);
@@ -632,6 +629,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         DockPanel.SetDock(_menu, Dock.Top);
         _whole.Children.Add(_menu);
         _bar.SetResourceReference(FontFamilyProperty, SystemFonts.StatusFontFamilyKey);
+        _menu.IsKeyboardFocusWithinChanged += (_, _) => ShowMenuBar();
         _bar.Items.Add(new StatusBarItem { Content = _status });
         _bar.Items.Add(new StatusBarItem { Content = _added });
         _bar.Items.Add(new StatusBarItem { Content = _answer });
@@ -647,7 +645,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
         var pane = _pane;
         _topic.IsReadOnly = true;
         _topic.TextWrapping = TextWrapping.Wrap;
-        _topic.MaxLines = 3;
+        pane.Topic.GotKeyboardFocus += (_, _) => FitTopic(pane);
+        pane.Topic.LostKeyboardFocus += (_, _) => FitTopic(pane);
         _topic.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         _topic.Margin = new Thickness(4);
 
@@ -694,70 +693,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
         Row(above);
         Row(_replyBar);
         Row(_lookBar);
-        Row(_box);
+        Row(BoxRow(pane));
         ListenToPane();
-    }
-
-    private void BuildAround()
-    {
-        var middle = _area;
-        _area.Show(_panes, _active);
-        var grid = new Grid();
-        void Column(UIElement element, ColumnDefinition column)
-        {
-            Grid.SetColumn(element, grid.ColumnDefinitions.Count);
-            grid.ColumnDefinitions.Add(column);
-            grid.Children.Add(element);
-        }
-
-        // Tab goes the way of the work: conversations, topic and messages, the message box, and then
-        // the people, though they are on the right on screen.
-        foreach (var (index, part) in new FrameworkElement?[] { _tree, middle, _people }.OfType<FrameworkElement>().Index())
-        {
-            KeyboardNavigation.SetTabIndex(part, index + 1);
-        }
-
-        if (_tabs is not null)
-        {
-            KeyboardNavigation.SetTabIndex(_tabs, 0);
-        }
-
-        KeyboardNavigation.SetTabNavigation(middle, KeyboardNavigationMode.Local);
-        if (_tree is not null)
-        {
-            Column(_tree, _treeColumn);
-            Column(_treeSplitter = MakeSplitter(), new ColumnDefinition { Width = GridLength.Auto });
-        }
-
-        Column(middle, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200 });
-        Column(_peopleSplitter, new ColumnDefinition { Width = GridLength.Auto });
-        Column(_people, _peopleColumn);
-
-        if (_tabs is not null)
-        {
-            DockPanel.SetDock(_tabs, Dock.Top);
-            _whole.Children.Add(_tabs);
-        }
-
-        _whole.Children.Add(Dialog.Stack(null, grid, _bar));
-    }
-
-    private GridSplitter MakeSplitter()
-    {
-        var splitter = new GridSplitter
-        {
-            Width = 5,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            ResizeBehavior = GridResizeBehavior.PreviousAndNext,
-            Focusable = false,
-        };
-        splitter.DragCompleted += (_, _) =>
-        {
-            // Every change of a setting uses the width again.
-            KeepWidths();
-            _app.SaveSoon();
-        };
-        return splitter;
     }
 
     private void UsePreferences()
@@ -781,11 +718,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
         Topmost = p.StaysOnTop;
 
-        ShowTree();
+        ShowMenuBar();
+        LaySides();
+        ShowSides();
         _tree?.Redraw();
         _people.Redraw();
         Measure();
-        ShowPeople();
         ShowState();
         ShowBar();
         _status.Margin = new Thickness(8, p.IsCompact ? 0 : 2, 8, p.IsCompact ? 0 : 2);
@@ -810,6 +748,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
         NameFormatBar();
         ShowLook();
         ShowTopic();
+        FitTopic(_pane);
+        _box.UseLines(p.BoxLinesAtLeast, p.BoxLines);
+        ShowNick();
         _topic.Margin = new Thickness(p.IsCompact ? 1 : 4);
         Theme.SizePart(_box, p.BoxSize);
     }
@@ -890,6 +831,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         ShowTopic();
         ShowTyping();
         ShowReply();
+        ShowNick();
         if (_pane == _active)
         {
             ShowOpen(isQuiet);
@@ -932,43 +874,10 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
     }
 
-    private void OnNetworkChanged(object? sender, PropertyChangedEventArgs e) => ShowState();
-
-    private void ShowTree()
+    private void OnNetworkChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_tree is null)
-        {
-            return;
-        }
-
-        var isShown = _app.Preferences.ShowsConversations;
-        if (!isShown)
-        {
-            KeepWidths();
-        }
-
-        Show(_tree, isShown);
-        _treeSplitter?.Visibility = _tree.Visibility;
-        _treeColumn.MinWidth = isShown ? 80 : 0;
-        _treeColumn.Width = new GridLength(isShown ? _app.Preferences.TreeWidth : 0);
-    }
-
-    private void ShowPeople()
-    {
-        var isShown = _app.Preferences.ShowsPeople && _shown?.Kind == ConversationKind.Channel;
-        var wasShown = _people.Visibility == Visibility.Visible;
-        if (wasShown && !isShown && _peopleColumn.ActualWidth > 0)
-        {
-            _app.Preferences.NickListWidth = (int)_peopleColumn.ActualWidth;
-        }
-
-        if (isShown != wasShown || _peopleColumn.Width.IsStar)
-        {
-            Show(_people, isShown);
-            _peopleSplitter.Visibility = _people.Visibility;
-            _peopleColumn.MinWidth = isShown ? 60 : 0;
-            _peopleColumn.Width = isShown ? new GridLength(_app.Preferences.NickListWidth) : new GridLength(0);
-        }
+        ShowState();
+        _panes.FindAll(p => p.Shown?.Network == sender).ForEach(p => In(p, ShowNick));
     }
 
     /// <summary>Shows or hides a part. Focus in one that goes away moves to the message box, or it would be nowhere.</summary>
@@ -1075,9 +984,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private void MoveArea(int step)
     {
         var areas = new List<(FrameworkElement Area, Action Focus)>();
-        if (_tree is { IsVisible: true })
+        if (_tree is not null && WantsTree)
         {
-            areas.Add((_tree, _tree.FocusSelected));
+            areas.Add((_tree, () => BringOut(_tree, _tree.FocusSelected)));
         }
 
         if (_tabs is { IsVisible: true })
@@ -1096,9 +1005,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
             areas.Add((pane.Box, () => pane.Box.Focus()));
         }
 
-        if (_people.IsVisible)
+        if (WantsPeople)
         {
-            areas.Add((_people, _people.FocusRow));
+            areas.Add((_people, () => BringOut(_people, _people.FocusRow)));
         }
 
         var at = areas.FindIndex(a => a.Area.IsKeyboardFocusWithin);

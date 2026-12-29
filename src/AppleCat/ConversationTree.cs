@@ -59,6 +59,18 @@ internal sealed class ConversationNode : TreeViewItem
 
     public Conversation Conversation { get; }
 
+    /// <summary>How wide it is with all of its name.</summary>
+    public double WidthOfName
+    {
+        get
+        {
+            _frame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var width = _frame.DesiredSize.Width;
+            _frame.InvalidateMeasure();
+            return width;
+        }
+    }
+
     /// <summary>The settings or colors changed.</summary>
     public void Redraw() => Update();
 
@@ -183,10 +195,22 @@ internal sealed partial class ConversationTree : TreeView
         {
             if (!IsKeyboardFocusWithin)
             {
+                Filter();
                 SelectCurrent();
             }
         };
         Loaded += (_, _) => SelectCurrent();
+    }
+
+    /// <summary>How wide the list has to be for the longest name that is open in it.</summary>
+    public double WidestName
+    {
+        get
+        {
+            static double Of(ItemsControl items, double indent) => items.Items.OfType<ConversationNode>()
+                .Select(n => Math.Max(n.WidthOfName + indent, n.IsExpanded ? Of(n, indent + 19) : 0)).DefaultIfEmpty().Max();
+            return Of(this, 19) + 30;
+        }
     }
 
     /// <summary>Conversations were added or removed.</summary>
@@ -199,6 +223,7 @@ internal sealed partial class ConversationTree : TreeView
         set
         {
             field = value;
+            Filter();
             SelectCurrent();
         }
     }
@@ -209,9 +234,51 @@ internal sealed partial class ConversationTree : TreeView
     /// <summary>The settings or colors changed.</summary>
     public void Redraw()
     {
+        Filter();
         foreach (var node in _nodes.Values)
         {
             node.Redraw();
+        }
+    }
+
+    /// <summary>Whether it is in the list: what the user wants to see there.</summary>
+    private static bool Has(Conversation conversation) => conversation is { IsListed: true, IsInList: true };
+
+    /// <summary>
+    /// Quiet ones go, and those with something new come, when the user wants only them. While the
+    /// keyboard is in the list, nothing goes from under it.
+    /// </summary>
+    public void Filter()
+    {
+        foreach (var network in _app.Networks)
+        {
+            if (!_nodes.TryGetValue(network.Server, out var top))
+            {
+                continue;
+            }
+
+            foreach (var conversation in network.Conversations.Skip(1).ToList())
+            {
+                Filter(top, conversation);
+            }
+        }
+    }
+
+    private void Filter(ConversationNode top, Conversation conversation)
+    {
+        var isWanted = Has(conversation);
+        if (isWanted == _nodes.ContainsKey(conversation))
+        {
+            return;
+        }
+
+        if (isWanted)
+        {
+            Insert(top, conversation);
+        }
+        else if (!conversation.IsListed || !IsKeyboardFocusWithin)
+        {
+            Remove(top, conversation, movesFocus: true);
         }
     }
 
@@ -435,19 +502,10 @@ internal sealed partial class ConversationTree : TreeView
     private void OnConversationChanged(object? sender, PropertyChangedEventArgs e)
     {
         var conversation = (Conversation)sender!;
-        if (e.PropertyName != nameof(Conversation.IsListed) || conversation.Kind == ConversationKind.Server
-            || !_nodes.TryGetValue(conversation.Network.Server, out var top) || conversation.IsListed == _nodes.ContainsKey(conversation))
+        if (e.PropertyName is nameof(Conversation.IsListed) or nameof(Conversation.Spoken) or nameof(Conversation.Unread) or nameof(Conversation.IsPinned) or ""
+            && conversation.Kind != ConversationKind.Server && _nodes.TryGetValue(conversation.Network.Server, out var top))
         {
-            return;
-        }
-
-        if (conversation.IsListed)
-        {
-            Insert(top, conversation);
-        }
-        else
-        {
-            Remove(top, conversation, movesFocus: true);
+            Filter(top, conversation);
         }
     }
 
@@ -509,7 +567,7 @@ internal sealed partial class ConversationTree : TreeView
         foreach (var conversation in network.Conversations.Skip(1))
         {
             conversation.PropertyChanged += OnConversationChanged;
-            if (conversation.IsListed)
+            if (Has(conversation))
             {
                 top.Items.Add(Make(conversation));
             }
@@ -535,7 +593,7 @@ internal sealed partial class ConversationTree : TreeView
         foreach (var conversation in e.NewItems?.OfType<Conversation>() ?? [])
         {
             conversation.PropertyChanged += OnConversationChanged;
-            if (!conversation.IsListed)
+            if (!Has(conversation))
             {
                 continue;
             }

@@ -45,6 +45,7 @@ internal sealed class SplitArea : Grid
     private ChatPane? _here;
     private bool _isBelow;
     private bool _isAlone;
+    private bool _isGrid;
 
     public SplitArea(Func<Splits> splits, Action<string> say)
     {
@@ -52,7 +53,7 @@ internal sealed class SplitArea : Grid
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Local);
         SizeChanged += (_, _) =>
         {
-            if (_panes.Count > 1 && Fit() != (_isBelow, _isAlone))
+            if (_panes.Count > 1 && Fit() != (_isBelow, _isAlone, _isGrid))
             {
                 Lay();
             }
@@ -61,6 +62,9 @@ internal sealed class SplitArea : Grid
 
     /// <summary>Whether they are below each other now, and whether there is room for only one.</summary>
     internal (bool IsBelow, bool IsAlone) Now => (_isBelow, _isAlone);
+
+    /// <summary>They are in two rows, which takes room for two of them each way.</summary>
+    internal bool IsGrid => _isGrid;
 
     /// <summary>Shows these panes, in this order.</summary>
     public void Show(IReadOnlyList<ChatPane> panes, ChatPane here)
@@ -89,7 +93,7 @@ internal sealed class SplitArea : Grid
             sizer.DragCompleted += (_, _) =>
             {
                 Limit(at, isDragging: false);
-                Keep();
+                Keep(at);
             };
             sizer.Stepped += by => Step(at, by);
             sizer.LostKeyboardFocus += (_, _) => NameSizers();
@@ -102,23 +106,40 @@ internal sealed class SplitArea : Grid
         NameSizers();
     }
 
-    private (bool IsBelow, bool IsAlone) Fit()
+    private (bool IsBelow, bool IsAlone, bool IsGrid) Fit()
     {
         if (_panes.Count < 2 || ActualWidth <= 0 || ActualHeight <= 0)
         {
-            return (_splits().IsBelow, false);
+            return (_splits().IsBelow, false, _splits().IsGrid);
+        }
+
+        if (_splits().IsGrid && ActualWidth >= LeastWidth * 2 && ActualHeight >= LeastHeight * 2)
+        {
+            return (false, false, true);
         }
 
         var (isWide, isHigh) = (ActualWidth >= LeastWidth * _panes.Count, ActualHeight >= LeastHeight * _panes.Count);
         var isBelow = _splits().IsBelow ? isHigh || !isWide : !isWide;
-        return (isBelow, !(isBelow ? isHigh : isWide));
+        return (isBelow, !(isBelow ? isHigh : isWide), false);
     }
 
     private void Lay()
     {
-        (_isBelow, _isAlone) = Fit();
+        (_isBelow, _isAlone, _isGrid) = Fit();
         RowDefinitions.Clear();
         ColumnDefinitions.Clear();
+        foreach (UIElement part in Children)
+        {
+            SetColumnSpan(part, 1);
+            SetRowSpan(part, 1);
+        }
+
+        if (_isGrid)
+        {
+            LayGrid();
+            return;
+        }
+
         foreach (var (index, pane) in _panes.Index())
         {
             if (index > 0)
@@ -136,11 +157,56 @@ internal sealed class SplitArea : Grid
         }
     }
 
-    private void Place(UIElement part, int at, GridLength size, double least)
+    /// <summary>Two beside each other in each row. The last of three has its row for itself. One sizer is between the columns, and one between the rows.</summary>
+    private void LayGrid()
     {
-        // Tab and screen readers go through them as they are on screen, also once they were swapped.
+        var splits = _splits();
+        void Column(double share) => ColumnDefinitions.Add(new ColumnDefinition { Width = share > 0 ? new GridLength(share, GridUnitType.Star) : GridLength.Auto, MinWidth = share > 0 ? LeastSeen : 0 });
+        void Row(double share) => RowDefinitions.Add(new RowDefinition { Height = share > 0 ? new GridLength(share, GridUnitType.Star) : GridLength.Auto, MinHeight = share > 0 ? LeastSeen : 0 });
+        Column(splits.All[0].Share);
+        Column(0);
+        Column(splits.All[1].Share);
+        Row(splits.FirstRow);
+        Row(0);
+        Row(100 - splits.FirstRow);
+        foreach (var (index, pane) in _panes.Index())
+        {
+            pane.Visibility = Visibility.Visible;
+            SetColumn(pane, 2 * (index % 2));
+            SetRow(pane, 2 * (index / 2));
+            Order(pane, 2 * index);
+        }
+
+        if (_panes.Count == 3)
+        {
+            SetColumnSpan(_panes[2], 3);
+        }
+
+        foreach (var (index, sizer) in _sizers.Index())
+        {
+            sizer.Visibility = index < 2 ? Visibility.Visible : Visibility.Collapsed;
+            sizer.Turn(isBelow: index == 1);
+            Order(sizer, (2 * index) + 1);
+        }
+
+        SetColumn(_sizers[0], 1);
+        SetRow(_sizers[0], 0);
+        SetRowSpan(_sizers[0], _panes.Count == 3 ? 1 : 3);
+        SetColumn(_sizers[1], 0);
+        SetRow(_sizers[1], 1);
+        SetColumnSpan(_sizers[1], 3);
+    }
+
+    /// <summary>Tab and screen readers go through them as they are on screen, also once they were swapped.</summary>
+    private static void Order(UIElement part, int at)
+    {
         KeyboardNavigation.SetTabIndex(part, at);
         SetZIndex(part, at);
+    }
+
+    private void Place(UIElement part, int at, GridLength size, double least)
+    {
+        Order(part, at);
         SetColumn(part, _isBelow ? 0 : at);
         SetRow(part, _isBelow ? at : 0);
         if (_isBelow)
@@ -156,9 +222,10 @@ internal sealed class SplitArea : Grid
     /// <summary>The mouse can't make those at both sides too small to read in. One that is smaller already doesn't grow by that.</summary>
     internal void Limit(int at, bool isDragging)
     {
-        foreach (var index in new[] { 2 * at, (2 * at) + 2 })
+        var isRows = _isGrid ? at == 1 : _isBelow;
+        foreach (var index in _isGrid ? [0, 2] : new[] { 2 * at, (2 * at) + 2 })
         {
-            if (_isBelow)
+            if (isRows)
             {
                 RowDefinitions[index].MinHeight = isDragging ? Math.Min(LeastHeight, RowDefinitions[index].ActualHeight) : LeastSeen;
             }
@@ -169,17 +236,45 @@ internal sealed class SplitArea : Grid
         }
     }
 
-    private void Keep()
+    private void Keep(int at)
     {
+        if (_isGrid)
+        {
+            var (first, second) = at == 1 ? (RowDefinitions[0].Height, RowDefinitions[2].Height) : (ColumnDefinitions[0].Width, ColumnDefinitions[2].Width);
+            SizeGrid(at, 100 * first.Value / (first.Value + second.Value));
+            NameSizers();
+            return;
+        }
+
         var sizes = _isBelow ? RowDefinitions.Select(r => r.Height) : ColumnDefinitions.Select(c => c.Width);
         _splits().Resize([.. sizes.Where((_, i) => i % 2 == 0).Select(s => s.Value)]);
         NameSizers();
+    }
+
+    /// <summary>Gives the first row, or those on the left, so many percent. What they have then.</summary>
+    private int SizeGrid(int at, double percent)
+    {
+        var splits = _splits();
+        if (at == 1)
+        {
+            splits.ResizeRows(percent);
+            return (int)Math.Round(splits.FirstRow);
+        }
+
+        return splits.Resize(splits.All[0], (int)Math.Round(percent));
     }
 
     /// <summary>Gives the one before it five percent more or less, and takes them from the one after it.</summary>
     private void Step(int at, int by)
     {
         var splits = _splits();
+        if (_isGrid)
+        {
+            _say($"{SizeGrid(at, (at == 1 ? splits.FirstRow : splits.PercentOf(splits.All[0])) + (5 * by))}%");
+            Lay();
+            return;
+        }
+
         var sum = splits.All.Sum(s => s.Share);
         var shares = splits.All.Select(s => 100 * s.Share / sum).ToList();
         var both = shares[at] + shares[at + 1];
@@ -200,7 +295,16 @@ internal sealed class SplitArea : Grid
         var splits = _splits();
         foreach (var (index, sizer) in _sizers.Index())
         {
-            if (!sizer.IsKeyboardFocused && index < splits.All.Count)
+            if (sizer.IsKeyboardFocused || index >= splits.All.Count)
+            {
+                continue;
+            }
+
+            if (_isGrid)
+            {
+                AutomationProperties.SetName(sizer, index == 1 ? $"Height of the first row, {Math.Round(splits.FirstRow)}%" : $"Width of the buffers on the left, {splits.PercentOf(splits.All[0])}%");
+            }
+            else
             {
                 AutomationProperties.SetName(sizer, $"Size of {splits.All[index].Shown?.Title}, {splits.PercentOf(splits.All[index])}%");
             }
@@ -221,6 +325,9 @@ internal sealed class SplitSizer : GridSplitter
     /// <summary>The arrow keys want it so many steps on.</summary>
     public event Action<int>? Stepped;
 
+    /// <summary>Enter was pressed on it.</summary>
+    public event Action? Entered;
+
     public void Turn(bool isBelow)
     {
         ResizeDirection = isBelow ? GridResizeDirection.Rows : GridResizeDirection.Columns;
@@ -236,6 +343,11 @@ internal sealed class SplitSizer : GridSplitter
         {
             e.Handled = true;
             Stepped?.Invoke(by);
+        }
+        else if (e.Key == Key.Enter && Entered is not null)
+        {
+            e.Handled = true;
+            Entered();
         }
     }
 }

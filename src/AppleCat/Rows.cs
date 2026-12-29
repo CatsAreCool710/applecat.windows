@@ -256,6 +256,14 @@ internal sealed class PersonRow : Row
             text.Inlines.Add(run);
         }
 
+        if (person.Heading.Length > 0)
+        {
+            // Only seen, as each is read with their role.
+            var heading = new TextBlock { Text = person.Heading, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 1), TextTrimming = TextTrimming.CharacterEllipsis };
+            heading.SetResourceReference(TextBlock.ForegroundProperty, IsSelected ? Theme.SelectedText : Theme.Dim);
+            return new StackPanel { Children = { heading, text } };
+        }
+
         return text;
     }
 }

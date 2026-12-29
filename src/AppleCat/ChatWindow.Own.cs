@@ -364,21 +364,6 @@ internal sealed partial class ChatWindow
 
         Placement.Keep(this, _place);
         (_place.IsMaximized, _place.IsFullScreen) = (_isMaximized, _isFullScreen);
-        KeepWidths();
-    }
-
-    /// <summary>Remembers how wide the lists beside the messages are.</summary>
-    private void KeepWidths()
-    {
-        if (_main is null && _treeColumn.ActualWidth > 0)
-        {
-            _app.Preferences.TreeWidth = (int)_treeColumn.ActualWidth;
-        }
-
-        if (_people.IsVisible && _peopleColumn.ActualWidth > 0)
-        {
-            _app.Preferences.NickListWidth = (int)_peopleColumn.ActualWidth;
-        }
     }
 
     /// <summary>Exits, unless the user wants to be asked and says no.</summary>

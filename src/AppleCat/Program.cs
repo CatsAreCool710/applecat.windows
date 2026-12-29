@@ -203,6 +203,7 @@ internal static partial class Program
         chat.PreferencesChanged += () => speech.UseWindowsVoice(settings.Preferences);
         speech.UseWindowsVoice(settings.Preferences);
         Theme.Start(settings.Preferences);
+        Dialog.App = chat;
         var window = new ChatWindow(chat, folder);
         speech.Source = window;
         window.CameForward += front => speech.Source = front;

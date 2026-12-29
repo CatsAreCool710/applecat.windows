@@ -76,7 +76,7 @@ internal sealed partial class SettingsWindow : Dialog
         _pages.Add("General", ("Program", Program()), ("Scrolling and mouse", Scrolling()), ("Running programs", Programs()), ("Updates", Updates()));
         _pages.Add("Writing", ("Typing", Typing()), ("Long pastes", Pastes()), ("Spelling", Spelling()));
         _pages.Add("Connection", ("Connecting", Connecting()), ("Reconnecting", Reconnecting()), ("Bouncers", Bouncers()), ("Sending speed", Sending()), ("Proxy", Proxy()));
-        _pages.Add("Appearance", ("Window", Look()), ("Colors", ColorsPage()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
+        _pages.Add("Appearance", ("Window", Look()), ("Arrangement", Arrangement()), ("Colors", ColorsPage()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
         _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Fallback voice", Voice()));
         _pages.Add("Messages", ("Highlights and filters", Filters()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
         _pages.Add("Channels", ("Joining", Joining()), ("What channels show", Places()), ("For ops", Ops()));
@@ -966,6 +966,7 @@ internal sealed partial class SettingsWindow : Dialog
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
         _spacing = Pick(f, "_Spacing", ["Tight", "Normal", "Relaxed"], (int)_p.Spacing, (p, v) => p.Spacing = (MessageSpacing)v);
         _lineHeight = Percent(f, "Line _height", LineHeights, _p.LineHeight, (p, v) => p.LineHeight = v);
+        Number(f, "Longest line of a message, in characters (0 for the width of the list)", _p.MessageWidth, 0, 500, v => _p.MessageWidth = v is > 0 and < 20 ? 20 : v);
         Tick(f, "_Dividers between messages", _p.HasDividers, (p, v) => p.HasDividers = v);
         Tick(f, "Shade e_very other message", _p.ShadesRows, (p, v) => p.ShadesRows = v);
         Tick(f, "Emoji in color", _p.ColorsEmoji, (p, v) => p.ColorsEmoji = v);
@@ -1333,16 +1334,35 @@ internal sealed partial class SettingsWindow : Dialog
         Percent(f, "Text size of the message _box", _partSizes, _p.BoxSize, (p, v) => p.BoxSize = v);
         Percent(f, "Text size of the buffer l_ist", _partSizes, _p.TreeSize, (p, v) => p.TreeSize = v);
         AddDensity(f);
-        Check(f, "Sho_w topic bar", _p.ShowsTopic, v => _p.ShowsTopic = v);
-        Check(f, "Show buffe_r list", _p.ShowsConversations, v => _p.ShowsConversations = v);
-        Choice(f, "Buffer _tabs", ["None", "Above the messages", "Below the messages"], (int)_p.ConversationTabs, v => _p.ConversationTabs = (TabPlace)Math.Max(0, v));
-        Check(f, "Show stat_us bar", _p.ShowsStatusBar, v => _p.ShowsStatusBar = v);
         Number(f, "Lag in the status bar only above, in hundredths of a second (0 for always)", _p.LeastLag, 0, 6000, v => _p.LeastLag = v);
         Check(f, "_Always on top of other programs", _p.StaysOnTop, v => _p.StaysOnTop = v);
         Check(f, "Pictures of netw_orks in the buffer list", _p.ShowsNetworkIcons, v => _p.ShowsNetworkIcons = v);
         f.AddNote("The sites that have these pictures can see your IP address.");
         AddFrame(f);
         AddEffects(f);
+        return f;
+    }
+
+    private static readonly string[] _sides = ["Left of the messages", "Right of the messages"];
+
+    /// <summary>What there is in the window, where it is, and how much room it takes.</summary>
+    private Form Arrangement()
+    {
+        var f = new Form();
+        Check(f, "Show _menu bar (Alt brings it out when it is hidden)", _p.ShowsMenuBar, v => _p.ShowsMenuBar = v);
+        Check(f, "Sho_w topic bar", _p.ShowsTopic, v => _p.ShowsTopic = v);
+        Number(f, "Lines of the topic (all of it _shows while you are in it)", _p.TopicLines, 1, 10, v => _p.TopicLines = v);
+        Check(f, "Show stat_us bar", _p.ShowsStatusBar, v => _p.ShowsStatusBar = v);
+        Choice(f, "Buffer _tabs", ["None", "Above the messages", "Below the messages"], (int)_p.ConversationTabs, v => _p.ConversationTabs = (TabPlace)Math.Max(0, v));
+        Check(f, "Show buffe_r list", _p.ShowsConversations, v => _p.ShowsConversations = v);
+        Choice(f, "Buffer _list is", _sides, (int)_p.TreeSide, v => _p.TreeSide = (Side)Math.Max(0, v));
+        Choice(f, "_Buffers in the list", ["All", "Only unread, open and pinned ones"], (int)_p.TreeFilter, v => _p.TreeFilter = (TreeFilter)Math.Max(0, v));
+        Choice(f, "_Nick list is", _sides, (int)_p.NickListSide, v => _p.NickListSide = (Side)Math.Max(0, v));
+        Check(f, "_Hide lists while the window is too narrow for them", _p.HidesListsWhenNarrow, v => _p.HidesListsWhenNarrow = v);
+        Number(f, "Lines of the message bo_x while it is empty", _p.BoxLinesAtLeast, 1, 30, v => _p.BoxLinesAtLeast = v);
+        Number(f, "Lines that it _grows to", _p.BoxLines, 1, 30, v => _p.BoxLines = v);
+        Check(f, "Button with _your nick beside the message box, for the mouse", _p.ShowsNickButton, v => _p.ShowsNickButton = v);
+        Check(f, "_Dialogs keep the size you give them", _p.KeepsDialogSizes, v => _p.KeepsDialogSizes = v);
         return f;
     }
 
@@ -1468,6 +1488,12 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Show _nick list", _p.ShowsPeople, v => _p.ShowsPeople = v);
         Percent(f, "Text _size", _partSizes, _p.NickListSize, (p, v) => p.NickListSize = v);
         Choice(f, "Ro_les (op, bot and so on)", ["None", "Signs, @ann", "Words, ann (op)", "Icons"], (int)_p.NickListRoles, v => _p.NickListRoles = (RoleStyle)v);
+        var order = Choice(f, "_Order", ["By role, then by name", "By name", "Who spoke last first"], (int)_p.PeopleOrder, v => _p.PeopleOrder = (PeopleOrder)Math.Max(0, v));
+        var headings = Check(f, "Name of each role _above its people", _p.HasRoleHeadings, v => _p.HasRoleHeadings = v);
+        void ShowHeadings() => Form.Show(headings, order.SelectedIndex <= 0);
+        order.SelectionChanged += (_, _) => ShowHeadings();
+        ShowHeadings();
+        Check(f, "Show how many _people there are above the list", _p.CountsPeople, v => _p.CountsPeople = v);
         Check(f, "_Dim people who are away", _p.DimsAway, v => _p.DimsAway = v);
         Check(f, "D_etails when the mouse points at a nick", _p.ShowsNickCards, v => _p.ShowsNickCards = v);
         return f;
@@ -2206,6 +2232,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Look up the titles of lin_ks in new messages", _p.ShowsLinkTitles, v => _p.ShowsLinkTitles = v);
         Check(f, "Show the _pictures of links in new messages, too", _p.ShowsLinkPictures, v => _p.ShowsLinkPictures = v);
         Number(f, "_Most width of these pictures, in pixels", _p.LinkPictureWidth, 80, 1200, v => _p.LinkPictureWidth = v);
+        Check(f, "Show the title and picture of a page while the mouse p_oints at its link", _p.ShowsLinkCards, v => _p.ShowsLinkCards = v);
         f.AddNote("For titles and pictures, the sites of the links see your address, or that of your proxy. Without this, the menu of a message can still look up its link or show its picture.");
         return f;
     }

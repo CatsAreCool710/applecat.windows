@@ -80,6 +80,9 @@ internal sealed class ChatPane : Grid
 
     public WriteBox Box { get; }
 
+    /// <summary>The own nick, for the mouse. The menus have what it does, so Tab passes it by.</summary>
+    public FieldButton Nick { get; } = new() { Focusable = false, IsTabStop = false, Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(4, 4, 0, 4), MaxWidth = 180, VerticalAlignment = VerticalAlignment.Bottom };
+
     /// <summary>Takes it out of the window, for the mouse. Keys and commands do the same, so Tab passes it by.</summary>
     public FieldButton Closer { get; } = new() { Content = "\u2715", Focusable = false, IsTabStop = false, MinWidth = 28, Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(8, 0, 0, 0) };
 

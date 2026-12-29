@@ -71,7 +71,7 @@ internal sealed partial class ChatWindow : IClientActions
     private static readonly HashSet<string> AnsweringIds =
     [
         "speech_here", "speech_background", "do_not_disturb", "mute_here", "sounds_here", "notifications_here", "status",
-        "nick_list", "conversation_list", "topic_bar", "status_bar", "always_on_top", "full_screen", "zoom_in", "zoom_out", "default_zoom",
+        "nick_list", "conversation_list", "topic_bar", "status_bar", "menu_bar", "unread_only", "fit_lists", "split_grid", "always_on_top", "full_screen", "zoom_in", "zoom_out", "default_zoom",
         "next", "previous", "next_channel", "last_window", "last_query", "next_network", "previous_network", "activity", "previous_activity", "first_unread",
         "pinned", "move_up", "move_down", "split_beside", "split_below", "swap_splits", "copy_words", "copy_with_time", "copy_nick",
         "mark_read", "mark_all_read", "capabilities", "start_with_windows", "open_packages",
@@ -85,7 +85,7 @@ internal sealed partial class ChatWindow : IClientActions
     [
         ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "close_window", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
-        ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "close_split", "", "conversation_list", "nick_list", "topic_bar", "status_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
+        ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "close_split", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "menu_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         (BufferMenu, ["new_window", "join", "chat", "channels", "look_up", "", .. ConnectionIds, "capabilities", "", .. TalkIds, "",
             "mark_read", "mark_all_read", "history", "clear", "", .. HereIds, "pinned", "move_up", "move_down", "layouts", "",
             "change_window", TypeTo, "conversation_settings", "network_settings", "", "leave", "detach_channel", "close", "reopen"]),
@@ -557,6 +557,10 @@ internal sealed partial class ChatWindow : IClientActions
             isOn: () => _app.Preferences.ShowsConversations);
         Add("topic_bar", "Topic _bar", "", () => Toggle("Topic bar", p => p.ShowsTopic = !p.ShowsTopic), isOn: () => _app.Preferences.ShowsTopic);
         Add("status_bar", "Stat_us bar", "", () => Toggle("Status bar", p => p.ShowsStatusBar = !p.ShowsStatusBar), isOn: () => _app.Preferences.ShowsStatusBar);
+        Add("menu_bar", "_Menu bar", "", () => Toggle("Menu bar", p => p.ShowsMenuBar = !p.ShowsMenuBar), isOn: () => _app.Preferences.ShowsMenuBar);
+        Add("unread_only", "Only unr_ead buffers in the list", "", () => Toggle("Only unread buffers in the list", p => p.TreeFilter = p.TreeFilter == TreeFilter.All ? TreeFilter.Unread : TreeFilter.All),
+            isOn: () => _app.Preferences.TreeFilter == TreeFilter.Unread);
+        Add("fit_lists", "Fit _lists to their names", "", FitLists);
         Add("speech", "_Speech", "Ctrl+Shift+S", () => Toggle("Speech", p => p.Speaks = !p.Speaks), isOn: () => _app.Preferences.Speaks);
         Add("speech_here", "_Speech here", "Shift+F5", () =>
         {

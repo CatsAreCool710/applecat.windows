@@ -292,7 +292,8 @@ internal sealed partial class ChatWindow
         }
 
         _people.ItemsSource = _shown?.People;
-        ShowPeople();
+        Count(_shown);
+        ShowSides();
         ShowState();
         Measure();
         if (_shown is { } open && !isQuiet && IsLoaded && IsActive)
@@ -349,6 +350,12 @@ internal sealed partial class ChatWindow
             _app.Splits.Swap();
             Announce(_app.Splits.Describe(_shown!));
         }, IsSplit);
+        _actions.Add(new AppAction("split_grid", "Three or four in _two rows", "", () =>
+        {
+            _app.Splits.Arrange(!_app.Splits.WantsGrid);
+            Announce(!_app.Splits.WantsGrid ? "One row" : _app.Splits.IsGrid ? _app.Splits.DescribeAll() : "Three or four buffers will be in two rows");
+        })
+        { CanRun = () => _main is null, Group = SplitMenu, IsOn = () => _app.Splits.WantsGrid });
         Add("close_split", "_Close split", "", () => _app.Splits.Close(_shown!), IsSplit);
     }
 

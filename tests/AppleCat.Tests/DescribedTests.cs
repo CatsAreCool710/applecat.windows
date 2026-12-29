@@ -699,6 +699,7 @@ public partial class DescribedTests
         wrong.AddRange(LookAtFit());
         wrong.AddRange(LookAtTabs());
         wrong.AddRange(LookAtSplits());
+        wrong.AddRange(LookAtAround());
         wrong.AddRange(LookAtOwnBuffers());
         wrong.AddRange(LookAtDragging());
         wrong.AddRange(LookAtHiddenBouncer());

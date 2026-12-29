@@ -51,7 +51,6 @@ internal sealed class WriteBox : FieldText
         AcceptsReturn = true;
         AcceptsTab = false;
         TextWrapping = TextWrapping.Wrap;
-        MaxLines = 6;
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         DataObject.AddPastingHandler(this, OnPaste);
         AllowDrop = true;
@@ -62,6 +61,15 @@ internal sealed class WriteBox : FieldText
     public bool WasCommanded => _commandedAt is { } at && Environment.TickCount64 - at < 15_000;
 
     private long? _commandedAt;
+
+    /// <summary>How many lines it has while it is empty, and how many it grows to.</summary>
+    public void UseLines(int least, int most)
+    {
+        // In this order, as it may never be more than the most.
+        MinLines = 1;
+        MaxLines = Math.Max(least, most);
+        MinLines = least;
+    }
 
     /// <summary>Hands over what is written here, to be saved.</summary>
     public void KeepDraft()

@@ -47,6 +47,23 @@ internal sealed class MessageRow(MessageList list) : Row
             return DrawSeparator(line, preferences);
         }
 
+        var whole = DrawLine(line, preferences);
+        if (preferences.MessageWidth == 0)
+        {
+            return whole;
+        }
+
+        // The second column takes what the first one may not have.
+        return new Grid
+        {
+            ColumnDefinitions = { new() { MaxWidth = list.WidthOf(preferences.MessageWidth) }, new() { Width = new GridLength(0.001, GridUnitType.Star) } },
+            Children = { whole },
+        };
+    }
+
+    private FrameworkElement DrawLine(ChatLine line, Preferences preferences)
+    {
+
         var isGrouped = preferences.Layout == MessageLayout.Grouped && line.Kind is LineKind.Message or LineKind.Notice;
         var isCustom = preferences.Layout == MessageLayout.Custom;
         var space = preferences.Spacing switch { MessageSpacing.Tight => 0, MessageSpacing.Relaxed => 7, _ => 3 };
@@ -567,7 +584,7 @@ internal sealed class MessageRow(MessageList list) : Row
                         open.Click += (_, _) => list.Open(target, line);
 
                         // Where it really goes, whatever the text says.
-                        open.ToolTip = target;
+                        LinkCards.AddTo(open, target, line, () => list.Conversation, preferences);
                         inlines.Add(open);
                     }
 
@@ -811,6 +828,24 @@ internal sealed partial class MessageList : RowList
 
         // The edges of the row, the scroll bar and an icon.
         return Math.Max(10, (int)((ActualWidth - beside - 60) / Width("0", FixedFont)));
+    }
+
+    private (double Size, string Font, double Width) _letter;
+
+    /// <summary>How wide so many characters of ordinary text are.</summary>
+    public double WidthOf(int letters)
+    {
+        const string Sample = "The cat sat on the mat and looked at the bird outside.";
+        if (_letter.Size != FontSize || _letter.Font != Preferences.Font)
+        {
+            var font = Preferences.Font.Length > 0 ? Theme.Family(Preferences.Font) : FontFamily;
+            var text = new System.Windows.Media.FormattedText(
+                Sample, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+                FontSize, Foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            _letter = (FontSize, Preferences.Font, text.WidthIncludingTrailingWhitespace / Sample.Length);
+        }
+
+        return letters * _letter.Width;
     }
 
     public Irc.Protocol.ServerRules Rules => _conversation?.Network.Rules ?? Irc.Protocol.ServerRules.Default;

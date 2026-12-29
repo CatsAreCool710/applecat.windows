@@ -62,6 +62,13 @@ internal class Dialog : Window
         Resize();
         WindowFrame.Follow(this);
         Loaded += (_, _) => Theme.Changed += Resize;
+        Closing += (_, e) =>
+        {
+            if (!e.Cancel)
+            {
+                _keep?.Invoke();
+            }
+        };
         Closed += (_, _) => Theme.Changed -= Resize;
     }
 
@@ -93,11 +100,33 @@ internal class Dialog : Window
     protected void Size(double width, double height)
     {
         MaxWidth = _room.Width;
-        Width = Math.Min(width * Theme.Scale * WindowFont.Wider, MaxWidth);
-        Height = Math.Min(height * Theme.Scale, MaxHeight);
-        MinWidth = Width * 0.8;
-        MinHeight = Height * 0.5;
+        var (wider, higher) = (Theme.Scale * WindowFont.Wider, Theme.Scale);
+        double Wide(double w) => Math.Min(w * wider, MaxWidth);
+        double High(double h) => Math.Min(h * higher, MaxHeight);
+        MinWidth = Wide(width) * 0.8;
+        MinHeight = High(height) * 0.5;
+
+        // By its kind and the size it comes in, so that nothing of what it is about is saved.
+        var name = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{GetType().Name} {width:0}x{height:0}");
+        var own = App is { Preferences.KeepsDialogSizes: true } app ? app.Settings.DialogSizes.GetValueOrDefault(name) : null;
+        Width = Math.Max(MinWidth, Wide(own?.Width ?? width));
+        Height = Math.Max(MinHeight, High(own?.Height ?? height));
+        var opened = new Size(Width, Height);
+        _keep = () =>
+        {
+            if (App is { Preferences.KeepsDialogSizes: true } keeper && WindowState == WindowState.Normal && ResizeMode == ResizeMode.CanResize
+                && (Math.Abs(Width - opened.Width) > 1 || Math.Abs(Height - opened.Height) > 1))
+            {
+                keeper.Settings.DialogSizes[name] = new(Math.Round(Width / wider), Math.Round(Height / higher));
+                keeper.SaveSoon();
+            }
+        };
     }
+
+    /// <summary>Where the sizes of dialogs are kept. Null in tests, and before the program is up.</summary>
+    internal static ChatApp? App { get; set; }
+
+    private Action? _keep;
 
     /// <summary>Puts the buttons at the bottom, then what the dialog is about in the rest.</summary>
     protected void Fill(UIElement body, params Button[] buttons)

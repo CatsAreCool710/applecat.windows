@@ -10,6 +10,14 @@ The first version.
 
 ### Added
 
+- **Arranging the window,** in Settings, Appearance, Arrangement: the buffer list and the nick list at either side, only unread buffers in the list, no menu bar until you press Alt, how many lines the topic and the message box have, and dialogs that keep the size you give them.
+- **Widths of the lists by keyboard:** the edges of the lists are the last Tab stops in the window. Left and Right move one, and Enter or a double click fits the list to its longest name. Fit lists to their names in the View menu does both.
+- **Narrow windows and high zoom:** when there is no room, the nick list goes away first and then the buffer list, so that the messages stay readable. F6 still goes to them.
+- **Nick list:** by role, by name or who spoke last first, with the name of each role above its people if you like, and how many people and ops there are above the list.
+- **Three or four buffers in two rows,** under Splits in the View menu, or `/buffer grid`.
+- **Your nick beside the message box,** for the mouse: clicking it changes it or sets you as away.
+- **Longest line of a message,** under Message list, for wide windows.
+- **Pointing at a link** can show the title and picture of its page. It is off at first, as the site sees your address.
 - **Nick while I'm away,** in Settings, Default messages, Away, and in each network's settings: another nick while you are away, and your usual one again when you are back.
 - **Get more** shows one category at a time, such as Channel games or Notes and reminders.
 - Scripts can use libraries. AppleCat installs them along with a script, and tells you which.

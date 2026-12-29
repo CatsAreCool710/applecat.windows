@@ -18,6 +18,25 @@ Under Appearance in Settings:
 
 Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Enter on it shows each of them. Long messages can show only their start: Enter, or Show more, opens the rest. Both are off at first. Turn on the first under Messages, Highlights and filters in Settings, and the second under Messages, Reading and copying. `/unfold` opens the newest one, or `/unfold 3` that of the third last message.
 
+## Where things are
+
+The Arrangement tab, under Appearance in Settings, has what is in the window, where, and how large. By command:
+
+- **Sides:** `/set tree_side right` moves the buffer list to the right, and `/set nicklist_side left` the nick list to the left.
+- **Width of the lists:** drag the edge between a list and the messages, or double-click it to fit the list to its longest name. With the keyboard, Tab goes to these edges after the nick list. Left and Right move one, and Enter fits the list. Fit lists to their names in the View menu, or `/fit_lists`, does both lists. `/set tree_width 250` and `/set nicklist_width 200` set a width.
+- **Narrow windows:** where there isn't enough room, as with a high zoom, the lists get narrower. Then the nick list goes away, and after it the buffer list. They come back when there is room. F6 still goes to a list that is away, and it stays until you leave it. `/set hide_lists_when_narrow off` always keeps them.
+- **Only unread buffers:** in the View menu, or `/set tree_filter unread`. The list then has your networks, and the buffers that have something new, are open or are pinned. The others are still open: their numbers and Ctrl+G go to them.
+- **Menu bar:** `/set show_menubar off` hides it. Alt and F10 bring it out, and so do Alt and the letter of a menu.
+- **Topic:** three lines of it are above the messages, and all of it while you are in it. `/set topic_lines 1` shows one.
+- **Message box:** it grows to six lines as you write. Drag its upper edge to make it higher, or use `/set box_lines_least 3` for its height while it is empty and `/set box_lines 12` for how far it grows.
+- **Your nick:** a button before the message box shows it. Clicking it can change your nick or set you as away. It is for the mouse, as the AppleCat menu has the same. `/set nick_button off` hides it.
+- **Length of lines:** in a wide window, long lines are hard to follow. `/set message_width 90` ends them after about 90 characters.
+- **Dialogs:** they open in the size that you gave them. `/set keep_dialog_sizes off` ends that.
+
+The Nick list tab has its order: by role, by name, or who spoke last first (`/set nicklist_order spoke`). In the order of roles, the name of each role can be above its people (`/set nicklist_headings on`). How many people and ops there are is above the list, unless `nicklist_count` is off.
+
+With `/set link_cards on`, pointing at a link shows the title and picture of its page. The site sees your address then, so it is off at first. It is under Privacy and security, Links in Settings.
+
 ## Colors
 
 The Colors tab, under Appearance in Settings, has everything about colors. An example at the top shows buffers, messages and a button in the colors that you choose, and a field says the same in words, such as "Very dark purple background, very light purple text, light purple accent".
@@ -116,6 +135,7 @@ Up to four buffers can be in the main window at once, beside each other or below
 - **Ctrl+F6** and **Ctrl+Shift+F6** go to the next and the previous split. F6 goes through the parts of all of them.
 - **Close split** takes one out of the window. It stays open in the list. Each split also has a button for it, for the mouse.
 - **Size:** drag what is between two of them, or go there with Tab and press the arrow keys. `/buffer split_size 60` gives the open one 60 percent.
+- **Three or four in two rows,** under Splits in the View menu, or `/buffer grid`: two are beside each other in each row, and the last of three has a row for itself. The edge between the rows moves as the other one does, and `/buffer row_size 60` gives the first row 60 percent of the height.
 - **Swap splits** lets the open one and the next change places.
 
 The one you are in is the open buffer, for speech, sounds, commands and the lists beside it. Its name is bold and has a bar at its side, and the names of its message box and list say which one it is. The others are in view, but are treated like any buffer that isn't open: what is spoken and what makes a sound there is up to those settings, and messages count as unread until you go there. `/chanset speech_not_open on` speaks one of them all the same.
