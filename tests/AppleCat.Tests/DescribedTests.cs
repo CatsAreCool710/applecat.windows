@@ -746,13 +746,28 @@ public partial class DescribedTests
                 wrong.AddRange(pages.Names.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => $"{name}: \"{g.Key}\" is the name of more than one page or tab"));
             }
 
-            // Left alone, WPF goes through each row of a list with it. From a button at the bottom it goes to the next tab too.
-            var ctrlTab = new KeyEventArgs(new Held(Key.LeftCtrl), source, 0, Key.Tab) { RoutedEvent = Keyboard.KeyDownEvent };
+            // Left alone, WPF goes through each row of a list with it. From a button at the bottom it goes round the page's tabs too.
             var before = pages?.Place;
-            content.RaiseEvent(ctrlTab);
-            if (!ctrlTab.Handled || (pages is { Count: > 1 } && pages.Place == before))
+            List<(int Page, int Tab)> seen = [];
+            do
             {
-                wrong.Add($"{name} leaves Ctrl+Tab to WPF, or stays on its tab");
+                var ctrlTab = new KeyEventArgs(new Held(Key.LeftCtrl), source, 0, Key.Tab) { RoutedEvent = Keyboard.KeyDownEvent };
+                content.RaiseEvent(ctrlTab);
+                if (!ctrlTab.Handled)
+                {
+                    wrong.Add($"{name} leaves Ctrl+Tab to WPF");
+                    break;
+                }
+
+                if (pages is not null)
+                {
+                    seen.Add(pages.Place);
+                }
+            }
+            while (pages is not null && pages.Place != before && seen.Count < 50);
+            if (pages is not null && (seen.Distinct().Count() != Math.Max(1, pages.TabCount) || seen.Exists(p => p.Page != before!.Value.Page)))
+            {
+                wrong.Add($"{name}: Ctrl+Tab doesn't go round the tabs of the open page");
             }
 
             foreach (var tabs in pages?.Tabbed ?? [])

@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Ctrl+Tab in Settings** and other windows with pages goes round the tabs of the open page. After the last tab it went on to the next page. That is Ctrl+Page down, from anywhere in the window.
 - **Who is typing:** when more than two people are, their number is shown, such as "3 people are typing". Settings, Writing, Typing has how many to name, or everyone. It is `/set typing_names` too.
 - **The last private chat is on Ctrl+D now,** instead of Ctrl+Q, which closes programs on other systems. If you chose other keys for it, those stay. A command that you put on Ctrl+D or any other key also goes before what AppleCat has there.
 - **Import takes more over:** networks that connected by themselves in the other program do it here too. From a file with `servers` and `chatnets`, everything about networks, servers and channels comes along, such as commands on connecting and joining, channels that aren't joined by themselves, your modes and your certificate. Commands that start programs or scripts stay behind, and AppleCat says so.

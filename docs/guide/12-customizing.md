@@ -46,7 +46,7 @@ A [variable](variables) is a name with a `$` in front that AppleCat fills in, su
 
 ## Finding a setting
 
-Ctrl+F in Settings finds a setting by any words in its name or the name of its page, and goes to it.
+Ctrl+F in Settings finds a setting by any words in its name or the name of its page, and goes to it. Ctrl+Tab and Ctrl+Shift+Tab go through the tabs of the open page, and Ctrl+Page down and Ctrl+Page up to the next page or the one before.
 
 ## Settings by typing
 

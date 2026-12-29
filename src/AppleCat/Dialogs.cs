@@ -394,6 +394,9 @@ internal sealed class Pages : DockPanel
     /// <summary>How many forms there are, on all pages.</summary>
     public int Count => _all.Sum(p => p.Forms.Length);
 
+    /// <summary>How many tabs the open page has.</summary>
+    internal int TabCount => _page.Content is TabControl tabs ? tabs.Items.Count : 0;
+
     /// <summary>The page that is shown, and the tab on it.</summary>
     public (int Page, int Tab) Place => (_names.SelectedIndex, _page.Content is TabControl tabs ? tabs.SelectedIndex : 0);
 
@@ -479,8 +482,8 @@ internal sealed class Pages : DockPanel
     }
 
     /// <summary>
-    /// From anywhere, Ctrl+Tab goes to the next tab, and after the last one to the next page.
-    /// Ctrl+Page Down goes to the next page at once.
+    /// From anywhere, Ctrl+Tab goes round the tabs of the open page, and Ctrl+Page Down goes to the
+    /// next page. On a page without tabs, Ctrl+Tab does nothing.
     /// </summary>
     public void GoByKey(KeyEventArgs e)
     {
@@ -498,20 +501,16 @@ internal sealed class Pages : DockPanel
         }
 
         e.Handled = true;
-        if (!isPage && _page.Content is TabControl tabs && tabs.SelectedIndex + step >= 0 && tabs.SelectedIndex + step < tabs.Items.Count)
+        if (isPage)
         {
-            tabs.SelectedIndex += step;
+            _names.SelectedIndex = (_names.SelectedIndex + step + _all.Count) % _all.Count;
+            _names.FocusRow();
+        }
+        else if (_page.Content is TabControl { Items.Count: > 1 } tabs)
+        {
+            tabs.SelectedIndex = (tabs.SelectedIndex + step + tabs.Items.Count) % tabs.Items.Count;
             ((TabItem)tabs.SelectedItem).Focus();
-            return;
         }
-
-        _names.SelectedIndex = (_names.SelectedIndex + step + _all.Count) % _all.Count;
-        if (_page.Content is TabControl next)
-        {
-            next.SelectedIndex = step > 0 ? 0 : next.Items.Count - 1;
-        }
-
-        _names.FocusRow();
     }
 }
 
