@@ -10,6 +10,11 @@ The first version.
 
 ### Added
 
+- **When a buffer is closed and AppleCat asks about its history,** it can also be exported first, and the answer can count from then on.
+- **Closed buffers and history,** in the Tools menu: the channels and chats that you closed and whose history is still there. Open one again to read without joining, export it, or delete it with the Delete key.
+- **Exporting history** asks what you want and how: some days, some kinds of lines, text, a web page, a table or JSON, any format for the time, files by day, month or year, and a zip file with a password. The nicks can be replaced with nick1, nick2 and so on. `/export` has all of it too.
+- **Nothing is deleted unasked:** when you choose to keep history for less time or in less space, AppleCat says how many older lines that deletes, and waits for your yes.
+- Files can be sent from networks without a place for them when you have an upload site of your own.
 - **Import finds your bouncer** also when the other program lists it as a server of the network itself, such as your ZNC under Libera, on this computer, at home or over Tailscale. AppleCat only asks when it can't tell what a server is, or when an encrypted network would go through a bouncer without encryption.
 - **The guide is checked and corrected.** It names every page, tab and key as they are now, and says more about files from people you trust, modules of ZNC, and what others can see of you.
 - **The website has a section for each version:** Windows, Mac, the Linux desktop and the terminal, each with its own guides, commands and settings, and a page about where they differ.
@@ -248,6 +253,12 @@ The first version.
 
 ### Fixed
 
+- A long message that couldn't be uploaded isn't lost when you began another meanwhile. The Up key brings it back.
+- **Changes in the script editor aren't lost when they can't be kept,** such as with a full disk. AppleCat asks before it closes, updates or restores a backup: try again, close and lose the changes, or stay. While you type, Problems says it once.
+- Changes to a script that you undid just before closing the editor are no longer back the next time.
+- **Commands for what is in the menus,** such as `/speech_here`, answer with a line in the messages as other commands do, and say nothing with `/^` in front. Those that open a window are as before.
+- **Uninstalling when a file is in use** says which file is left, and AppleCat stays in Windows' list of apps so that you can uninstall it again.
+- Keys and aliases can use the variables of scripts and plugins, such as `$np.track`, and nothing waits while they are looked up.
 - `/find` stays at the message it found. The list went back to the end right after it.
 - **EFnet, QuakeNet and Undernet** connect now. They were in the list with encryption, which their servers don't have or have without a valid certificate.
 - **How long someone is away** goes by the server's clock, is never said longer than it is, and goes on counting when AppleCat was closed for a short time, as for an update.

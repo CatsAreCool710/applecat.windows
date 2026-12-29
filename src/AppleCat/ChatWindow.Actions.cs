@@ -350,7 +350,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("log_in", "_Log in again", "", () => _ = _shown!.Network.LogInAsync(), () => _shown?.Network is { IsConnected: true, HasLogin: true });
         Add("register", "Re_gister account…", "", () => _ = RegisterAccount.AskAsync(this, _shown!.Network), () => _shown?.Network is { IsConnected: true, Account: null });
         Add("ignored", "I_gnored, friends, relay bots and nick colors…", "", () => new IgnoredWindow(this, _shown!.Network).ShowDialog(), HasShown);
-        Add("saved_history", "Saved _history…", "", () => new SavedHistoryWindow(this, _app).ShowDialog());
+        Add("saved_history", "Closed buffers and _history…", "", () => new SavedHistoryWindow(this, _app).ShowDialog());
         Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", () => OpenBouncer(), () => _app.Bouncers.Count > 0);
         Add("settings", "_Settings…", "Ctrl+,", () => ChangeSettings());
         Add("do_not_disturb", "D_o not disturb", "Ctrl+Shift+D", () =>
@@ -529,7 +529,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("direct_chat", "DCC _chat", "", () => _ = Commands.DoAsync(_app, _shown!, "/dcc chat " + _shown!.Nick),
             () => _shown is { IsPrivate: true, Network.IsConnected: true } and not { Kind: ConversationKind.Direct, IsIn: true }, group: DirectMenu);
         Add("files", "File trans_fers and direct chats…", "Ctrl+Shift+F", () => new FilesWindow(this, _app).ShowDialog());
-        Add("send_file", "Upload _file…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanUpload == true);
+        Add("send_file", "Upload _file…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanSendFiles == true);
         Add("pinned", "Pi_nned", "", () =>
         {
             _shown!.Buffer.IsPinned = !_shown.Buffer.IsPinned;

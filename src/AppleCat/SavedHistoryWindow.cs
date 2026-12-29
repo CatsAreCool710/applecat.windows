@@ -17,33 +17,51 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using AppleCat.Core;
 
 namespace AppleCat;
 
-/// <summary>Every conversation that history is kept from, also those that aren't open any more.</summary>
+/// <summary>Every buffer that history is kept from, also those that were closed: to read, export or delete it.</summary>
 internal sealed class SavedHistoryWindow : Dialog
 {
     private readonly ChatApp _app;
+    private readonly CheckBox _onlyClosed;
     private readonly RowList _list = new("Buffers") { Height = 300, MinWidth = 560 };
+    private readonly Button _open;
     private readonly Button _export;
+    private readonly Button _exportAll;
     private readonly Button _delete;
+    private bool _isFilled;
 
     public SavedHistoryWindow(Window? owner, ChatApp app)
-        : base(owner, "Saved history")
+        : base(owner, "Closed buffers and history")
     {
         _app = app;
         var form = new Form();
+        _onlyClosed = form.AddCheck("Only _closed buffers", true);
         form.Add("_Buffers", _list);
-        _export = MakeButton("_Export…", () => _ = ExportAsync(this, app, Selected!.Saved.NetworkId, Selected.Saved.Name, Selected.Network, Selected.Name));
-        _delete = MakeButton("_Delete…", Delete);
-        Fill(form, _export, _delete, MakeButton("Close", Close, isCancel: true));
-        _list.SelectionChanged += (_, _) => _export.IsEnabled = _delete.IsEnabled = Selected is not null;
-        _export.IsEnabled = _delete.IsEnabled = false;
+        _open = MakeButton("_Open", Open, isDefault: true);
+        _export = MakeButton("_Export…", () => Export([Selected!.Saved], Selected.Name));
+        _delete = MakeButton("_Delete…", () => _ = DeleteAsync());
+        _exportAll = MakeButton("Export _all…", () => Export([.. Rows.Select(r => r.Saved)], Wording.Count(Rows.Count(), "buffer", "buffers")));
+        Fill(form, _open, _export, _delete, _exportAll, MakeButton("Close", Close, isCancel: true));
+        _list.SelectionChanged += (_, _) => EnableButtons();
+        _list.Chosen += _ => Open();
+        _list.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Delete && Selected is not null)
+            {
+                e.Handled = true;
+                _ = DeleteAsync();
+            }
+        };
+        _onlyClosed.Click += async (_, _) => await RefreshAsync(tellsCount: true);
+        EnableButtons();
         Loaded += async (_, _) =>
         {
             _list.Focus();
-            await RefreshAsync();
+            await RefreshAsync(tellsCount: false);
             if (_list.IsKeyboardFocusWithin)
             {
                 _list.FocusRow();
@@ -53,7 +71,18 @@ internal sealed class SavedHistoryWindow : Dialog
 
     private Row? Selected => _list.SelectedItem as Row;
 
-    private async Task RefreshAsync()
+    private IEnumerable<Row> Rows => _list.Items.OfType<Row>();
+
+    private void EnableButtons()
+    {
+        _export.IsEnabled = _delete.IsEnabled = Selected is not null;
+
+        // What was on a network that isn't there any more has nowhere to be shown.
+        _open.IsEnabled = Selected is { } row && _app.NetworkOf(row.Saved) is not null;
+        _exportAll.IsEnabled = _list.Items.Count > 0;
+    }
+
+    private async Task RefreshAsync(bool tellsCount)
     {
         var saved = await _app.KeptAsync();
         if (!IsLoaded)
@@ -61,46 +90,49 @@ internal sealed class SavedHistoryWindow : Dialog
             return;
         }
 
-        List<Row> rows = [.. saved.Select(s => new Row(s, _app.NetworkOf(s) ?? ChatApp.RemovedNetwork, _app.NameOf(s), _app.Describe(s)))];
+        var isOnlyClosed = _onlyClosed.IsChecked == true;
+        List<Row> rows = [.. saved.Where(s => !isOnlyClosed || !_app.IsOpen(s)).Select(s => new Row(s, _app.NameOf(s), _app.Describe(s)))];
         _list.Refill(rows, r => (r.Saved.NetworkId, r.Saved.Name));
+        EnableButtons();
         if (rows.Count == 0)
         {
-            _app.Announcer.Answer("No history is saved");
+            _app.Announcer.Answer(saved.Count == 0 ? "No history is saved" : "No closed buffer has history");
+        }
+        else if (tellsCount && _isFilled)
+        {
+            _app.Announcer.Answer(Wording.Count(rows.Count, "buffer", "buffers"));
+        }
+
+        _isFilled = true;
+    }
+
+    /// <summary>Shows it again, to read. A channel isn't joined.</summary>
+    private void Open()
+    {
+        if (Selected is { } row && _app.NetworkOf(row.Saved) is not null)
+        {
+            Close();
+            _app.OpenKept(row.Saved);
         }
     }
 
-    private async void Delete()
+    private void Export(IReadOnlyList<SavedConversation> which, string name)
     {
-        if (Selected is { } row && Delete(this, _app, row.Saved.NetworkId, row.Saved.Name, row.Name))
+        new ExportWindow(this, _app, which, name).ShowDialog();
+        _list.FocusRow();
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (Selected is { } row && await DeleteAsync(this, _app, row.Saved.NetworkId, row.Saved.Name, row.Name))
         {
-            await RefreshAsync();
+            await RefreshAsync(tellsCount: false);
             _list.FocusRow();
         }
     }
 
-    /// <summary>Asks for a file, and writes a conversation to it.</summary>
-    public static async Task ExportAsync(Window owner, ChatApp app, string networkId, string key, string network, string name)
-    {
-        var usual = app.ExportPath(network, name);
-        var picker = new Microsoft.Win32.SaveFileDialog { Title = $"Export history of {name}", Filter = "Text files|*.txt|All files|*.*", FileName = Path.GetFileName(usual) };
-        if (picker.ShowDialog(owner) != true)
-        {
-            return;
-        }
-
-        var (count, problem) = await app.ExportAsync(networkId, key, picker.FileName);
-        if (problem is null)
-        {
-            app.Announcer.Answer($"{Wording.Count(count, "line", "lines")} exported");
-        }
-        else
-        {
-            MessageBox.Show(owner, problem.TrimEnd('.') + ".", picker.Title, MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
-    /// <summary>Deletes a conversation's history once the user is sure.</summary>
-    public static bool Delete(Window owner, ChatApp app, string networkId, string key, string name)
+    /// <summary>Deletes a buffer's history once the user is sure.</summary>
+    public static async Task<bool> DeleteAsync(Window owner, ChatApp app, string networkId, string key, string name)
     {
         if (MessageBox.Show(owner, $"Delete all saved history of {name}? This can't be undone. Text logs, bookmarks, and what a server or bouncer keeps, aren't deleted.",
             "Delete history", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
@@ -108,12 +140,17 @@ internal sealed class SavedHistoryWindow : Dialog
             return false;
         }
 
-        app.DeleteHistory(networkId, key);
+        if (await app.DeleteHistoryAsync(networkId, key) is null)
+        {
+            MessageBox.Show(owner, $"The history of {name} couldn't be deleted. The error log says why.", "Delete history", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+
         app.Announcer.Answer($"History of {name} deleted");
         return true;
     }
 
-    private sealed record Row(SavedConversation Saved, string Network, string Name, string About)
+    private sealed record Row(SavedConversation Saved, string Name, string About)
     {
         public override string ToString() => About;
     }

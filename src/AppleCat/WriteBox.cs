@@ -302,14 +302,14 @@ internal sealed class WriteBox : FieldText
             return false;
         }
 
-        if (!conversation.Network.CanUpload)
+        if (!conversation.Network.CanSendFiles)
         {
             _app.Announcer.Answer(conversation.Network.IsConnected ? "This server doesn't support file uploads" : "Not connected");
             return false;
         }
 
         return MessageBox.Show(
-            Window.GetWindow(this)!, $"Send {what} to {conversation.Network.Title}? Anyone who has the link can see it.", "AppleCat",
+            Window.GetWindow(this)!, $"Send {what} to {_app.Uploads.Place(conversation.Network)}? Anyone who has the link can see it.", "AppleCat",
             MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes && _conversation == conversation;
     }
 
@@ -516,6 +516,11 @@ internal sealed class WriteBox : FieldText
             else if (_conversation != conversation && conversation.Draft.Length == 0)
             {
                 conversation.Draft = text;
+            }
+            else
+            {
+                // Something else was begun there meanwhile.
+                _app.KeepUnsent(conversation, text);
             }
         }
     }

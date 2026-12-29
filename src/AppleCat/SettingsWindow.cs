@@ -32,6 +32,7 @@ internal sealed partial class SettingsWindow : Dialog
 {
     private readonly List<Action> _apply = [];
     private readonly Preferences _p;
+    private readonly (int Days, int EventDays, int Megabytes) _keeping;
     private readonly IReadOnlyList<AppAction> _actions;
     private readonly IReadOnlyList<(string Title, string[] Ids)> _menus;
     private readonly ShortcutEdits _keys;
@@ -65,6 +66,7 @@ internal sealed partial class SettingsWindow : Dialog
         _sounds = new(preferences);
         _files = new(preferences.SoundFiles);
         _p = preferences;
+        _keeping = (preferences.HistoryDays, preferences.EventDays, preferences.HistoryMegabytes);
         _folder = dataFolder;
         _theme = preferences.SoundTheme;
         _actions = actions;
@@ -2079,13 +2081,15 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "_Save message history", _p.KeepsHistory, v => _p.KeepsHistory = v);
-        Amount(f, "Keep _history for", [0, 7, 30, 90, 365], static d => d switch
+        Amount(f, "Keep _history for", [0, 7, 14, 30, 90, 365, 730], static d => d switch
         {
             0 => "Forever",
             7 => "1 week",
+            14 => "2 weeks",
             30 => "1 month",
             90 => "3 months",
             365 => "1 year",
+            730 => "2 years",
             _ => $"{d} days",
         }, _p.HistoryDays, v => _p.HistoryDays = v, out _);
         Check(f, "Save _joins, parts, quits and other events", _p.KeepsEvents, v => _p.KeepsEvents = v);
@@ -2406,7 +2410,24 @@ internal sealed partial class SettingsWindow : Dialog
         }
 
         _apply.ForEach(a => a());
-        DialogResult = true;
+        if (_app is null || (_p.HistoryDays, _p.EventDays, _p.HistoryMegabytes) == _keeping)
+        {
+            DialogResult = true;
+            return;
+        }
+
+        _ = KeepLessAsync(_app);
+    }
+
+    /// <summary>What becomes too old by this is deleted at once, so the user has to know before.</summary>
+    private async Task KeepLessAsync(ChatApp app)
+    {
+        var count = await app.WouldForgetAsync(_p.HistoryDays, _p.EventDays, _p.HistoryMegabytes);
+        if (IsLoaded && (count == 0 || MessageBox.Show(this, $"With these settings, {Wording.Count(count, "older line", "older lines")} of your saved history will be deleted now. This can't be undone. Go on?",
+            Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes))
+        {
+            DialogResult = true;
+        }
     }
 
     /// <summary>Says what is wrong with a field, if anything is, and goes to it.</summary>

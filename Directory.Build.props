@@ -12,5 +12,7 @@
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
     <Version>0.1.0</Version>
     <Product>AppleCat</Product>
+    <!-- Otherwise a project of a submodule that the solution doesn't name is built as Debug in a Release build. -->
+    <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
   </PropertyGroup>
 </Project>

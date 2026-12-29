@@ -216,13 +216,13 @@ internal sealed class ConversationWindow : Dialog
         _checks.Add((logName, t => t.Length == 0 ? null : LogStyle.WhyNotName(t)));
         _apply.Add(() => c.LogName = logName.Text.Trim() is { Length: > 0 } name ? name : null);
         var (app, id, key) = (c.Network.App, c.Network.Config.Id, c.Network.HistoryKey(c.Name));
-        var export = MakeButton("_Export history…", () => _ = SavedHistoryWindow.ExportAsync(this, app, id, key, c.Network.Title, c.Title));
+        var export = MakeButton("_Export history…", () => new ExportWindow(this, app, [new SavedConversation(id, key, 0, default, default)], c.Title).ShowDialog());
         export.Margin = new Thickness(0);
         f.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Margin = new Thickness(0, 8, 0, 0),
-            Children = { export, MakeButton("_Delete history…", () => SavedHistoryWindow.Delete(this, app, id, key, c.Title)) },
+            Children = { export, MakeButton("_Delete history…", () => _ = SavedHistoryWindow.DeleteAsync(this, app, id, key, c.Title)) },
         });
         return f;
     }
