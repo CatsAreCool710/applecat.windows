@@ -30,9 +30,13 @@ Under On connect in the network's settings is the list of channels. For each you
 
 ## Importing your networks
 
-Import, in Networks (Ctrl+N), reads the settings files of common IRC programs and a phone's backup. Choose the file, then turn the networks that you want on or off with Space. Those you changed something in are on already.
+Import, in Networks (Ctrl+N), reads the settings files of common IRC programs and a phone's backup. Choose the file, then turn the networks that you want on or off with Space. Those you changed something in are on already. Connect now is for which of them to connect to right after that: those that connected by themselves in the other program, all, or none.
 
-Nicks, logins, channels and passwords come along if the file has them. Networks that connected by themselves there do it in AppleCat too, from its next start. In the chat, `/import FILE` does the same. `/import -list FILE` shows what is in it, and `/import -network Example FILE` adds only one.
+Nicks, logins, channels and passwords come along if the file has them. Networks that connected by themselves there do it in AppleCat too. In the chat, `/import FILE` does the same. `/import -list FILE` shows what is in it, and `/import -network Example FILE` adds only one. To connect to none of them yet, use `/import -noconnect FILE`, and `-connect` for all.
+
+A network that you have already isn't added a second time. The list says what it would get, such as "adds 2 channels to Libera.Chat". What you set yourself stays.
+
+If you use ZNC or soju there, on this computer or anywhere else, AppleCat uses it too and doesn't go around it. A network that you reached directly before goes through the bouncer from then on, with its channels and history. AppleCat asks once whether to trust the bouncer's own certificate, if it has one.
 
 From a file that has `servers = (` and `chatnets = {` in it, everything about networks, servers and channels comes along. That is also commands on connecting and after joining, bots to wait for, channels that aren't joined by themselves, your modes, how fast to send, the IP version and your certificate, which AppleCat copies. Commands that start programs or scripts stay behind, as such a file could be from someone else. AppleCat tells you when it left some out. From other files, commands on connecting stay behind too.
 

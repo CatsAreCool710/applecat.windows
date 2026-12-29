@@ -28,6 +28,7 @@ internal sealed class ImportWindow : Dialog
     private readonly RowList _list = new("Networks to import") { Height = 300, MinWidth = 520 };
     private readonly IReadOnlyList<ImportedNetwork> _found;
     private readonly HashSet<ImportedNetwork> _chosen;
+    private readonly System.Windows.Controls.ComboBox _connects;
 
     internal ImportWindow(Window? owner, ChatApp app, IReadOnlyList<ImportedNetwork> found)
         : base(owner, "Import networks")
@@ -49,6 +50,7 @@ internal sealed class ImportWindow : Dialog
         buttons.Children.Add(MakeButton("_All on", () => TurnAll(true)));
         buttons.Children.Add(MakeButton("All _off", () => TurnAll(false)));
         form.Children.Add(buttons);
+        _connects = form.AddChoice("_Connect now", ["To those that connected by themselves there", "To all that are on", "To none"], 0);
         if (found.Count > _found.Count)
         {
             form.AddNote($"{Wording.Count(found.Count - _found.Count, "network is", "networks are")} in your list already.");
@@ -107,12 +109,15 @@ internal sealed class ImportWindow : Dialog
             return;
         }
 
-        Added = [.. wanted.Select(n => Importing.Add(_app, n))];
-        _app.Announcer.Answer(Importing.Told(wanted));
+        var connects = _connects.SelectedIndex switch { 1 => ImportConnect.All, 2 => ImportConnect.None, _ => ImportConnect.Starting };
+        var result = Importing.AddAll(_app, wanted, connects);
+        Added = result.Networks;
+        _app.Announcer.Answer(result.Text);
+        _ = result.ConnectAsync(connects);
         DialogResult = true;
     }
 
-    private void Refill() => _list.Refill([.. _found.Select(n => new Entry(n, _chosen.Contains(n)))], e => e.Network);
+    private void Refill() => _list.Refill([.. _found.Select(n => new Entry(n, Importing.Fate(_app, n), _chosen.Contains(n)))], e => e.Network);
 
     private void Turn()
     {
@@ -135,8 +140,8 @@ internal sealed class ImportWindow : Dialog
         _app.Announcer.Answer(isOn ? "All on" : "All off");
     }
 
-    private sealed record Entry(ImportedNetwork Network, bool IsOn)
+    private sealed record Entry(ImportedNetwork Network, string Fate, bool IsOn)
     {
-        public override string ToString() => $"{Network}, {(IsOn ? "on" : "off")}";
+        public override string ToString() => $"{Network}{(Fate.Length > 0 ? ", " + Fate : "")}, {(IsOn ? "on" : "off")}";
     }
 }

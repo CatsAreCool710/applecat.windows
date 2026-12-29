@@ -13,6 +13,10 @@ The first version.
 - **Ctrl+Tab in Settings** and other windows with pages goes round the tabs of the open page. After the last tab it went on to the next page. That is Ctrl+Page down, from anywhere in the window.
 - **Who is typing:** when more than two people are, their number is shown, such as "3 people are typing". Settings, Writing, Typing has how many to name, or everyone. It is `/set typing_names` too.
 - **The last private chat is on Ctrl+D now,** instead of Ctrl+Q, which closes programs on other systems. If you chose other keys for it, those stay. A command that you put on Ctrl+D or any other key also goes before what AppleCat has there.
+- **Import for bouncers:** every network that goes through your ZNC or soju comes along and goes through it here too. Only the last of them was left before. If you imported such networks earlier, import the file again, and AppleCat puts them right.
+- **Import puts networks together:** one that you have already isn't added twice. It keeps what you set and gets what it lacks. Older files, and files with small mistakes in them, can be read too.
+- **Connecting after importing:** networks that connected by themselves in the other program connect right away. You can choose all or none instead. For `/import`, that is `-connect` and `-noconnect`.
+- **One question about a certificate** is enough for all networks of your bouncer.
 - **Import takes more over:** networks that connected by themselves in the other program do it here too. From a file with `servers` and `chatnets`, everything about networks, servers and channels comes along, such as commands on connecting and joining, channels that aren't joined by themselves, your modes and your certificate. Commands that start programs or scripts stay behind, and AppleCat says so.
 - **More from the keyboard:** the first letters of a name go to it in the buffer list and tabs, without the # of a channel. In Settings, they go to a tab. A nick's menu has Details, and Shift+F10 on a file transfer has all that you can do with it.
 - A formatting key pressed a second time says that the style is off, and takes it off selected text that has it.

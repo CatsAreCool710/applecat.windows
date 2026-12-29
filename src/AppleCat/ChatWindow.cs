@@ -1416,6 +1416,17 @@ internal sealed partial class ChatWindow : Window, IDisposable
                     continue;
                 }
 
+                if (network.Config.AcceptedCertificates.Contains(certificate.Fingerprint))
+                {
+                    // Trusted meanwhile, with another network at the same place.
+                    if (network.State == ConnectionState.Disconnected)
+                    {
+                        await network.ConnectAsync();
+                    }
+
+                    continue;
+                }
+
                 if (new CertificateWindow(Front, network.Title, certificate.Problems, certificate.Subject, certificate.Fingerprint).ShowDialog() == true)
                 {
                     await network.AcceptCertificateAsync(certificate.Fingerprint);
