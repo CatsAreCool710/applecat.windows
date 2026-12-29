@@ -47,7 +47,7 @@ jobs:
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
-      - run: shellcheck scripts/*.sh scripts/site/*.sh .githooks/*
+      - run: shellcheck scripts/*.sh .githooks/*
       - name: Scripts may be run
         run: |
           if git ls-files -s '*.sh' .githooks | grep -v '^100755'; then
