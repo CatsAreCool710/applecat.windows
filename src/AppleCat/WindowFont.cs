@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -24,9 +25,10 @@ using AppleCat.Core;
 namespace AppleCat;
 
 /// <summary>The font of everything but the messages.</summary>
-internal static class WindowFont
+internal static partial class WindowFont
 {
     private static readonly object[] _names = [SystemFonts.MessageFontFamilyKey, SystemFonts.MenuFontFamilyKey, SystemFonts.StatusFontFamilyKey];
+    private static readonly HashSet<string> _known = [];
     private static FontFamily? _font;
 
     /// <summary>How much wider than the usual font it is, for windows that have a size of their own. Never less than 1.</summary>
@@ -39,6 +41,7 @@ internal static class WindowFont
     public static void Use(ResourceDictionary resources, Preferences preferences)
     {
         _font = preferences.WindowFont.Length > 0 ? Theme.Family(preferences.WindowFont) : null;
+        LoadForPages(preferences.WindowFont);
         Wider = _font is null ? 1 : Math.Clamp(WidthOf(_font) / WidthOf(SystemFonts.MessageFontFamily), 1, 1.6);
 
         // The status bar and tooltips don't take the font of what they are in.
@@ -54,6 +57,26 @@ internal static class WindowFont
             }
         }
     }
+
+    /// <summary>
+    /// Pages of the web only see what Windows knows. A font that comes with AppleCat is made known to
+    /// this program alone, and is gone again when it ends.
+    /// </summary>
+    private static void LoadForPages(string name)
+    {
+        const uint OnlyHere = 0x10;
+        if (OwnFonts.FilesOf(name) is { } files && _known.Add(files.Folder))
+        {
+            foreach (var file in files.All)
+            {
+                _ = AddFontResource(Path.Combine(AppContext.BaseDirectory, "Fonts", files.Folder, file), OnlyHere, 0);
+            }
+        }
+    }
+
+    [LibraryImport("gdi32.dll", EntryPoint = "AddFontResourceExW", StringMarshalling = StringMarshalling.Utf16)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int AddFontResource(string file, uint flags, nint reserved);
 
     /// <summary>Gives the font to the content of a window or a menu, and with that to everything in it.</summary>
     public static void Dress(FrameworkElement content)

@@ -111,6 +111,20 @@ public partial class DescribedTests
         Theme.Use(light);
     }
 
+    /// <summary>How wide some words are in a page such as the help.</summary>
+    private static int WidthInPage()
+    {
+        var window = new HelpWindow(null, "Help", "<p><span id=\"words\">The quick brown fox jumps over the lazy dog</span></p>", _ => { });
+        var page = LogicalTree(window).OfType<WebBrowser>().Single();
+        var content = (FrameworkElement)window.Content;
+        window.Content = null;
+        var isRead = false;
+        page.LoadCompleted += (_, _) => isRead = true;
+        using var source = Unseen(content, 900, 600);
+        PassUntil(() => isRead);
+        return PageView.Ask(PageView.Ask(page.Document, "getElementById", "words"), "offsetWidth") as int? ?? 0;
+    }
+
     /// <summary>The font reaches everything but the messages, and cuts off nothing that the usual one doesn't.</summary>
     private static IEnumerable<string> LookAtWindowFont()
     {
@@ -125,6 +139,15 @@ public partial class DescribedTests
             {
                 yield return $"The font {own} isn't there in {weight} and {style}";
             }
+        }
+
+        // Pages are drawn by another part of Windows, which has to find the font too.
+        Theme.Use(new Preferences { Theme = ThemeChoice.Light });
+        var usualWidth = WidthInPage();
+        Theme.Use(new Preferences { Theme = ThemeChoice.Light, WindowFont = OwnFonts.Dyslexia });
+        if (usualWidth == 0 || WidthInPage() < usualWidth * 1.15)
+        {
+            yield return $"Pages don't have the font {OwnFonts.Dyslexia}: {usualWidth} and {WidthInPage()}";
         }
 
         foreach (var font in new[] { "", OwnFonts.LowVision, OwnFonts.Dyslexia, "Verdana" })

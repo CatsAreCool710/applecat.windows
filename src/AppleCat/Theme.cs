@@ -87,8 +87,8 @@ internal static class Theme
         (IsContrast || ReferenceEquals(preferences, _preferences) ? TextBackground : Readable.From(WindowColors.Of(preferences, IsWindowsDark()).Selected), ContrastOf(preferences));
 
     /// <summary>The font for messages, or Windows' own when there is none of that name.</summary>
-    public static FontFamily Family(string name) => OwnFonts.Find(name) is { } own
-        ? new FontFamily(new Uri("pack://application:,,,/AppleCat;component/"), "./Fonts/#" + own + ", Segoe UI") : new FontFamily(name + ", Segoe UI");
+    public static FontFamily Family(string name) => OwnFonts.FilesOf(name) is { } files
+        ? new FontFamily(new Uri(System.IO.Path.Combine(AppContext.BaseDirectory, "Fonts", files.Folder) + "\\"), "./#" + OwnFonts.Find(name) + ", Segoe UI") : new FontFamily(name + ", Segoe UI");
 
     /// <summary>The least height of what can be clicked, or 0 for what it has by itself.</summary>
     public static double TargetSize => _preferences.HasLargeTargets ? 44 : 0;
