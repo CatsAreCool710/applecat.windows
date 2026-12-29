@@ -10,6 +10,8 @@ The first version.
 
 ### Added
 
+- **Narrowing a search down:** `from:ann`, `in:#cats`, `on:Example`, `before:`, `after:` and `during:` with a year, month or day, `has:link`, `mentions:me` and `"exact words"` work wherever you search.
+- **Importing old logs:** Import old logs in the Tools menu puts text logs from other chat programs into the history, single ones or whole folders, and says for each which channel it is for. `/import_log` does it for one.
 - **Reopen closed buffer:** Ctrl+Shift+T opens the last one again and joins its channel, as in a browser, and pressed again, the one before. It is in the Buffer menu and is `/reopen` too. Read as text has moved from that key to Ctrl+Shift+Y. If you chose keys of your own, those stay.
 - **Closing a channel you are in** can ask first, or only leave it and close it the next time. Ctrl+W can also close the window instead of the buffer. Both are in Settings.
 - **When a buffer is closed and AppleCat asks about its history,** it can also be exported first, and the answer can count from then on.

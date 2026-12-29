@@ -5,6 +5,7 @@
 AppleCat keeps what was said on this computer, and starts where you left off. Going up from the first message loads older ones, also from servers and bouncers that keep them.
 
 - Ctrl+F searches the open buffer, its network or everywhere, as you choose under In. What the bouncer keeps, too asks your bouncer as well, if it can search.
+- Some words narrow a search down, alone or with others: `from:ann` for who wrote it, `in:#cats` and `on:Example` for the channel and network, `before:2026-12-24`, `after:2026-12` and `during:2025` for when, `has:link`, and `mentions:me`. Words in quotes, such as `"see you there"`, are looked for as they are. That works in `/search`, `/gsearch`, `/find` and `/lastlog` too.
 - F3 goes on to the next older message with the same words, and Shift+F3 to the next newer one.
 - Ctrl+Shift+N goes to the first message you haven't read.
 - `/lastlog word` lists the messages here with a word in them.
@@ -35,6 +36,18 @@ What happens to the history of a buffer as you close it is under History and log
 These are plain files for other programs to read. They are off until you turn them on. You choose which buffers share a file, when a new one starts, and how files and folders are named. An example shows the result as you change it.
 
 More logs can take only some lines, such as mentions from everywhere in one file. Log files that nothing was written to for some days can be deleted by themselves.
+
+## Importing old logs
+
+Import old logs, in the Tools menu, puts text logs into the history, so that you can read and search them like everything else. It reads the usual kinds from other chat programs, and AppleCat's own logs and text exports.
+
+- **Add files and Add folder** put logs in the list. AppleCat reads each and says which channel or chat it is for, how many lines it has and from when. A log with several channels in it gets a place in the list for each. You can also drop files on the window.
+- **Change,** or Enter, says where a log belongs, when its name and folder don't. With several selected, it sets the network or the year of all of them.
+- **Import** takes everything that is ready. Stop ends it, and Import goes on from there later.
+
+What is in the history already isn't added again, so you can import a log twice. Old messages don't count as unread. Lines older than what you keep would soon be deleted again, so set how long history is kept first.
+
+`/import_log FILE` does it for one log. At first it only says what is in it, and with `-yes` at the end it imports it.
 
 ## Exporting
 

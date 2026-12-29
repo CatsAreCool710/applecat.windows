@@ -788,6 +788,7 @@ public partial class DescribedTests
             ("Add nick color", new NickColorWindow(null, network, "")),
             ("Saved history", new SavedHistoryWindow(null, app)),
             ("Export history", new ExportWindow(null, app, [new(network.Config.Id, "#cats", 1, default, default)], "#cats")),
+            ("Import old logs", new ImportLogsWindow(null, app)),
             ("Find a setting", new FindSettingWindow(null, [new("Speech", "Speech, What is spoken", new CheckBox())])),
             ("Debug report", TextWindow.ForReport(null!, app)),
             ("Message", TextWindow.ForMessage(null!, new ChatLine(app.Wording) { Time = DateTimeOffset.Now, Kind = LineKind.Message, Sender = "ann", Text = "See https://example.org" }, () => { }, () => { })),

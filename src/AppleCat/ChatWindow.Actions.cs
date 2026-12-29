@@ -91,7 +91,7 @@ internal sealed partial class ChatWindow : IClientActions
             "change_window", TypeTo, "conversation_settings", "network_settings", "", "leave", "detach_channel", "close", "reopen"]),
         ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
         ("_Speech", ["speech", "speech_background", "do_not_disturb", "", "repeat", "status", "lag"]),
-        (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "timers", "saved_history", "operator", "capabilities", "raw", "", "backup", "restore", "portable_copy"]),
+        (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "timers", "saved_history", "import_logs", "operator", "capabilities", "raw", "", "backup", "restore", "portable_copy"]),
         (ExtrasMenu, []),
         ("_Help", ["help", "commands", "shortcuts", "setup", "", "whats_new", "update", "about"]),
     ];
@@ -351,6 +351,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("register", "Re_gister account…", "", () => _ = RegisterAccount.AskAsync(this, _shown!.Network), () => _shown?.Network is { IsConnected: true, Account: null });
         Add("ignored", "I_gnored, friends, relay bots and nick colors…", "", () => new IgnoredWindow(this, _shown!.Network).ShowDialog(), HasShown);
         Add("saved_history", "Closed buffers and _history…", "", () => new SavedHistoryWindow(this, _app).ShowDialog());
+        Add("import_logs", "Import old _logs…", "", () => new ImportLogsWindow(this, _app).ShowDialog());
         Add("bouncer", "_Bouncer…", "Ctrl+Shift+B", () => OpenBouncer(), () => _app.Bouncers.Count > 0);
         Add("settings", "_Settings…", "Ctrl+,", () => ChangeSettings());
         Add("do_not_disturb", "D_o not disturb", "Ctrl+Shift+D", () =>
