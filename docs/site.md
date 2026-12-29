@@ -9,7 +9,7 @@
 - **The commands, settings and variables** come from the program itself, for each version what it has. A setting that isn't in AppleCat.Core is in `settings.tsv` beside the guides.
 - **Pages with the same name** in several versions lead to each other, so give the same subject the same name.
 
-Until a version is released, its section has the guides for development builds. After that, those are in a folder `dev` of the section.
+Until a version is released, its section has the guides for development builds. After that, those are in a folder `dev` of the section. A version whose repository has no guides yet has a page that says so, and doesn't hold up the others, so it doesn't matter which repository is pushed first.
 
 `scripts/site/build.sh` builds it. The [site workflow](../.github/workflows/site.yml) runs that on pushes here that change the guides, the core or how the site is built, once a day for everything else, and when started by hand.
 
