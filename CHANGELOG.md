@@ -10,6 +10,8 @@ The first version.
 
 ### Added
 
+- **The last private chat is on Ctrl+D now,** instead of Ctrl+Q, which closes programs on other systems. If you chose other keys for it, those stay. A command that you put on Ctrl+D or any other key also goes before what AppleCat has there.
+- **Import takes more over:** networks that connected by themselves in the other program do it here too. From a file with `servers` and `chatnets`, everything about networks, servers and channels comes along, such as commands on connecting and joining, channels that aren't joined by themselves, your modes and your certificate. Commands that start programs or scripts stay behind, and AppleCat says so.
 - **More from the keyboard:** the first letters of a name go to it in the buffer list and tabs, without the # of a channel. In Settings, they go to a tab. A nick's menu has Details, and Shift+F10 on a file transfer has all that you can do with it.
 - A formatting key pressed a second time says that the style is off, and takes it off selected text that has it.
 - Mention in a nick's menu puts your own sign after the nick, and not always a colon. Several nicks can be invited to a channel that some of them are in already.

@@ -98,7 +98,7 @@ F4 opens the selected message by itself, in a box where you can read it by lette
 
 ## Private chats
 
-`/query nick` opens one, and so does Enter in the nick list, unless you choose something else for it under General, Scrolling and mouse in Settings. Ctrl+Q goes to the last one.
+`/query nick` opens one, and so does Enter in the nick list, unless you choose something else for it under General, Scrolling and mouse in Settings. Ctrl+D goes to the last one.
 
 ### Message requests
 

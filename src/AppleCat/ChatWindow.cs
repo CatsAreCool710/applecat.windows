@@ -109,7 +109,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (isUnseen)
         {
             // Those who only look at it want to know the keys too.
-            _keys = new KeyMap(_actions, app.Preferences.Keys);
+            _keys = new KeyMap(_actions, app.Preferences.Keys, app.Preferences.CommandKeys.Keys);
             NameFormatBar();
             return;
         }
@@ -764,7 +764,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         var p = _app.Preferences;
         (KeyChord.ForWindows, KeyChord.ForMessages, KeyChord.ForOther) = (p.ConversationKeys, p.MessageKeys, p.OtherMessageKeys);
-        _keys = new KeyMap(_actions, p.Keys);
+        _keys = new KeyMap(_actions, p.Keys, p.CommandKeys.Keys);
         BuildMenus();
         if (_main is null)
         {

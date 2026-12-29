@@ -423,7 +423,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("last_window", "L_ast viewed buffer", "Ctrl+Shift+Q", () => Go(_app.Previous), () => _app.Previous is not null);
         Add("next_network", "Next _server", "Ctrl+Page down", () => GoToNetwork(1), HasShown);
         Add("previous_network", "Previous serve_r", "Ctrl+Page up", () => GoToNetwork(-1), HasShown);
-        Add("last_query", "Last private c_hat", "Ctrl+Q", () =>
+        Add("last_query", "Last private c_hat", "Ctrl+D", () =>
         {
             if (_app.NextQuery() is { } query)
             {
@@ -728,7 +728,7 @@ internal sealed partial class ChatWindow : IClientActions
             });
         }
 
-        _keys = new KeyMap(_actions, _app.Preferences.Keys);
+        _keys = new KeyMap(_actions, _app.Preferences.Keys, _app.Preferences.CommandKeys.Keys);
         BuildMenus();
     }
 

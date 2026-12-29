@@ -389,6 +389,12 @@ public sealed class WindowsTests : IDisposable
         Assert.Equal("b", map.Find("Ctrl+K")?.Id);
         Assert.Null(map.Find("Ctrl+C"));
 
+        // A command of the user's goes before what is usual, also one that only starts with those keys.
+        map = new KeyMap(actions, [], ["Ctrl+J", "Ctrl+K, A"]);
+        Assert.Null(map.Find("Ctrl+J"));
+        Assert.Null(map.Find("Ctrl+K"));
+        Assert.Equal("c", map.Find("Ctrl+L")?.Id);
+
         // The keys of a window's number can have something else, and it says what they did.
         map = new KeyMap(actions, new() { ["b"] = "Alt+Q" });
         Assert.Equal("b", map.Find("Alt+Q")?.Id);

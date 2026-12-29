@@ -7,10 +7,10 @@ The Keyboard shortcuts page of Settings lists every shortcut there is. Add makes
 `/bind` does the same:
 
     /bind Ctrl+F2 /away Lunch
-    /bind Ctrl+D,A /join #cats
+    /bind F8,A /join #cats
     /bind Ctrl+F3 /away Lunch; /disconnect Lunch
 
-The second has two keys: Ctrl+D, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. `/bind -reset -all -yes` does so for all of them.
+The second has two keys: F8, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. `/bind -reset -all -yes` does so for all of them.
 
 The tab Number keys has what to hold with a number to go to a buffer or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. A shortcut of your own goes before the numbers, so you can put something else on Alt+Q, for example.
 

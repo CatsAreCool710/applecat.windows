@@ -204,7 +204,7 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
     }
 }
 
-/// <summary>A shortcut as it is saved: keys that are held together, or those and what is pressed after them, such as "Ctrl+D, C".</summary>
+/// <summary>A shortcut as it is saved: keys that are held together, or those and what is pressed after them, such as "F8, C".</summary>
 internal static class KeyText
 {
     private const int MostKeys = 4;
@@ -236,7 +236,7 @@ internal static class KeyText
     {
         if (Parse(text) is not { } all)
         {
-            return $"{text} isn't a shortcut. Type it as in Ctrl+Shift+A, F9 or Ctrl+D, C";
+            return $"{text} isn't a shortcut. Type it as in Ctrl+Shift+A, F9 or F8, C";
         }
 
         if (KeyChord.IsReserved(all[0]))
@@ -292,9 +292,10 @@ internal sealed record AppAction(string Id, string Title, string UsualKeys, Acti
 }
 
 /// <summary>Which keys do what: the usual ones, and those the user changed.</summary>
-internal sealed class KeyMap(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed)
+/// <param name="commands">The keys of commands, which the user chose too.</param>
+internal sealed class KeyMap(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed, IEnumerable<string>? commands = null)
 {
-    private readonly Dictionary<string, AppAction> _byKeys = Build(actions, changed);
+    private readonly Dictionary<string, AppAction> _byKeys = Build(actions, changed, [.. commands ?? []]);
 
     /// <summary>All shortcuts that do something.</summary>
     public IEnumerable<string> All => _byKeys.Keys;
@@ -304,7 +305,7 @@ internal sealed class KeyMap(IReadOnlyList<AppAction> actions, Dictionary<string
     /// <summary>The keys for something, or null for none.</summary>
     public string? KeysOf(AppAction action) => _byKeys.FirstOrDefault(k => k.Value == action) is { Value: not null } found ? found.Key : null;
 
-    private static Dictionary<string, AppAction> Build(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed)
+    private static Dictionary<string, AppAction> Build(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed, List<string> commands)
     {
         // Keys that were chosen before AppleCat took them for something else go back to the usual ones.
         bool IsChanged(AppAction action) => changed.TryGetValue(action.Id, out var text) && (KeyText.Canon(text) is null || KeyText.WhyNot(text) is null);
@@ -319,9 +320,11 @@ internal sealed class KeyMap(IReadOnlyList<AppAction> actions, Dictionary<string
             }
         }
 
+        // So do keys of a command, and those that something longer of the user's starts with.
+        List<string> chosen = [.. map.Keys, .. commands];
         foreach (var action in actions.Where(a => !IsChanged(a)))
         {
-            if (KeyText.Canon(action.UsualKeys) is { } keys)
+            if (KeyText.Canon(action.UsualKeys) is { } keys && !chosen.Exists(c => c.Equals(keys, StringComparison.OrdinalIgnoreCase) || Shortcuts.IsStart(keys, c)))
             {
                 map.TryAdd(keys, action);
             }

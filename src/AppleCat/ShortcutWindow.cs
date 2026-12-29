@@ -39,7 +39,7 @@ internal sealed class ShortcutEdits(IReadOnlyList<AppAction> actions, Preference
     /// <summary>Commands by their keys.</summary>
     public Dictionary<string, string> OfCommands { get; } = new(preferences.CommandKeys);
 
-    public KeyMap Map => new(actions, OfActions);
+    public KeyMap Map => new(actions, OfActions, OfCommands.Keys);
 
     /// <summary>All that is bound: what the menus can do, in their order, and then commands by their keys.</summary>
     public IReadOnlyList<Shortcut> All
@@ -166,7 +166,7 @@ internal sealed class ShortcutWindow : Dialog
         var form = new Form();
         _does = form.AddText("_Action, or a command such as /away Lunch", old?.Does ?? "");
         form.Children.Add(Row(MakeButton("Choose from a _list…", Choose)));
-        _keys = form.AddText("_Shortcut, such as Ctrl+Shift+A or Ctrl+D, C", old is null ? "" : KeyText.Shown(old.Keys));
+        _keys = form.AddText("_Shortcut, such as Ctrl+Shift+A or F8, C", old is null ? "" : KeyText.Shown(old.Keys));
         form.Children.Add(Row(_press = MakeButton("_Press it…", Press)));
         Fill(form, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
         Loaded += (_, _) => _does.Focus();

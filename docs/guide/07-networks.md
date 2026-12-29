@@ -32,7 +32,9 @@ Under On connect in the network's settings is the list of channels. For each you
 
 Import, in Networks (Ctrl+N), reads the settings files of common IRC programs and a phone's backup. Choose the file, then turn the networks that you want on or off with Space. Those you changed something in are on already.
 
-Nicks, logins, channels and passwords come along if the file has them. Commands to run on connecting don't. Nothing connects by itself until you turn that on. In the chat, `/import FILE` does the same. `/import -list FILE` shows what is in it, and `/import -network Example FILE` adds only one.
+Nicks, logins, channels and passwords come along if the file has them. Networks that connected by themselves there do it in AppleCat too, from its next start. In the chat, `/import FILE` does the same. `/import -list FILE` shows what is in it, and `/import -network Example FILE` adds only one.
+
+From a file that has `servers = (` and `chatnets = {` in it, everything about networks, servers and channels comes along. That is also commands on connecting and after joining, bots to wait for, channels that aren't joined by themselves, your modes, how fast to send, the IP version and your certificate, which AppleCat copies. Commands that start programs or scripts stay behind, as such a file could be from someone else. AppleCat tells you when it left some out. From other files, commands on connecting stay behind too.
 
 ## Logging in
 
