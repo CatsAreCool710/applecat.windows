@@ -96,7 +96,7 @@ F4 opens the selected message by itself, in a box where you can read it by lette
 
 ## Private chats
 
-`/query nick` opens one, and so does Enter in the nick list, unless you choose something else for it under General, Scrolling and mouse in Settings. Ctrl+Q goes to the last one. Pressed again, it goes to the one before, and after all of them back to where you were, so with one private chat it goes there and back.
+`/query nick` opens one, and so does Enter in the nick list, unless you choose something else for it under General, Scrolling and mouse in Settings. Ctrl+Q goes to the last one. Pressed again, it goes to the one before, and after all of them back to where you were, so with one private chat it goes there and back. You can close one on the way, and one that opens meanwhile comes next.
 
 When someone writes to you, their chat opens by itself, and you stay where you are. To go there right away, turn on "Go to a private chat when it opens" under Messages, Private chats in Settings, for all networks, or in a network's own settings. It also goes there when `/msg` opens a chat. It never does while something is in the message box, so what you are writing doesn't go to the wrong person. The command is `/set autofocus_query on`.
 
