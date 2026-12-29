@@ -109,6 +109,21 @@ internal sealed class ImportWindow : Dialog
             return;
         }
 
+        foreach (var network in wanted)
+        {
+            while (Importing.Doubt(_app, network) is { } doubt)
+            {
+                if (ChoiceWindow.For(this, Title, "_Question", doubt.Question, [.. doubt.Answers.Select(Words)]) is not { } answer)
+                {
+                    // Nothing is imported yet, and the list is there to choose others.
+                    _list.FocusRow();
+                    return;
+                }
+
+                doubt.Answer(doubt.Answers[answer]);
+            }
+        }
+
         var connects = _connects.SelectedIndex switch { 1 => ImportConnect.All, 2 => ImportConnect.None, _ => ImportConnect.Starting };
         var result = Importing.AddAll(_app, wanted, connects);
         Added = result.Networks;
@@ -116,6 +131,15 @@ internal sealed class ImportWindow : Dialog
         _ = result.ConnectAsync(connects);
         DialogResult = true;
     }
+
+    /// <summary>What <see cref="ImportDoubt.Say"/> has, with keys.</summary>
+    private static string Words(ImportAnswer answer) => answer switch
+    {
+        ImportAnswer.Bouncer => "It's my _bouncer",
+        ImportAnswer.Server => "It's one of its _servers",
+        ImportAnswer.Apart => "_Keep it apart",
+        _ => "_Leave it out",
+    };
 
     private void Refill() => _list.Refill([.. _found.Select(n => new Entry(n, Importing.Fate(_app, n), _chosen.Contains(n)))], e => e.Network);
 

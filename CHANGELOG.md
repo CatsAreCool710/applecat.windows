@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Import finds your bouncer** also when the other program lists it as a server of the network itself, such as your ZNC under Libera, on this computer, at home or over Tailscale. AppleCat only asks when it can't tell what a server is, or when an encrypted network would go through a bouncer without encryption.
 - **The guide is checked and corrected.** It names every page, tab and key as they are now, and says more about files from people you trust, modules of ZNC, and what others can see of you.
 - **The website has a section for each version:** Windows, Mac, the Linux desktop and the terminal, each with its own guides, commands and settings, and a page about where they differ.
 - **Ctrl+Tab in Settings** and other windows with pages goes round the tabs of the open page. After the last tab it went on to the next page. That is Ctrl+Page down, from anywhere in the window.
