@@ -2,7 +2,7 @@
 
 ## Writing
 
-Enter sends, and Shift+Enter starts a new line. Text that starts with a / is a command, and all of them are on the [commands](commands) page. Start with // to send a / as text. A command leaves the message box when you press Enter, also when it can't be done. Up brings it back to change it. What you typed and didn't send is kept when AppleCat closes.
+Enter sends, and Shift+Enter starts a new line. To send with Ctrl+Enter instead, change "Send messages with" under Writing, Typing in Settings. Text that starts with a / is a command, and all of them are on the [commands](commands) page. Start with // to send a / as text. A command leaves the message box when you press Enter, also when it can't be done. Up brings it back to change it. What you typed and didn't send is kept when AppleCat closes.
 
 Tab finishes what you began: a nick, a channel, a command, one of its options, or an emoji's name such as `:cat`. Press it again for the next one. After `/topic `, it puts in the topic there is, so that you can change a part of it.
 
@@ -73,7 +73,7 @@ Find their messages, in the same menu, goes to the message before that one from 
 
 ## What you missed
 
-`/missed` says what came while you were away from a buffer: how many messages, who wrote, and how many mention you. AppleCat can say it by itself when you come back from another program, after a number of minutes you choose. That and what it says are under Speech, What you missed in Settings.
+`/missed` says what came while you were away from a buffer: how many messages, who wrote, and how many mention you. AppleCat can say it by itself when you come back from another program, after a number of minutes you choose. That and what it says are under Speech, Summaries in Settings.
 
 ## Long texts
 
@@ -86,11 +86,9 @@ When what you send would make five messages or more, AppleCat asks first. One ve
 
 Escape goes back to your text. `/cancel` stops one that is still being sent. AppleCat also asks before a command that you pasted runs. You can run it, send it as a message or cancel.
 
-All of this is on the Long pastes tab of the Writing page in Settings: how many messages it takes to be asked, where 0 turns the question off, what to do without asking, the paste site and how long it keeps a text. dpaste.org and paste.rs work too, and so does any site that takes texts from a web form. pastebin.com needs the API key of your account there. privatebin.net, and other sites that run PrivateBin, get the text encrypted: the key is only in the link.
+All of this is on the Long pastes tab of the Writing page in Settings: how many messages it takes to be asked, where 0 turns the question off, what to do without asking, the paste site and how long it keeps a text. dpaste.org and paste.rs work too, and so does any site that takes texts from a web form. pastebin.com needs the API key of your account there. privatebin.net, and other sites that run PrivateBin, get the text encrypted: the key is only in the link. `/paste` and the path of a text file puts it there and gives you the link.
 
 A message too long for one line goes out in parts. Two fields on the same tab put marks there, such as ... at the end of a part that goes on.
-
- `/paste` puts a text file there without the message box.
 
 How fast many lines go out is on the Sending speed tab of the Connection page, and each network can have its own. Servers disconnect who sends too fast.
 
@@ -102,7 +100,7 @@ F4 opens the selected message by itself, in a box where you can read it by lette
 
 ### Message requests
 
-Private messages from strangers can wait until you accept them. Turn that on under Messages, Private chats in Settings. You hear once that someone wrote. Message requests in the Tools menu, or `/requests`, shows who is waiting, and there you accept, refuse or ignore them. Friends and people you wrote to aren't strangers.
+Private messages from strangers can wait until you accept them. Turn that on under Messages, Private chats in Settings. You hear once that someone wrote. Message requests in the Tools menu, or `/requests`, shows who is waiting, and there you accept, refuse or ignore them. Friends, people you wrote to and people in your channels aren't strangers. A setting in the same place makes those in your channels strangers too.
 
 ### Spam and scams
 
@@ -118,7 +116,7 @@ Privacy and security, Privacy in Settings has read receipts for private chats. T
 
 ### Your profile
 
-On networks that keep profiles, Your profile in the AppleCat menu has your pronouns, status and more for others to see. Look up in a nick's menu shows theirs.
+On networks that keep profiles, Your profile in the AppleCat menu has your pronouns, status and more for others to see. Details in a nick's menu shows theirs.
 
 ## Being away
 
@@ -126,7 +124,7 @@ On networks that keep profiles, Your profile in the AppleCat menu has your prono
 
 `/away -time 30m Lunch`, or `/awayfor 30m Lunch`, sets you away for half an hour. In Settings, Default messages, Away, AppleCat can also mark you away when you haven't used the computer for a while or have locked it.
 
-You are told when a friend goes away or comes back, or someone you have a private chat with, and why. For everyone else that is off. Turn it on in Settings, Channels, What channels show, or for one channel in its own settings (Alt+Enter), Joins, quits and away. Whether it is spoken too is on the Speech page, once for when AppleCat is in front and once for the background, and each channel can differ. With the smart filter on, you are only told of people who said something lately.
+You are told when a friend goes away or comes back, or someone you have a private chat with, and why. For everyone else that is off. Turn it on in Settings, Channels, What channels show, or for one channel in its own settings (Alt+Enter), Joins, quits and away. Whether it is spoken too is on the Speech page, once for when AppleCat is in front and once for the background, and each channel can differ. With "Hide joins, parts, quits and nick changes from inactive nicks" on, under Messages, Highlights and filters in Settings, you are only told of people who said something lately.
 
 The Away tab has two more, which are off at first:
 

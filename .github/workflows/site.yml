@@ -1,8 +1,8 @@
 name: Site
 
-# dev.terrible.fail/applecat: the home page, the guides for the stable version and for development
-# builds, and the pages of scripts and plugins, which AppleCat gets its own list from. Once a day too,
-# as scripts and plugins are in repositories of their own.
+# dev.terrible.fail/applecat: the home page, a section for each version of AppleCat with its guides,
+# and the pages of scripts and plugins, which AppleCat gets its own list from. Once a day too, as the
+# Linux and Mac versions, scripts and plugins are in repositories of their own.
 
 on:
   push:
@@ -33,14 +33,37 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: dev
-          path: dev
+          path: windows-dev
           submodules: recursive
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          path: main
-          submodules: recursive
+          path: windows
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CatsAreCool710/applecat.mac
+          ref: dev
+          path: mac-dev
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CatsAreCool710/applecat.mac
+          ref: main
+          path: mac
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CatsAreCool710/applecat.linux
+          ref: dev
+          path: linux-dev
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: CatsAreCool710/applecat.linux
+          ref: main
+          path: linux
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,8 +82,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: dev/global.json
-      - run: dev/scripts/site/build.sh main dev plugins scripts site
+          global-json-file: windows-dev/global.json
+      - run: windows-dev/scripts/site/build.sh . site
       - run: tar -C site -cf site.tar .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

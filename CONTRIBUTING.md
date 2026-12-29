@@ -12,9 +12,9 @@ It turns on the hooks, switches to `dev` and gets the libraries. The hooks also 
 
 ## Where things go
 
-Three repositories, each with the next as a submodule:
+The repositories, each with the next as a submodule:
 
-- **`applecat.windows`**: the windows, and what only Windows has.
+- **`applecat.windows`**, **`applecat.linux`** and **`applecat.mac`**: what people see, and what only that system has. The one for Linux has the terminal version too.
 - **`applecat.core`**: everything AppleCat does apart from its windows: conversations, settings, history, commands, sounds, what is spoken and in what words. No interface code and no code for only one system.
 - **`applecat.irc`**: IRC itself. It knows nothing about AppleCat.
 

@@ -6,8 +6,8 @@ Under Appearance in Settings:
 - **Color theme:** a set of colors that go together, also on the Colors tab. See Colors below.
 - **Zoom:** Ctrl+Plus, Ctrl+Minus, or Ctrl with the mouse wheel. The View menu has the default zoom. The text size in Windows' settings counts too.
 - **Text sizes:** messages, the message box, the buffer list and the nick list each have their own, in percent of the zoom. 150% for messages makes only those larger. The first three are under Appearance, Window, and the last under Nick list. By command: `/set message_size 150`, `box_size`, `tree_size` and `nicklist_size`. `/set zoom 150` changes everything.
-- **Font:** any that Windows has, or Atkinson Hyperlegible, which was made for people with low vision.
-- **Font of the window:** another one for lists, menus, dialogs and the status bar. By command, `/set window_font Verdana`.
+- **Font:** for messages, any that Windows has, or Atkinson Hyperlegible, which was made for people with low vision.
+- **Font of the window:** another one for lists, menus, dialogs, the message box and the status bar. By command, `/set window_font Verdana`.
 - **Title bar:** it has the colors of the theme. `/set color_title_bar off` leaves it to Windows. Windows 10 only makes it light or dark.
 - **Space:** compact, normal or relaxed. It sets how far apart messages and lines are, and how much room lists and bars take. Each of these has a setting of its own too.
 - **Layout:** four ways to show messages, one of them your own, with a format for each part. `/format list` lists presets for that, for speech and for reading the list, and `/format messages 2` takes one.
@@ -16,7 +16,7 @@ Under Appearance in Settings:
 - **Emoji:** in color, and larger when a message has nothing but up to five of them. Turn these off on the Message list tab, or with `/set color_emoji off` and `/set large_emoji off`. Windows has no pictures for the flags of countries, so you see their two letters. A contrast theme shows all emoji in its own colors.
 - **What you search for:** after `/find`, F3 or going to a message from the search window, the words are marked in the messages until you press Escape, open another buffer or type `/find -clear`. F3 still goes on after Escape. `/set mark_found off` turns the marks off, and `/set color.found orange` changes their color, as Change colors does.
 
-Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Enter on it shows each of them. Long messages can show only their start: Enter, or Show more, opens the rest. Both are off until you turn them on in Settings, and `/unfold` opens the newest one, or `/unfold 3` that of the third last message.
+Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Enter on it shows each of them. Long messages can show only their start: Enter, or Show more, opens the rest. Both are off at first. Turn on the first under Messages, Highlights and filters in Settings, and the second under Messages, Reading and copying. `/unfold` opens the newest one, or `/unfold 3` that of the third last message.
 
 ## Colors
 
@@ -61,7 +61,7 @@ Some people type `*this*` for bold and `_this_` for underlined. AppleCat shows i
 
 These are off at first, under Appearance, Window in Settings. None of them does anything while a contrast theme of Windows is on, except for moving pictures.
 
-- **Background picture:** a file to show behind the messages. AppleCat makes it as faint as text needs, however harsh the picture is, so a higher strength doesn't always show more of it. By command, `/set background_picture ~/Pictures/cats.jpg` and `/set background_strength 20`. One buffer can have its own, or none, in its settings or with `/chanset background_picture none`.
+- **Background picture:** a file to show behind the messages. AppleCat makes it as faint as text needs, however harsh the picture is, so a higher strength doesn't always show more of it. By command, `/set background_picture ~\Pictures\cats.jpg` and `/set background_strength 20`. One buffer can have its own, or none, in its settings or with `/chanset background_picture none`.
 - **Window opacity:** less than 100% shows what is behind the window, and makes all text harder to read. 40% is the least. Dialogs stay solid. By command, `/set window_opacity 90`.
 - **Moving pictures:** GIF files in messages, pictures of people and the picture window can move while you point at them or their message is selected, or always. By themselves they stop after five seconds. The picture window has Play to start and stop them. By command, `/set animations hover`, `always` or `never`. When Windows is set to show no animations, nothing moves.
 
@@ -80,18 +80,18 @@ The open buffers can be tabs above or below the messages, besides the list at th
 
 - **Point at a message** for buttons to reply, react, copy, and More for its menu. They are where the message has no words, so a message that fills all its lines has none. `/set message_buttons off` hides them.
 - **Right-click** a message, buffer or nick for its menu.
-- **Middle-click** a buffer to close it, which leaves a channel. It can open it in its own window instead, or do nothing.
+- **Middle-click** a buffer to close it, which leaves a channel, or to open it in its own window. It does nothing until you choose one of these under General, Scrolling and mouse in Settings.
 - **Double-click** a nick for a private chat, or to look them up or write their nick.
 - **The back button** goes to the buffer before.
 - **Marks beside the scroll bar** show where things are in the messages that are loaded: a line across for the first unread message, a dash at the left for one that was found, a dot for a mention, and a ribbon at the right for a bookmark. Point at one to read what it is, and click it to go there. The keyboard has F3, the bookmarks, the mentions and First unread message for the same. `/set scroll_marks off` turns them off.
 - **New messages** scroll in by themselves while you are at the bottom, or within two lines of it, and also after you read a few lines back. Scroll further up, and nothing moves until you are back at the bottom, choose Jump to latest or write something.
-- **Jump to latest** shows once a screen and 50 newer messages are below you. Set another number under Settings, or with `/set scroll_jump_latest 20`. 0 never shows it.
+- **Jump to latest** shows once a screen and 50 newer messages are below you. Set another number under General, Scrolling and mouse in Settings, or with `/set scroll_jump_latest 20`. 0 never shows it.
 - **Jump to first unread** shows when that message is out of sight and you haven't been there, with the time it is from. It goes away once you go there or write something. `/set scroll_jump_unread off` never shows it.
 - **Drag a buffer**, in the list or in the tabs, to put it in another place. A line shows where it will be. Escape cancels.
 - **Drop files** anywhere on the window to send them.
 - **Point at a time** for the whole date, at a link for where it goes, or at a nick for details.
 
-What these clicks do is under General, Scrolling and mouse in Settings. There, Page up and Page down can also scroll the messages while you are in the message box, or go half a page.
+What these clicks do is under General, Scrolling and mouse in Settings. Page up and Page down scroll the messages while you are in the message box too. You can turn that off there, or have them go half a page.
 
 The taskbar button shows how many mentions and private messages wait. Always on top is in the View menu.
 
@@ -101,7 +101,7 @@ The Accessibility page in Settings has what makes AppleCat easier to see and hea
 
 - **Vision:** zoom, high contrast in light and dark, bold text, full contrast for details, a thicker focus outline, and larger buttons and rows. Shapes before nicks tell people apart without colors.
 - **Hearing:** the name of each sound in the status bar, and a frame around the window when you're mentioned or get a private message. It shows once and doesn't blink.
-- **Fallback voice:** reads messages when no screen reader is running, with the voice, speed and volume you choose.
+- **Fallback voice:** reads messages when no screen reader is running, with the voice, speed, pitch and volume you choose.
 
 What is spoken, and how, is on the Speech page. The font is under Appearance.
 
@@ -144,5 +144,3 @@ In the list and the tabs, the first letters of a name go to it. The # of a chann
 Window order, in the Buffer menu, has the same, and Layouts. A layout keeps the numbers, order and pins of all buffers, which have their own window and which are beside each other, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
 
 Pins that soju keeps for all your programs stay as they are when you load a layout.
-
-A buffer of your own can also collect lines from everywhere, such as all notices: see New buffer in the Buffer menu, and `/help levels`.

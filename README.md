@@ -37,11 +37,11 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Notifications:** from Windows, with a box to reply, Mark as read and Mute for 1 hour. For mentions and private messages, and if you want for kicks, friends, reactions, lost connections or every message in a channel.
 - **Channel tools:** bans and quiets by nick, host, account or domain, for a time or for good, all in one window with the topic and modes, and ignoring by level, text, channel or time.
 - **IRCop tools:** logging in as an operator, server bans, moving and disconnecting users, announcements and statistics.
-- **Windows and levels:** every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a window of your own can collect the lines of any of them.
+- **Levels:** every line has levels, such as MSGS, JOINS and HILIGHT. They decide what is shown, spoken and counted as unread, and a buffer of your own can collect the lines of any of them.
 - **Times:** before or after each line, in your own format, on screen and in speech.
-- **Sounds:** 67 events, each with a sound that can be turned off or replaced, protection against floods, sound profiles, your own too, and sound themes.
+- **Sounds:** more than 70 events, each with a sound that can be turned off or replaced, protection against floods, sound profiles, your own too, and sound themes.
 - **History and logs:** kept on this computer and searchable, and written to text files if you want: one for each buffer, network or everything, in folders and with names of your choice, starting anew by the hour, day, week, month, year or size. More logs can take only some lines, such as mentions. AppleCat starts where you left off. Servers and bouncers that keep messages fill in what was missed.
-- **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken and in which words and order, also for each network and buffer. Everything is, except in channels that aren't open. The Windows voice speaks only if you turn it on.
+- **Speech:** through NVDA, JAWS and others, or Narrator, with a choice of what is spoken and in which words and order, also for each network and buffer. Everything is, except in channels that aren't open. The fallback voice, one of the voices of Windows, speaks only if you turn it on.
 - **Encryption:** FiSH keys for channels and private chats, and Off-the-Record (OTR) for private chats, with proof of who is there. What is said there stays out of files, notifications and scripts unless you choose otherwise.
 - **Files:** sent to servers that take them, by pasting, dropping or from the menu. Or straight to a person and from one (DCC), going on where a broken transfer stopped.
 - **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each buffer.
@@ -50,7 +50,7 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Accessibility:** a page of its own in the settings, with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names in the status bar, a frame around the window for mentions, and the fallback voice. There is a font for low vision too, and sounds that remind you of what waits.
 - **Look:** light, dark, or the Windows contrast theme, with zoom from 50% to 400%, four layouts for messages, one of them your own, and your choice of spacing, icons and colors.
 
-Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+Semicolon go to windows 1 to 30, Ctrl+Shift+W gives a buffer its own window, F11 is full screen, Ctrl+1 to Ctrl+0 say the newest ten messages, copy them when pressed twice, and copy their link when pressed three times, and Ctrl+Q goes to the last private chat.
+Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+Semicolon go to buffers 1 to 30, Ctrl+Shift+W gives a buffer its own window, F11 is full screen, Ctrl+1 to Ctrl+0 say the newest ten messages, copy them when pressed twice, and copy their link when pressed three times, and Ctrl+D goes to the last private chat.
 
 F1 opens the help file, Ctrl+Shift+/ lists the commands and Ctrl+/ the keyboard shortcuts, which can be changed in the settings.
 

@@ -2,24 +2,24 @@
 
 ## Updates
 
-AppleCat looks for a new version once a day, or as often as you choose on the Updates page of Settings. It shows what is new, with a heading for each part, and asks before it installs anything. A portable copy updates itself in the same way. If you started AppleCat with `--data` and another folder, it exits to update. Start it with that folder again when Setup is done.
+AppleCat looks for a new version once a day, or as often as you choose on the General page of Settings, under Updates. It shows what is new, with a heading for each part, and asks before it installs anything. A portable copy updates itself in the same way. If you started AppleCat with `--data` and another folder, it exits to update. Start it with that folder again when Setup is done.
 
 The new version is written completely before it takes the place of the old one. When something goes wrong, you still have the version from before. If the computer goes off at the very moment they change places and AppleCat doesn't start, run Setup again. It puts that right.
 
 For a portable copy, choose its folder in Setup. Setup finishes the update, and the copy stays portable and keeps its settings and history. When AppleCat is installed on that computer too, Setup doesn't ask for a folder. Then unpack the zip with the portable copy over the old one instead. That also leaves what is in the `Data` folder as it is.
 
-A development build updates to the next development build, and a finished release to the next release. Update AppleCat to, on the same page, changes that, and so does `/set update_channel dev` or `stable`. `/update` looks for a new version right away, as Check for updates in the Help menu does. `/update -install` installs it, and `/update -skip` leaves that version out.
+A development build updates to the next development build, and a finished release to the next release. Update AppleCat to, on the same tab, changes that, and so does `/set update_channel dev` or `stable`. Development builds have the newest changes and may have bugs. `/update` looks for a new version right away, as Check for updates in the Help menu does. `/update -install` installs it, and `/update -skip` leaves that version out.
 
 Scripts and plugins have a check of their own there: never, when AppleCat starts, every day or every week. When some of yours have a newer version, you are told which. Update them in Scripts and plugins, or with `/script update` and `/plugin update`.
 
 Setup in the Help menu has one check box for both, once a day or never. When you chose something else in Settings, the check box says what, and nothing changes unless you change it there.
 
-You can choose stable versions, or development builds, which have the newest changes and are less tested.
-
 ## What others can see
 
 - The network sees your address, and on many networks others do too. Some hide it once you are logged in.
 - Programs of others can ask which program you use and what time it is there. You choose the answers under Default messages in Settings, or turn them off.
+- Others see that you are typing, on servers that pass it on. Send typing notifications, under Privacy and security in Settings, turns that off.
+- When you turn on titles or pictures of links, or pictures of people and networks, the sites that have them see your address, or that of your proxy.
 - AppleCat itself sends nothing about you to anyone. It asks GitHub for updates, and the AppleCat website for the list of scripts and plugins.
 
 ## What is kept

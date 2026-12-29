@@ -10,6 +10,8 @@ The first version.
 
 ### Added
 
+- **The guide is checked and corrected.** It names every page, tab and key as they are now, and says more about files from people you trust, modules of ZNC, and what others can see of you.
+- **The website has a section for each version:** Windows, Mac, the Linux desktop and the terminal, each with its own guides, commands and settings, and a page about where they differ.
 - **Ctrl+Tab in Settings** and other windows with pages goes round the tabs of the open page. After the last tab it went on to the next page. That is Ctrl+Page down, from anywhere in the window.
 - **Who is typing:** when more than two people are, their number is shown, such as "3 people are typing". Settings, Writing, Typing has how many to name, or everyone. It is `/set typing_names` too.
 - **The last private chat is on Ctrl+D now,** instead of Ctrl+Q, which closes programs on other systems. If you chose other keys for it, those stay. A command that you put on Ctrl+D or any other key also goes before what AppleCat has there.

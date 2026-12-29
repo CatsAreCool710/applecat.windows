@@ -1480,7 +1480,7 @@ internal sealed partial class SettingsWindow : Dialog
         Number(f, "And ask whether friends are a_way every (minutes, 0 for never)", _p.FriendWhoisMinutes, 0, 1440, v => _p.FriendWhoisMinutes = v);
         Check(f, "_Reactions to your messages", _p.NotifiesReactions, v => _p.NotifiesReactions = v);
         Check(f, "Pop up even if a _screen reader has read the message", _p.PopsUpSpoken, v => _p.PopsUpSpoken = v);
-        Check(f, "While AppleCat is in front too, for con_versations that aren't open", _p.NotifiesInFront, v => _p.NotifiesInFront = v);
+        Check(f, "While AppleCat is in front too, for buffers that aren't open", _p.NotifiesInFront, v => _p.NotifiesInFront = v);
         Rest(f, shows);
         Check(f, "Flash the task_bar button", _p.FlashesTaskbar, v => _p.FlashesTaskbar = v);
         Check(f, "Show how many wait _on the taskbar button", _p.ShowsWaitingOnTaskbar, v => _p.ShowsWaitingOnTaskbar = v);

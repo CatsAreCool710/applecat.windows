@@ -27,7 +27,7 @@ The Joining tab of the Channels page of Settings says what happens when you join
 
 ## Leaving
 
-Ctrl+W leaves a channel and closes it. You are back in the buffer you used last then. Leave but keep open, in the Buffer menu, leaves it there to read. So does `/part -keep`, and the Joining tab of the Channels page of Settings can make `/part` always do that. Whether a channel is joined when you connect is in its buffer settings, Alt+Enter.
+Ctrl+W leaves a channel and closes it. You are back in the buffer you used last then. Leave but keep open, in the Buffer menu, leaves it there to read. So does `/part -keep`, and the Joining tab of the Channels page of Settings can make `/part` always do that. Join on connect, in the channel's settings (Alt+Enter), says whether it is joined when you connect.
 
 ## Services
 

@@ -2,7 +2,7 @@
 
 ## Speech
 
-AppleCat speaks through your screen reader. It speaks everything in the buffer that is open, and mentions and private messages from the others. The fallback voice is only used if you turn it on.
+AppleCat speaks through your screen reader. It speaks everything in the buffer that is open, what servers say, and mentions and private messages from the other buffers. The fallback voice is only used if you turn it on.
 
 On the Speech page of Settings you choose what is spoken, in which words and in what order. A network or a buffer can have its own.
 
@@ -54,7 +54,7 @@ Manage people sounds on that tab is where you import sounds of your own for them
 
 A sound theme says what the sounds sound like, and goes with any profile. Sounds can play on a device of their own, such as a headset.
 
-When a lot happens at once, sounds are held back. The Flood protection tab has the numbers for that: the time between two sounds, and how many mentions in how many seconds are too many. For mentions you missed while you were away, you choose one sound, every sound or none.
+When a lot happens at once, sounds are held back. The Flood protection tab has the numbers for that: the time between two sounds, and how many mentions in how many seconds are too many. On the When playing tab, you choose one sound, every sound or none for the mentions and private messages you missed.
 
 ## Notifications
 
@@ -63,8 +63,8 @@ They come from Windows, for mentions, private messages and more, each of which y
 ## Quiet
 
 - **Do not disturb** holds back speech, sounds and notifications, for a time, every day in hours that you choose, or until you turn it off. People you choose still get through.
-- **Mute everything** in the Buffer menu is for one buffer. Mute everything for has a choice of times, from 30 minutes to a week.
+- **Mute everything here,** under Mute in the Buffer menu, is for one buffer. Mute everything for, beside it, has a choice of times, from 30 minutes to a week.
 - **Filters** hide messages with a text in them, everywhere or in one channel.
 - **Don't speak messages containing** keeps such messages in the list and only leaves out the speech, for a channel with a file server, for example. It is on the Speech page of Settings and of a network, and in the settings of each channel and private chat. `/speechfilter` does the same.
-- **Joins, parts and quits,** in a channel's settings, says which of these the channel shows, and which are spoken.
+- **Joins, quits and away,** in a channel's settings (Alt+Enter), says which of these the channel shows, and which are spoken.
 - `/ignore` hides what someone writes. Ignored, friends, relay bots and nick colors, in the Tools menu, has everyone you ignore, and you can add and remove them there. If the server can hold back messages itself, its lists are there too.

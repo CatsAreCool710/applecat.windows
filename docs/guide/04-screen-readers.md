@@ -7,7 +7,7 @@ This page is about what AppleCat does with your screen reader.
 - **NVDA:** used every day by AppleCat's maintainer, and what AppleCat was made with.
 - **JAWS:** AppleCat speaks through it in the same way.
 - **Narrator:** gets what AppleCat says through Windows.
-- **SuperNova, ZoomText and System Access:** the library that AppleCat speaks with knows them too.
+- **ZoomText and System Access:** AppleCat speaks through them in the same way.
 
 If something reads badly with yours, that is a bug. [Troubleshooting](troubleshooting) says how to report it.
 
@@ -27,7 +27,7 @@ With no screen reader running, AppleCat is silent. The fallback voice can read m
 Each message is one item, read in one go: who, what, and whatever else you chose. Reactions and what it replies to can be part of it.
 
 - Typing goes on in the message box, so you can start to answer from the list.
-- Enter opens a link in the message, or lets you choose when there are several.
+- Enter opens a link in the message, or lets you choose when there are several. On a message without one, it opens the menu.
 - When new messages come while you read older ones, you stay where you are.
 - F4 opens the message as text, to go through by word and letter.
 
@@ -36,7 +36,7 @@ Each message is one item, read in one go: who, what, and whatever else you chose
 - **Ctrl+1 to Ctrl+0** read the last ten messages, the newest first. Press twice to copy one, and three times to copy its link.
 - **F12** says the last thing again.
 - **Ctrl+I** says where you are, how you are connected and what is unread.
-- **Alt+1 to Alt+0** open the first ten buffers.
+- **Alt+1 to Alt+0** open the first ten buffers. Alt+Q to Alt+P open the next ten, and the row of letters below that the ten after those.
 
 ## Braille
 

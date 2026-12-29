@@ -10,7 +10,7 @@
 
 **You are banned.** AppleCat stops trying. The message usually says whom to write to. Behind a bouncer, AppleCat stays connected to the bouncer.
 
-**The connection is lost again and again.** AppleCat comes back by itself, more slowly each time. The lag in the status bar (Ctrl+Shift+G says it) shows whether the connection is slow.
+**The connection is lost again and again.** AppleCat comes back by itself, more slowly each time. Ctrl+Shift+G says the lag, which shows whether the connection is slow. The status bar has it when it is more than a second.
 
 **It breaks every few minutes, always after the same time.** That is often IPv6: some routers give out addresses that run out too soon. AppleCat goes over to IPv4 by itself after the first time. To begin with IPv4, choose Prefer IPv4 under Connection in Settings, or type `/set ip_version prefer_ipv4`. If the server has only IPv6, look for a newer version of your router's software.
 
@@ -18,9 +18,9 @@
 
 ## Nick and login
 
-**Your nick is taken.** AppleCat takes one of your alternate nicks, which are on the page Program of Settings (`/set alternate_nick ann_`) or in the settings of the network, or yours with a number, and goes back to yours when it is free. If it is you from a connection that broke, `/ns ghost NICK PASSWORD` or `/ns regain NICK PASSWORD` frees it, depending on the network.
+**Your nick is taken.** AppleCat takes one of your alternate nicks, which are on the General page of Settings, under Program (`/set alternate_nick ann_`), or in the settings of the network, or yours with a number, and goes back to yours when it is free. If it is you from a connection that broke, `/ns ghost NICK PASSWORD` or `/ns regain NICK PASSWORD` frees it, depending on the network.
 
-**The login fails.** Check the account name: it can differ from your nick. If the network has no SASL, choose NickServ as the login method. Some want you to confirm your email address first.
+**The login fails.** Check the account name: it can differ from your nick. If the network has no SASL, choose NickServ password as the login method. Some want you to confirm your email address first.
 
 **You can't join a channel.** [IRC basics](irc-basics) has what each reason means. If you have to be logged in, put the login into the network's settings and don't type it each time. With a password (SASL), you are logged in before AppleCat joins anything.
 
@@ -34,7 +34,7 @@
 
 **You don't see someone's messages.** Look at Ignored in the Tools menu, which has everyone you ignore, and at the filters under Messages in Settings. Someone new may wait under message requests in the Tools menu.
 
-**Joins and quits are missing.** They can be hidden, grouped, or left out for people who haven't said anything lately. The tab Joins, parts and quits in the channel's settings has what is shown there.
+**Joins and quits are missing.** They can be hidden, grouped, or left out for people who haven't said anything lately. The page Joins, quits and away in the channel's settings (Alt+Enter) has what is shown there.
 
 ## Speech, sounds and notifications
 
@@ -59,7 +59,7 @@ Without a screen reader, nothing is spoken unless the fallback voice is on.
 
 ## Scripts and plugins
 
-If something odd started after you added one, turn it off in Scripts and plugins and try again. One that needs a newer AppleCat says so.
+If something odd started after you added one, unload it in Scripts and plugins and try again. One that needs a newer AppleCat says so.
 
 ## Finding out more
 

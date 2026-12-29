@@ -18,15 +18,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 #
-# Builds dev.terrible.fail/applecat from checkouts, each with its submodules:
+# Builds dev.terrible.fail/applecat from checkouts that are beside each other:
 #
-#   scripts/site/build.sh STABLE DEV PLUGINS SCRIPTS OUTPUT
+#   scripts/site/build.sh CHECKOUTS OUTPUT
 #
-# STABLE and DEV are applecat.windows at main and at dev, PLUGINS is applecat-plugins and
-# SCRIPTS applecat-scripts. OUTPUT is made anew. Its tool is the one in DEV.
+# CHECKOUTS has windows, mac and linux at main, and windows-dev, mac-dev and linux-dev at dev,
+# besides plugins and scripts. windows-dev, plugins and scripts need their submodules. OUTPUT is
+# made anew. The tool that makes it is the one in windows-dev.
 set -eu
-[ $# -eq 5 ] || { sed -n '21,26p' "$0" >&2; exit 2; }
-stable=$1 dev=$2 plugins=$3 scripts=$4 output=$5
+[ $# -eq 2 ] || { sed -n '21,27p' "$0" >&2; exit 2; }
+from=$1 output=$2
+dev=$from/windows-dev plugins=$from/plugins scripts=$from/scripts
 export MSBUILDDISABLENODEREUSE=1
 
 tool=$dev/applecat.core/tools/AppleCat.Site
@@ -34,18 +36,24 @@ dotnet build "$tool" --configuration Release -p:UseSharedCompilation=false -verb
 site() { dotnet run --project "$tool" --configuration Release --no-build -- "$@"; }
 
 rm -rf "$output"
-# Until the first release, main has no guides, and those for dev are the only ones.
-first=$stable
-[ -d "$stable/docs/guide" ] || first=$dev
-site docs "$first/docs/guide" "$first/applecat.core/docs/scripting.md" "$output"
-site docs "$dev/docs/guide" "$dev/applecat.core/docs/scripting.md" "$output" dev
+# Until the first release of a version, main has no guides for it, and those for dev are the only ones.
+set --
+for version in windows mac linux terminal; do
+    folder=$version/docs/guide next=$version-dev/docs/guide
+    if [ "$version" = terminal ]; then
+        folder=linux/docs/terminal next=linux-dev/docs/terminal
+    fi
+    [ ! -d "$from/$folder" ] || set -- "$@" "$version=$from/$folder"
+    set -- "$@" "$version-dev=$from/$next"
+done
+site docs "$dev/applecat.core/docs/scripting.md" "$dev/docs/differences.md" "$output" "$@"
 
 "$plugins/scripts/pack.sh"
 site catalog plugins "$plugins/artifacts/packages" "$output/plugins"
 "$scripts/tools/pack.sh"
 site catalog scripts "$scripts/artifacts/packages" "$output/scripts"
 
-for page in index.html docs/index.html docs/dev/index.html plugins/index.json scripts/index.json; do
+for page in index.html docs/index.html windows/index.html mac/index.html linux/index.html terminal/index.html plugins/index.json scripts/index.json; do
     [ -s "$output/$page" ] || { echo "The site has no $page." >&2; exit 1; }
 done
 site check "$output"

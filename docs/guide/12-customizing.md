@@ -66,10 +66,9 @@ Scripts are written in JavaScript. [How to write one](scripting) has everything 
 
 If you use another editor, `/script watch hello` loads the script again each time that you save it. `/script check hello` says what to mend before you give it to others. Both are in the menu on Shift+F10 too. For plugins, `/plugin new Hello` begins one.
 
-New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`. What you change there is kept every two seconds. If the computer stops before you save, it is there the next time that you open the script.
+New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`. What you change there is kept every two seconds. If AppleCat or the computer stops before you save, it is there the next time that you open the script.
 
 - Ctrl+S saves. F5 saves the script and loads it again, so that you can try it at once.
 - If something is wrong with it, AppleCat says what and in which line, and puts the caret there. Problems keeps the message.
 - Ctrl+G goes to a line, Ctrl+F finds a text, and F3 and Shift+F3 go to the next and previous place with it.
 - A new line begins as far in as the one before. Tab goes to the buttons.
-- If AppleCat closes before you have saved, your changes are there again when you open the script.

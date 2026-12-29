@@ -14,7 +14,7 @@ Each of its networks is then one of your networks here. What you change about th
 
 If you added a soju or ZNC as an ordinary network, AppleCat recognizes it when it connects. Bouncer in the AppleCat menu, or `/bouncer use`, sets it up as one with the same login.
 
-If the bouncer can't connect to a network because its certificate has expired or isn't signed, edit that network in the Bouncer window and fill in the fingerprint of the certificate to trust, or type `/bouncer trust NAME FINGERPRINT`. Get the fingerprint from the people who run the network.
+If the bouncer can't connect to a network because its certificate has expired or isn't signed, type `/bouncer trust NAME FINGERPRINT`. ZNC needs the SHA-256 one. With soju, you can also edit that network in the Bouncer window and fill it in there. Get the fingerprint from the people who run the network.
 
 ### Where the bouncer itself is
 
@@ -38,6 +38,7 @@ Ctrl+Shift+B opens it from anywhere. With more than one bouncer, it asks which o
 - **Networks:** new ones, changing and removing them, connecting and disconnecting, the bouncer's own login on each, and commands it sends when it connects. With soju also whether you are away while no client is connected, and a certificate to log in with.
 - **Channels:** with soju what a detached channel passes on, and what brings it back. With ZNC how many lines it keeps. When you are connected to soju without a network, type the network too, such as `#cats/libera`.
 - **Certificates:** logging in to the bouncer without a password.
+- **Modules:** with ZNC, loading and unloading them, and which there are.
 - **Administration:** users, a notice to everyone and the status, if you run the bouncer.
 
 ## The bouncer by command
@@ -45,7 +46,7 @@ Ctrl+Shift+B opens it from anywhere. With more than one bouncer, it asks which o
 `/bouncer` works anywhere, and so do `/soju` and `/znc`, which tell the bouncer something directly. The answers come where you typed it. If you have more than one bouncer, type it on a network of the one that you mean. Options come before the name, as with `/network`.
 
 - `/bouncer add -name Example -import irc.example.org` adds a network to the bouncer, and to AppleCat too.
-- `/bouncer modify -nick bob Example` changes one, and `/bouncer remove Example` removes one.
+- `/bouncer modify -nick bob Example` changes one, and `/bouncer remove -yes Example` removes one. Without `-yes`, it only says what goes with it.
 - `/bouncer channel modify -relay highlight #cats` passes on only highlights while the channel is detached, with soju. With ZNC, `-buffer 500` sets how many lines it keeps.
 - `/bouncer user add -admin bob PASSWORD` adds a user, if you run the bouncer.
 
@@ -75,7 +76,7 @@ Some of what ZNC can do is in modules. `/znc ListMods` lists those that are load
 - **route_replies** keeps answers to the program that asked. Load it on each of your networks with `/znc LoadMod route_replies`.
 - **clientbuffer** keeps apart what each of your devices has read, for those without playback. It doesn't come with ZNC. Give each device a Client ID first: once it is loaded, a device that it doesn't know gets nothing it missed.
 - **buffextras** also keeps who joined, left or changed nicks. AppleCat shows those as it does others.
-- **certauth** lets you log in to ZNC with a certificate. A ZNC administrator loads it. Then add yours under Certificates in the Bouncer window, or with `/bouncer certificate add`.
+- **certauth** lets you log in to ZNC with a certificate. A ZNC administrator loads it. Make a certificate with `/certificate make`, or in the network's settings under Identity and login, Certificate. Then add it under Certificates in the Bouncer window, or with `/bouncer certificate add`.
 
 ### What you missed on ZNC
 
@@ -119,7 +120,7 @@ These stay here: the order of buffers, layouts, which private chats are open, hi
 
 **Files:** when your soju takes uploads, paste or drop a file to get a link for it.
 
-**Logging in without a password:** open Certificates in the Bouncer window and add yours, or type `/bouncer certificate add`. Then turn on "Log in with the certificate instead of the password" in the network's settings.
+**Logging in without a password:** make a certificate with `/certificate make`, or in the network's settings under Identity and login, Certificate. Then add it under Certificates in the Bouncer window, or with `/bouncer certificate add`. Then turn on "Log in with the certificate instead of the password" in the network's settings.
 
 `/soju help` lists what else soju can do.
 
@@ -128,7 +129,7 @@ These stay here: the order of buffers, layouts, which private chats are open, hi
 Ergo is an IRC server with much of a bouncer in it, so you don't need one there. What it allows is up to whoever runs it.
 
 1. **Make an account** with Register account in the AppleCat menu, or with `/network register -email you@example.org -password PASSWORD`.
-2. **Log in** with a password (SASL), under Identity and login in the network's settings.
+2. **Log in:** choose SASL password as the login method, under Identity and login, Login in the network's settings.
 3. **Stay connected:** `/persistence set on` keeps you on the server while AppleCat is closed. `/persistence get` asks whether it does.
 
 Then your channels and private messages wait for you, on every device that logs in to the same account. AppleCat tells the server the Client ID of this computer, so that it knows how far each device got. It also gets the history from the server, and how far you read elsewhere.
