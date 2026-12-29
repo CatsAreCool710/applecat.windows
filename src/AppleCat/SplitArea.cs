@@ -39,7 +39,6 @@ internal sealed class SplitArea : Grid
     private const double LeastSeen = 60;
 
     private readonly Func<Splits> _splits;
-    private readonly Action<string> _say;
     private readonly List<SplitSizer> _sizers = [];
     private IReadOnlyList<ChatPane> _panes = [];
     private ChatPane? _here;
@@ -47,9 +46,9 @@ internal sealed class SplitArea : Grid
     private bool _isAlone;
     private bool _isGrid;
 
-    public SplitArea(Func<Splits> splits, Action<string> say)
+    public SplitArea(Func<Splits> splits)
     {
-        (_splits, _say) = (splits, say);
+        _splits = splits;
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Local);
         SizeChanged += (_, _) =>
         {
@@ -95,8 +94,6 @@ internal sealed class SplitArea : Grid
                 Limit(at, isDragging: false);
                 Keep(at);
             };
-            sizer.Stepped += by => Step(at, by);
-            sizer.LostKeyboardFocus += (_, _) => NameSizers();
             _sizers.Add(sizer);
             Children.Add(sizer);
         }
@@ -264,38 +261,13 @@ internal sealed class SplitArea : Grid
         return splits.Resize(splits.All[0], (int)Math.Round(percent));
     }
 
-    /// <summary>Gives the one before it five percent more or less, and takes them from the one after it.</summary>
-    private void Step(int at, int by)
-    {
-        var splits = _splits();
-        if (_isGrid)
-        {
-            _say($"{SizeGrid(at, (at == 1 ? splits.FirstRow : splits.PercentOf(splits.All[0])) + (5 * by))}%");
-            Lay();
-            return;
-        }
-
-        var sum = splits.All.Sum(s => s.Share);
-        var shares = splits.All.Select(s => 100 * s.Share / sum).ToList();
-        var both = shares[at] + shares[at + 1];
-        if (both > 20)
-        {
-            shares[at] = Math.Clamp(Math.Round(shares[at]) + (5 * by), 10, both - 10);
-            shares[at + 1] = both - shares[at];
-            splits.Resize(shares);
-            Lay();
-        }
-
-        _say($"{splits.PercentOf(splits.All[at])}%");
-    }
-
-    /// <summary>Their size is in the name for whoever comes to them. While one has focus, only what changes is said.</summary>
+    /// <summary>Their size is in the name for whoever comes to them with a mouse or a screen reader.</summary>
     private void NameSizers()
     {
         var splits = _splits();
         foreach (var (index, sizer) in _sizers.Index())
         {
-            if (sizer.IsKeyboardFocused || index >= splits.All.Count)
+            if (index >= splits.All.Count)
             {
                 continue;
             }
@@ -312,21 +284,16 @@ internal sealed class SplitArea : Grid
     }
 }
 
-/// <summary>What is between two panes. Up and Left make the first one smaller, and Down and Right make it larger.</summary>
+/// <summary>What is between two parts of the window, for the mouse. It is never in the way of Tab: settings and commands have the sizes too.</summary>
 internal sealed class SplitSizer : GridSplitter
 {
     public SplitSizer()
     {
         ResizeBehavior = GridResizeBehavior.PreviousAndNext;
         SetResourceReference(BackgroundProperty, Theme.Line);
-        IsKeyboardFocusedChanged += (_, _) => SetResourceReference(BackgroundProperty, IsKeyboardFocused ? Theme.Text : Theme.Line);
+        Focusable = false;
+        IsTabStop = false;
     }
-
-    /// <summary>The arrow keys want it so many steps on.</summary>
-    public event Action<int>? Stepped;
-
-    /// <summary>Enter was pressed on it.</summary>
-    public event Action? Entered;
 
     public void Turn(bool isBelow)
     {
@@ -334,20 +301,5 @@ internal sealed class SplitSizer : GridSplitter
         (Width, Height) = isBelow ? (double.NaN, 6d) : (6d, double.NaN);
         (HorizontalAlignment, VerticalAlignment) = (HorizontalAlignment.Stretch, VerticalAlignment.Stretch);
         Cursor = isBelow ? Cursors.SizeNS : Cursors.SizeWE;
-    }
-
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        var by = e.KeyboardDevice.Modifiers != ModifierKeys.None ? 0 : e.Key switch { Key.Left or Key.Up => -1, Key.Right or Key.Down => 1, _ => 0 };
-        if (by != 0)
-        {
-            e.Handled = true;
-            Stepped?.Invoke(by);
-        }
-        else if (e.Key == Key.Enter && Entered is not null)
-        {
-            e.Handled = true;
-            Entered();
-        }
     }
 }

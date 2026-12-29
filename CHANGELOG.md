@@ -10,9 +10,10 @@ The first version.
 
 ### Added
 
+- **Changes of modes are shown with their letters,** such as Modes: +nt by irc.example.org. `/set show_modes_in_words on` tells them in words, which Settings has too. After you join, a channel's modes are told once, and lines aren't shown again when this computer's clock and the server's differ.
 - **`/notifications status`** tells what you are notified of, what holds notifications back, whether Windows shows them, and what became of the last one. **`/notifications test`** sends one after five seconds, and Settings has a button for it.
 - **Arranging the window,** in Settings, Appearance, Arrangement: the buffer list and the nick list at either side, only unread buffers in the list, no menu bar until you press Alt, how many lines the topic and the message box have, and dialogs that keep the size you give them.
-- **Widths of the lists by keyboard:** the edges of the lists are the last Tab stops in the window. Left and Right move one, and Enter or a double click fits the list to its longest name. Fit lists to their names in the View menu does both.
+- **Widths of the lists by keyboard:** Settings, Appearance, Arrangement has them as numbers, and Fit lists to their names in the View menu makes both as wide as their longest name. The edges of the lists are for the mouse, and Tab doesn't stop there.
 - **Narrow windows and high zoom:** when there is no room, the nick list goes away first and then the buffer list, so that the messages stay readable. F6 still goes to them.
 - **Nick list:** by role, by name or who spoke last first, with the name of each role above its people if you like, and how many people and ops there are above the list.
 - **Three or four buffers in two rows,** under Splits in the View menu, or `/buffer grid`.

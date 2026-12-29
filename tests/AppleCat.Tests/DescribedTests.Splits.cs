@@ -197,18 +197,9 @@ public partial class DescribedTests
             }
 
             var sizer = Shown<SplitSizer>(area).Single();
-            if (NameOf(sizer) != "Size of #bees, 70%" || !sizer.Focusable || !sizer.IsTabStop)
+            if (NameOf(sizer) != "Size of #bees, 70%" || sizer.Focusable || sizer.IsTabStop)
             {
-                yield return $"What is between them is called {NameOf(sizer)}, and can{(sizer.Focusable ? "" : "'t")} have the keyboard";
-            }
-
-            // It asks the real keyboard, on which someone may be holding Ctrl or Shift just now.
-            var isHeld = Keyboard.Modifiers != ModifierKeys.None;
-            sizer.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(sizer), 0, Key.Left) { RoutedEvent = Keyboard.KeyDownEvent });
-            isHeld |= Keyboard.Modifiers != ModifierKeys.None;
-            if (!isHeld && app.Splits.PercentOf(app.Splits.All[0]) != 65)
-            {
-                yield return $"The left arrow makes 70 percent {app.Splits.PercentOf(app.Splits.All[0])}";
+                yield return $"What is between them is called {NameOf(sizer)}, and can{(sizer.Focusable || sizer.IsTabStop ? "" : "'t")} have the keyboard";
             }
 
             Arrange(content, 620, 700);

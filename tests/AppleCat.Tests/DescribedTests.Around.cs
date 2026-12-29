@@ -119,15 +119,18 @@ public partial class DescribedTests
             yield return "With room again, the lists aren't back as they were";
         }
 
-        if (Keyboard.Modifiers == ModifierKeys.None)
+        // They are for the mouse. Tab goes from one part of the window to the next, and not to what is between them.
+        if (new[] { treeSizer!, peopleSizer }.Any(z => z.Focusable || z.IsTabStop))
         {
-            treeSizer!.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Right) { RoutedEvent = Keyboard.KeyDownEvent });
-            peopleSizer.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
-            all.UpdateLayout();
-            if (Keyboard.Modifiers == ModifierKeys.None && (app.Preferences.TreeWidth != 240 || app.Preferences.NickListWidth is <= 180 or > 600 || people.ActualWidth != app.Preferences.NickListWidth))
-            {
-                yield return $"The right arrow makes the buffer list {app.Preferences.TreeWidth} wide, and Enter fits the nick list to {app.Preferences.NickListWidth}";
-            }
+            yield return "The edges of the lists can have the keyboard";
+        }
+
+        Use(p => p.TreeWidth = 240);
+        peopleSizer.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Control.MouseDoubleClickEvent });
+        all.UpdateLayout();
+        if (tree.ActualWidth != 240 || app.Preferences.NickListWidth is <= 180 or > 600 || people.ActualWidth != app.Preferences.NickListWidth)
+        {
+            yield return $"The buffer list is {tree.ActualWidth} wide, and a double click fits the nick list to {app.Preferences.NickListWidth}";
         }
 
         // The menu bar only loses its height, or Alt would find nothing.

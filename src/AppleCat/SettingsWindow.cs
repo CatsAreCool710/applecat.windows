@@ -863,6 +863,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Show in channels when people go away and come bac_k", _p.ShowsAway, v => _p.ShowsAway = v);
         Check(f, "Only in the open _channel, and not in all that you share", _p.ShowsAwayOnce, v => _p.ShowsAwayOnce = v);
         Check(f, "_Tell the away message too, also my own", _p.ShowsAwayMessage, v => _p.ShowsAwayMessage = v);
+        Check(f, "Tell chan_ges of modes in words", _p.ShowsModesInWords, v => _p.ShowsModesInWords = v);
         Check(f, "Show the account and _real name of who joins", _p.ShowsExtendedJoins, v => _p.ShowsExtendedJoins = v);
         Check(f, "Show who _logs in to an account or out of it", _p.ShowsAccounts, v => _p.ShowsAccounts = v);
         Check(f, "Show _your own new nick only once", _p.ShowsOwnNickOnce, v => _p.ShowsOwnNickOnce = v);
@@ -1356,8 +1357,10 @@ internal sealed partial class SettingsWindow : Dialog
         Choice(f, "Buffer _tabs", ["None", "Above the messages", "Below the messages"], (int)_p.ConversationTabs, v => _p.ConversationTabs = (TabPlace)Math.Max(0, v));
         Check(f, "Show buffe_r list", _p.ShowsConversations, v => _p.ShowsConversations = v);
         Choice(f, "Buffer _list is", _sides, (int)_p.TreeSide, v => _p.TreeSide = (Side)Math.Max(0, v));
+        Number(f, "W_idth of the buffer list", _p.TreeWidth, 80, 1000, v => _p.TreeWidth = v);
         Choice(f, "_Buffers in the list", ["All", "Only unread, open and pinned ones"], (int)_p.TreeFilter, v => _p.TreeFilter = (TreeFilter)Math.Max(0, v));
         Choice(f, "_Nick list is", _sides, (int)_p.NickListSide, v => _p.NickListSide = (Side)Math.Max(0, v));
+        Number(f, "Width _of the nick list", _p.NickListWidth, 60, 1000, v => _p.NickListWidth = v);
         Check(f, "_Hide lists while the window is too narrow for them", _p.HidesListsWhenNarrow, v => _p.HidesListsWhenNarrow = v);
         Number(f, "Lines of the message bo_x while it is empty", _p.BoxLinesAtLeast, 1, 30, v => _p.BoxLinesAtLeast = v);
         Number(f, "Lines that it _grows to", _p.BoxLines, 1, 30, v => _p.BoxLines = v);

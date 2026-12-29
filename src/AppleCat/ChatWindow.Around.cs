@@ -108,20 +108,17 @@ internal sealed partial class ChatWindow
         LaySides();
     }
 
-    /// <summary>What is between a list and the messages. The mouse drags it, a double click or Enter fits the list to its names, and arrow keys move it.</summary>
+    /// <summary>What is between a list and the messages. The mouse drags it, and a double click fits the list to its names.</summary>
     private SplitSizer MakeSizer(bool isTree)
     {
         var sizer = new SplitSizer();
         sizer.Turn(isBelow: false);
         sizer.DragCompleted += (_, _) => KeepWidths();
-        sizer.Stepped += by => SizeList(isTree, (isTree ? _given.Tree : _given.People) + (20 * by * (SideOf(isTree) == Side.Left ? 1 : -1)));
-        sizer.Entered += () => FitList(isTree);
         sizer.MouseDoubleClick += (_, e) =>
         {
             e.Handled = true;
             FitList(isTree);
         };
-        sizer.LostKeyboardFocus += (_, _) => NameSizers();
         return sizer;
     }
 
@@ -277,12 +274,12 @@ internal sealed partial class ChatWindow
         return widest + (_app.Preferences.ShowsAvatars ? 90 : 60);
     }
 
-    /// <summary>The width is in the name for whoever comes there. While one has focus, only what changes is said.</summary>
+    /// <summary>The width is in the name for whoever comes there with a mouse or a screen reader.</summary>
     private void NameSizers()
     {
         void Name(UIElement? sizer, string list, double width)
         {
-            if (sizer is { IsKeyboardFocused: false })
+            if (sizer is not null)
             {
                 AutomationProperties.SetName(sizer, string.Create(CultureInfo.CurrentCulture, $"Width of the {list}, {width:0}"));
             }

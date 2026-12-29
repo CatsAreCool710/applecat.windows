@@ -92,7 +92,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _tabs = main is null ? new ConversationTabs(app) : null;
         _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences, () => _shown)) { SelectionMode = SelectionMode.Extended };
         _panes = [_active = new ChatPane(app)];
-        _area = new SplitArea(() => _app.Splits, Announce);
+        _area = new SplitArea(() => _app.Splits);
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat;component/AppleCat.ico"));
         UseLayoutRounding = true;
         SetResourceReference(BackgroundProperty, Theme.Back);
