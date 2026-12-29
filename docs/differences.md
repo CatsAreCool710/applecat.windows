@@ -69,6 +69,7 @@ IRC itself, the commands, the settings, history, bouncers and scripts are the sa
 ## Keyboard shortcuts
 
 - **Exit:** Alt+F4 on Windows, Command+Q on the Mac, and Ctrl+Q on the Linux desktop. In the terminal, `/quit` leaves AppleCat. In the other versions, `/quit` only leaves the network.
+- **Reopen the closed buffer:** Ctrl+Shift+T, or Command+Shift+T on the Mac, and `/reopen` in the terminal. On the Mac, Command+W closes the buffer, and it can close the window instead. What Ctrl+W does is a choice on Windows and the Linux desktop too. In the terminal, it deletes a word.
 - **Redo:** Ctrl+Y on Windows, Ctrl+Shift+Z on the Linux desktop, and Command+Shift+Z on the Mac.
 - **Tabs in Settings:** Ctrl+Tab on Windows and the Linux desktop. On the Mac, Control+Tab, or Command+Shift and a bracket.
 - **Last private chat:** Ctrl+D, or Command+D on the Mac, and Alt+Q in the terminal.

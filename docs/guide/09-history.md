@@ -16,6 +16,8 @@ If you choose to keep it for less time or in less space, AppleCat tells you how 
 
 ## Channels and chats that you closed
 
+Ctrl+Shift+T opens the last one again, as in a browser, and `/reopen` does too. That goes back to when AppleCat started. For older ones, there is the list.
+
 Closed buffers and history, in the Tools menu, lists the channels and chats that you closed and whose history is still there. Uncheck "Only closed buffers" to see the open ones too.
 
 - Open, or Enter, shows one again to read. A channel isn't joined by that.

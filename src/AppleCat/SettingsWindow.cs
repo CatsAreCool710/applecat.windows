@@ -31,6 +31,7 @@ namespace AppleCat;
 internal sealed partial class SettingsWindow : Dialog
 {
     private readonly List<Action> _apply = [];
+    private readonly List<Action> _applyLast = [];
     private readonly Preferences _p;
     private readonly (int Days, int EventDays, int Megabytes) _keeping;
     private readonly IReadOnlyList<AppAction> _actions;
@@ -1297,6 +1298,18 @@ internal sealed partial class SettingsWindow : Dialog
             _apply.Add(() => keep(IsOwn() ? copied.Text.Trim() : copies.SelectedIndex < 0 || copies.SelectedIndex == usual ? "" : ways[copies.SelectedIndex].Format));
         }
 
+        Choice(f, "Closing a channel that you are _in", ["Leaves and closes it", "Asks first", "Leaves it but keeps it open, and closes it the next time"], (int)_p.JoinedClosing, v => _p.JoinedClosing = (JoinedClosing)Math.Max(0, v));
+        var close = f.AddChoice("Ctrl+_W closes", ["The buffer", "The window"], (int)_p.CloseKey);
+        var closed = close.SelectedIndex;
+
+        // It changes two shortcuts, so it comes after what was done in their list.
+        _applyLast.Add(() =>
+        {
+            if (close.SelectedIndex >= 0 && close.SelectedIndex != closed)
+            {
+                _p.CloseKey = (CloseKey)close.SelectedIndex;
+            }
+        });
         Choice(f, "_Closing a buffer goes to", ["The one you used last", "The next in the list"], (int)_p.AfterClosing, v => _p.AfterClosing = (AfterClosing)Math.Max(0, v));
         Check(f, "Open buffers at the first _unread message", _p.OpensAtUnread, v => _p.OpensAtUnread = v);
         Check(f, "Marks beside the scroll bar", _p.ShowsScrollMarks, v => _p.ShowsScrollMarks = v);
@@ -2410,6 +2423,7 @@ internal sealed partial class SettingsWindow : Dialog
         }
 
         _apply.ForEach(a => a());
+        _applyLast.ForEach(a => a());
         if (_app is null || (_p.HistoryDays, _p.EventDays, _p.HistoryMegabytes) == _keeping)
         {
             DialogResult = true;

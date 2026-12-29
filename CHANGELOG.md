@@ -10,6 +10,8 @@ The first version.
 
 ### Added
 
+- **Reopen closed buffer:** Ctrl+Shift+T opens the last one again and joins its channel, as in a browser, and pressed again, the one before. It is in the Buffer menu and is `/reopen` too. Read as text has moved from that key to Ctrl+Shift+Y. If you chose keys of your own, those stay.
+- **Closing a channel you are in** can ask first, or only leave it and close it the next time. Ctrl+W can also close the window instead of the buffer. Both are in Settings.
 - **When a buffer is closed and AppleCat asks about its history,** it can also be exported first, and the answer can count from then on.
 - **Closed buffers and history,** in the Tools menu: the channels and chats that you closed and whose history is still there. Open one again to read without joining, export it, or delete it with the Delete key.
 - **Exporting history** asks what you want and how: some days, some kinds of lines, text, a web page, a table or JSON, any format for the time, files by day, month or year, and a zip file with a password. The nicks can be replaced with nick1, nick2 and so on. `/export` has all of it too.

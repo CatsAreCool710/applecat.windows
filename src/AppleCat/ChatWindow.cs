@@ -354,7 +354,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         switch (_app.Preferences.MiddleClick)
         {
             case MiddleClick.Close when conversation.Kind != ConversationKind.Server:
-                _ = conversation.Network.CloseAsync(conversation);
+                _ = conversation.Network.CloseByHandAsync(conversation);
                 break;
             case MiddleClick.OwnWindow:
                 Main.ToggleOwnWindow(conversation);
