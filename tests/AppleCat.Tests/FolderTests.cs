@@ -15,7 +15,9 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace AppleCat.Tests;
@@ -90,4 +92,18 @@ public sealed partial class FolderTests
     private static partial Regex Dialog();
 
     private static string Here([CallerFilePath] string path = "") => path;
+
+    [Fact]
+    public void Libraries_come_from_the_folder_of_Windows_or_of_the_program()
+    {
+        var program = typeof(Folders).Assembly;
+        Assert.Equal(DllImportSearchPath.System32, program.GetCustomAttribute<DefaultDllImportSearchPathsAttribute>()?.Paths);
+        var imports = program.GetTypes().SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            .Select(m => (Method: m, Import: m.GetCustomAttribute<DllImportAttribute>())).Where(m => m.Import?.Value.Equals("Tolk.dll", StringComparison.OrdinalIgnoreCase) == true).ToList();
+        Assert.Equal(6, imports.Count);
+        Assert.All(imports, i => Assert.Equal(DllImportSearchPath.AssemblyDirectory, i.Method.GetCustomAttribute<DefaultDllImportSearchPathsAttribute>()?.Paths));
+
+        // It is found there. This starts nothing in it.
+        NativeLibrary.Free(NativeLibrary.Load("Tolk.dll", program, DllImportSearchPath.AssemblyDirectory));
+    }
 }
