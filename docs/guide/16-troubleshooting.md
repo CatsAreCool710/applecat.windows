@@ -73,7 +73,9 @@ If something odd started after you added one, unload it in Scripts and plugins a
 
 ## Reporting a problem
 
-Open an issue on [GitHub](https://github.com/CatsAreCool710/applecat.windows/issues). Issues are public. Say:
+Open an issue on [GitHub](https://github.com/CatsAreCool710/applecat.windows/issues). Issues are public. You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
+
+When you report a problem, include as much of this as you can.
 
 - what you did, what you expected, and what happened
 - the version, from About AppleCat

@@ -57,6 +57,10 @@ F1 opens the help file, Ctrl+Shift+/ lists the commands and Ctrl+/ the keyboard 
 A file between people goes over a direct connection, so each of you learns the other's address, and one of you must be able to accept connections. By default they connect to you if your address can be reached from everywhere, and otherwise you to them. Direct chats work the same way, and both can be encrypted (SDCC).
 
 
+## Getting help
+
+Report a problem on [GitHub](https://github.com/CatsAreCool710/applecat.windows/issues). You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
+
 ## Tests
 
 ```sh
