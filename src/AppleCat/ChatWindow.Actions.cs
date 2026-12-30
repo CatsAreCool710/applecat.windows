@@ -2333,22 +2333,22 @@ internal static class KeyHelp
             ("Shift+Up and Shift+Down", "Select several messages, which Ctrl+C copies"), ("Ctrl+A", "Selects all messages"), ("Letters", "Go on in the message box"), ("Escape", "Goes to the message box"),
         ]);
         List<(string, string)> numbers = [];
-        if (KeyChord.Range(KeyChord.ForWindows) is { } toConversations)
+        if (KeyChord.Range(preferences.ConversationKeys) is { } toConversations)
         {
             numbers.Add((toConversations, "Buffers 1 to 10"));
-            if (KeyChord.ForWindows == NumberKeys.Alt)
-            {
-                numbers.Add(("Alt+Q to Alt+P", "Buffers 11 to 20"));
-                numbers.Add(("Alt+A to " + new KeyChord(Key.OemSemicolon, ModifierKeys.Alt).Shown, "Buffers 21 to 30"));
-            }
         }
 
-        if (KeyChord.ForMessages != KeyChord.ForWindows && KeyChord.Range(KeyChord.ForMessages) is { } toMessages)
+        if (KeyChord.Range(preferences.MoreConversationKeys) is { } toLater)
+        {
+            numbers.Add((toLater, "Buffers 11 to 20. For later ones, use Go to buffer or type /21 and so on"));
+        }
+
+        if (preferences.MessageKeys != preferences.ConversationKeys && KeyChord.Range(preferences.MessageKeys) is { } toMessages)
         {
             numbers.Add((toMessages, "The last ten messages, the newest first. " + MessageActions.About(preferences, isOther: false)));
         }
 
-        if (KeyChord.ForOther != KeyChord.ForWindows && KeyChord.ForOther != KeyChord.ForMessages && KeyChord.Range(KeyChord.ForOther) is { } toMore)
+        if (preferences.OtherMessageKeys != preferences.ConversationKeys && preferences.OtherMessageKeys != preferences.MessageKeys && KeyChord.Range(preferences.OtherMessageKeys) is { } toMore)
         {
             numbers.Add((toMore, "The same messages. " + MessageActions.About(preferences, isOther: true)));
         }

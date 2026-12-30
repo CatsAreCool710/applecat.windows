@@ -429,7 +429,7 @@ public partial class DescribedTests(WindowThread windows)
     private static IEnumerable<string> LookAtNumberKeys(Pages pages)
     {
         var all = pages.Fields().Where(f => f.Name.EndsWith(" and", StringComparison.Ordinal)).Select(f => f.Field).OfType<System.Windows.Controls.ComboBox>().ToList();
-        if (all.Count != 3)
+        if (all.Count != 4)
         {
             yield return $"There are {all.Count} fields for number keys";
             yield break;
@@ -437,7 +437,7 @@ public partial class DescribedTests(WindowThread windows)
 
         var before = all.Select(b => b.SelectedIndex).ToList();
         all[0].SelectedIndex = before[1];
-        if (all[1].SelectedIndex != before[0] || all.Select(b => b.SelectedIndex).Distinct().Count() != 3)
+        if (all[1].SelectedIndex != before[0] || all.Select(b => b.SelectedIndex).Distinct().Count() != 4)
         {
             yield return $"Two uses of the numbers have the same keys: {string.Join(", ", all.Select(b => b.SelectedItem))}";
         }

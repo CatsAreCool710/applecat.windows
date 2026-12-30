@@ -348,10 +348,12 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     [Theory]
     [InlineData("Alt+1", 1, 0)]
     [InlineData("Alt+0", 10, 0)]
-    [InlineData("Alt+Q", 11, 0)]
-    [InlineData("Alt+P", 20, 0)]
-    [InlineData("Alt+A", 21, 0)]
-    [InlineData("Alt+;", 30, 0)]
+    [InlineData("Alt+Shift+1", 11, 0)]
+    [InlineData("Alt+Shift+0", 20, 0)]
+    [InlineData("Alt+Q", 0, 0)]
+    [InlineData("Alt+P", 0, 0)]
+    [InlineData("Alt+A", 0, 0)]
+    [InlineData("Alt+;", 0, 0)]
     [InlineData("Alt+Z", 0, 0)]
     [InlineData("Ctrl+1", 0, 1)]
     [InlineData("Ctrl+0", 0, 10)]
@@ -401,7 +403,8 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
         // The keys of a window's number can have something else, and it says what they did.
         map = new KeyMap(actions, new() { ["b"] = "Alt+Q" });
         Assert.Equal("b", map.Find("Alt+Q")?.Id);
-        Assert.Equal("going to window 11", KeyText.ByNumber("Alt+Q"));
+        Assert.Null(KeyText.ByNumber("Alt+Q"));
+        Assert.Equal("going to window 11", KeyText.ByNumber("Alt+Shift+1"));
         Assert.Equal("message 1 from the end", KeyText.ByNumber("Ctrl+1"));
         Assert.Null(KeyText.ByNumber("Ctrl+J"));
     }

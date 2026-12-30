@@ -71,17 +71,19 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
     public string? ByNumber => WindowNumber > 0 ? $"going to window {WindowNumber}" : MessageNumber > 0 ? $"message {MessageNumber} from the end" : null;
 
     /// <summary>1 to 10 for the keys, usually Ctrl+1 to Ctrl+0, which read the newest messages, and 0 for other keys.</summary>
-    public int MessageNumber => WindowNumber == 0 && (Modifiers == Of(ForMessages) || IsOther) ? Array.IndexOf(WindowKeys, Key, 0, 10) + 1 : 0;
+    public int MessageNumber => WindowNumber == 0 && (Modifiers == Of(ForMessages) || IsOther) ? Array.IndexOf(WindowKeys, Key) + 1 : 0;
 
     /// <summary>The number is with the other keys, usually Ctrl+Shift, which do more with those messages.</summary>
     public bool IsOther => Modifiers == Of(ForOther) && Modifiers != Of(ForMessages);
 
-    /// <summary>The window that a key goes to, usually Alt with the digits, then the two rows of letters under them.</summary>
-    public int WindowNumber => Modifiers == Of(ForWindows)
-        ? Array.IndexOf(WindowKeys, Key, 0, ForWindows == NumberKeys.Alt ? WindowKeys.Length : 10) + 1 : 0;
+    /// <summary>Windows gives the top row the same codes even where Shift produces other characters.</summary>
+    public int WindowNumber => Array.IndexOf(WindowKeys, Key) is >= 0 and var place
+        ? Modifiers == Of(ForWindows) ? place + 1 : Modifiers == Of(ForMoreWindows) ? place + 11 : 0
+        : 0;
 
-    /// <summary>What the user holds with a number for each. With other keys than Alt, the letters are free for shortcuts.</summary>
     public static NumberKeys ForWindows { get; set; } = NumberKeys.Alt;
+
+    public static NumberKeys ForMoreWindows { get; set; } = NumberKeys.AltShift;
 
     public static NumberKeys ForMessages { get; set; } = NumberKeys.Ctrl;
 
@@ -103,8 +105,6 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
     private static readonly Key[] WindowKeys =
     [
         Key.D1, Key.D2, Key.D3, Key.D4, Key.D5, Key.D6, Key.D7, Key.D8, Key.D9, Key.D0,
-        Key.Q, Key.W, Key.E, Key.R, Key.T, Key.Y, Key.U, Key.I, Key.O, Key.P,
-        Key.A, Key.S, Key.D, Key.F, Key.G, Key.H, Key.J, Key.K, Key.L, Key.OemSemicolon,
     ];
 
     public static KeyChord? Parse(string text)

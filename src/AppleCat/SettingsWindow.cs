@@ -2388,6 +2388,7 @@ internal sealed partial class SettingsWindow : Dialog
         string[] held = ["Alt", "Ctrl", "Alt+Shift", "Ctrl+Shift", "None"];
         void Does(string label, MessageAction now, Action<MessageAction> keep) => Choice(f, label, [.. MessageActions.Names], (int)now, v => keep((MessageAction)Math.Max(0, v)));
         var conversations = Choice(f, "_Go to buffers with a number and", held, (int)_p.ConversationKeys, v => _p.ConversationKeys = (NumberKeys)Math.Max(0, v));
+        var next = Choice(f, "Go to _buffers 11 to 20 with a number and", held, (int)_p.MoreConversationKeys, v => _p.MoreConversationKeys = (NumberKeys)Math.Max(0, v));
         var messages = Choice(f, "The newest _messages with a number and", held, (int)_p.MessageKeys, v => _p.MessageKeys = (NumberKeys)Math.Max(0, v));
         Check(f, "/3 goes to buffer 3, an_d so on", _p.HasNumberCommands, v => _p.HasNumberCommands = v);
         Does("P_ressed once", _p.MessageOnce, v => _p.MessageOnce = v);
@@ -2397,7 +2398,17 @@ internal sealed partial class SettingsWindow : Dialog
         Does("Those pressed _once", _p.OtherMessageOnce, v => _p.OtherMessageOnce = v);
         Does("Those pressed t_wice", _p.OtherMessageTwice, v => _p.OtherMessageTwice = v);
         Does("Those pressed t_hree times", _p.OtherMessageThrice, v => _p.OtherMessageThrice = v);
-        KeepApart((conversations, "Buffers"), (messages, "The newest messages"), (more, "More with the same messages"));
+        KeepApart((conversations, "Buffers 1 to 10"), (next, "Buffers 11 to 20"), (messages, "The newest messages"), (more, "More with the same messages"));
+        f.AddNote("The row above the letters goes to buffers 1 to 10 and 11 to 20. A shortcut of your own on one of the second ten leaves that choice at None. For later buffers use Go to buffer or type /21 and so on.");
+        _applyLast.Add(() =>
+        {
+            var wanted = _p.MoreConversationKeys;
+            NumberKeyUses.CheckMore(_p);
+            if (_p.MoreConversationKeys != wanted)
+            {
+                _say("A shortcut already uses those keys. Buffers 11 to 20 have none");
+            }
+        });
         f.AddNote("Two of them can't have the same keys. When you choose what another one has, they change places. Each press does its own thing at once, so pressing three times does all three. They count together when they come as quickly as a double click, which Windows has a setting for.");
         return f;
     }

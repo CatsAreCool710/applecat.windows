@@ -760,6 +760,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private void UsePreferences()
     {
         var p = _app.Preferences;
+        NumberKeyUses.CheckMore(p);
+        KeyChord.ForMoreWindows = p.MoreConversationKeys;
         (KeyChord.ForWindows, KeyChord.ForMessages, KeyChord.ForOther) = (p.ConversationKeys, p.MessageKeys, p.OtherMessageKeys);
         _keys = new KeyMap(_actions, p.Keys, p.CommandKeys.Keys);
         BuildMenus();
@@ -1126,11 +1128,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 }
 
                 Go(wanted);
-            }
-            else if (number > 10 && _menus.Any(m => m.Title.Contains("_" + keys.Key, StringComparison.OrdinalIgnoreCase)))
-            {
-                // Without a window for it, the key opens the menu with that letter.
-                e.Handled = false;
             }
             else
             {

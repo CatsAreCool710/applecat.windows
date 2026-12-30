@@ -12,7 +12,7 @@ The Keyboard shortcuts page of Settings lists every shortcut there is. Add makes
 
 The second has two keys: F8, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. `/bind -reset -all -yes` does so for all of them.
 
-The tab Number keys has what to hold with a number to go to a buffer or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. A shortcut of your own goes before the numbers, so you can put something else on Alt+Q, for example.
+The tab Number keys has what to hold with a number to go to a buffer or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. Alt+Shift+1 to Alt+Shift+0 open buffers 11 to 20. If you already use any of those keys, you keep them and that group starts with None. You can change it here or with `/set keys_more_buffers`. Alt with a letter opens its menu. To bring back an old shortcut, type `/bind Alt+Q /11`, for example.
 
 ## Aliases
 

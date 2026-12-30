@@ -1,0 +1,79 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Windows.Controls;
+using System.Windows.Input;
+using AppleCat.Core;
+
+namespace AppleCat.Tests;
+
+public partial class DescribedTests
+{
+    [Fact]
+    public Task The_menu_keeps_its_letters_with_thirty_buffers() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        for (var i = 1; i <= 30; i++)
+        {
+            network.Open("#room" + i, ConversationKind.Channel);
+        }
+
+        app.Current = network.Server;
+        var window = WindowOf(app);
+        using var source = Unseen(new Border(), 50, 50);
+        foreach (var letter in new[] { Key.S, Key.D, Key.G, Key.H, Key.L })
+        {
+            var key = new KeyEventArgs(new Held(Key.LeftAlt), source, 0, letter) { RoutedEvent = Keyboard.KeyDownEvent };
+            window.OnKeys(key, hasAlt: true);
+            Assert.False(key.Handled);
+            Assert.Same(network.Server, app.Current);
+        }
+
+        for (var i = 1; i <= 10; i++)
+        {
+            // The top row produces symbols on a German keyboard and digits with Shift on a French one.
+            // Both report the same virtual keys to WPF.
+            var place = KeyInterop.KeyFromVirtualKey(0x30 + (i % 10));
+            var key = new KeyEventArgs(new Held(Key.LeftAlt, Key.LeftShift), source, 0, place) { RoutedEvent = Keyboard.KeyDownEvent };
+            window.OnKeys(key, hasAlt: true);
+            Assert.True(key.Handled);
+            Assert.Same(app.Numbered.ElementAt(i + 9), app.Current);
+        }
+    });
+
+    [Fact]
+    public Task The_next_ten_buffers_have_a_choice_of_their_own() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var window = SettingsFor(app);
+        try
+        {
+            var next = Setting<ComboBox>(window, "Go to buffers 11 to 20");
+            Assert.Equal((int)NumberKeys.AltShift, next.SelectedIndex);
+            next.SelectedIndex = (int)NumberKeys.Ctrl;
+            Assert.Equal((int)NumberKeys.AltShift, Setting<ComboBox>(window, "The newest messages").SelectedIndex);
+            Assert.True(await window.AcceptAsync(null, _ => false, problem => Assert.Fail(problem)));
+            Assert.Equal(NumberKeys.Ctrl, app.Preferences.MoreConversationKeys);
+            Assert.Equal(NumberKeys.AltShift, app.Preferences.MessageKeys);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+}
