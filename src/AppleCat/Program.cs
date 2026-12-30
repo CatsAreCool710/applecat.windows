@@ -214,6 +214,28 @@ internal static partial class Program
         speech.Source = window;
         window.CameForward += front => speech.Source = front;
         Application.Current.MainWindow = window;
+        var watch = new WindowWatch(folder, TimeProvider.System, answer => window.Dispatcher.InvokeAsync(answer), ErrorLog.Write,
+            id => ((IClientActions)window).Actions.Any(action => action.Name == id));
+        Watch = watch;
+        chat.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatApp.Current))
+            {
+                watch.Doing("changing buffers", chat.Current?.Kind);
+            }
+        };
+        var timer = new System.Threading.Timer(_ =>
+        {
+            if (Native.QueryUnbiasedInterruptTime(out var awake))
+            {
+                watch.Check((long)(awake / 10000), System.Diagnostics.Debugger.IsAttached);
+            }
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        Application.Current.Exit += (_, _) =>
+        {
+            timer.Dispose();
+            Watch = null;
+        };
         Application.Current.Exit += (_, _) => speech.Dispose();
         Application.Current.SessionEnding += (_, _) =>
         {
@@ -226,6 +248,8 @@ internal static partial class Program
         _iconMenu = new IconMenu(chat, folder == Read([]).Folder ? "" : folder);
         _ = Task.Run(() => Updater.CleanAsync(folder));
     }
+
+    internal static WindowWatch? Watch { get; private set; }
 
     private static ChatApp? _chat;
     private static IconMenu? _iconMenu;
@@ -258,6 +282,11 @@ internal static partial class Program
 
     private static partial class Native
     {
+        [LibraryImport("kernel32.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static partial bool QueryUnbiasedInterruptTime(out ulong time);
+
         [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static partial int RegisterApplicationRestart(string arguments, int flags);

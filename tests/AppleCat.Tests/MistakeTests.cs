@@ -18,6 +18,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using AppleCat.Core;
+using Microsoft.Extensions.Time.Testing;
 
 namespace AppleCat.Tests;
 
@@ -53,6 +54,97 @@ public sealed class MistakeTests(WindowThread windows)
 
         problems.Flush(80000);
         Assert.Equal(12, written.Count);
+    }
+
+    [Fact]
+    public void A_stopped_window_is_noted_once_until_it_answers_again()
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-wait-");
+        try
+        {
+            List<string> written = [];
+            Queue<Action> waiting = [];
+            var clock = new FakeTimeProvider();
+            var watch = new WindowWatch(folder.FullName, clock, waiting.Enqueue, written.Add);
+            watch.Doing("reading", ConversationKind.Channel);
+            watch.Check(0, isDebugging: false);
+            for (var second = 1; second <= 8; second++)
+            {
+                clock.Advance(TimeSpan.FromSeconds(1));
+                watch.Check(second * 1000, isDebugging: false);
+                Assert.Equal(second < 5 ? 0 : 1, folder.GetFiles().Length);
+            }
+
+            Assert.Single(waiting);
+            waiting.Dequeue()();
+            watch.Check(8000, isDebugging: false);
+            var entry = Assert.Single(written);
+            Assert.Contains("8 seconds", entry, StringComparison.Ordinal);
+            Assert.Contains("reading in Channel", entry, StringComparison.Ordinal);
+            Assert.Empty(folder.GetFiles());
+            clock.Advance(TimeSpan.FromSeconds(6));
+            watch.Check(14000, isDebugging: false);
+            Assert.Single(folder.GetFiles());
+
+            // The second wait never ends. Its note survives until another start.
+            _ = new WindowWatch(folder.FullName, clock, waiting.Enqueue, written.Add, id => id == "reading");
+            Assert.Equal(2, written.Count);
+            Assert.Contains("reading in Channel", written[1], StringComparison.Ordinal);
+            Assert.Empty(folder.GetFiles());
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Five_seconds_still_count_if_the_answer_comes_before_the_next_check()
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-wait-");
+        try
+        {
+            List<string> written = [];
+            Queue<Action> waiting = [];
+            var clock = new FakeTimeProvider();
+            var watch = new WindowWatch(folder.FullName, clock, waiting.Enqueue, written.Add);
+            watch.Doing("reading", ConversationKind.Channel);
+            watch.Check(0, isDebugging: false);
+            clock.Advance(TimeSpan.FromMilliseconds(5200));
+            waiting.Dequeue()();
+            watch.Check(5200, isDebugging: false);
+            Assert.Contains("reading in Channel", Assert.Single(written), StringComparison.Ordinal);
+            Assert.Empty(folder.GetFiles());
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_sleeping_or_debugged_window_is_not_reported()
+    {
+        var folder = Directory.CreateTempSubdirectory("applecat-sleep-");
+        try
+        {
+            Queue<Action> waiting = [];
+            var clock = new FakeTimeProvider();
+            var watch = new WindowWatch(folder.FullName, clock, waiting.Enqueue, text => Assert.Fail(text));
+            watch.Check(0, isDebugging: false);
+            clock.Advance(TimeSpan.FromMinutes(20));
+            watch.Check(500, isDebugging: false);
+            waiting.Dequeue()();
+            watch.Check(500, isDebugging: false);
+            clock.Advance(TimeSpan.FromSeconds(10));
+            watch.Check(10500, isDebugging: true);
+            waiting.Dequeue()();
+            Assert.Empty(folder.GetFiles());
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 
     private sealed class Broken : Row

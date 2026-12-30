@@ -556,6 +556,14 @@ internal sealed class WriteBox : FieldText
         _told = TypingState.Done; // The message itself says so.
         _app.WasSent(conversation, text);
         _commandedAt = IsCommand(text) ? Environment.TickCount64 : null;
+        if (_commandedAt is null)
+        {
+            Program.Watch?.Doing("sending", conversation.Kind);
+        }
+        else
+        {
+            Program.Watch?.Doing("command", conversation.Kind);
+        }
 
         var isDone = false;
         Sending?.Invoke();

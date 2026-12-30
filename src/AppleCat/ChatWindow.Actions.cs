@@ -319,8 +319,13 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void MakeActions()
     {
-        void Add(string id, string title, string keys, Action run, Func<bool>? canRun = null, Func<bool>? isOn = null, string group = "") =>
-            _actions.Add(new AppAction(id, title, keys, run) { CanRun = canRun ?? (() => true), IsOn = isOn, Group = group });
+        void Add([System.Diagnostics.CodeAnalysis.ConstantExpected] string id, string title, string keys, Action run, Func<bool>? canRun = null, Func<bool>? isOn = null, string group = "") =>
+            _actions.Add(new AppAction(id, title, keys, () =>
+            {
+                Program.Watch?.Doing(id, _shown?.Kind);
+                run();
+            })
+            { CanRun = canRun ?? (() => true), IsOn = isOn, Group = group });
         bool HasShown() => _shown is not null;
         bool IsChannel() => _shown?.Kind == ConversationKind.Channel;
         bool HasMessage() => Message is not null;
