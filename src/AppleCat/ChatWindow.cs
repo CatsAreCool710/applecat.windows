@@ -214,19 +214,15 @@ internal sealed partial class ChatWindow : Window, IDisposable
             }
         };
         _app.Splits.Changed += ShowSplits;
-        _app.Uploads.Finished += (where, link) =>
+        _app.TextWaiting += where =>
         {
             var pane = All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p?.Shown == where);
-            if (pane is not null)
-            {
-                pane.Box.AddText(link);
-            }
-            else
-            {
-                where.Draft = where.Draft.Length == 0 ? link + " " : $"{where.Draft.TrimEnd()} {link} ";
-            }
-
-            Announce($"The link is in the message box{(where == _app.Current ? "" : " of " + where.Title)}");
+            pane?.Box.TakeWaiting();
+        };
+        _app.Uploads.Finished += (where, link) =>
+        {
+            where.Give(link + " ");
+            Announce($"The link is in the message box{(where == _app.Current ? "" : " of " + where.TalkName)}");
         };
     }
 

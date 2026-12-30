@@ -105,6 +105,13 @@ internal sealed class WriteBox : FieldText
         {
             // Another channel to type to, with the same messages above. What is written goes there then.
             (_conversation!.Draft, _conversation) = ("", conversation);
+            if (conversation!.Draft.Length > 0)
+            {
+                Append(conversation.Draft);
+                conversation.Draft = "";
+            }
+
+            TakeWaiting();
             return;
         }
 
@@ -114,10 +121,57 @@ internal sealed class WriteBox : FieldText
         SetText(conversation?.Draft ?? "");
         _pasted = conversation is { IsDraftTyped: false } && IsCommand(Text) ? (NameIn(Text), 0) : null;
         _emptied = null;
+        TakeWaiting();
 
         // Undo must not bring back what was written to someone else.
         IsUndoEnabled = false;
         IsUndoEnabled = true;
+    }
+
+    internal void TakeWaiting()
+    {
+        if (_conversation?.TakeWaiting() is { Length: > 0 } text)
+        {
+            Append(text);
+        }
+    }
+
+    private void Append(string text)
+    {
+        var (start, length) = (SelectionStart, SelectionLength);
+        var moves = start == Text.Length;
+        var before = Text;
+        SetText(before + (before.Length == 0 || char.IsWhiteSpace(before[^1]) ? "" : " ") + text);
+        if (!moves)
+        {
+            Select(start, length);
+        }
+
+        if (before.Trim().Length == 0 && IsCommand(Text))
+        {
+            _pasted = (NameIn(Text), _back);
+        }
+    }
+
+    // Remove just the space added by Append. The next text can have spaces of its own.
+    internal static string After(string text, string original)
+    {
+        var start = original.Length;
+        if (!char.IsWhiteSpace(original[^1]) && start < text.Length && text[start] == ' ')
+        {
+            start++;
+        }
+
+        return text[start..];
+    }
+
+    internal void TakeOut(string original)
+    {
+        if (Text.StartsWith(original, StringComparison.Ordinal))
+        {
+            SetText(After(Text, original));
+            _pasted = IsCommand(Text) ? (NameIn(Text), _back) : null;
+        }
     }
 
     /// <summary>Puts text at the caret, or in place of what is selected, just as it is.</summary>
@@ -225,15 +279,6 @@ internal sealed class WriteBox : FieldText
     }
 
     private string _words = "";
-
-    /// <summary>Puts text at the caret as it is, but apart from the words around it.</summary>
-    public void AddText(string text)
-    {
-        var at = CaretIndex;
-        text = (at > 0 && !char.IsWhiteSpace(Text[at - 1]) ? " " : "") + text + " ";
-        Text = Text.Insert(at, text);
-        CaretIndex = at + text.Length;
-    }
 
     // Files and pictures can be pasted and dropped here. As that is easily done by mistake, and
     // anyone with the link can see them, it asks first.

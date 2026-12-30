@@ -542,14 +542,8 @@ internal sealed partial class ChatWindow : IClientActions
         Add("direct_chat", "DCC _chat", "", () => _ = Commands.DoAsync(_app, _shown!, "/dcc chat " + _shown!.Nick),
             () => _shown is { IsPrivate: true, Network.IsConnected: true } and not { Kind: ConversationKind.Direct, IsIn: true }, group: DirectMenu);
         Add("files", "File trans_fers and direct chats…", "Ctrl+Shift+F", () => new FilesWindow(this, _app).ShowDialog());
-        Add("send_later", "Send later…", "", () =>
-        {
-            var (where, box) = (_shown!, _box);
-            if (LaterWindow.Add(this, _app, where, box.Text))
-            {
-                box.Put("");
-            }
-        }, () => _shown is { IsTalk: true, Kind: not ConversationKind.Direct });
+        Add("send_later", "Send later…", "", () => SendLater((where, text) => LaterWindow.Add(this, _app, where, text)),
+            () => _shown is { IsTalk: true, Kind: not ConversationKind.Direct });
         Add("send_file", "Upload _file…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanSendFiles == true);
         Add("pinned", "Pi_nned", "", () =>
         {
@@ -1700,6 +1694,28 @@ internal sealed partial class ChatWindow : IClientActions
     {
         action();
         Announce(text());
+    }
+
+    internal void SendLater(Func<Conversation, string, bool> add)
+    {
+        var (where, box) = (_shown!, _box);
+        var original = box.Text;
+        if (!add(where, original) || original.Length == 0)
+        {
+            return;
+        }
+
+        // An upload or a reply to a notification may have arrived meanwhile.
+        var pane = All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p?.Shown?.Buffer == where.Buffer);
+        if (pane is not null)
+        {
+            pane.Box.TakeOut(original);
+        }
+        else if (where.Draft.StartsWith(original, StringComparison.Ordinal))
+        {
+            where.Draft = WriteBox.After(where.Draft, original);
+            where.IsDraftTyped = false;
+        }
     }
 
     private void SendFile()
