@@ -30,7 +30,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
-      before: ${{ steps.version.outputs.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,7 +52,7 @@ jobs:
           elif git rev-parse --quiet --verify "refs/tags/v$version" >/dev/null; then
             echo "$version is there already."
           else
-            { echo "version=$version"; echo "before=$before"; } >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
           fi
 
   package:
@@ -81,7 +80,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ needs.version.outputs.version }}
-      BEFORE: ${{ needs.version.outputs.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,13 +99,13 @@ jobs:
             release/*.exe
             release/*.zip
       - run: |
-          # shellcheck disable=SC2086 # Nothing when there is none.
-          python3 scripts/release.py dev-notes $BEFORE > notes.md
+          python3 scripts/release.py dev-notes > notes.md
           gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "AppleCat $VERSION" --notes-file notes.md
+      # Their tags stay. What's new tells by them what came in which build.
       - name: Keep the newest three
         shell: bash
         run: |
           gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease,isDraft \
             | python3 scripts/release.py old-builds "$VERSION" \
-            | while read -r tag; do gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag; done
+            | while read -r tag; do gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes; done

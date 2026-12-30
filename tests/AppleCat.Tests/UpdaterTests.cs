@@ -51,11 +51,12 @@ public sealed class UpdaterTests
     [Fact]
     public void New_versions_show_all_the_news_without_the_download_links()
     {
-        const string Body = "### Since the last development build\n\n- A\n\n### Everything new in the next version\n\n- B";
+        const string Body = "## [0.4.0-dev.3] - 2026-12-30\n\n### Fixed\n\n- B\n\n## [0.4.0-dev.2] - 2026-12-29\n\n### Added\n\n- A";
+        const string OfTheNewest = "## 0.4.0-dev.3, 2026-12-30\n\n### Fixed\n\n- B";
         var notes = JsonSerializer.Serialize("### Downloads\n\n- [App](https://example.org/file)\n\n---\n\n" + Body);
         var latest = Json("v0.4.0-dev.3", isPrerelease: true, notes: notes);
-        Assert.Equal(Body, Newest("0.4.0-dev.2", true, latest)?.Notes);
-        Assert.Equal("## 0.4.0-dev.3\n\n" + Body + "\n\n## 0.3.0\n\nThree",
+        Assert.Equal(OfTheNewest, Newest("0.4.0-dev.2", true, latest)?.Notes);
+        Assert.Equal(OfTheNewest + "\n\n## 0.4.0-dev.2, 2026-12-29\n\n### Added\n\n- A\n\n## 0.3.0\n\nThree",
             Newest("0.2.0", true, latest, Json("v0.3.0", notes: "\"Three\""), Json("v0.2.0", notes: "\"Old\""))?.Notes);
     }
 
@@ -63,7 +64,7 @@ public sealed class UpdaterTests
     public void Everything_since_this_copy_is_new_to_its_user()
     {
         string[] all = [Json("v0.4.0-dev.1", isPrerelease: true, notes: "\"Dev\""), Json("v0.3.0", notes: "\"Three\""), Json("v0.10.0", isDraft: true, notes: "\"Draft\""), Json("v0.2.0", notes: "\"Two\""), Json("v0.1.0", notes: "\"One\"")];
-        Assert.Equal("Three", Newest("0.2.0", false, all)?.Notes);
+        Assert.Equal("## 0.3.0\n\nThree", Newest("0.2.0", false, all)?.Notes);
         Assert.Equal("## 0.3.0\n\nThree\n\n## 0.2.0\n\nTwo", Newest("0.1.0", false, all)?.Notes);
         Assert.Equal("## 0.4.0-dev.1\n\nDev\n\n## 0.3.0\n\nThree", Newest("0.2.0", true, all)?.Notes);
     }

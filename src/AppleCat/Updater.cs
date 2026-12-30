@@ -122,12 +122,13 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
         }
 
         // Stable versions between this copy and the newest are new to the user too. A development build
-        // tells everything since the last stable one by itself.
+        // tells of those before it by itself.
         return newest is null ? null : newest with
         {
-            Notes = Changelog.Join(all.Select(r => new ChangelogSection(r.Tag.TrimStart('v'), "", r.Notes ?? ""))
-                .Where(s => s.Version == newest.Version || (ProgramVersion.IsNewer(s.Version, version) && ProgramVersion.IsNewer(newest.Version, s.Version)
-                    && all.Any(r => r.Tag.TrimStart('v') == s.Version && r is { IsDraft: false, IsPrerelease: false })))
+            Notes = Changelog.Join(all.Select(r => (Release: r, Version: r.Tag.TrimStart('v')))
+                .Where(r => r.Version == newest.Version || (r.Release is { IsDraft: false, IsPrerelease: false } && ProgramVersion.IsNewer(newest.Version, r.Version)))
+                .SelectMany(r => Changelog.OfRelease(r.Version, r.Release.Notes ?? ""))
+                .Where(s => ProgramVersion.IsNewer(s.Version, version)).DistinctBy(s => s.Version)
                 .OrderByDescending(s => s, Comparer<ChangelogSection>.Create((a, b) => ProgramVersion.IsNewer(a.Version, b.Version) ? 1 : ProgramVersion.IsNewer(b.Version, a.Version) ? -1 : 0))),
         };
     }

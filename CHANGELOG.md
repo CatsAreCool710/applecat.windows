@@ -280,6 +280,7 @@ The first version.
 
 ### Changed
 
+- What's new, and what an update tells you, are by development build with its number and date, and then by kind of change. After an update you only see the builds that you haven't had
 - Setup offers a choice about opening IRC links and leaves it off when another program opens them
 - Each release page starts with links to the downloads
 - The downloads include the license and third-party notices for .NET

@@ -51,10 +51,16 @@ version=${APPLECAT_VERSION:-$(scripts/version.sh)}
 rm -rf artifacts
 mkdir -p artifacts/portable artifacts/release
 
+# What's new, by development build when this is one.
+case $version in
+    *-dev.*) python scripts/release.py news "$version" >artifacts/news.md ;;
+    *) cp CHANGELOG.md artifacts/news.md ;;
+esac
+
 # The name of this folder isn't in them, so the same commit gives the same files wherever it is built.
 # shellcheck disable=SC2086 # Several options.
 dotnet publish src/AppleCat --configuration Release --self-contained --output artifacts/app "-p:Version=$version" -p:DebugType=none \
-    -p:ContinuousIntegrationBuild=true "-p:PathMap=$(cygpath -w "$PWD")=/applecat" $quiet
+    -p:ContinuousIntegrationBuild=true "-p:AppleCatNews=$(cygpath -m "$PWD")/artifacts/news.md" "-p:PathMap=$(cygpath -w "$PWD")=/applecat" $quiet
 cp LICENSE README.md artifacts/app/
 rm -f artifacts/app/*.xml
 sh scripts/check-download.sh artifacts/app
@@ -92,5 +98,5 @@ mkdir artifacts/portable/AppleCat/Data
 "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -a -c -f "artifacts/release/AppleCat-$version-portable.zip" -C artifacts/portable AppleCat
 
 # Only what people download is kept.
-rm -r artifacts/portable artifacts/help
+rm -r artifacts/portable artifacts/help artifacts/news.md
 ls -l artifacts/release

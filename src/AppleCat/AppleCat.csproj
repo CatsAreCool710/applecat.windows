@@ -14,6 +14,8 @@
     <SelfContained>false</SelfContained>
     <!-- ThemeMode, which WPF still calls experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- For What's new. scripts/pack.sh has one that tells the development builds apart. -->
+    <AppleCatNews Condition="'$(AppleCatNews)' == ''">../../CHANGELOG.md</AppleCatNews>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="System.IO" />
@@ -25,7 +27,7 @@
     <None Include="../../applecat.core/src/AppleCat.Core/Fonts/**/*.?tf" CopyToOutputDirectory="PreserveNewest" LinkBase="Fonts" />
     <None Include="native/LGPL-2.1.txt" CopyToOutputDirectory="PreserveNewest" Link="Licenses/LGPL-2.1.txt" />
     <None Include="../../LICENSE" CopyToOutputDirectory="PreserveNewest" Link="Licenses/GPL-3.0.txt" />
-    <EmbeddedResource Include="../../CHANGELOG.md" LogicalName="CHANGELOG.md" />
+    <EmbeddedResource Include="$(AppleCatNews)" LogicalName="CHANGELOG.md" />
     <Resource Include="AppleCat.ico" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" />

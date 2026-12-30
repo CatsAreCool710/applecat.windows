@@ -112,9 +112,9 @@ internal sealed class HelpFile
                 using var mark = File.OpenRead(path + ":Zone.Identifier");
                 return "Windows marked this help file as a download.";
             }
-            catch (FileNotFoundException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
             {
-                // No mark on this copy.
+                // No mark on this copy. Drives such as USB sticks can't have one, and refuse the name.
             }
 
             if (start(path) is { } viewer)
@@ -212,8 +212,8 @@ internal static class WhatIsNew
 
     public static IReadOnlyList<ChangelogSection> Sections => _sections.Value;
 
-    /// <summary>Everything, by version.</summary>
-    public static string All => string.Join("\n\n", Sections.Select(s => $"## {s.Version}, {s.Date.ToLowerInvariant()}\n\n{s.Text}"));
+    /// <summary>Everything, by version, and by development build in one of those.</summary>
+    public static string All => Changelog.Join(Sections);
 
     public static string Since(string version) => Changelog.Since(Sections, version);
 }
