@@ -45,4 +45,15 @@
     </ItemGroup>
   </Target>
   <Import Project="../../applecat.core/src/AppleCat.Core/native/Libotr.targets" />
+  <Target Name="IncludeRuntimeNotices" BeforeTargets="ComputeResolvedFilesToPublishList" DependsOnTargets="ResolveFrameworkReferences"
+          Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <DotNetRuntime Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+      <DotNetNotice Include="@(DotNetRuntime->'%(PackageDirectory)/LICENSE.TXT')" />
+      <DotNetNotice Include="@(DotNetRuntime->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" />
+      <ResolvedFileToPublish Include="@(DotNetNotice)" RelativePath="Licenses/dotnet-%(DotNetNotice.Filename).txt" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <Error Condition="'@(DotNetRuntime)' == ''" Text="The .NET runtime for this download is missing." />
+    <Error Condition="!Exists('%(DotNetNotice.Identity)')" Text="Missing .NET notice: %(DotNetNotice.Identity)" />
+  </Target>
 </Project>
