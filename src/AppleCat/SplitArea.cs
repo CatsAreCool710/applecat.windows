@@ -105,12 +105,13 @@ internal sealed class SplitArea : Grid
 
     private (bool IsBelow, bool IsAlone, bool IsGrid) Fit()
     {
+        var grid = _panes.Count >= 3 && _splits().IsGrid;
         if (_panes.Count < 2 || ActualWidth <= 0 || ActualHeight <= 0)
         {
-            return (_splits().IsBelow, false, _splits().IsGrid);
+            return (_splits().IsBelow, false, grid);
         }
 
-        if (_splits().IsGrid && ActualWidth >= LeastWidth * 2 && ActualHeight >= LeastHeight * 2)
+        if (grid && ActualWidth >= LeastWidth * 2 && ActualHeight >= LeastHeight * 2)
         {
             return (false, false, true);
         }

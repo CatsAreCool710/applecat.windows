@@ -1,0 +1,116 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using AppleCat.Core;
+
+namespace AppleCat.Tests;
+
+public partial class DescribedTests
+{
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public Task The_grid_is_there_before_the_main_window_and_the_other_windows(int count) => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        var all = Enumerable.Range(0, count).Select(i => network.Open("#room" + i, ConversationKind.Channel)).ToArray();
+        app.Current = all[0];
+        app.Splits.Arrange(isGrid: true);
+        foreach (var room in all.Skip(1))
+        {
+            Assert.Null(app.Splits.Open(room, isBelow: false));
+        }
+
+        Assert.True(app.Splits.IsGrid);
+        ChatWindow? other = null;
+        app.IsActive = false;
+        var main = ChatWindow.Unseen(app, own => other = own);
+        main.ShowSplits();
+        Assert.True(main.Split.Area.IsGrid);
+        Assert.Equal(count, main.Split.Panes.Count);
+        var spare = network.OpenChat("ann");
+        main.ToggleOwnWindow(spare);
+        Assert.NotNull(other);
+        Assert.False(other.Split.Area.IsGrid);
+        Assert.Same(spare, Assert.Single(other.Split.Panes).Shown);
+        Assert.True(app.HasOwnWindow(spare));
+        other.Close();
+        Assert.False(app.HasOwnWindow(spare));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_window_that_cannot_open_gives_the_buffer_back(bool restored) => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        var cats = network.Open("#cats", ConversationKind.Channel);
+        app.Current = cats;
+        var tried = 0;
+        app.IsActive = false;
+        var main = ChatWindow.Unseen(app, own =>
+        {
+            tried++;
+            app.Client = own;
+            throw new InvalidOperationException("Could not open");
+        });
+        main.ShowSplits();
+        main.Split.Active.Box.Text = "half written";
+        if (restored)
+        {
+            app.GiveOwnWindow(cats);
+            network.OpenChat("ann");
+            Settle(main.Split.Area);
+        }
+        else
+        {
+            main.ToggleOwnWindow(cats);
+        }
+
+        Assert.Equal(1, tried);
+        Assert.False(app.HasOwnWindow(cats));
+        Assert.Contains("#cats", app.Announcer.Last, StringComparison.Ordinal);
+        app.Current = network.Server;
+        app.Current = cats;
+        Assert.Same(cats, main.Split.Active.Shown);
+        Assert.Equal("half written", main.Split.Active.Box.Text);
+        Assert.Same(main, app.Client);
+    });
+
+    [Fact]
+    public Task The_other_split_stays_in_place_when_a_window_fails_to_open() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        app.IsActive = false;
+        var network = app.Networks[0];
+        var cats = network.Open("#cats", ConversationKind.Channel);
+        var dogs = network.Open("#dogs", ConversationKind.Channel);
+        app.Current = cats;
+        var main = ChatWindow.Unseen(app, _ => throw new InvalidOperationException("Could not open"));
+        main.ShowSplits();
+        app.Splits.Open(dogs, isBelow: true);
+        main.ToggleOwnWindow(dogs);
+        Assert.False(app.HasOwnWindow(dogs));
+        Assert.Equal([cats, dogs], main.Split.Panes.Select(p => p.Shown));
+        Assert.True(main.Split.Area.Now.IsBelow);
+    });
+}

@@ -80,7 +80,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
     }
 
     /// <summary>One that is never shown, and takes no part in anything outside itself. For the list of keys in the guides.</summary>
-    internal static ChatWindow Unseen(ChatApp app) => new(app, "", null, null, new WindowPlace(), isUnseen: true);
+    internal static ChatWindow Unseen(ChatApp app, Action<ChatWindow>? showOwn = null) =>
+        new(app, "", null, null, new WindowPlace(), isUnseen: true) { _openUnseen = showOwn ?? (_ => { }), _isRestored = showOwn is not null };
 
     private ChatWindow(ChatApp app, string folder, ChatWindow? main, Conversation? conversation, WindowPlace place, bool isUnseen = false)
     {
@@ -109,6 +110,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
             // Those who only look at it want to know the keys too.
             _keys = new KeyMap(_actions, app.Preferences.Keys, app.Preferences.CommandKeys.Keys);
             NameFormatBar();
+            if (main is not null)
+            {
+                Closed += (_, _) => OnOwnClosed();
+                ShowConversation(conversation, isQuiet: true);
+            }
+
             return;
         }
 
