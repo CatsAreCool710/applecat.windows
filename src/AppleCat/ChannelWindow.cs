@@ -312,7 +312,7 @@ internal sealed class ChannelWindow : Dialog
         {
             if (Kind is var kind and ('e' or 'I'))
             {
-                await Commands.TypedAsync(_channel.Network.App, _channel, $"/{(kind == 'e' ? "exceptions" : "invites")} add {_channel.Name} {mask}");
+                await AddExceptionAsync(kind, mask);
                 await _channel.Network.AskListAsync(_channel, kind);
                 return;
             }
@@ -320,6 +320,9 @@ internal sealed class ChannelWindow : Dialog
             _ = _channel.Network.ChangeListAsync(_channel, Kind, mask.IndexOfAny(['!', '@', '*', '$', '~', ':']) < 0 ? mask + "!*@*" : mask, isAdded: true);
         }
     }
+
+    internal Task<bool> AddExceptionAsync(char kind, string mask) =>
+        Commands.RunOwnAsync(_channel.Network.App, _channel, kind == 'e' ? "exceptions" : "invites", $"add {_channel.Name} {mask}");
 
     private void Remove()
     {

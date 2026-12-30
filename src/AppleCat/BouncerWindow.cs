@@ -129,6 +129,8 @@ internal sealed class BouncerWindow : Dialog
     /// <summary>What was left blank is up to the bouncer.</summary>
     private static string? Filled(string text) => text.Trim() is { Length: > 0 } filled ? filled : null;
 
+    private void RunOwn(string command) => Do(Commands.RunOwnAsync(_app, _network.Server, "bouncer", command));
+
     private async void Tell(string command)
     {
         await _network.TellBouncerAsync(command);
@@ -164,7 +166,7 @@ internal sealed class BouncerWindow : Dialog
             menu.IsOpen = FillMenu(menu);
         });
         f.Children.Add(Buttons(
-            MakeButton("_Add to AppleCat", Bring), MakeButton("Add a_ll", () => Run("import all")), MakeButton("New networ_k…", MakeNetwork),
+            MakeButton("_Add to AppleCat", Bring), MakeButton("Add a_ll", () => RunOwn("import all")), MakeButton("New networ_k…", MakeNetwork),
             MakeButton("_Edit…", EditNetwork), MakeButton("_Remove…", RemoveNetwork), more));
         return f;
     }
@@ -185,8 +187,8 @@ internal sealed class BouncerWindow : Dialog
             menu.Items.Add(item);
         }
 
-        Add("_Connect", () => Run("on " + name));
-        Add("_Disconnect", () => Run("off " + name));
+        Add("_Connect", () => RunOwn("on " + name));
+        Add("_Disconnect", () => RunOwn("off " + name));
         Add("_Login…", () =>
         {
             if (FieldsWindow.For(this, $"Login of {name}", "The bouncer logs in to the network with this.",
@@ -195,7 +197,7 @@ internal sealed class BouncerWindow : Dialog
                 Run($"login {name} {account} {password}");
             }
         });
-        Add("Log _out", () => Run("logout " + name));
+        Add("Log _out", () => RunOwn("logout " + name));
         Add("Commands on co_nnect…", () =>
         {
             if (FieldsWindow.For(this, $"Commands of {name}", "These replace the commands the bouncer has for this network.",
@@ -206,8 +208,8 @@ internal sealed class BouncerWindow : Dialog
         });
         if (!_isZnc)
         {
-            Add("_Away while no client is connected", () => Run($"away {name} on"));
-            Add("Never away by _itself", () => Run($"away {name} off"));
+            Add("_Away while no client is connected", () => RunOwn($"away {name} on"));
+            Add("Never away by _itself", () => RunOwn($"away {name} off"));
             Add("_Make a certificate", () => Tell(SojuCommands.MakeCertificate(its.Name)));
             Add("_Show the certificate's fingerprint", () => Tell(SojuCommands.ShowCertificate(its.Name)));
         }
@@ -228,7 +230,7 @@ internal sealed class BouncerWindow : Dialog
         }
         else
         {
-            Run("import " + row.Network.Name);
+            RunOwn("import " + row.Network.Name);
         }
     }
 
@@ -538,7 +540,7 @@ internal sealed class BouncerWindow : Dialog
         var f = new Form();
         List<Button> all =
         [
-            MakeButton("_Show users", () => Run("users")),
+            MakeButton("_Show users", () => RunOwn("users")),
             MakeButton("_Add user…", () =>
             {
                 if (FieldsWindow.For(this, "Add user", null, new Field("_Name") { WhyNot = Field.Word }, new Field("Pass_word", Kind: FieldKind.Password) { WhyNot = Field.Word },
@@ -552,17 +554,17 @@ internal sealed class BouncerWindow : Dialog
                 if (FieldsWindow.For(this, "Remove user", "The user's networks and settings on the bouncer are deleted too. This can't be undone.", new Field("_Name") { WhyNot = Field.Word }) is [var name]
                     && ChoiceWindow.Agrees(this, $"Delete the user {name}?", "Remove user", "_Delete user"))
                 {
-                    Run("user remove -yes " + name);
+                    RunOwn("user remove -yes " + name);
                 }
             }),
             MakeButton("Send a noti_ce…", () =>
             {
                 if (FieldsWindow.For(this, "Notice to all users", null, new Field("_Message") { WhyNot = Field.Needed }) is [var text])
                 {
-                    Run("notice " + text);
+                    RunOwn("notice " + text);
                 }
             }),
-            MakeButton("Sho_w status", () => Run("status")),
+            MakeButton("Sho_w status", () => RunOwn("status")),
         ];
         if (_isZnc)
         {
@@ -578,7 +580,7 @@ internal sealed class BouncerWindow : Dialog
             {
                 if (FieldsWindow.For(this, title.Replace("_", "", StringComparison.Ordinal).TrimEnd('…'), null, new Field("_Name") { WhyNot = Field.Word }) is [var name])
                 {
-                    Run($"user {word} {name}");
+                    RunOwn($"user {word} {name}");
                 }
             });
             all.InsertRange(3, [OnOff("Turn user o_ff…", "off"), OnOff("Turn user _on…", "on")]);

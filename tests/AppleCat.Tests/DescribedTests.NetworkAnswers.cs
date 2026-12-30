@@ -26,6 +26,65 @@ namespace AppleCat.Tests;
 public partial class DescribedTests
 {
     [Theory]
+    [InlineData("bouncer", "ZNC *status ListNetworks")]
+    [InlineData("admin", "ADMIN")]
+    [InlineData("stats", "STATS k")]
+    [InlineData("exceptions", "MODE #a +e *!*@host.test")]
+    [InlineData("invites", "MODE #a +I *!*@host.test")]
+    public Task Buttons_in_network_tools_run_their_own_command(string name, string expected) => windows.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config("#a")) { Server = server };
+        _ = t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Send(":me!u@h JOIN #a");
+        await t.Until(() => t.Network.Find("#a")?.IsIn == true, "in #a");
+        var channel = t.Conversation("#a");
+
+        t.App.Settings.Aliases[name] = "/echo typed";
+        Assert.True(await Commands.TypedAsync(t.App, channel, "/" + name));
+        Assert.Contains(channel.Lines, l => l.Text == "typed");
+        t.App.Settings.Aliases[name] = "/echo alias";
+        if (name == "bouncer")
+        {
+            t.Network.Config.Bouncer = BouncerKind.Znc;
+        }
+
+        System.Windows.Window window = name switch
+        {
+            "bouncer" => new BouncerWindow(null!, t.App, t.Network),
+            "admin" or "stats" => new OperatorWindow(null!, t.App, channel),
+            _ => new ChannelWindow(null!, channel),
+        };
+        try
+        {
+            if (window is ChannelWindow tools)
+            {
+                Assert.True(await tools.AddExceptionAsync(name == "exceptions" ? 'e' : 'I', "*!*@host.test"));
+            }
+            else
+            {
+                var pages = LogicalTree(window).OfType<Pages>().Single();
+                pages.Select(pages.Count - 1);
+                if (name == "stats")
+                {
+                    NetworkField<System.Windows.Controls.TextBox>(window, "Statistics letter, such as u or k").Text = "k";
+                }
+
+                ChooseButton(ButtonOf(window, name switch { "bouncer" => "Show status", "admin" => "Who runs it", _ => "Show statistics" }));
+            }
+
+            var sent = await server.Rest(t);
+            Assert.DoesNotContain(channel.Lines.Concat(t.Network.Server.Lines), l => l.Text.StartsWith("alias", StringComparison.Ordinal));
+            Assert.Single(sent, line => line.Replace(" :", " ", StringComparison.Ordinal) == expected);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public Task The_result_of_removing_a_network_is_given(bool failed) => windows.Run(async () =>
