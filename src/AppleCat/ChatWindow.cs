@@ -1614,6 +1614,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 window.Hide();
             }
 
+            // Let a portable copy finish replacing the old files or putting them back.
+            await CopyFinished;
+
             // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
             await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
         }

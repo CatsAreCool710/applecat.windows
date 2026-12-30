@@ -16,13 +16,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.IO;
+using System.Reflection;
 using AppleCat.Core;
 using AppleCat.Core.Tests;
 
 namespace AppleCat.Tests;
 
 /// <summary>Only the files of a pretend program, in temporary folders.</summary>
-public sealed class PortableTests : IDisposable
+[Collection(nameof(WindowThread))]
+public sealed class PortableTests(WindowThread windows) : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("applecat-test-").FullName;
 
@@ -70,4 +72,79 @@ public sealed class PortableTests : IDisposable
 
         Assert.Equal("second", File.ReadAllText(Path.Combine(to, "AppleCat.exe")));
     });
+
+    [Fact]
+    public Task Quitting_can_wait_for_the_copy_even_if_it_fails() => windows.Run(async () =>
+    {
+        var window = ChatWindow.Unseen(WindowThread.Make().App);
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var copy = window.WhileCopyingAsync(() => done.Task);
+        var leaving = window.CopyFinished;
+        try
+        {
+            Assert.False(leaving.IsCompleted);
+            await Assert.ThrowsAsync<IOException>(() => window.WhileCopyingAsync(() => Task.CompletedTask));
+        }
+        finally
+        {
+            done.SetException(new IOException("no space"));
+            await Assert.ThrowsAsync<IOException>(() => copy);
+        }
+
+        await leaving.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.True(window.CopyFinished.IsCompleted);
+    });
+
+    [Fact]
+    public void A_slow_save_before_copying_leaves_the_window_free() => OneThread.Run(async () =>
+    {
+        var store = new SettingsStore(_folder);
+        await using var app = Open(store);
+        var stop = TestContext.Current.CancellationToken;
+        var gate = (Lock)typeof(SettingsStore).GetField("_writing", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(store)!;
+        using var resume = new ManualResetEventSlim();
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var writer = Task.Factory.StartNew(() =>
+        {
+            lock (gate)
+            {
+                held.SetResult();
+                return resume.Wait(TimeSpan.FromSeconds(5), stop);
+            }
+        }, stop, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        try
+        {
+            await held.Task.WaitAsync(TimeSpan.FromSeconds(10), stop);
+            var saving = ChatWindow.SaveBeforeCopyAsync(app);
+            var busy = !saving.IsCompleted && !writer.IsCompleted;
+            resume.Set();
+            Assert.Null(await saving.WaitAsync(TimeSpan.FromSeconds(10), stop));
+            Assert.True(busy);
+        }
+        finally
+        {
+            resume.Set();
+            await writer;
+        }
+
+        Assert.True(File.Exists(Path.Combine(_folder, "settings.json")));
+    });
+
+    [Fact]
+    public void An_unsaved_setting_stops_a_copy_that_would_have_old_data() => OneThread.Run(async () =>
+    {
+        var folder = Path.Combine(_folder, "busy");
+        File.WriteAllText(folder, "a file in the way");
+        await using var app = Open(new SettingsStore(folder));
+        var problem = await ChatWindow.SaveBeforeCopyAsync(app);
+        Assert.StartsWith("Settings couldn't be saved", problem, StringComparison.Ordinal);
+    });
+
+    private ChatApp Open(SettingsStore store) =>
+        new(new Settings(), store, new MemorySecretStore(), new Irc.Net.MemorySecurePromiseStore(), new HistoryStore(null), new Listener())
+        {
+            DataFolder = _folder,
+            UsualLogFolder = _folder,
+            MayCheckForUpdates = false,
+        };
 }
