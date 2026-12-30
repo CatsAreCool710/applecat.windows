@@ -91,6 +91,15 @@ internal sealed class HelpFile
 
     internal string? Open(string path, Func<string, IViewer?> start)
     {
+        for (var i = _viewers.Count - 1; i >= 0; i--)
+        {
+            if (Finished(_viewers[i]))
+            {
+                _viewers[i].Dispose();
+                _viewers.RemoveAt(i);
+            }
+        }
+
         if (!File.Exists(path))
         {
             return "This copy of AppleCat came without the help file.";
@@ -132,17 +141,58 @@ internal sealed class HelpFile
     /// <summary>Closes the viewers. While one is open, an update can't replace the help file.</summary>
     public static void Close() => _local.Finish(TimeProvider.System);
 
+    private static bool Finished(IViewer viewer)
+    {
+        try
+        {
+            return viewer.HasExited;
+        }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception)
+        {
+            return true;
+        }
+    }
+
     internal void Finish(TimeProvider clock)
     {
+        var start = clock.GetTimestamp();
+        var closing = new List<IViewer>();
         foreach (var viewer in _viewers)
         {
-            using (viewer)
+            try
             {
-                if (!viewer.HasExited && viewer.CloseMainWindow())
+                if (!Finished(viewer) && viewer.CloseMainWindow())
                 {
-                    viewer.WaitForExit(1000);
+                    closing.Add(viewer);
                 }
             }
+            catch (Exception e) when (e is InvalidOperationException or Win32Exception)
+            {
+                // The viewer can end as we ask it to close.
+            }
+        }
+
+        foreach (var viewer in closing)
+        {
+            var left = 1000 - (int)clock.GetElapsedTime(start).TotalMilliseconds;
+            if (left <= 0)
+            {
+                break;
+            }
+
+            try
+            {
+                viewer.WaitForExit(left);
+            }
+            catch (Exception e) when (e is InvalidOperationException or Win32Exception)
+            {
+                // Nothing more to wait for.
+            }
+        }
+
+        foreach (var viewer in _viewers)
+        {
+            viewer.Dispose();
         }
 
         _viewers.Clear();

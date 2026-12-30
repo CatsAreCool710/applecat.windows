@@ -50,11 +50,17 @@ public sealed class HelpFileTests : IDisposable
     private sealed class Viewer(Clock clock) : HelpFile.IViewer
     {
         public bool HasExited { get; init; }
+        public bool Gone { get; set; }
         public bool Released { get; private set; }
         public int? AskedAt { get; private set; }
 
         public bool CloseMainWindow()
         {
+            if (Gone)
+            {
+                throw new InvalidOperationException();
+            }
+
             AskedAt = clock.Milliseconds;
             return true;
         }
@@ -108,4 +114,49 @@ public sealed class HelpFileTests : IDisposable
         Assert.Equal(Zone, File.ReadAllText(mark));
     }
 
+    [Fact]
+    public void Opening_the_help_again_releases_the_viewers_that_finished()
+    {
+        var viewers = Enumerable.Range(0, 3).Select(_ => new Viewer(_clock) { HasExited = true }).ToList();
+        foreach (var viewer in viewers)
+        {
+            Assert.Null(_help.Open(_path, _ => viewer));
+        }
+
+        Assert.All(viewers.Take(2), viewer => Assert.True(viewer.Released));
+        _help.Finish(_clock);
+        Assert.All(viewers, viewer => Assert.True(viewer.Released));
+    }
+
+    [Fact]
+    public void A_viewer_that_goes_away_does_not_hold_up_the_others()
+    {
+        var gone = new Viewer(_clock);
+        var other = new Viewer(_clock);
+        Assert.Null(_help.Open(_path, _ => gone));
+        Assert.Null(_help.Open(_path, _ => other));
+        gone.Gone = true;
+        _help.Finish(_clock);
+        Assert.True(gone.Released);
+        Assert.True(other.Released);
+        Assert.Equal(0, other.AskedAt);
+    }
+
+    [Fact]
+    public void All_viewers_are_asked_to_close_before_one_shared_wait()
+    {
+        var viewers = Enumerable.Range(0, 3).Select(_ => new Viewer(_clock)).ToList();
+        foreach (var viewer in viewers)
+        {
+            Assert.Null(_help.Open(_path, _ => viewer));
+        }
+
+        _help.Finish(_clock);
+        Assert.All(viewers, viewer =>
+        {
+            Assert.Equal(0, viewer.AskedAt);
+            Assert.True(viewer.Released);
+        });
+        Assert.Equal(1000, _clock.Milliseconds);
+    }
 }
