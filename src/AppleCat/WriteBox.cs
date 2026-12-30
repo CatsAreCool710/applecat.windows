@@ -742,7 +742,7 @@ internal sealed class WriteBox : FieldText
         return true;
     }
 
-    /// <summary>What was typed, and where, when Tab last found nothing.</summary>
+    /// <summary>What was typed, and where, when Tab last found nothing or nothing more.</summary>
     private (string Text, int Caret)? _noMatchAt;
 
     private bool Complete(int step)
@@ -752,8 +752,17 @@ internal sealed class WriteBox : FieldText
             return false;
         }
 
+        var here = (Text, CaretIndex);
+        if (_noMatchAt == here)
+        {
+            // The user knows, and wants to leave.
+            (_noMatchAt, _completion) = (null, null);
+            return false;
+        }
+
         // Going on with the last one only counts while the caret is still where that put it.
         var known = _completion is { } last && last.Text == Text && last.Caret == CaretIndex ? last : null;
+        var wasFinished = known is not null;
         if (known is null)
         {
             known = Completion.Start(_conversation, Text, CaretIndex);
@@ -766,17 +775,15 @@ internal sealed class WriteBox : FieldText
 
         if (known is null)
         {
-            // Nothing to finish. After a word that is said once, and the next Tab goes on as it always does.
+            // Nothing to finish. After a word, or what Tab finished, that is said once, and the next Tab goes on as it always does.
             _completion = null;
-            var here = (Text, CaretIndex);
-            if (step < 0 || CaretIndex == 0 || char.IsWhiteSpace(Text[CaretIndex - 1]) || _noMatchAt == here)
+            if (step < 0 || CaretIndex == 0 || (!wasFinished && char.IsWhiteSpace(Text[CaretIndex - 1])))
             {
-                _noMatchAt = null;
                 return false;
             }
 
             _noMatchAt = here;
-            _app.Announcer.Answer("No match");
+            _app.Announcer.Answer(wasFinished ? "No more matches" : "No match");
             return true;
         }
 

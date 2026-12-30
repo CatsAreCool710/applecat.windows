@@ -275,6 +275,7 @@ The first version.
 
 ### Changed
 
+- Tab after a finished word says "No more matches" and stays in the message box, and only the next one leaves it
 - Settings opens faster: its first page is there at once, and the others follow while you are in it
 - What servers write in is called the Status window everywhere in Settings and network settings
 - Pinned, Change buffer and Layouts are under Order and view in the Buffer menu

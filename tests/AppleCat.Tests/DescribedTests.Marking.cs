@@ -101,6 +101,53 @@ public partial class DescribedTests
     }
 
     [Fact]
+    public Task Tab_says_that_there_is_nothing_more_before_it_leaves_the_box() => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var where = t.App.Networks[0].Open("#cats", ConversationKind.Channel);
+        where.SetPeople([new ChannelMember(new UserInfo("ann"), ""), new ChannelMember(new UserInfo("bob"), ""), new ChannelMember(new UserInfo("bobby"), "")]);
+        var box = new WriteBox(t.App);
+        box.Show(where);
+        using var source = Unseen(box, 430, 100);
+        // What is said, or nothing when Tab goes on to the next control.
+        string[] Tab(string? typed = null)
+        {
+            if (typed is not null)
+            {
+                box.Text = typed;
+                box.CaretIndex = typed.Length;
+            }
+
+            t.Listener.Take();
+            var tab = new KeyEventArgs(new Held(), source, 0, Key.Tab) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            box.RaiseEvent(tab);
+            var said = t.Listener.Take();
+            Assert.Equal(tab.Handled, said.Length > 0);
+            return [.. said.Select(l => l.TrimStart('!', ' '))];
+        }
+
+        Assert.Equal(["highlight_word"], Tab("/beep hi"));
+        Assert.Equal("/beep highlight_word ", box.Text);
+        Assert.Equal(["No more matches"], Tab());
+        Assert.Equal("/beep highlight_word ", box.Text);
+        Assert.Empty(Tab());
+
+        // What can follow comes first.
+        Assert.Equal(["tab_completion"], Tab("/set tab_comp"));
+        Assert.Contains(Assert.Single(Tab()), new[] { "on", "off" });
+
+        // Several are gone through, and a word that fits nothing stays as it was.
+        Assert.Equal(["ann"], Tab("hi an"));
+        Assert.Equal(["No more matches"], Tab());
+        Assert.Empty(Tab());
+        Assert.Equal(["bob", "bobby", "bob"], [.. Tab("hi bo"), .. Tab(), .. Tab()]);
+        Assert.Equal(["No match"], Tab("hi zz"));
+        Assert.Empty(Tab());
+        Assert.Empty(Tab("hello "));
+        Assert.Empty(Tab(""));
+    });
+
+    [Fact]
     public Task A_suggestion_does_not_take_the_keyboard_from_the_box() => windows.Run(() =>
     {
         var app = WindowThread.Make().App;
