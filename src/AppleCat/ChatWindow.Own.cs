@@ -34,6 +34,7 @@ internal sealed partial class ChatWindow
 
     /// <summary>Those that the main window has made.</summary>
     private readonly List<ChatWindow> _own = [];
+    private readonly List<Dialog> _separate = [];
     private Action<ChatWindow>? _openUnseen;
     private readonly WindowPlace _place;
     private bool _isFullScreen;
@@ -455,6 +456,30 @@ internal sealed partial class ChatWindow
 
     private void Install(string setup) => Updater.Install(setup, StartsAgain);
 
+    internal void RememberWindow(Dialog window)
+    {
+        var open = Main._separate;
+        open.Add(window);
+        window.Closed += (_, _) => open.Remove(window);
+    }
+
+    private void CloseSeparate()
+    {
+        foreach (var window in Main._separate.ToList())
+        {
+            window.Close();
+        }
+    }
+
+    internal void CloseWindows()
+    {
+        CloseSeparate();
+        foreach (var window in OwnedWindows.OfType<Window>().ToList())
+        {
+            window.Close();
+        }
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
@@ -475,10 +500,7 @@ internal sealed partial class ChatWindow
         {
             Dispatcher.BeginInvoke(() =>
             {
-                foreach (var window in OwnedWindows.OfType<Window>().ToList())
-                {
-                    window.Close();
-                }
+                CloseWindows();
 
                 Hide();
                 _app.IsActive &= _own.Any(w => w.IsActive);

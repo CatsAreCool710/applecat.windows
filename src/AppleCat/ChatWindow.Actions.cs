@@ -186,7 +186,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     bool IClientActions.ShowList(ListContent list)
     {
-        if (OwnedWindows.OfType<ListWindow>().FirstOrDefault(w => w.Content == list) is { } open)
+        if (Main._separate.OfType<ListWindow>().FirstOrDefault(w => w.Content == list) is { } open)
         {
             _ = Dispatcher.BeginInvoke(() => Dialog.BringUp(open));
             return true;
@@ -213,7 +213,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     bool IClientActions.ShowScreen(ScreenContent screen)
     {
-        if (OwnedWindows.OfType<ScreenWindow>().FirstOrDefault(w => w.Screen == screen) is { } open)
+        if (Main._separate.OfType<ScreenWindow>().FirstOrDefault(w => w.Screen == screen) is { } open)
         {
             _ = Dispatcher.BeginInvoke(() => Dialog.BringUp(open));
             return true;
@@ -1353,7 +1353,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     /// <summary>Opens one message by itself, in a box that can be read by letter and word.</summary>
     private void View(ChatLine line) =>
-        TextWindow.ForMessage(this, line, () => Copy(line), LinksInMessage(line, Join)).Show();
+        TextWindow.ForMessage(this, line, () => Copy(line), LinksInMessage(line, Join)).Separate(this).Show();
 
     internal Action? LinksInMessage(ChatLine line, Action<ChatNetwork, string> join)
     {

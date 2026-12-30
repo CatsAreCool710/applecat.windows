@@ -38,7 +38,7 @@ internal sealed class ListWindow : Dialog
         : base(owner, content.Title, canResize: true)
     {
         Content = content;
-        ShowInTaskbar = true;
+        OnItsOwn(owner);
         _list = new RowList(content.Title) { SelectionMode = content.TakesSeveral ? SelectionMode.Extended : SelectionMode.Single, Margin = new Thickness(8, 0, 8, 0) };
         _buttons = [.. content.Buttons.Select(b => (b, MakeButton(b.Title, () => Use(b))))];
         var top = new Form();
@@ -143,10 +143,10 @@ internal static class MessageActions
 /// <summary>A picture, with what is in it as a text to read.</summary>
 internal sealed class PictureWindow : Dialog
 {
-    private PictureWindow(Window? owner, ChatApp app, ShownPicture picture, BitmapSource shown)
+    internal PictureWindow(Window? owner, ChatApp app, ShownPicture picture, BitmapSource shown)
         : base(owner, picture.Title, canResize: true)
     {
-        ShowInTaskbar = true;
+        OnItsOwn(owner);
         var image = new Image { Source = shown, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
         AutomationProperties.SetName(image, picture.Text.Length > 0 ? picture.Text : "Picture");
         var place = new ScrollViewer { Content = image, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, IsTabStop = false };
@@ -297,7 +297,7 @@ internal sealed class PageWindow : Dialog
         : base(owner, title, canResize: true)
     {
         Size(720, 520);
-        ShowInTaskbar = true;
+        OnItsOwn(owner);
         var close = MakeButton("Close", Close, isCancel: true);
         Fill(PageView.For(this, title, HelpPage.OfMarkdown(markdown), l => Outside.Browse(app, l), close), close);
     }

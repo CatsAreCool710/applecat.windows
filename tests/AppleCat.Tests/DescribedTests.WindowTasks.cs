@@ -17,6 +17,8 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Imaging;
+using AppleCat.Core;
 
 namespace AppleCat.Tests;
 
@@ -72,5 +74,46 @@ public partial class DescribedTests
         var origin = caption.TransformToAncestor(content).Transform(new Point());
         Assert.InRange(origin.X, 0, width - caption.ActualWidth + 1);
         Assert.Equal(text, answer.ToolTip);
+    });
+
+    [Theory]
+    [InlineData("list")]
+    [InlineData("screen")]
+    [InlineData("help")]
+    [InlineData("page")]
+    [InlineData("picture")]
+    [InlineData("log")]
+    [InlineData("text")]
+    public Task A_window_with_its_own_taskbar_button_is_separate_until_the_main_window_closes(string kind) => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var main = WindowOf(app);
+        var picture = new ShownPicture("Cats", "A black cat", SamplePicture());
+        Dialog page = kind switch
+        {
+            "list" => new ListWindow(main, SampleList()),
+            "screen" => new ScreenWindow(main, SampleScreen()),
+            "help" => new HelpWindow(main, "Help", "About help", _ => { }),
+            "page" => new PageWindow(main, app, "Commands", "What you can type"),
+            "picture" => new PictureWindow(main, app, picture, (BitmapSource)Pictures.Decode(picture.Image, 2560)!),
+            "log" => new RawWindow(main, app),
+            _ => new TextWindow(main, "Read", "A message").Separate(main),
+        };
+        Assert.True(page.ShowInTaskbar);
+        Assert.Null(page.Owner);
+        var closed = false;
+        page.Closed += (_, _) => closed = true;
+        main.CloseWindows();
+        Assert.True(closed);
+        main.CloseWindows();
+    });
+
+    [Fact]
+    public Task A_text_to_read_in_a_dialog_stays_with_it() => windows.Run(() =>
+    {
+        var main = WindowOf(WindowThread.Make().App);
+        var text = new TextWindow(main, "Read", "A message");
+        Assert.False(text.ShowInTaskbar);
+        text.Close();
     });
 }

@@ -30,7 +30,7 @@ internal sealed class HelpWindow : Dialog
     internal HelpWindow(Window? owner, string title, string body, Action<string> openLink)
         : base(owner, title, canResize: true)
     {
-        ShowInTaskbar = true;
+        OnItsOwn(owner);
         Size(860, 640);
         var close = MakeButton("Close", Close, isCancel: true);
         Fill(PageView.For(this, title, body, openLink, close), close);

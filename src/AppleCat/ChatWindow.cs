@@ -1241,7 +1241,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     // ---- Other windows.
 
     private void ShowText(string title, string text, bool startsAtEnd = false) =>
-        new TextWindow(this, title, text, startsAtEnd) { ShowActivated = IsActive }.Show();
+        new TextWindow(this, title, text, startsAtEnd) { ShowActivated = IsActive }.Separate(this).Show();
 
     private void OnWindowAsked(WindowRequest request, Conversation conversation, string text)
     {
@@ -1270,7 +1270,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
                 break;
             case WindowRequest.DebugReport:
-                TextWindow.ForReport(this, _app).Show();
+                TextWindow.ForReport(this, _app).Separate(this).Show();
                 break;
             case WindowRequest.Settings:
                 // Not while the command that asked for it is still running.
@@ -1559,6 +1559,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             Exiting?.Invoke();
             KeepPlaces();
             ScriptEditor.KeepAll();
+            CloseSeparate();
             _clock.Stop();
             foreach (var window in All.ToList())
             {

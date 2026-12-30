@@ -115,6 +115,23 @@ internal class Dialog : Window
     /// <summary>The zoom can change while it is open.</summary>
     private void Resize() => Theme.Size(_whole);
 
+    /// <summary>A window with a taskbar button can go behind the chat or stay up when it is minimized.</summary>
+    protected void OnItsOwn(Window? from)
+    {
+        ShowInTaskbar = true;
+        // Let Windows center it on the window it came from, including on a screen with a different scale.
+        Loaded += (_, _) => Owner = null;
+        while (from is not null and not ChatWindow)
+        {
+            from = from.Owner;
+        }
+
+        if (from is ChatWindow chat)
+        {
+            chat.RememberWindow(this);
+        }
+    }
+
     /// <summary>Goes to a window that is open, which may be minimized.</summary>
     public static void BringUp(Window window)
     {
@@ -941,6 +958,12 @@ internal sealed class ChoiceWindow : Dialog
 /// <summary>Text to read by word and line, select and copy.</summary>
 internal sealed class TextWindow : Dialog
 {
+    public TextWindow Separate(Window owner)
+    {
+        OnItsOwn(owner);
+        return this;
+    }
+
     /// <summary>The debug report, with a button to copy it.</summary>
     public static TextWindow ForReport(Window owner, ChatApp app)
     {
@@ -976,7 +999,6 @@ internal sealed class TextWindow : Dialog
         : base(owner, title, canResize: true)
     {
         Size(760, 560);
-        ShowInTaskbar = true;
         var box = new FieldText
         {
             Text = text,
@@ -1278,7 +1300,7 @@ internal sealed class RawWindow : Dialog
         : base(owner, "Raw log", canResize: true)
     {
         Size(860, 560);
-        ShowInTaskbar = true;
+        OnItsOwn(owner);
         var list = new RecentLines("Raw log", 5000);
         Fill(list,
             MakeButton("_Copy all", () => Clipboards.Copy(app, list.All, "Copied")),
