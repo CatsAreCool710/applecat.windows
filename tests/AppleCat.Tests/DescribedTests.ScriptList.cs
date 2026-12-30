@@ -1,0 +1,57 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace AppleCat.Tests;
+
+public partial class DescribedTests
+{
+    [Theory]
+    [InlineData("scripts", "2 updates installed")]
+    [InlineData("error", "Can't update")]
+    [InlineData("catalog", "Can't install")]
+    [InlineData("logs", "Stopped. 4 lines added")]
+    public Task Closing_during_the_work_still_gives_an_answer(string which, string answer) => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        if (which == "catalog")
+        {
+            var result = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var catalog = new CatalogWindow(null, app);
+            var pending = catalog.WorkAsync(() => result.Task);
+            catalog.Close();
+            result.SetResult(answer);
+            await pending;
+        }
+        else if (which == "logs")
+        {
+            var result = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var logs = new ImportLogsWindow(null, app);
+            var pending = logs.TellAsync(result.Task);
+            logs.Close();
+            result.SetResult(answer);
+            await pending;
+        }
+        else
+        {
+            var scripts = new ScriptsWindow(WindowOf(app), app);
+            scripts.Close();
+            scripts.Updated("2 updates installed", which == "error" ? [answer] : []);
+        }
+
+        Assert.Equal(answer, app.Announcer.Last);
+    });
+}

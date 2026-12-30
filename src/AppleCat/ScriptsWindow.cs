@@ -380,8 +380,14 @@ internal sealed class ScriptsWindow : Dialog
             _isBusy = false;
         }
 
+        Updated(items.Count == 1 ? $"{items[0].Info.Name} updated to {items[0].Info.Version}" : $"{items.Count} updates installed", problems);
+    }
+
+    internal void Updated(string summary, IReadOnlyList<string> problems)
+    {
         if (!IsLoaded)
         {
+            _app.Announcer.Answer(problems.Count > 0 ? string.Join('\n', problems) : summary);
             return;
         }
 
@@ -392,7 +398,7 @@ internal sealed class ScriptsWindow : Dialog
         }
         else
         {
-            _app.Announcer.Answer(items.Count == 1 ? $"{items[0].Info.Name} updated to {items[0].Info.Version}" : $"{items.Count} updates installed");
+            _app.Announcer.Answer(summary);
         }
     }
 

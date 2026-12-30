@@ -240,7 +240,7 @@ internal sealed class CatalogWindow : Dialog
     /// One at a time. The buttons stay on meanwhile: one that goes off loses focus, and the user
     /// may have gone somewhere else by the time that it would be given back.
     /// </summary>
-    private async Task WorkAsync(Func<Task<string?>> work)
+    internal async Task WorkAsync(Func<Task<string?>> work)
     {
         if (_isBusy)
         {
@@ -261,6 +261,11 @@ internal sealed class CatalogWindow : Dialog
 
         if (!IsLoaded)
         {
+            if (problem is not null)
+            {
+                _app.Announcer.Answer(problem);
+            }
+
             return;
         }
 

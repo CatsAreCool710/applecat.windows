@@ -103,13 +103,10 @@ internal sealed class ImportLogsWindow : Dialog
         _stop.IsEnabled = _logs.IsImporting;
     }
 
-    private async Task TellAsync(Task<string> work)
+    internal async Task TellAsync(Task<string> work)
     {
         var result = await work;
-        if (IsLoaded)
-        {
-            _app.Announcer.Answer(result);
-        }
+        _app.Announcer.Answer(result);
     }
 
     private void Add(IEnumerable<string> paths)
