@@ -1222,10 +1222,11 @@ internal sealed class SearchWindow : Dialog
     /// <summary>The number of the newest search. What an older one finds is no longer asked for.</summary>
     private int _search;
 
-    internal async Task SearchAsync()
+    internal async Task SearchAsync(Func<bool>? stillHere = null, Task<ImmutableArray<FoundLine>>? pending = null)
     {
         var search = ++_search;
         var from = Keyboard.FocusedElement;
+        var (words, name) = (_text.Text, _sender.Text);
         var hasName = _conversation.IsTalk;
         var scope = _where.SelectedIndex + (hasName ? 0 : 1);
         var network = scope < 2 ? _conversation.Network : null;
@@ -1240,15 +1241,17 @@ internal sealed class SearchWindow : Dialog
             _app.Announcer.Answer(_count.Text);
         }
 
-        var found = await _app.Finding.SearchAsync(
-            _text.Text, network, scope == 0 ? _conversation.Name : null, _sender.Text.Trim() is { Length: > 0 } sender ? sender : null, asksBouncer);
+        var found = await (pending ?? _app.Finding.SearchAsync(
+            words, network, scope == 0 ? _conversation.Name : null, name.Trim() is { Length: > 0 } sender ? sender : null, asksBouncer));
         if (search != _search)
         {
             return;
         }
 
         // It can take a while, and whoever went on to something else stays there. In the list, the row they were on is gone.
-        var takesFocus = _found.IsKeyboardFocusWithin || (from is not null && Keyboard.FocusedElement == from);
+        Words = words.Trim();
+        var takesFocus = words == _text.Text && name == _sender.Text
+            && (stillHere?.Invoke() ?? (_found.IsKeyboardFocusWithin || (from is not null && Keyboard.FocusedElement == from)));
 
         // Two networks can both have a #cats.
         var networks = scope == 2 ? _app.Networks.ToDictionary(n => n.Config.Id, n => n.Title) : [];
@@ -1273,7 +1276,7 @@ internal sealed class SearchWindow : Dialog
     private void Open(object item) => Opened?.Invoke(((Hit)item).Found);
 
     /// <summary>What was looked for, to go on with once the window is closed.</summary>
-    public string Words => _text.Text.Trim();
+    public string Words { get; private set; } = "";
 }
 
 /// <summary>A message that was found, as a row: where it is when that isn't clear, who said it, and when.</summary>

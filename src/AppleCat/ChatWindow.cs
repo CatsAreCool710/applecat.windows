@@ -1294,10 +1294,11 @@ internal sealed partial class ChatWindow : Window, IDisposable
         var window = new SearchWindow(this, _app, conversation, text);
         window.Opened += async found =>
         {
+            var words = window.Words;
             if (await GoToFoundAsync(found, window) is { } hit)
             {
                 // F3 goes on from there.
-                Finding.Start(hit.Where, window.Words, hit.Line);
+                Finding.Start(hit.Where, words, hit.Line);
             }
         };
         window.Show();
