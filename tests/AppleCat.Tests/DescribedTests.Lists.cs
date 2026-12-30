@@ -266,4 +266,51 @@ public partial class DescribedTests
         GC.KeepAlive(list);
         GC.KeepAlive(app);
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_buttons_are_in_front_of_the_messages_and_their_marks(bool marks) => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        app.Preferences.ShowsScrollMarks = marks;
+        var cats = app.Networks[0].Open("#cats", ConversationKind.Channel);
+        var line = new ChatLine(app.Wording) { Kind = LineKind.Message, Sender = "ann", Text = "hello", Time = DateTimeOffset.UnixEpoch };
+        cats.Add(line);
+        app.Current = cats;
+        void CheckBar(MessageList list, MessageButtonBar buttons)
+        {
+            Settle(list);
+            var beside = Assert.IsType<DockPanel>(list.Parent);
+            var around = Assert.IsType<Grid>(beside.Parent);
+            Assert.Equal(around.Children.IndexOf(beside) + 1, around.Children.IndexOf(buttons));
+            var row = Assert.IsType<MessageRow>(list.ItemContainerGenerator.ContainerFromItem(line));
+            buttons.Point(row);
+            around.UpdateLayout();
+            Assert.Same(line, buttons.Line);
+            Assert.True(buttons.IsVisible);
+            buttons.Hide();
+        }
+
+        var list = new MessageList { Preferences = app.Preferences };
+        var bar = new MessageButtonBar(list);
+        var strip = new ScrollMarkBar(list);
+        strip.Use(app.Preferences);
+        var around = new Grid { Children = { strip.Beside() } };
+        bar.Follow(around, l => MessageButtons.For(cats, l));
+        list.Show(cats);
+        using (Unseen(around, 900, 500))
+        {
+            CheckBar(list, bar);
+        }
+
+        var window = WindowOf(app);
+        var content = (FrameworkElement)window.Content!;
+        window.Content = null;
+        using (Unseen(content, 1400, 900))
+        {
+            var pane = window.Split.Active;
+            CheckBar(pane.Messages, Assert.IsType<MessageButtonBar>(pane.OnMessage));
+        }
+    });
 }
