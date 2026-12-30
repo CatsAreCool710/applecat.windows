@@ -17,6 +17,7 @@
 
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -305,7 +306,6 @@ internal sealed class MessageRow(MessageList list) : Row
 
     private double IconSize => Math.Round(list.FontSize);
 
-    /// <summary>A shape for who it is from, which everyone keeps. Rows are read without it.</summary>
     /// <summary>What is before the nick: the picture of who wrote it, and a shape of their own.</summary>
     private void AddFace(InlineCollection to, ChatLine line, Preferences preferences)
     {
@@ -728,8 +728,10 @@ internal sealed partial class MessageList : RowList
 {
     protected override bool IsSeparator(object item) => item is ChatLine { IsSeparator: true };
 
-    /// <summary>Those that were left while reading further up, and whether the end was still in view.</summary>
-    private readonly Dictionary<Conversation, bool> _above = [];
+    private sealed record Place(bool WasAtEnd);
+
+    /// <summary>Keep the place in each buffer without keeping closed buffers and their messages.</summary>
+    private readonly ConditionalWeakTable<Conversation, Place> _above = new();
     private Conversation? _conversation;
 
     /// <summary>The one whose messages these are. None for the preview in the settings.</summary>
@@ -965,7 +967,7 @@ internal sealed partial class MessageList : RowList
             _above.Remove(old);
             if (Selected is not null && SelectedIndex < Items.Count - 1)
             {
-                _above[old] = IsFollowing;
+                _above.Add(old, new Place(IsFollowing));
             }
         }
 
@@ -996,10 +998,10 @@ internal sealed partial class MessageList : RowList
         ShowName();
         conversation.Lines.CollectionChanged += OnLinesChanged;
         CheckPlaceSoon();
-        if (_above.Remove(conversation, out var wasAtEnd) && place is not null && conversation.Lines.Contains(place))
+        if (_above.TryGetValue(conversation, out var saved) && place is not null && conversation.Lines.Contains(place))
         {
             // Whoever only read a few lines back goes on following the newest, with that line still selected.
-            if (wasAtEnd)
+            if (saved.WasAtEnd)
             {
                 GoToEnd();
                 _isReading = true;
@@ -1139,9 +1141,6 @@ internal sealed partial class MessageList : RowList
 
     /// <summary>Names the list after its conversation.</summary>
     public void ShowName() => AutomationProperties.SetName(this, $"{_conversation?.Title} messages");
-
-    /// <summary>A conversation was closed, so its place needn't be kept.</summary>
-    public void Forget(Conversation conversation) => _above.Remove(conversation);
 
     /// <summary>Shows the newest line and follows new ones again. The selected line stays selected.</summary>
     public void GoToEnd()

@@ -230,4 +230,40 @@ public partial class DescribedTests
         Settle(content);
         Assert.Same(line, cats.ReplyingTo);
     });
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference ReadAndClose(MessageList list, ChatNetwork network)
+    {
+        var chat = network.OpenChat("ann");
+        for (var i = 0; i < 8; i++)
+        {
+            chat.Lines.Add(new(network.App.Wording) { Time = DateTimeOffset.UnixEpoch, Kind = LineKind.Message, Sender = "ann", Text = $"line {i}" });
+        }
+
+        list.Show(chat);
+        list.GoTo(chat.Lines[1]);
+        list.Show(network.Server);
+        var closed = network.CloseAsync(chat, isByUser: false);
+        Assert.True(closed.IsCompletedSuccessfully);
+        Assert.True(chat.IsClosed);
+        return new WeakReference(chat);
+    }
+
+    [Fact]
+    public Task Reading_back_does_not_keep_a_closed_chat_alive() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var list = new MessageList();
+        using var source = Unseen(list, 430, 220);
+        var weak = ReadAndClose(list, app.Networks[0]);
+        for (var i = 0; i < 3 && weak.IsAlive; i++)
+        {
+            Settle(list);
+            GC.Collect();
+        }
+
+        Assert.False(weak.IsAlive);
+        GC.KeepAlive(list);
+        GC.KeepAlive(app);
+    });
 }
