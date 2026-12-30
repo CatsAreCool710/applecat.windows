@@ -33,7 +33,7 @@ internal sealed class ScriptsWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly Tabs _tabs = new() { Margin = new Thickness(8, 8, 8, 0) };
-    private readonly RowList[] _lists = [new("Plugins") { Height = 220 }, new("Scripts") { Height = 220 }];
+    private readonly RowList[] _lists = [new("Plugins") { Height = 220, Empty = NoneOf("plugins") }, new("Scripts") { Height = 220, Empty = NoneOf("scripts") }];
     private readonly LeftBehindPage _left;
     private readonly ExtensionWork _work;
     private readonly Form _form = new();
@@ -238,9 +238,11 @@ internal sealed class ScriptsWindow : Dialog
             _farewell = null;
         }
 
-        _about.Text = (_farewell is { } last ? last.Text + ".\n" : "") + (row is null ? $"No {(_tabs.SelectedIndex == 1 ? "scripts" : "plugins")} yet. Get more has those on AppleCat's site"
+        _about.Text = (_farewell is { } last ? last.Text + ".\n" : "") + (row is null ? List.Empty
             : (row.Update is { } update ? $"Update to {update} available{(row.IsOwn ? ". It takes the place of what you made or changed" : "")}\n{Changes(row)}\n" : "") + _app.Extensions.Describe(row.Name, row.IsPlugin));
     }
+
+    private static string NoneOf(string kind) => $"No {kind} yet. Get more has those on AppleCat's site";
 
     private CatalogItem ItemOf(Row row) => _app.Catalog.Find(row.Name, row.IsPlugin)!;
 

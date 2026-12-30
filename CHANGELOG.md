@@ -282,6 +282,7 @@ The first version.
 
 ### Changed
 
+- Empty lists show why they are empty, such as No timers running, and screen readers read it with the name of the list
 - `/set password_storage` is now called `/set secret_storage`, as it is about more than passwords: keys of scripts and plugins, channel keys and encryption keys are kept with them
 - The saved passwords of a portable copy are in its folder at first, so they work on every computer, for anyone who has the copy. Lock them with a password of your own, or keep them with Windows, in Settings or with `/set password_storage`. Passwords that a portable copy saved with Windows before stay there
 - A script that you remove goes to the Recycle Bin, so you can get it back. AppleCat says so. From a USB stick it is still deleted at once

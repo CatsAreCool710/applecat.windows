@@ -49,7 +49,7 @@ internal sealed class ChannelWindow : Dialog
     private readonly TextBox _limit;
     private readonly ComboBox _kind;
     private readonly List<(char Mode, string Name)> _kinds;
-    private readonly RowList _entries = new("Entries") { Height = 180 };
+    private readonly RowList _entries = new("Entries") { Empty = "No entries", Height = 180 };
     private readonly Button _remove;
     private readonly TextBox _topic;
     private string _knownTopic;

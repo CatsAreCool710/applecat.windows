@@ -134,9 +134,8 @@ internal sealed class LeftBehindPage : Form
         var (left, problem) = found;
         _list.Refill([.. left.Select(d => new Row(d))], r => r.Data.Name);
 
-        // An empty list has no row to read, so its name says why.
         var nothing = problem is not null ? problem.TrimEnd('.') + "." : left.Count == 0 ? "Nothing is left behind by scripts and plugins that you removed." : "";
-        AutomationProperties.SetName(_list, nothing.Length > 0 ? $"{Named}: {nothing}" : Named);
+        _list.Empty = nothing;
         _state.Text = nothing.Length > 0 ? nothing
             : "These belong to scripts and plugins that you removed. If you install one again, it has its settings and files again, unless you delete them here."
                 + (found.Uncounted is { } uncounted ? $" {uncounted.TrimEnd('.')}." : "");

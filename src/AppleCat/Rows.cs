@@ -316,6 +316,80 @@ internal class RowList : ListBox
         PreviewGotKeyboardFocus += OnFocusComing;
     }
 
+    /// <summary>
+    /// Why there is nothing in it. While it has no rows, this is shown in the middle of it, and a
+    /// screen reader has it with the name of the list, as there is no row to read.
+    /// </summary>
+    public string Empty
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                ShowWhyEmpty();
+            }
+        }
+    }
+
+    = "";
+
+    private TextBlock? _why;
+
+    private string WhyEmpty => Items.Count == 0 ? Empty : "";
+
+    private void ShowWhyEmpty()
+    {
+        var why = WhyEmpty;
+        if (why == (_why?.Text ?? ""))
+        {
+            return;
+        }
+
+        if (_why is null)
+        {
+            _why = new TextBlock { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, IsHitTestVisible = false, Margin = new Thickness(12, 8, 12, 8) };
+            _why.SetResourceReference(TextBlock.ForegroundProperty, Theme.Dim);
+            AddVisualChild(_why);
+        }
+
+        _why.Text = why;
+        _why.Visibility = why.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        InvalidateMeasure();
+        UIElementAutomationPeer.FromElement(this)?.InvalidatePeer();
+    }
+
+    protected override int VisualChildrenCount => base.VisualChildrenCount + (_why is null ? 0 : 1);
+
+    // The last one is on top.
+    protected override System.Windows.Media.Visual GetVisualChild(int index) =>
+        _why is not null && index == base.VisualChildrenCount ? _why : base.GetVisualChild(index);
+
+    protected override Size MeasureOverride(Size constraint)
+    {
+        var size = base.MeasureOverride(constraint);
+        if (_why is null)
+        {
+            return size;
+        }
+
+        _why.Measure(constraint);
+        return new Size(Math.Max(size.Width, _why.DesiredSize.Width), Math.Max(size.Height, _why.DesiredSize.Height));
+    }
+
+    protected override Size ArrangeOverride(Size arrangeBounds)
+    {
+        var size = base.ArrangeOverride(arrangeBounds);
+        if (_why is not null)
+        {
+            var height = Math.Min(_why.DesiredSize.Height, size.Height);
+            _why.Arrange(new Rect(0, (size.Height - height) / 2, size.Width, height));
+        }
+
+        return size;
+    }
+
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
     {
         base.OnPreviewMouseWheel(e);
@@ -635,6 +709,7 @@ internal class RowList : ListBox
     protected override void OnItemsChanged(NotifyCollectionChangedEventArgs e)
     {
         base.OnItemsChanged(e);
+        ShowWhyEmpty();
         if (_focused is not { } gone || !(e.Action == NotifyCollectionChangedAction.Reset || e.OldItems?.Contains(gone) == true))
         {
             return;
@@ -733,6 +808,8 @@ internal class RowList : ListBox
 
     private sealed class Peer(RowList owner) : ListBoxAutomationPeer(owner)
     {
+        protected override string GetNameCore() => owner.WhyEmpty is { Length: > 0 } why ? $"{base.GetNameCore()}: {why}" : base.GetNameCore();
+
         protected override string GetAccessKeyCore() => Fields.Keys(base.GetAccessKeyCore());
 
         protected override ItemAutomationPeer CreateItemAutomationPeer(object item)

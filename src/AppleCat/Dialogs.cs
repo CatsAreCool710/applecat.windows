@@ -1288,7 +1288,7 @@ internal sealed class TextWindow : Dialog
 /// <summary>Finds a conversation by part of its name.</summary>
 internal sealed class GoToWindow : Dialog
 {
-    private readonly RowList _found = new("Buffers") { Height = 260 };
+    private readonly RowList _found = new("Buffers") { Empty = "Nothing found", Height = 260 };
 
     public GoToWindow(Window owner, ChatApp app)
         : base(owner, "Go to buffer")
@@ -1423,6 +1423,7 @@ internal sealed class SearchWindow : Dialog
 
         // Two networks can both have a #cats.
         var networks = scope == 2 ? _app.Networks.ToDictionary(n => n.Config.Id, n => n.Title) : [];
+        _found.Empty = "Nothing found";
         _found.ItemsSource = found.Select(f => new Hit(f, scope > 0, networks.GetValueOrDefault(f.NetworkId, ""))).ToList();
         _count.Text = found.Length switch
         {
@@ -1514,7 +1515,7 @@ internal sealed class ChannelListWindow : Dialog
 
     private void Say(string text)
     {
-        _count.Text = text;
+        _count.Text = _channels.Empty = text;
         _app.Announcer.Answer(text);
     }
 
@@ -1536,6 +1537,7 @@ internal sealed class ChannelListWindow : Dialog
         }
 
         var all = _network.FindChannels(_filter.Text, isByName: _order.SelectedIndex != 0).ConvertAll(c => new Listed(c.Channel, c.Users, c.Topic));
+        _channels.Empty = "Nothing found";
         _channels.ItemsSource = all;
         _count.Text = Wording.Count(all.Count, "channel", "channels");
     }
@@ -1567,7 +1569,7 @@ internal sealed class RawWindow : Dialog
     {
         Size(860, 560);
         OnItsOwn(owner);
-        var list = new RecentLines("Raw log", 5000);
+        var list = new RecentLines("Raw log", 5000) { Empty = "The raw log is empty" };
         Fill(list,
             MakeButton("_Copy all", () => Clipboards.Copy(app, list.All, "Copied")),
             MakeButton("C_lear", list.Clear),

@@ -26,7 +26,7 @@ internal sealed class BookmarksWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly TextBox _filter;
-    private readonly RowList _list = new("Bookmarks") { MinHeight = 200 };
+    private readonly RowList _list = new("Bookmarks") { Empty = "No bookmarks here. The menu of a message can add one", MinHeight = 200 };
     private ImmutableArray<Bookmark> _all = [];
 
     internal BookmarksWindow(System.Windows.Window? owner, ChatApp app)

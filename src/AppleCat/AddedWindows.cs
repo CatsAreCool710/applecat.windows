@@ -94,9 +94,8 @@ internal sealed class ListWindow : Dialog
         var rows = Content.Matching(_filter?.Text ?? "");
         _list.Refill(rows, r => r.Key);
 
-        // An empty list has no row to read, so its name says why.
         var state = Content.Rows.Count == 0 ? Content.Empty : rows.Count == 0 ? "Nothing found" : "";
-        AutomationProperties.SetName(_list, state.Length > 0 ? $"{Title}: {state}" : Title);
+        _list.Empty = state;
         _state.Text = state.Length > 0 ? state : rows.Count == Content.Rows.Count ? $"{rows.Count}" : $"{rows.Count} of {Content.Rows.Count}";
         ShowSelected();
     }

@@ -30,7 +30,7 @@ internal sealed class OwnBufferWindow : Dialog
     /// <summary>The channel or chat whose own buffer this is about, while it is alone there.</summary>
     private readonly Conversation? _talk;
     private readonly TextBox _name;
-    private readonly RowList _list = new("Channels and chats to show in it") { Height = 240, MinWidth = 480 };
+    private readonly RowList _list = new("Channels and chats to show in it") { Empty = "No channel or chat is open", Height = 240, MinWidth = 480 };
     private readonly TextBox _levels;
     private readonly ComboBox _network;
     private readonly List<ChatNetwork> _networks;

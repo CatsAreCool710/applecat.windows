@@ -28,7 +28,7 @@ namespace AppleCat;
 internal sealed class FilesWindow : Dialog
 {
     private readonly ChatApp _app;
-    private readonly RowList _list = new("File transfers and direct chats");
+    private readonly RowList _list = new("File transfers and direct chats") { Empty = "No file transfers or direct chats" };
     private readonly Button _accept;
     private readonly Button _stop;
     private readonly Button _show;

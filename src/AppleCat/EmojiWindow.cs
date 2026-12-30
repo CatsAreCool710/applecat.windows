@@ -38,7 +38,7 @@ internal sealed class EmojiWindow : Dialog
         _tone = tone;
         var form = new Form();
         _find = form.AddText("_Find", "");
-        _list = form.Add("_Emoji", new RowList("Emoji", () => new EmojiRow()) { Height = 320, MinWidth = 420 });
+        _list = form.Add("_Emoji", new RowList("Emoji", () => new EmojiRow()) { Empty = "Nothing found", Height = 320, MinWidth = 420 });
         _find.TextChanged += (_, _) => Refresh();
         _find.PreviewKeyDown += (_, e) =>
         {

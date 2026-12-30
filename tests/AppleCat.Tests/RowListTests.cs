@@ -85,6 +85,35 @@ public sealed class RowListTests(WindowThread windows)
     public Task Windows_of_tests_are_where_no_screen_reader_listens() => windows.Run(() => Assert.True(windows.HasOwnDesktop));
 
     [Fact]
+    public Task An_empty_list_shows_and_tells_why() => windows.Run(() =>
+    {
+        var list = new RowList("Timers") { Width = 300, Height = 200, Empty = "No timers running" };
+        using var source = new HwndSource(new HwndSourceParameters("Rows", 500, 900) { ParentWindow = -3, WindowStyle = 0 }) { RootVisual = list };
+        var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(list);
+        TextBlock? Shown()
+        {
+            list.UpdateLayout();
+            return VisualTreeHelper.GetChild(list, VisualTreeHelper.GetChildrenCount(list) - 1) as TextBlock is { IsVisible: true } text ? text : null;
+        }
+
+        Assert.Equal("No timers running", Shown()?.Text);
+        Assert.InRange(Shown()!.TranslatePoint(new Point(0, 0), list).Y, 60, 130);
+        Assert.Equal("Timers: No timers running", peer.GetName());
+
+        // The text is told with the name, and not as a part of its own.
+        Assert.Empty(peer.GetChildren() ?? []);
+
+        list.Refill(["one"], r => r);
+        Assert.Null(Shown());
+        Assert.Equal("Timers", peer.GetName());
+
+        list.Refill(Array.Empty<string>(), r => r);
+        list.Empty = "None left";
+        Assert.Equal("None left", Shown()?.Text);
+        Assert.Equal("Timers: None left", peer.GetName());
+    });
+
+    [Fact]
     public Task A_list_never_scrolls_by_whole_items_of_different_heights() => windows.Run(() =>
     {
         var list = new RowList("Rows");

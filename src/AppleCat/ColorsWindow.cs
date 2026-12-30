@@ -32,7 +32,7 @@ internal sealed class ColorsWindow : Dialog
     private readonly Preferences _now;
     private readonly Dictionary<string, string> _texts;
     private readonly ComboBox _group;
-    private readonly RowList _list = new("Colors", () => new ColorRow()) { Height = 200 };
+    private readonly RowList _list = new("Colors", () => new ColorRow()) { Empty = "Nothing found", Height = 200 };
     private readonly TextBox _text;
     private readonly TextBox _about;
     private readonly ThemeExample _example = new();

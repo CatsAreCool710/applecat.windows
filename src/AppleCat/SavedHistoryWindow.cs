@@ -27,7 +27,7 @@ internal sealed class SavedHistoryWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly CheckBox _onlyClosed;
-    private readonly RowList _list = new("Buffers") { Height = 300, MinWidth = 560 };
+    private readonly RowList _list = new("Buffers") { Empty = "Loading saved history", Height = 300, MinWidth = 560 };
     private readonly Button _open;
     private readonly Button _export;
     private readonly Button _exportAll;
@@ -106,6 +106,7 @@ internal sealed class SavedHistoryWindow : Dialog
 
         var isOnlyClosed = _onlyClosed.IsChecked == true;
         List<Row> rows = [.. saved.Where(s => !isOnlyClosed || !_app.IsOpen(s)).Select(s => new Row(s, _app.NameOf(s), _app.Describe(s)))];
+        _list.Empty = problem ?? (saved.Count == 0 ? "No history is saved" : "No closed buffer has history");
         _list.Refill(rows, r => (r.Saved.NetworkId, r.Saved.Name));
         _reading = false;
         EnableButtons();
@@ -115,7 +116,7 @@ internal sealed class SavedHistoryWindow : Dialog
         }
         else if (rows.Count == 0)
         {
-            _app.Announcer.Answer(saved.Count == 0 ? "No history is saved" : "No closed buffer has history");
+            _app.Announcer.Answer(_list.Empty);
         }
         else if (tellsCount && _isFilled)
         {

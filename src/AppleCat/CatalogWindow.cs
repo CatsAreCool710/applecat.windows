@@ -158,7 +158,13 @@ internal sealed class CatalogWindow : Dialog
         _updateAll.IsEnabled = _app.Catalog.Updates.Count > 0;
         _page.IsEnabled = row is not null;
         _cancel.Visibility = _work.IsBusy ? Visibility.Visible : Visibility.Collapsed;
-        _about.Text = row is null ? _state.Length > 0 ? _state : "Nothing found" : TextOf(row);
+        var nothing = _state.Length > 0 ? _state : "Nothing found";
+        foreach (var list in _lists)
+        {
+            list.Empty = nothing;
+        }
+
+        _about.Text = row is null ? nothing : TextOf(row);
     }
 
     /// <summary>What can be done with the selected one, for Shift+F10.</summary>

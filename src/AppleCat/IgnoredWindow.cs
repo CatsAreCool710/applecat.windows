@@ -43,7 +43,7 @@ internal sealed class IgnoredWindow : Dialog
     private readonly ChatNetwork _network;
     private readonly ComboBox _kind;
     private readonly TextBox _note;
-    private readonly RowList _list = new("Entries") { Height = 220 };
+    private readonly RowList _list = new("Entries") { Empty = "No entries", Height = 220 };
     private readonly Button _change;
     private readonly Button _remove;
     private int _request;

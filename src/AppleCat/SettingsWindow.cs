@@ -1275,7 +1275,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         var before = new Dictionary<string, string>(_app?.Settings.Aliases ?? [], StringComparer.OrdinalIgnoreCase);
         var aliases = new SortedDictionary<string, string>(before, StringComparer.OrdinalIgnoreCase);
-        var list = new RowList("Aliases") { Height = 320 };
+        var list = new RowList("Aliases") { Empty = "No aliases", Height = 320 };
         void Refresh(string? at, int index = 0)
         {
             var rows = aliases.Select(a => new AliasRow(a.Key, a.Value, Commands.HasSecret(a.Value))).ToList();
@@ -1692,7 +1692,7 @@ internal sealed partial class SettingsWindow : Dialog
         return f;
     }
 
-    private readonly RowList _people = new("People with a sound of their own") { Height = 220 };
+    private readonly RowList _people = new("People with a sound of their own") { Empty = "Nobody has a sound yet", Height = 220 };
 
     private Form SoundsOfPeople()
     {

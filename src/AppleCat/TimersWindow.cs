@@ -29,7 +29,7 @@ internal sealed class TimersWindow : Dialog
 
     private readonly ChatApp _app;
     private readonly Conversation _where;
-    private readonly RowList _list = new("Timers") { Height = 220 };
+    private readonly RowList _list = new("Timers") { Empty = "No timers running", Height = 220 };
     private readonly Button _stop;
 
     protected override string RemoveButton => "_Stop";

@@ -28,7 +28,7 @@ internal sealed class PeopleSoundsWindow : Dialog
 {
     private const string Named = "Manage people sounds";
 
-    private readonly RowList _list = new("Sounds for people") { Height = 260, MinWidth = 360 };
+    private readonly RowList _list = new("Sounds for people") { Empty = "No sounds imported", Height = 260, MinWidth = 360 };
     private readonly string _folder;
     private readonly Action<string> _say;
     private readonly Func<OwnSound, IEnumerable<string>> _whoHas;

@@ -99,6 +99,7 @@ internal sealed class FoundWindow : Dialog
             var where = _where?.SelectedIndex == 0 ? _here : null;
             _links = [];
             Refresh();
+            _list.Empty = "Loading links";
             var links = await (ReadLinks?.Invoke(where) ?? _app.Finding.LinksAsync(where));
             if (search != _search)
             {
@@ -121,6 +122,7 @@ internal sealed class FoundWindow : Dialog
         // Two networks can both have a #cats.
         var networks = _app.Networks.Count > 1 ? _app.Networks.ToDictionary(n => n.Config.Id, n => n.Title) : [];
         var words = _filter.Text.Trim();
+        _list.Empty = words.Length > 0 ? "Nothing found" : _isLinks ? "No links" : "No mentions";
         bool Fits(object row) => words.Length == 0 || row.ToString()!.Contains(words, StringComparison.CurrentCultureIgnoreCase);
         Hit HitOf(FoundLine found) => new(found, true, networks.GetValueOrDefault(found.NetworkId, ""));
         if (_isLinks)

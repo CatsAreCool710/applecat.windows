@@ -26,7 +26,7 @@ namespace AppleCat;
 internal sealed class FindSettingWindow : Dialog
 {
     private readonly TextBox _text;
-    private readonly RowList _list = new("Settings") { Height = 260, MinWidth = 520 };
+    private readonly RowList _list = new("Settings") { Empty = "Nothing found", Height = 260, MinWidth = 520 };
     private readonly Button _go;
     private readonly Func<bool> _makeNext;
     private readonly Func<IReadOnlyList<FoundField>> _read;

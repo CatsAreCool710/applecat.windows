@@ -28,7 +28,7 @@ internal sealed class ImportLogsWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly LogList _logs;
-    private readonly RowList _list = new("Logs") { Height = 280, MinWidth = 600, SelectionMode = SelectionMode.Extended };
+    private readonly RowList _list = new("Logs") { Empty = "No logs yet", Height = 280, MinWidth = 600, SelectionMode = SelectionMode.Extended };
     private readonly TextBlock _progress = new() { Margin = new Thickness(0, 6, 0, 0), MinHeight = 20 };
     private readonly Button _add;
     private readonly Button _change;

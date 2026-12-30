@@ -27,7 +27,7 @@ internal sealed class LaterWindow : Dialog
     private const string TimeHint = "Type a time to come, such as 10m, 18:30, tomorrow 9:00 or friday 18:00";
 
     private readonly ChatApp _app;
-    private readonly RowList _list = new("Messages") { Height = 220 };
+    private readonly RowList _list = new("Messages") { Empty = "No messages waiting", Height = 220 };
     private readonly Button[] _buttons;
 
     public LaterWindow(Window? owner, ChatApp app)

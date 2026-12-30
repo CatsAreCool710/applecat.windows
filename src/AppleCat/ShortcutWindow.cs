@@ -279,7 +279,7 @@ internal sealed class BindChoiceWindow : Dialog
 {
     private readonly TextBox _text;
     private readonly ComboBox _place;
-    private readonly RowList _list = new("Actions and commands") { Height = 260, MinWidth = 520 };
+    private readonly RowList _list = new("Actions and commands") { Empty = "Nothing found", Height = 260, MinWidth = 520 };
     private readonly Button _choose;
     private readonly IReadOnlyList<BindChoice> _all;
 

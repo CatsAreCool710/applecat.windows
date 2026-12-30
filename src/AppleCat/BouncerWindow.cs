@@ -33,7 +33,7 @@ internal sealed class BouncerWindow : Dialog
     private readonly ChatNetwork _network;
     private readonly bool _isZnc;
     private bool _closed;
-    private readonly RowList _networks = new("Networks") { Height = 200 };
+    private readonly RowList _networks = new("Networks") { Empty = "No networks yet", Height = 200 };
     private readonly RecentLines _answers = new("Answers from the bouncer", 500, selectsLast: true) { Height = 110 };
 
     /// <param name="goesTo">Opens what the bouncer itself said, which is hidden otherwise.</param>

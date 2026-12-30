@@ -34,7 +34,7 @@ namespace AppleCat;
 internal sealed class NetworksWindow : Dialog
 {
     private readonly ChatApp _app;
-    private readonly RowList _list = new("Networks") { MinHeight = 100 };
+    private readonly RowList _list = new("Networks") { Empty = "No networks yet", MinHeight = 100 };
     private readonly CheckBox _atStart = new FieldCheckBox { Content = "Auto-connect at _startup", Margin = new Thickness(0, 4, 0, 0) };
     private readonly CheckBox _onlyUsed = new FieldCheckBox { Content = "On_ly networks that I use", Margin = new Thickness(0, 8, 0, 0) };
 
@@ -410,7 +410,7 @@ internal sealed class NetworkEditor : Dialog
     private readonly CheckBox _usesPinned;
     private readonly CheckBox _sharesMutes;
     private readonly CheckBox _sharesPins;
-    private readonly RowList _others = new("Other servers") { MinHeight = 60, MaxHeight = 140 };
+    private readonly RowList _others = new("Other servers") { Empty = "No other servers", MinHeight = 60, MaxHeight = 140 };
     private string _firstOptions;
     private readonly ComboBox _firstKind;
     private readonly TextBox _firstLocal;
@@ -427,7 +427,7 @@ internal sealed class NetworkEditor : Dialog
     private readonly CheckBox _clearsPlayback;
     private readonly TextBox _device;
 
-    private readonly RowList _channels = new("Channels") { Height = 160 };
+    private readonly RowList _channels = new("Channels") { Empty = "No channels", Height = 160 };
     private readonly TextBox _commands;
     private readonly TextBox _userModes;
 

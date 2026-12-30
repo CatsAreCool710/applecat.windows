@@ -418,7 +418,7 @@ public sealed class ScriptsWindowTests(WindowThread windows) : IDisposable
         Assert.Equal(["! Deleted what 2 scripts and plugins left behind"], t.Listener.Take());
         Assert.Empty(page.List.Items);
         Assert.StartsWith("Nothing is left behind", page.State, StringComparison.Ordinal);
-        Assert.Contains("Nothing is left behind", System.Windows.Automation.AutomationProperties.GetName(page.List), StringComparison.Ordinal);
+        Assert.Contains("Nothing is left behind", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(page.List).GetName(), StringComparison.Ordinal);
         Assert.False(ButtonOf(page, "Delete…").IsEnabled);
         Assert.False(ButtonOf(page, "Delete everything…").IsEnabled);
 

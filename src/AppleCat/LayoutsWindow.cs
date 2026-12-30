@@ -26,7 +26,7 @@ internal sealed class LayoutsWindow : Dialog
 {
     private readonly Layouts _layouts;
     private readonly Action<string> _say;
-    private readonly RowList _list = new("Layouts") { Height = 220 };
+    private readonly RowList _list = new("Layouts") { Empty = "No layouts saved", Height = 220 };
 
     internal LayoutsWindow(Window owner, ChatApp app)
         : base(owner, "Layouts")
