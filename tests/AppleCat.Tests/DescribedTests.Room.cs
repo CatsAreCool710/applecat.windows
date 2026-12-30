@@ -206,4 +206,15 @@ public partial class DescribedTests
             Theme.Use(usual);
         }
     });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_dialog_that_moves_to_a_larger_screen_can_grow(bool resizable) => windows.Run(() =>
+    {
+        var first = new Size(800, 500);
+        var next = new Size(1600, 1000);
+        Assert.Equal(first, Dialog.Limits(first, next, resizable, loaded: false));
+        Assert.Equal(resizable ? new Size(double.PositiveInfinity, double.PositiveInfinity) : next, Dialog.Limits(first, next, resizable, loaded: true));
+    });
 }

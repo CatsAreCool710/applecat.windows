@@ -29,6 +29,9 @@ internal class Dialog : Window
     private readonly Border _whole = new() { Margin = new Thickness(12) };
     private readonly Size _room;
 
+    internal static Size Limits(Size first, Size current, bool resizable, bool loaded) => !loaded ? first
+        : resizable ? new Size(double.PositiveInfinity, double.PositiveInfinity) : current;
+
     public Dialog(Window? owner, string title, bool canResize = false)
     {
         Title = title;
@@ -47,7 +50,20 @@ internal class Dialog : Window
         ResizeMode = canResize ? ResizeMode.CanResize : ResizeMode.NoResize;
         SizeToContent = canResize ? SizeToContent.Manual : SizeToContent.WidthAndHeight;
         _room = Placement.RoomAt(Owner);
-        (MaxWidth, MaxHeight) = (_room.Width, _room.Height);
+        void FitScreen()
+        {
+            var room = Limits(_room, Placement.RoomAt(this), canResize, IsLoaded);
+            (MaxWidth, MaxHeight) = (room.Width, room.Height);
+        }
+
+        FitScreen();
+        Loaded += (_, _) => FitScreen();
+        if (!canResize)
+        {
+            LocationChanged += (_, _) => FitScreen();
+            DpiChanged += (_, _) => FitScreen();
+        }
+
         SetResourceReference(BackgroundProperty, Theme.Back);
         SetResourceReference(ForegroundProperty, Theme.Text);
         Content = _whole;
@@ -99,7 +115,6 @@ internal class Dialog : Window
     /// <summary>A size for normal text, larger with larger text, as far as the screen allows.</summary>
     protected void Size(double width, double height)
     {
-        MaxWidth = _room.Width;
         var (wider, higher) = (Theme.Scale * WindowFont.Wider, Theme.Scale);
         double Wide(double w) => Math.Min(w * wider, MaxWidth);
         double High(double h) => Math.Min(h * higher, MaxHeight);
