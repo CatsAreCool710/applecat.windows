@@ -76,6 +76,7 @@ jobs:
           subject-path: |
             release/*.exe
             release/*.zip
+      - run: scripts/tag-fits.sh "v$VERSION" "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
       - run: |
           python3 scripts/release.py notes > notes.md
           gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
