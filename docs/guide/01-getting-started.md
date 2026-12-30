@@ -7,13 +7,13 @@ AppleCat needs 64-bit Windows 10, version 1809 or later, or Windows 11. On the [
 There are two ways to have it:
 
 - **The installer** is for you alone and needs no administrator rights. It opens `.applecat` packages with AppleCat and asks whether to open `irc:` and `ircs:` links and start with Windows. Opening links is checked at first only if no other program opens them. It goes into a folder of its own, so choose a new or an empty one.
-- **The portable copy** is a zip file. Unpack it anywhere, such as on a USB stick. It keeps everything in the `Data` folder beside it. Saved passwords only work on the computer where you typed them, unless you [choose otherwise](updates-privacy).
+- **The portable copy** is a zip file. Unpack it anywhere, such as on a USB stick. It keeps everything in the `Data` folder beside it. Saved passwords go along, so anyone who has the folder can use them, unless you [choose otherwise](updates-privacy).
 
 When you start the installer, Windows may say "Windows protected your PC", with Don't run as the only button. That is because the installer isn't signed with a certificate that Windows knows, and it doesn't mean that something is wrong with the file. [Updates and privacy](updates-privacy) says how to check that a download is ours. If it is, choose More info and then Run anyway. Leave this protection of Windows on: it is there for all your other downloads.
 
 If Windows marks the portable help file as a download, F1 offers **Read the Windows guide online**. You can also find the commands and keyboard shortcuts in the Help menu without going online.
 
-Create portable copy, in the Tools menu, makes one from the AppleCat that you use, and asks whether to copy your settings, history and saved passwords too. With your data, it also asks where the saved passwords work: only for you on this computer, wherever the copy goes, or there with a password of your own. `/portable_copy -data E:\AppleCat` does so without a window, and `-passwords folder` or `-passwords password` after `-data` chooses for the passwords.
+Create portable copy, in the Tools menu, makes one from the AppleCat that you use, and asks whether to copy your settings, history and saved passwords too. With your data, it also asks where the saved passwords work: wherever the copy goes, there with a password of your own, or only for you on this computer. `/portable_copy -data E:\AppleCat` does so without a window, and `-passwords password` or `-passwords windows` after `-data` chooses for the passwords.
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
 

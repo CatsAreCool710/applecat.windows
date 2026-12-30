@@ -44,9 +44,9 @@ Settings and history are in `%APPDATA%\AppleCat`, or in the `Data` folder of a p
 
 In a portable copy, you can choose how its saved passwords are protected. It is on the Encryption tab under Privacy and security in Settings, and `/set password_storage`:
 
-- **With Windows** (`windows`): they work for your user on this computer. Anywhere else, you type them again.
-- **In AppleCat's folder** (`folder`): they work wherever the copy goes, for anyone who has it. Choose this only for a copy that nobody else gets.
-- **Locked with a password** (`password`): they work wherever the copy goes, and AppleCat asks for a password of your own at each start. If you forget it, the saved passwords are lost.
+- **In AppleCat's folder** (`folder`): they work wherever the copy goes, for anyone who has it. A portable copy starts with this.
+- **Locked with a password** (`password`): they work wherever the copy goes, and AppleCat asks for a password of your own at each start. If you forget it, the saved passwords are lost. This is the safest for a USB stick, which can get lost.
+- **With Windows** (`windows`): they work for your user on this computer. Anywhere else, you type them again. Passwords saved by an older version are kept this way until you change it.
 
 Choose on the computer where the passwords work now. Your passwords stay, and you don't have to type them again.
 

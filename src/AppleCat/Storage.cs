@@ -33,6 +33,8 @@ internal static class WindowsSecrets
         OneByOne = static f => new WindowsSecretStore(f),
         WhyUnreachable = static _ => "Windows didn't give the key to them",
         HasChoice = hasChoice,
+        // A portable copy is there to be carried around, and Windows opens a key only on this computer.
+        Usual = hasChoice ? PasswordStorage.Folder : PasswordStorage.System,
     });
 
     private sealed class WindowsKeyPlace : IKeyPlace

@@ -282,6 +282,7 @@ The first version.
 
 ### Changed
 
+- The saved passwords of a portable copy are in its folder at first, so they work on every computer, for anyone who has the copy. Lock them with a password of your own, or keep them with Windows, in Settings or with `/set password_storage`. Passwords that a portable copy saved with Windows before stay there
 - A script that you remove goes to the Recycle Bin, so you can get it back. AppleCat says so. From a USB stick it is still deleted at once
 - What's new, and what an update tells you, are by development build with its number and date, and then by kind of change. After an update you only see the builds that you haven't had
 - Setup offers a choice about opening IRC links and leaves it off when another program opens them

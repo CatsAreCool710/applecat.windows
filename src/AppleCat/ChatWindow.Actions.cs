@@ -831,18 +831,18 @@ internal sealed partial class ChatWindow : IClientActions
         var password = "";
         if (takesData == MessageBoxResult.Yes && _app.Secrets is MovableSecrets own && Portable.DataBeside(folder) is null)
         {
-            var place = new Core.Extensions.ExtensionSetting("place", "Key to the saved passwords in the copy", own.NameOf(own.Storage))
+            var place = new Core.Extensions.ExtensionSetting("place", "Key to the saved passwords in the copy", own.NameOf(own.UsualForCopy ?? own.Storage))
             {
                 Kind = Core.Extensions.ExtensionSettingKind.Choice,
                 Choices = [.. Enum.GetValues<PasswordStorage>().Select(own.NameOf)],
                 ChoiceLabels = [.. own.Choices.Take(3).Select(c => c.Label)],
             };
-            if (await ((IClientActions)this).AskAsync(new("Create portable copy", "With Windows, passwords have to be typed again on other computers.", [place])) is not [var chosen])
+            if (await ((IClientActions)this).AskAsync(new("Create portable copy", "In the folder, passwords work on every computer, for anyone who has the copy. With Windows, they have to be typed again on other computers.", [place])) is not [var chosen])
             {
                 return;
             }
 
-            if (chosen != own.NameOf(own.Storage))
+            if (own.UsualForCopy is not null || chosen != own.NameOf(own.Storage))
             {
                 passwords = Enum.GetValues<PasswordStorage>().First(p => own.NameOf(p) == chosen);
             }

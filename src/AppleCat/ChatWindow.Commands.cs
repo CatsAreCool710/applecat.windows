@@ -166,6 +166,7 @@ internal sealed partial class ChatWindow
     /// <param name="passwords">Where the copy has the key to its saved passwords, or null for the same as here.</param>
     private async Task<string> CopyToAsync(string folder, bool hasData, PasswordStorage? passwords = null, string password = "")
     {
+        var isForAnyone = false;
         await WhileCopyingAsync(async () =>
         {
             if (hasData && await SaveBeforeCopyAsync(_app) is { } problem)
@@ -184,9 +185,11 @@ internal sealed partial class ChatWindow
                 {
                     throw new IOException(wrong);
                 }
+
+                isForAnyone = passwords == PasswordStorage.Folder && _app.Secrets.Names.Count > 0;
             });
         });
 
-        return "Portable copy created in " + folder + (await Task.Run(() => Portable.HasRuntime) ? "" : ". It needs .NET 11 on the computer it runs on");
+        return "Portable copy created in " + folder + (isForAnyone ? ". Anyone who has it can use your saved passwords" : "") + (await Task.Run(() => Portable.HasRuntime) ? "" : ". It needs .NET 11 on the computer it runs on");
     }
 }

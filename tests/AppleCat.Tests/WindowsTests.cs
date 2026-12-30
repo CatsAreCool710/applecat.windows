@@ -136,6 +136,8 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
         var here = WindowsSecrets.Open(data, hasChoice: false);
         here.Keep("account:1", "correct horse ü");
         Assert.False(here.CanChange);
+        Assert.Equal(PasswordStorage.Folder, here.UsualForCopy);
+        Assert.Equal(PasswordStorage.Folder, WindowsSecrets.Open(Directory.CreateDirectory(Path.Combine(_folder, "zip")).FullName, hasChoice: true).Storage);
         await using var history = new HistoryStore(Path.Combine(data, "history.db"));
         await Portable.MakeAsync(program, to, data, data, history, copied: copy => Assert.Null(here.ChangeCopy(copy, PasswordStorage.Password, "cats")));
 
