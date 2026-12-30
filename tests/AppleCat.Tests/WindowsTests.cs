@@ -124,6 +124,35 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
         Assert.All(AboutWindow.Parts, p => Assert.NotNull(AboutWindow.TextOf(p)));
 
     [Fact]
+    public async Task A_portable_copy_can_have_passwords_that_work_anywhere()
+    {
+        var stop = TestContext.Current.CancellationToken;
+        var (program, data, to) = (Path.Combine(_folder, "program"), Path.Combine(_folder, "data"), Path.Combine(_folder, "copy"));
+        Directory.CreateDirectory(program);
+        Directory.CreateDirectory(data);
+        await File.WriteAllTextAsync(Path.Combine(program, "AppleCat.exe"), "1", stop);
+        await File.WriteAllTextAsync(Path.Combine(program, "files.lst"), "AppleCat.exe", stop);
+        await new SettingsStore(data).SaveAsync(new Settings());
+        var here = WindowsSecrets.Open(data, hasChoice: false);
+        here.Keep("account:1", "correct horse ü");
+        Assert.False(here.CanChange);
+        await using var history = new HistoryStore(Path.Combine(data, "history.db"));
+        await Portable.MakeAsync(program, to, data, data, history, copied: copy => Assert.Null(here.ChangeCopy(copy, PasswordStorage.Password, "cats")));
+
+        // The key has nothing to do with Windows any more, and here everything is as it was.
+        var there = new MovableSecrets(Portable.DataBeside(to)!, new("none", "", []));
+        Assert.True(there.IsLocked);
+        Assert.True(there.Unlock("cats"));
+        Assert.Equal("correct horse ü", there.Find("account:1"));
+        Assert.False(File.Exists(Path.Combine(data, "secrets.key")));
+
+        // Back with Windows, only Windows opens it.
+        Assert.Null(WindowsSecrets.Open(Portable.DataBeside(to)!, hasChoice: true) is var own && own.Unlock("cats") ? own.Change(PasswordStorage.System) : "locked");
+        Assert.Equal("correct horse ü", WindowsSecrets.Open(Portable.DataBeside(to)!, hasChoice: true).Find("account:1"));
+        Assert.Null(new MovableSecrets(Portable.DataBeside(to)!, new("none", "", [])).Find("account:1"));
+    }
+
+    [Fact]
     public void Passwords_come_back_and_cannot_be_read_in_the_file()
     {
         new WindowsSecretStore(_folder).Keep("account:1", "correct horse ü");

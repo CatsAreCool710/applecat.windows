@@ -206,7 +206,9 @@ internal sealed partial class ChatWindow : IClientActions
     async Task<IReadOnlyList<string>?> IClientActions.AskAsync(Question question)
     {
         await Dispatcher.Yield();
-        return new QuestionWindow(this, _app, question).Ask();
+
+        // While AppleCat starts quietly there may be no window yet that it could belong to.
+        return new QuestionWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle == 0 ? null : this, _app, question).Ask();
     }
 
     bool IClientActions.ShowList(ListContent list)
@@ -818,17 +820,48 @@ internal sealed partial class ChatWindow : IClientActions
 
         var takesData = ChoiceWindow.Ask(
             this,
-            "Copy your settings, history and saved passwords too?\n\nSaved passwords only work for your Windows user on this computer. Anywhere else, AppleCat asks you to type them again. A portable copy that is already there keeps its own.",
+            "Copy your settings, history and saved passwords too?\n\nWith your data, you can choose next where the saved passwords work. A portable copy that is already there keeps its own data.",
             "Create portable copy", "Copy _with data", "Copy _program only");
         if (takesData == MessageBoxResult.Cancel)
         {
             return;
         }
 
+        PasswordStorage? passwords = null;
+        var password = "";
+        if (takesData == MessageBoxResult.Yes && _app.Secrets is MovableSecrets own && Portable.DataBeside(folder) is null)
+        {
+            var place = new Core.Extensions.ExtensionSetting("place", "Key to the saved passwords in the copy", own.NameOf(own.Storage))
+            {
+                Kind = Core.Extensions.ExtensionSettingKind.Choice,
+                Choices = [.. Enum.GetValues<PasswordStorage>().Select(own.NameOf)],
+                ChoiceLabels = [.. own.Choices.Take(3).Select(c => c.Label)],
+            };
+            if (await ((IClientActions)this).AskAsync(new("Create portable copy", "With Windows, passwords have to be typed again on other computers.", [place])) is not [var chosen])
+            {
+                return;
+            }
+
+            if (chosen != own.NameOf(own.Storage))
+            {
+                passwords = Enum.GetValues<PasswordStorage>().First(p => own.NameOf(p) == chosen);
+            }
+
+            if (passwords == PasswordStorage.Password)
+            {
+                if (await ChatApp.AskNewPasswordAsync(this) is not { } typed)
+                {
+                    return;
+                }
+
+                password = typed;
+            }
+        }
+
         Announce("Copying");
         try
         {
-            var answer = await CopyToAsync(folder, takesData == MessageBoxResult.Yes);
+            var answer = await CopyToAsync(folder, takesData == MessageBoxResult.Yes, passwords, password);
             if (!Main._isExiting && IsLoaded)
             {
                 Announce(answer);

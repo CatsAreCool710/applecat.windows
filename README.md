@@ -32,7 +32,7 @@ dotnet run --project src/AppleCat
 
 Settings, history and errors are kept in `%APPDATA%\AppleCat`. To keep them elsewhere, add `-- --data FOLDER`. Passwords are encrypted by Windows, for your user on that computer only.
 
-A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps everything there. Create portable copy, in the Tools menu, makes one with your settings and history. Passwords have to be typed again on another computer.
+A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps everything there. Create portable copy, in the Tools menu, makes one with your settings and history. Saved passwords have to be typed again on another computer, unless you choose to have them work wherever the copy goes, with a password of your own or without.
 
 `scripts/pack.sh` makes an installer and a portable zip, both with .NET in them. It needs [NSIS](https://nsis.sourceforge.io) 3, and HTML Help Workshop for the help file. The installer is for the current user and needs no administrator rights. It sets up `irc:` and `ircs:` links and `.applecat` packages, and asks about a desktop shortcut and starting with Windows. All but the shortcut can be changed in the settings. The uninstaller can delete your settings, history, passwords, scripts and plugins too, if you choose that.
 

@@ -42,4 +42,12 @@ Windows remembers what is in the menu of a program's taskbar button. So in a por
 
 Settings and history are in `%APPDATA%\AppleCat`, or in the `Data` folder of a portable copy. Passwords and keys are encrypted by Windows, for you on that computer.
 
+In a portable copy, you can choose how its saved passwords are protected. It is on the Encryption tab under Privacy and security in Settings, and `/set password_storage`:
+
+- **With Windows** (`windows`): they work for your user on this computer. Anywhere else, you type them again.
+- **In AppleCat's folder** (`folder`): they work wherever the copy goes, for anyone who has it. Choose this only for a copy that nobody else gets.
+- **Locked with a password** (`password`): they work wherever the copy goes, and AppleCat asks for a password of your own at each start. If you forget it, the saved passwords are lost.
+
+Choose on the computer where the passwords work now. Your passwords stay, and you don't have to type them again.
+
 If something goes wrong, `errors.log` in that folder tells what. Debug report, in About AppleCat, puts the latest errors together with versions and changed settings, without names, addresses or messages, so that you can copy it into a report. Nothing is sent by itself.

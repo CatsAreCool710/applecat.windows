@@ -199,7 +199,7 @@ internal static partial class Program
         var (settings, promises) = store.LoadForStartAsync().GetAwaiter().GetResult();
         var speech = new Speech();
         var history = new HistoryStore(Path.Combine(folder, "history.db"));
-        var chat = new ChatApp(settings, store, new WindowsSecretStore(folder), promises, history, speech)
+        var chat = new ChatApp(settings, store, WindowsSecrets.Open(folder), promises, history, speech)
         {
             DataFolder = folder,
             SystemSettings = Portable.IsPortable ? [IconMenu.InPortable] : [],

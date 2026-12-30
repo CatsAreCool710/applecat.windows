@@ -37,7 +37,7 @@ internal sealed partial class ChatWindow
         return new(true, "The backup is ready. AppleCat restarts to use it");
     }
 
-    async Task<ClientAnswer> IClientActions.CopyPortableAsync(string folder, bool hasData)
+    async Task<ClientAnswer> IClientActions.CopyPortableAsync(string folder, bool hasData, PasswordStorage? passwords)
     {
         if (await Portable.WhyNotAsync(Portable.ProgramFolder, _folder, folder) is { } problem)
         {
@@ -46,7 +46,18 @@ internal sealed partial class ChatWindow
 
         try
         {
-            return new(true, await CopyToAsync(folder, hasData));
+            var password = "";
+            if (passwords == PasswordStorage.Password)
+            {
+                if (await ChatApp.AskNewPasswordAsync(this) is not { } typed)
+                {
+                    return new(false, "No copy made");
+                }
+
+                password = typed;
+            }
+
+            return new(true, await CopyToAsync(folder, hasData, passwords, password));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -118,7 +129,7 @@ internal sealed partial class ChatWindow
     }
 
     internal static Task PrepareBackupAsync(ChatApp app, string folder, string path, string password) =>
-        Backup.PrepareAsync(path, folder, password, f => new WindowsSecretStore(f), app.Settings.AgreedLimits);
+        Backup.PrepareAsync(path, folder, password, f => app.Secrets is MovableSecrets own ? own.OpenNext(f) : WindowsSecrets.Open(f), app.Settings.AgreedLimits);
 
     private TaskCompletionSource? _copying;
 
@@ -152,7 +163,8 @@ internal sealed partial class ChatWindow
         await app.SaveNowAsync() is { } problem ? "Settings couldn't be saved: " + problem : null;
 
     /// <summary>Makes a portable copy, and gives what to say about it.</summary>
-    private async Task<string> CopyToAsync(string folder, bool hasData)
+    /// <param name="passwords">Where the copy has the key to its saved passwords, or null for the same as here.</param>
+    private async Task<string> CopyToAsync(string folder, bool hasData, PasswordStorage? passwords = null, string password = "")
     {
         await WhileCopyingAsync(async () =>
         {
@@ -166,7 +178,13 @@ internal sealed partial class ChatWindow
                 throw new IOException("AppleCat is closing");
             }
 
-            await Portable.MakeAsync(Portable.ProgramFolder, folder, hasData ? _folder : null, _folder, _app.History);
+            await Portable.MakeAsync(Portable.ProgramFolder, folder, hasData ? _folder : null, _folder, _app.History, copied: data =>
+            {
+                if (passwords is { } place && _app.Secrets is MovableSecrets own && own.ChangeCopy(data, place, password) is { } wrong)
+                {
+                    throw new IOException(wrong);
+                }
+            });
         });
 
         return "Portable copy created in " + folder + (await Task.Run(() => Portable.HasRuntime) ? "" : ". It needs .NET 11 on the computer it runs on");

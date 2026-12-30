@@ -98,10 +98,10 @@ internal static class Portable
     /// in it. A portable copy that is there already gets the new program and keeps its own data.
     /// What <paramref name="profile"/> has never goes along with the program, wherever it is.
     /// </summary>
-    public static Task MakeAsync(string programFolder, string to, string? dataFolder, string profile, HistoryStore history, Action<string>? removeOld = null) =>
-        Task.Run(() => MakeOnDiskAsync(programFolder, to, dataFolder, profile, history, removeOld));
+    public static Task MakeAsync(string programFolder, string to, string? dataFolder, string profile, HistoryStore history, Action<string>? removeOld = null, Action<string>? copied = null) =>
+        Task.Run(() => MakeOnDiskAsync(programFolder, to, dataFolder, profile, history, removeOld, copied));
 
-    private static async Task MakeOnDiskAsync(string programFolder, string to, string? dataFolder, string profile, HistoryStore history, Action<string>? removeOld)
+    private static async Task MakeOnDiskAsync(string programFolder, string to, string? dataFolder, string profile, HistoryStore history, Action<string>? removeOld, Action<string>? copied)
     {
         // All of it is written beside what is there, and changes places with it when it is complete.
         // Until then the names are ones that nobody else has, so that nothing of theirs is in the way.
@@ -123,6 +123,7 @@ internal static class Portable
             if (isNew && dataFolder is not null)
             {
                 await history.CopyToAsync(Path.Combine(data, "history.db"));
+                copied?.Invoke(data);
             }
 
             Switch();

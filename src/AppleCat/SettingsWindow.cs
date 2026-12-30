@@ -2278,6 +2278,12 @@ internal sealed partial class SettingsWindow : Dialog
         var keys = _app?.Networks.Where(n => n.Otr.Fingerprint.Length > 0).Select(n => $"{n.Title}: {n.Otr.Fingerprint}").ToList() ?? [];
         var own = f.AddText("Your OTR _fingerprints", keys.Count > 0 ? string.Join(Environment.NewLine, keys) : "None yet. A key is made with your first OTR chat", hasLines: true);
         own.IsReadOnly = true;
+        if (_app?.PasswordChoice is { } secrets)
+        {
+            // This isn't among the settings, and a new password for it is asked for when this window has closed.
+            Choice(f, "_Key to your saved passwords", [.. secrets.Choices.Select(c => c.Label)], (int)secrets.Storage, v => _ = _app.ChoosePasswordsAsync(v));
+        }
+
         return f;
     }
 

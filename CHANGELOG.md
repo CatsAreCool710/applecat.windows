@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- **Portable copies can take saved passwords along.** When you make one with your data, choose whether the passwords work only for you on this computer, wherever the copy goes, or there with a password of your own that is asked for at each start. In a portable copy, `/set password_storage` and the Encryption tab in Settings change it
 - A setting for how many different sounds may play together. It is on the Flood protection tab under Sounds, and `/set sound_flood_together`. 1 is one sound at a time.
 - An Accessibility chapter and a public channel for help
 - Windows can quiet AppleCat's message sounds or speech independently during Do not disturb, presentations and full-screen programs
