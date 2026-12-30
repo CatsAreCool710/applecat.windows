@@ -21,6 +21,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using AppleCat.Core;
 
 namespace AppleCat.Tests;
 
@@ -171,6 +172,47 @@ public sealed class RowListTests(WindowThread windows)
                 Layout();
                 Assert.True(panel.Count < 100, $"List {trial}, step {step} took {panel.Count} measures");
             }
+        }
+    });
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(6000)]
+    public Task Many_lines_at_once_scroll_once(int count) => windows.Run(() =>
+    {
+        var app = WindowThread.Make(new NetworkConfig { Name = "Net", ConnectAtStart = false }).App;
+        var log = new RawWindow(null!, app);
+        try
+        {
+            var content = (FrameworkElement)log.Content;
+            var list = Assert.IsType<RecentLines>(Find<RowList>(content));
+            log.Content = null;
+            list.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(CountedPanel)));
+            using var source = new HwndSource(new HwndSourceParameters("Rows", 440, 290) { ParentWindow = -3, WindowStyle = 0 }) { RootVisual = content };
+            content.Measure(new Size(440, 290));
+            content.Arrange(new Rect(0, 0, 440, 290));
+            content.UpdateLayout();
+            var panel = Assert.IsType<CountedPanel>(Find<CountedPanel>(list));
+            panel.Count = 0;
+            var scrolls = 0;
+            list.RequestBringIntoView += (_, _) => scrolls++;
+            for (var i = 0; i < count; i++)
+            {
+                app.TellRaw(app.Networks[0], new($"{i} {new string('x', i % 151)}", IsFromServer: true));
+            }
+
+            Assert.Equal(0, panel.Count);
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+            Assert.InRange(list.Items.Count, Math.Min(count, 4500), Math.Min(count, 5000));
+            Assert.Contains($"{count - 1} ", list.Items[^1].ToString(), StringComparison.Ordinal);
+            Assert.InRange(scrolls, 0, 1);
+            Assert.InRange(panel.Count, 1, 50);
+            var scroller = Assert.IsType<ScrollViewer>(Find<ScrollViewer>(list));
+            Assert.InRange(scroller.ScrollableHeight - scroller.VerticalOffset, 0, 1);
+        }
+        finally
+        {
+            log.Close();
         }
     });
 }

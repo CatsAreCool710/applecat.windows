@@ -1130,33 +1130,18 @@ internal sealed class ChannelListWindow : Dialog
 /// <summary>Every line to and from the servers, for finding out what goes wrong.</summary>
 internal sealed class RawWindow : Dialog
 {
-    private const int Most = 5000;
-    private readonly System.Collections.ObjectModel.ObservableCollection<RowText> _lines = [];
-
     public RawWindow(Window owner, ChatApp app)
         : base(owner, "Raw log", canResize: true)
     {
         Size(860, 560);
         ShowInTaskbar = true;
-        var list = new RowList("Raw log") { ItemsSource = _lines };
+        var list = new RecentLines("Raw log", 5000);
         Fill(list,
-            MakeButton("_Copy all", () => Clipboards.Copy(app, string.Join(Environment.NewLine, _lines), "Copied")),
-            MakeButton("C_lear", _lines.Clear),
+            MakeButton("_Copy all", () => Clipboards.Copy(app, list.All, "Copied")),
+            MakeButton("C_lear", list.Clear),
             MakeButton("Close", Close, isCancel: true));
-        void Add(ChatNetwork network, Irc.Net.RawLineEvent line)
-        {
-            _lines.Add(new RowText($"{network.Title} {(line.IsFromServer ? "in" : "out")}: {line.Line}"));
-            // Not from under someone who reads the oldest, but not without end either.
-            if (_lines.Count > Most && (list.SelectedIndex != 0 || _lines.Count > 2 * Most))
-            {
-                _lines.RemoveAt(0);
-            }
-
-            if (!list.IsKeyboardFocusWithin)
-            {
-                list.ScrollIntoView(_lines[^1]);
-            }
-        }
+        void Add(ChatNetwork network, Irc.Net.RawLineEvent line) =>
+            list.Append($"{network.Title} {(line.IsFromServer ? "in" : "out")}: {line.Line}");
 
         app.RawLine += Add;
         app.ShowRawLines(true);
@@ -1166,6 +1151,81 @@ internal sealed class RawWindow : Dialog
             app.ShowRawLines(false);
         };
         Loaded += (_, _) => list.FocusRow();
+    }
+}
+
+/// <summary>The server can send thousands of lines together. Lay them out and scroll just once.</summary>
+internal sealed class RecentLines(string name, int most, bool selectsLast = false) : RowList(name)
+{
+    private readonly Queue<RowText> _waiting = [];
+
+    public string All => string.Join(Environment.NewLine, Items.Cast<RowText>().Concat(_waiting));
+
+    public void Clear()
+    {
+        _waiting.Clear();
+        Items.Clear();
+    }
+
+    public void Append(string text)
+    {
+        _waiting.Enqueue(new RowText(text));
+        if (_waiting.Count == 1)
+        {
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, Flush);
+        }
+        else if (_waiting.Count > 2 * most)
+        {
+            _waiting.Dequeue();
+        }
+    }
+
+    private void Flush()
+    {
+        if (_waiting.Count == 0)
+        {
+            return;
+        }
+
+        // Trim in blocks. Leave the oldest lines for someone reading them, up to twice the limit.
+        var count = Items.Count + _waiting.Count;
+        var remove = Math.Max(count - most, most / 10);
+        if (count > most && (SelectedIndex < 0 || SelectedIndex >= remove || count > 2 * most))
+        {
+            for (var i = 0; i < remove; i++)
+            {
+                if (Items.Count > 0)
+                {
+                    Items.RemoveAt(0);
+                }
+                else
+                {
+                    _waiting.Dequeue();
+                }
+            }
+        }
+
+        while (_waiting.TryDequeue(out var line))
+        {
+            Items.Add(line);
+        }
+
+        if (!IsKeyboardFocusWithin)
+        {
+            if (selectsLast)
+            {
+                SelectedIndex = Items.Count - 1;
+            }
+
+            if (ChildOf<ScrollViewer>(this) is { } scroll)
+            {
+                scroll.ScrollToEnd();
+            }
+            else
+            {
+                ScrollIntoView(Items[^1]);
+            }
+        }
     }
 }
 
