@@ -17,6 +17,7 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -24,6 +25,8 @@ namespace AppleCat;
 /// <summary>Something for the user to fill in: a text, a password, several lines, or something that is on or off.</summary>
 internal sealed record Field(string Label, string Value = "", FieldKind Kind = FieldKind.Text)
 {
+    public InputScopeNameValue? Purpose { get; init; }
+
     /// <summary>What is wrong with what was typed, or null.</summary>
     public Func<string, string?>? WhyNot { get; init; }
 
@@ -67,7 +70,7 @@ internal sealed class FieldsWindow : Dialog
                 FieldKind.Password => form.AddPassword(field.Label, field.Value),
                 FieldKind.Check => form.AddCheck(field.Label, field.Value == "on"),
                 FieldKind.Choice => form.AddChoice(field.Label, field.Choices, int.Parse(field.Value, System.Globalization.CultureInfo.InvariantCulture)),
-                _ => form.AddText(field.Label, field.Value, field.Kind == FieldKind.Lines),
+                _ => form.AddText(field.Label, field.Value, field.Kind == FieldKind.Lines, field.Purpose),
             }));
         }
 

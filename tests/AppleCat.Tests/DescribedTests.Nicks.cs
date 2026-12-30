@@ -99,4 +99,46 @@ public partial class DescribedTests
         Assert.Equal(canUse ? 1 : 0, questions.Count);
         Assert.Equal(canUse ? 0 : 1, problems.Count);
     });
+
+    private static void Expects(TextBox box, InputScopeNameValue kind)
+    {
+        Assert.NotNull(box.InputScope);
+        Assert.Equal(kind, Assert.Single(box.InputScope.Names.Cast<InputScopeName>()).NameValue);
+    }
+
+    [Fact]
+    public Task The_keyboard_knows_nicks_and_real_names() => windows.Run(() =>
+    {
+        var t = WindowThread.Make(TwoServers());
+        var setup = new SetupWindow(null!, t.App);
+        var editor = new NetworkEditor(null!, t.App, t.Network.Config.Copy(), false);
+        try
+        {
+            Expects(LogicalTree(setup).OfType<TextBox>().Single(box => AutomationProperties.GetName(box) == "Nick"), InputScopeNameValue.LogOnName);
+            Expects(NetworkField<TextBox>(editor, "Nick"), InputScopeNameValue.LogOnName);
+            Expects(NetworkField<TextBox>(editor, "Username (ident)"), InputScopeNameValue.LogOnName);
+            Expects(NetworkField<TextBox>(editor, "Real name"), InputScopeNameValue.PersonalFullName);
+        }
+        finally
+        {
+            setup.Close();
+            editor.Close();
+        }
+    });
+
+    [Fact]
+    public Task The_keyboard_knows_the_address_for_registering() => windows.Run(() =>
+    {
+        var window = new FieldsWindow(null!, "Register", null, RegisterAccount.Account("ann"), RegisterAccount.Email(true));
+        try
+        {
+            var fields = LogicalTree(window).OfType<TextBox>().ToList();
+            Expects(fields[0], InputScopeNameValue.LogOnName);
+            Expects(fields[1], InputScopeNameValue.EmailSmtpAddress);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }

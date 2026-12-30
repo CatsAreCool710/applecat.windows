@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Windows;
+using System.Windows.Input;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -23,10 +24,14 @@ namespace AppleCat;
 /// <summary>Makes an account on a network, with the server itself or with NickServ, and has AppleCat log in to it.</summary>
 internal static class RegisterAccount
 {
+    internal static Field Email(bool isByServer) => new(isByServer ? "_Email (some networks need one)" : "_Email (most networks need one)") { Purpose = InputScopeNameValue.EmailSmtpAddress };
+
+    internal static Field Account(string nick) => new("_Account name", nick) { WhyNot = Field.Word, Purpose = InputScopeNameValue.LogOnName };
+
     public static async Task AskAsync(Window owner, ChatNetwork network)
     {
         var isByServer = network.MakesAccounts;
-        var email = new Field(isByServer ? "_Email (some networks need one)" : "_Email (most networks need one)");
+        var email = Email(isByServer);
         var password = new Field("_Password", Kind: FieldKind.Password) { WhyNot = ChatNetwork.WhyNotPassword };
         var title = $"Register an account on {network.Title}";
         if (!isByServer)
@@ -39,7 +44,7 @@ internal static class RegisterAccount
             return;
         }
 
-        if (FieldsWindow.For(owner, title, "AppleCat logs in to the account from then on.", new Field("_Account name", network.Nick) { WhyNot = Field.Word }, email, password)
+        if (FieldsWindow.For(owner, title, "AppleCat logs in to the account from then on.", Account(network.Nick), email, password)
             is not [var account, var address, var chosen])
         {
             return;

@@ -456,9 +456,14 @@ internal sealed class Form : StackPanel
         return control;
     }
 
-    public TextBox AddText(string label, string value, bool hasLines = false)
+    public TextBox AddText(string label, string value, bool hasLines = false, InputScopeNameValue? purpose = null)
     {
         var box = new FieldText { Text = value };
+        if (purpose is { } name)
+        {
+            box.InputScope = new InputScope { Names = { new InputScopeName(name) } };
+        }
+
         if (hasLines)
         {
             box.AcceptsReturn = true;

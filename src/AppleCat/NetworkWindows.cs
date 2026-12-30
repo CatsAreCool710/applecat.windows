@@ -18,6 +18,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using AppleCat.Core;
 using AppleCat.Irc.Net;
 using AppleCat.Irc.Protocol;
@@ -310,10 +311,10 @@ internal sealed class NetworksWindow : Dialog
         new("Server _address") { WhyNot = Field.Word },
         new("_Port", "6697") { WhyNot = BouncerWindow.Port },
         new("_Encrypt connection (TLS)", "on", FieldKind.Check),
-        new("_Username") { WhyNot = Field.Word },
+        new("_Username") { WhyNot = Field.Word, Purpose = InputScopeNameValue.LogOnName },
         new("Pass_word", Kind: FieldKind.Password) { WhyNot = Field.Needed },
         new("Client _ID, a name for this computer (optional)", new NetworkConfig().Device) { WhyNot = d => d.Length == 0 ? null : Field.Word(d) },
-        new("_Nick", app.UsualNick ?? "") { WhyNot = Field.Word },
+        new("_Nick", app.UsualNick ?? "") { WhyNot = Field.Word, Purpose = InputScopeNameValue.LogOnName },
     ];
 
     private void Edit() => With(network =>
@@ -512,16 +513,16 @@ internal sealed class NetworkEditor : Dialog
         _pages.Add("Connection", ("Server", server), ("Reconnecting", again), ("Proxy", proxy), ("Advanced", advanced), ("Server features", Capabilities()));
 
         var identity = new Form();
-        _nick = identity.AddText("Ni_ck", config.Nick.Length > 0 ? config.Nick : app.UsualNick);
+        _nick = identity.AddText("Ni_ck", config.Nick.Length > 0 ? config.Nick : app.UsualNick, purpose: InputScopeNameValue.LogOnName);
         _otherNicks = identity.AddText("_Alternate nicks, separated by spaces", string.Join(' ', config.OtherNicks));
-        _realName = identity.AddText("_Real name", config.RealName);
-        _userName = identity.AddText("_Username (ident)", config.UserName);
+        _realName = identity.AddText("_Real name", config.RealName, purpose: InputScopeNameValue.PersonalFullName);
+        _userName = identity.AddText("_Username (ident)", config.UserName, purpose: InputScopeNameValue.LogOnName);
         _userModes = identity.AddText("Your _modes, such as +ix", config.UserModes);
 
         var login = new Form();
         _byBouncer = login.AddNote("Your bouncer logs in to this network. How to log in to the bouncer is on the Bouncer tab.");
         _login = login.AddChoice("_Login method", ["None", "SASL password", "SASL EXTERNAL (certificate)", "NickServ password", "SASL ECDSA (certificate's key)"], (int)config.Login);
-        _account = login.AddText("Account na_me (blank for your nick)", config.Account);
+        _account = login.AddText("Account na_me (blank for your nick)", config.Account, purpose: InputScopeNameValue.LogOnName);
         _password = login.AddPassword("Pass_word", Secret(Secrets.Account(config.Id)));
         _method = login.AddChoice("SASL mec_hanism", ["Automatic", "SCRAM-SHA-512", "SCRAM-SHA-256", "PLAIN"], (int)config.SaslMethod);
         _optional = login.AddCheck("_Stay connected if login fails (others may see your address)", config.ConnectsWithoutLogin);
@@ -534,7 +535,7 @@ internal sealed class NetworkEditor : Dialog
 
         var bouncer = new Form();
         _bouncer = bouncer.AddChoice("_Bouncer", ["None", "ZNC", "soju"], (int)config.Bouncer);
-        _bouncerUser = bouncer.AddText("_Username", config.BouncerUser);
+        _bouncerUser = bouncer.AddText("_Username", config.BouncerUser, purpose: InputScopeNameValue.LogOnName);
         _bouncerPassword = bouncer.AddPassword("Pass_word", Secret(Secrets.Bouncer(config.Id)));
         _bouncerNetwork = bouncer.AddText("_Network on the bouncer", config.BouncerNetwork);
         _device = bouncer.AddText("Client _ID", config.Device);

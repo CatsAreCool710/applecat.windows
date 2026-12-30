@@ -17,6 +17,7 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -38,7 +39,7 @@ internal sealed class SetupWindow : Dialog
         var p = app.Preferences;
         var f = new Form();
         _previous = app.UsualNick;
-        _nick = f.AddText("_Nick", _previous);
+        _nick = f.AddText("_Nick", _previous, purpose: InputScopeNameValue.LogOnName);
         Choice(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)p.Theme, v => p.Theme = (ThemeChoice)v);
         var size = Array.FindIndex(Sizes, s => s >= p.TextScale);
         Choice(f, "Text si_ze", Sizes.Select(s => s.ToString("P0", System.Globalization.CultureInfo.CurrentCulture)), size < 0 ? Sizes.Length - 1 : size, v =>
