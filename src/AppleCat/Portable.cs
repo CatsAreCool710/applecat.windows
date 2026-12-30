@@ -157,6 +157,9 @@ internal static class Portable
                     var store = new SettingsStore(data);
                     var settings = store.Load();
                     settings.IsRunning = false;
+
+                    // It may go to another computer, so this is asked for there again.
+                    settings.Preferences.OfSystem.Remove(IconMenu.InPortable.Name);
                     store.Save(settings);
                 }
             }

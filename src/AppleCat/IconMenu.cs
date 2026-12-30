@@ -55,13 +55,20 @@ internal sealed class IconMenu
     /// <summary>What an entry says and what it starts AppleCat with.</summary>
     internal sealed record Entry(string Title, string Arguments, bool IsBuffer);
 
+    /// <summary>
+    /// Whether a portable copy has buffers in the menu. Windows would keep their names on a computer that may be someone
+    /// else's, so only when the user turned that on in this copy.
+    /// </summary>
+    internal static NamedSetting<Preferences> InPortable { get; } = Options.OfSystem("window", "icon_menu_portable",
+        "Whether the menu of the program's icon has recent buffers in a portable copy too. Windows can remember their names on that computer", "off", "on");
+
     /// <summary>What the menu has.</summary>
-    internal static IReadOnlyList<Entry> Entries(ChatApp app, string folder)
+    internal static IReadOnlyList<Entry> Entries(ChatApp app, string folder, bool isPortable)
     {
         var data = folder.Length == 0 ? "" : $"--data {Program.Quoted(folder)} ";
         return
         [
-            .. app.RecentBuffers(app.Preferences.IconMenuBuffers).Select(c => new Entry(
+            .. app.RecentBuffers(isPortable && InPortable.Read(app.Preferences) != "on" ? 0 : app.Preferences.IconMenuBuffers).Select(c => new Entry(
                 c.Kind == ConversationKind.Window ? c.Title : $"{c.Title}, {c.Network.Title}", $"{data}{GoTo} {PlaceOf(c)}", true)),
             new Entry("Do not disturb, on or off", data + Quiet, false),
         ];
@@ -85,9 +92,28 @@ internal sealed class IconMenu
     public static Conversation? Find(ChatApp app, string call) =>
         call.StartsWith(GoTo + " ", StringComparison.Ordinal) ? app.Conversations.FirstOrDefault(c => PlaceOf(c) == call[(GoTo.Length + 1)..]) : null;
 
+    /// <summary>A portable copy takes its menu away at the end, as its notifications.</summary>
+    public void End(bool isPortable)
+    {
+        _timer.Stop();
+        if (!isPortable || _shown.Length == 0 || Application.Current is not { } application)
+        {
+            return;
+        }
+
+        try
+        {
+            JumpList.SetJumpList(application, new JumpList());
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            ErrorLog.Write(e);
+        }
+    }
+
     private void Show()
     {
-        var entries = Entries(_app, _folder);
+        var entries = Entries(_app, _folder, Portable.IsPortable);
         var now = string.Join('\n', entries);
         if (now == _shown || Application.Current is not { } application || Environment.ProcessPath is not { } program)
         {

@@ -193,6 +193,7 @@ internal static partial class Program
         var chat = new ChatApp(settings, store, new WindowsSecretStore(folder), new PromiseStore(folder), history, speech)
         {
             DataFolder = folder,
+            SystemSettings = Portable.IsPortable ? [IconMenu.InPortable] : [],
             MayCheckForUpdates = true,
             BouncerPlace = "open Bouncer in the AppleCat menu, or ",
             UsualLogFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AppleCat logs"),
@@ -213,7 +214,11 @@ internal static partial class Program
         speech.Source = window;
         window.CameForward += front => speech.Source = front;
         Application.Current.MainWindow = window;
-        Application.Current.Exit += (_, _) => speech.Dispose();
+        Application.Current.Exit += (_, _) =>
+        {
+            speech.Dispose();
+            _iconMenu?.End(Portable.IsPortable);
+        };
         Application.Current.SessionEnding += (_, _) =>
         {
             window.EndWithWindows();

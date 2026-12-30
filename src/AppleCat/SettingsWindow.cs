@@ -1366,6 +1366,11 @@ internal sealed partial class SettingsWindow : Dialog
         Number(f, "Lines that it _grows to", _p.BoxLines, 1, 30, v => _p.BoxLines = v);
         Check(f, "Button with _your nick beside the message box, for the mouse", _p.ShowsNickButton, v => _p.ShowsNickButton = v);
         Number(f, "Recent buffers in the menu of the tas_kbar button (0 for none)", _p.IconMenuBuffers, 0, 20, v => _p.IconMenuBuffers = v);
+        if (Portable.IsPortable)
+        {
+            Check(f, "Have them in the menu in this _portable copy too, though Windows can remember their names on this computer", IconMenu.InPortable.Read(_p) == "on", v => IconMenu.InPortable.Write(_p, v ? "on" : "off"));
+        }
+
         Check(f, "_Dialogs keep the size you give them", _p.KeepsDialogSizes, v => _p.KeepsDialogSizes = v);
         return f;
     }

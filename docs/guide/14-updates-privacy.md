@@ -24,6 +24,10 @@ Setup in the Help menu has one check box for both, once a day or never. When you
 - When you turn on titles or pictures of links, or pictures of people and networks, the sites that have them see your address, or that of your proxy.
 - AppleCat itself sends nothing about you to anyone. It asks GitHub for updates, and the AppleCat website for the list of scripts and plugins.
 
+## A portable copy on someone else's computer
+
+Windows remembers what is in the menu of a program's taskbar button. So in a portable copy that menu has no recent buffers, unless you turn that on in the copy itself, under Appearance, Arrangement in Settings, or with `/set icon_menu_portable on`. When the copy exits, its menu and notifications are taken away.
+
 ## What is kept
 
 Settings and history are in `%APPDATA%\AppleCat`, or in the `Data` folder of a portable copy. Passwords and keys are encrypted by Windows, for you on that computer.

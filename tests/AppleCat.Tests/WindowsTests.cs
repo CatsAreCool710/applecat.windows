@@ -576,7 +576,7 @@ public sealed class WindowsTests : IDisposable
 
         app.Current = app.Networks[0].Server;
         app.Preferences.IconMenuBuffers = 20;
-        var entries = IconMenu.Entries(app, _folder);
+        var entries = IconMenu.Entries(app, _folder, isPortable: false);
         foreach (var name in names)
         {
             var entry = Assert.Single(entries, e => e.Title.StartsWith(name + ",", StringComparison.Ordinal));
@@ -594,8 +594,13 @@ public sealed class WindowsTests : IDisposable
         Assert.Equal(IconMenu.Quiet, Program.Read([IconMenu.Quiet]).Link);
         Assert.Null(IconMenu.Find(app, "--go nothing/here"));
         Assert.False(IconMenu.IsCall("irc://irc.example.org/cats"));
+
+        // A portable copy may be on someone else's computer, where Windows keeps that menu.
+        Assert.False(Assert.Single(IconMenu.Entries(app, _folder, isPortable: true)).IsBuffer);
+        Assert.Null(IconMenu.InPortable.Write(app.Preferences, "on"));
+        Assert.Equal(entries, IconMenu.Entries(app, _folder, isPortable: true));
         app.Preferences.IconMenuBuffers = 0;
-        Assert.False(Assert.Single(IconMenu.Entries(app, "")).IsBuffer);
+        Assert.False(Assert.Single(IconMenu.Entries(app, "", isPortable: false)).IsBuffer);
     });
 
     [Fact]
