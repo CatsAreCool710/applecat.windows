@@ -31,6 +31,8 @@ internal sealed class ListWindow : Dialog
 {
     private readonly RowList _list;
     private readonly TextBox? _filter;
+    private readonly TextBox _about;
+    private readonly Form _top = new();
     private readonly TextBlock _state = new() { Margin = new Thickness(8, 4, 8, 0) };
     private readonly List<(ListCommand Command, Button Button)> _buttons;
 
@@ -41,14 +43,10 @@ internal sealed class ListWindow : Dialog
         OnItsOwn(owner);
         _list = new RowList(content.Title) { SelectionMode = content.TakesSeveral ? SelectionMode.Extended : SelectionMode.Single, Margin = new Thickness(8, 0, 8, 0) };
         _buttons = [.. content.Buttons.Select(b => (b, MakeButton(b.Title, () => Use(b))))];
-        var top = new Form();
-        if (content.About.Length > 0)
-        {
-            top.AddNote(content.About).MaxWidth = double.PositiveInfinity;
-        }
-
-        _filter = content.HasFilter ? top.AddText("_Find", "") : null;
-        var body = WithList(top.Children.Count > 0 ? top : null, _list, _state);
+        _about = _top.AddNote(content.About);
+        _about.MaxWidth = double.PositiveInfinity;
+        _filter = content.HasFilter ? _top.AddText("_Find", "") : null;
+        var body = WithList(_top, _list, _state);
         Fill(body, [.. _buttons.Select(b => b.Button), MakeButton("Close", Close, isCancel: true)]);
         Size(680, 460);
         if (_filter is not null)
@@ -86,6 +84,13 @@ internal sealed class ListWindow : Dialog
 
     private void Refresh()
     {
+        if (_about.Text != Content.About)
+        {
+            _about.Text = Content.About;
+        }
+
+        _about.Visibility = Content.About.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _top.Visibility = _filter is null ? _about.Visibility : Visibility.Visible;
         var rows = Content.Matching(_filter?.Text ?? "");
         _list.Refill(rows, r => r.Key);
 
