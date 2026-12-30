@@ -36,7 +36,7 @@ How a message is read in the list is separate from how it looks. You can have th
 
 ## Sounds
 
-More than 60 events have a sound. Each can be turned off or have a file of your own, and [a sound theme](sound-themes) has files for many at once.
+More than 70 events have a sound. Each can be turned off or have a file of your own, and [a sound theme](sound-themes) has files for many at once.
 
 Some are off at first. Under Buffers and commands there are sounds for going to a private chat, to a channel, and back to where you were with Ctrl+Q or Ctrl+Shift+Q. "You go to another buffer" is for all others, and plays for those three as well when you turn only that one on.
 

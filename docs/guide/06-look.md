@@ -86,7 +86,7 @@ These are off at first, under Appearance, Window in Settings. None of them does 
 
 ## Buffer tabs
 
-The open buffers can be tabs above or below the messages, besides the list at the side or in its place. Choose where under Appearance, Window in Settings, or with `/set conversation_tabs top`, `bottom` or `none`. A click or Enter opens a buffer, and the middle button and the menu work as in the list. A tab shows how many messages are unread.
+The open buffers can be tabs above or below the messages, besides the list at the side or in its place. Choose where under Appearance, Arrangement in Settings, or with `/set conversation_tabs top`, `bottom` or `none`. A click or Enter opens a buffer, and the middle button and the menu work as in the list. A tab shows how many messages are unread.
 
 ## People
 
@@ -112,7 +112,11 @@ The open buffers can be tabs above or below the messages, besides the list at th
 
 What these clicks do is under General, Scrolling and mouse in Settings. Page up and Page down scroll the messages while you are in the message box too. You can turn that off there, or have them go half a page.
 
-The taskbar button shows how many mentions and private messages wait. Always on top is in the View menu.
+The taskbar button shows how many mentions and private messages wait. Open its menu with the right mouse button. Choose a buffer under Recent buffers to go to it, or choose Do not disturb, on or off.
+
+Under Appearance, Arrangement in Settings, choose how many recent buffers to show, up to 20. Windows can remember their names. Choose 0 to leave them out, or type `/set icon_menu_buffers 0`.
+
+Always on top is in the View menu.
 
 ## Accessibility
 

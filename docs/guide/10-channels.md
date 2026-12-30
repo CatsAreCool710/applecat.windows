@@ -27,7 +27,7 @@ The Joining tab of the Channels page of Settings says what happens when you join
 
 ## Leaving
 
-Ctrl+W leaves a channel and closes it. You are back in the buffer you used last then. Ctrl+Shift+T opens it again and joins it, and pressed once more, the one that you closed before.
+Ctrl+W leaves a channel and closes it. You go back to the buffer you used last. To go to the next one in the list instead, choose it under Messages, Reading and copying in Settings, or type `/set buffer_after_close neighbor`. Ctrl+Shift+T opens it again and joins it, and pressed once more, the one that you closed before.
 
 If you close channels by mistake, let AppleCat ask first, or only leave the channel at first and close it with the next Ctrl+W. For that, look for "closing a channel" with Ctrl+F in Settings. Ctrl+W can also close the window, as in some other programs.
 
