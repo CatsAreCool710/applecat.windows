@@ -533,7 +533,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 _app.Inform($"This is AppleCat {ChatApp.Version}. You had {_app.Settings.LastVersion} before");
                 if (_app.Preferences.ShowsWhatIsNew && WhatIsNew.Since(_app.Settings.LastVersion) is { Length: > 0 } news)
                 {
-                    HelpWindow.Show(this, WhatIsNew.Title, HelpPage.OfMarkdown(news), OpenLink);
+                    HelpWindow.Show(this, WhatIsNew.Title, HelpPage.OfMarkdown(news), OpenFromPage);
                 }
             }
 
@@ -577,6 +577,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
         _app.SaveSoon();
     }
+
+    /// <summary>A link to a chat server that was opened in another window.</summary>
+    internal void OpenFromElsewhere(string link) => Main.Called(link);
 
     /// <summary>AppleCat was started again while it was running.</summary>
     public void Called(string text)
@@ -1206,7 +1209,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 new ChannelListWindow(this, _app, conversation.Network, text).Show();
                 break;
             case WindowRequest.Browse:
-                Outside.Browse(_app, text);
+                Outside.Browse(_app, text, OpenLink);
                 break;
             case WindowRequest.Copy:
                 Clipboards.Copy(_app, text, text.Split('\n') is { Length: > 1 } lines ? $"Copied {lines.Length} lines" : "Copied " + text);

@@ -67,6 +67,10 @@ Some links pretend to go to another site. The name can have a letter of another 
 
 It asks the same about addresses that are only numbers, about names such as `example.com.other.net`, where the real site is the one at the end, and about files that can run as a program. In the same place, you can turn that off, list sites that you trust, and list sites to always be asked about.
 
+### Links that other programs open
+
+A web page opens in your browser, and a link to a chat server in AppleCat. An ftp or gemini link opens in whatever program Windows has for it, so AppleCat always asks first and says which site it goes to. No is the default. It doesn't ask for the sites that you trust, which are under Privacy and security, Links in Settings. A link to an e-mail address opens your mail program with only the address.
+
 ### Links from everywhere
 
 Links in the Go menu has every link that was sent here, or everywhere. Enter opens one, and Go to message shows what was said about it.

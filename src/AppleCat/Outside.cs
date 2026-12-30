@@ -93,42 +93,54 @@ internal sealed partial class Outside : IDisposable
         }
     }
 
-    /// <summary>Asks about a link that may be fake. True for all others, and when the user wants it anyway.</summary>
-    public static bool IsTrusted(ChatApp app, string target)
-    {
-        if (app.WarningAbout(target) is not { } warning)
+    /// <summary>Opens a link in AppleCat or in another program, after what there is to ask about it.</summary>
+    /// <param name="openHere">Opens a link to a chat server. Without it, the main window does.</param>
+    public static void Browse(ChatApp app, string target, Action<string>? openHere = null) => Browse(app, target,
+        question => Agrees(app, target, question),
+        openHere ?? (link => Application.Current?.Windows.OfType<ChatWindow>().FirstOrDefault()?.OpenFromElsewhere(link)),
+        link =>
         {
-            return true;
-        }
+            using var _ = Process.Start(new ProcessStartInfo(link) { UseShellExecute = true });
+        });
 
-        const string title = "Suspicious link";
-        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
-        return (owner is null ? MessageBox.Show(warning.Question, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
-            : MessageBox.Show(owner, warning.Question, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)) == MessageBoxResult.Yes;
-    }
-
-    /// <summary>Opens a web address in the browser. Nothing else, whatever it says.</summary>
-    public static void Browse(ChatApp app, string target)
+    /// <param name="agrees">Asks, with No as the default.</param>
+    /// <param name="openOutside">Hands a link to Windows.</param>
+    internal static void Browse(ChatApp app, string target, Func<string, bool> agrees, Action<string> openHere, Action<string> openOutside)
     {
-        if (!Links.IsSafe(target))
+        var opening = app.OpeningOf(target);
+        if (opening.Problem is { } problem)
         {
-            app.Announcer.Answer("That link can't be opened");
+            app.Announcer.Answer(problem);
             return;
         }
 
-        if (!IsTrusted(app, target))
+        if (opening.Question is { } question && !agrees(question))
         {
+            return;
+        }
+
+        if (opening.IsHere)
+        {
+            openHere(opening.Target);
             return;
         }
 
         try
         {
-            using var _ = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+            openOutside(opening.Target);
         }
         catch (System.ComponentModel.Win32Exception e)
         {
             app.Announcer.Answer("The link couldn't be opened: " + e.Message);
         }
+    }
+
+    private static bool Agrees(ChatApp app, string target, string question)
+    {
+        var title = app.WarningAbout(target) is null ? "Open link" : "Suspicious link";
+        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
+        return (owner is null ? MessageBox.Show(question, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            : MessageBox.Show(owner, question, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)) == MessageBoxResult.Yes;
     }
 
     public void Dispose()

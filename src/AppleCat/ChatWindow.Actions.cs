@@ -628,7 +628,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("commands", "_Commands", "Ctrl+Shift+Slash", ShowCommands);
         Add("shortcuts", "_Keyboard shortcuts", "Ctrl+Slash", ShowKeys);
         Add("setup", "_Setup…", "", () => SetUp());
-        Add("whats_new", "What's _new", "", () => HelpWindow.Show(this, WhatIsNew.Title, HelpPage.OfMarkdown(WhatIsNew.All), OpenLink));
+        Add("whats_new", "What's _new", "", () => HelpWindow.Show(this, WhatIsNew.Title, HelpPage.OfMarkdown(WhatIsNew.All), OpenFromPage));
         Add("update", "Check for _updates…", "", () => _ = CheckForUpdatesAsync());
         Add("about", "_About AppleCat", "", () => new AboutWindow(this, _folder, _app).ShowDialog());
         MakeSplitActions();
@@ -1906,18 +1906,14 @@ internal sealed partial class ChatWindow : IClientActions
         {
             _ = _app.JoinAsync(network, target);
         }
-        else if (IrcLink.Parse(target) is not null)
-        {
-            if (Outside.IsTrusted(_app, target))
-            {
-                OpenLink(target);
-            }
-        }
         else
         {
-            Outside.Browse(_app, target);
+            Outside.Browse(_app, target, OpenLink);
         }
     }
+
+    /// <summary>A link on a page to read.</summary>
+    private void OpenFromPage(string target) => OpenTarget(target, null);
 
     /// <summary>Opens an irc: link or a package. They can come from anywhere, so nothing is joined or installed unasked.</summary>
     private void OpenLink(string text)

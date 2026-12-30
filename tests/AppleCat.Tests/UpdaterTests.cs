@@ -107,11 +107,47 @@ public sealed class UpdaterTests
         await using var t = new TestApp();
         foreach (var target in new[] { "file:///C:/Windows/notepad.exe", "javascript:alert(1)", "ms-settings:privacy", @"\\cats.test\share\a.exe", "search-ms:query=a", "calc.exe", "" })
         {
-            // Looked at first, since one that is safe would really be opened.
-            Assert.False(Links.IsSafe(target), target);
-            Outside.Browse(t.App, target);
+            Outside.Browse(t.App, target, _ => true, _ => Assert.Fail(target), _ => Assert.Fail(target));
             Assert.Equal(["! That link can't be opened"], t.Listener.Take());
         }
+    });
+
+    [Fact]
+    public void Links_open_where_they_belong_and_unusual_ones_after_a_question() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        List<string> asked = [], did = [];
+        var agrees = false;
+        void Open(string link) => Outside.Browse(t.App, link, question =>
+        {
+            asked.Add(question);
+            return agrees;
+        }, here => did.Add("here " + here), did.Add);
+
+        // Also when the user wants no questions about links that may be fake.
+        t.App.Preferences.GuardsLinks = false;
+        Open("ftp://cats.test/a.txt");
+        Open("gemini://cats.test/");
+        Assert.Empty(did);
+        Assert.Equal(["This ftp link goes to cats.test and opens in another program. Open it?", "This gemini link goes to cats.test and opens in another program. Open it?"], asked);
+        agrees = true;
+        Open("ftp://cats.test/a.txt");
+        Assert.Equal(["ftp://cats.test/a.txt"], did);
+        asked.Clear();
+        did.Clear();
+        t.App.Preferences.TrustedSites = ["cats.test"];
+        foreach (var link in new[] { "ftp://cats.test/a.txt", "https://dogs.test/", "ircs://irc.dogs.test/dogs", "mailto:ann@dogs.test?subject=a&attach=C:/a.txt" })
+        {
+            Open(link);
+        }
+
+        Assert.Empty(asked);
+        Assert.Equal(["ftp://cats.test/a.txt", "https://dogs.test/", "here ircs://irc.dogs.test/dogs", "mailto:ann@dogs.test"], did);
+        Assert.Empty(t.Listener.Take());
+        Open("ircs:dogs");
+        Assert.Equal(["! That link can't be opened, because it names no server"], t.Listener.Take());
+        Outside.Browse(t.App, "ftp://cats.test/", _ => true, _ => { }, _ => throw new System.ComponentModel.Win32Exception("No program for it"));
+        Assert.Equal(["! The link couldn't be opened: No program for it"], t.Listener.Take());
     });
 
     [Fact]
