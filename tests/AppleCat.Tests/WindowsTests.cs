@@ -443,7 +443,7 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
         map = new KeyMap(actions, new() { ["b"] = "Alt+Q" });
         Assert.Equal("b", map.Find("Alt+Q")?.Id);
         Assert.Null(KeyText.ByNumber("Alt+Q"));
-        Assert.Equal("going to window 11", KeyText.ByNumber("Alt+Shift+1"));
+        Assert.Equal("going to buffer 11", KeyText.ByNumber("Alt+Shift+1"));
         Assert.Equal("message 1 from the end", KeyText.ByNumber("Ctrl+1"));
         Assert.Null(KeyText.ByNumber("Ctrl+J"));
     }

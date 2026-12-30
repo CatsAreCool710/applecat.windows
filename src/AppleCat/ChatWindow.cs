@@ -1133,7 +1133,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             }
             else
             {
-                Announce("There is no window " + number);
+                Announce("There is no buffer " + number);
             }
         }
         else if (keys.MessageNumber is > 0 and var back)

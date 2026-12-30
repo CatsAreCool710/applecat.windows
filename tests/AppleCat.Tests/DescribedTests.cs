@@ -107,6 +107,25 @@ public partial class DescribedTests(WindowThread windows)
     public Task Line_height_in_the_window() => Check(LookAtLineHeight);
 
     [Fact]
+    public Task A_missing_number_and_the_order_menu_refer_to_buffers() => windows.Run(async () =>
+    {
+        var t = WindowThread.Make();
+        var room = t.App.Current = t.Network.Open("#cats", ConversationKind.Channel);
+        await t.Network.CloseAsync(t.Network.Open("ann", ConversationKind.Chat));
+        var window = WindowOf(t.App);
+        window.UseLook();
+        using var source = Unseen(new Border(), 50, 50);
+        var key = new KeyEventArgs(new Held(Key.LeftAlt), source, 0, Key.D7) { RoutedEvent = Keyboard.KeyDownEvent };
+        window.OnKeys(key, hasAlt: true);
+        Assert.True(key.Handled);
+        Assert.Equal("There is no buffer 7", t.App.Announcer.Last);
+        var menu = window.BufferMenuFor(room);
+        Assert.NotNull(EntryOf(menu, "Buffer order"));
+        Assert.NotNull(EntryOf(menu, "Reopen closed buffer"));
+        Assert.Empty(Doubled("Buffer", menu));
+    });
+
+    [Fact]
     public Task Menus_in_the_window() => Check(LookAtMenus);
 
     [Fact]
@@ -374,7 +393,7 @@ public partial class DescribedTests(WindowThread windows)
             [
                 ("server", network.Server, ["New buffer…", "Join channel…", "Connection", "Server features", "Server settings", "Network settings"],
                     ["Say topic", "Channel tools", "Whois", "Encryption…", "Pinned", "Close", "Leave and close", "Change buffer…"]),
-                ("channel", channel, ["Join channel…", "Encryption…", "Pinned", "Mute", "Window order", "Channel settings", "Close"],
+                ("channel", channel, ["Join channel…", "Encryption…", "Pinned", "Mute", "Buffer order", "Channel settings", "Close"],
                     ["Connection", "Server features", "Network settings", "Whois", "Change buffer…", "Type to"]),
                 ("chat", network.Open("bob", ConversationKind.Chat), ["Encryption…", "Chat settings", "Close"], ["Connection", "Say topic", "Channel tools", "Leave but keep open", "Change buffer…"]),
                 ("own buffer", own, ["New buffer…", "Change buffer…", "Buffer settings", "Close"], ["Connection", "Say topic", "Encryption…", "Whois", "Channel settings"]),

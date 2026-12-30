@@ -165,6 +165,6 @@ Ctrl+Shift+Page up and Ctrl+Shift+Page down move the open buffer up and down in 
 
 In the list and the tabs, the first letters of a name go to it. The # of a channel can be left out.
 
-Window order, in the Buffer menu, has the same, and Layouts. A layout keeps the numbers, order and pins of all buffers, which have their own window and which are beside each other, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
+Buffer order, in the Buffer menu, has the same, and Layouts. A layout keeps the numbers, order and pins of all buffers, which have their own window and which are beside each other, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
 
 Pins that soju keeps for all your programs stay as they are when you load a layout.

@@ -79,7 +79,7 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
             or { Modifiers: ModifierKeys.Alt, Key: Key.F4 or Key.Tab or Key.Space or Key.Escape };
 
     /// <summary>What the keys do by number, as long as the user has nothing else on them, or null.</summary>
-    public string? ByNumber => WindowNumber > 0 ? $"going to window {WindowNumber}" : MessageNumber > 0 ? $"message {MessageNumber} from the end" : null;
+    public string? ByNumber => WindowNumber > 0 ? $"going to buffer {WindowNumber}" : MessageNumber > 0 ? $"message {MessageNumber} from the end" : null;
 
     /// <summary>1 to 10 for the keys, usually Ctrl+1 to Ctrl+0, which read the newest messages, and 0 for other keys.</summary>
     public int MessageNumber => WindowNumber == 0 && (Modifiers == Of(ForMessages) || IsOther) ? Array.IndexOf(WindowKeys, Key) + 1 : 0;

@@ -43,7 +43,7 @@ internal sealed partial class ChatWindow : IClientActions
     private const string DirectMenu = "DCC ch_at and files";
 
     /// <summary>Where the open conversation is among the others.</summary>
-    private const string OrderMenu = "_Window order";
+    private const string OrderMenu = "_Buffer order";
 
     private const string MuteMenu = "_Mute";
 
@@ -470,7 +470,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("go_to", "_Go to buffer", "Ctrl+G", GoTo, HasShown);
         Add("next", "_Next buffer", "Ctrl+Tab", () => Go(_app.Neighbor(1)), HasShown);
         Add("previous", "Pre_vious buffer", "Ctrl+Shift+Tab", () => Go(_app.Neighbor(-1)), HasShown);
-        Add("new_window", "New _buffer", "", MakeWindow, () => _app.Networks.Count > 0);
+        Add("new_window", "Ne_w buffer", "", MakeWindow, () => _app.Networks.Count > 0);
         Add("change_window", "Chan_ge buffer", "", () => OwnBufferWindow.Change(this, _app, _shown!.Buffer), () => _shown?.Buffer.Window is not null);
         Add("next_channel", "Type to ne_xt channel", "Ctrl+Shift+K", () =>
         {
