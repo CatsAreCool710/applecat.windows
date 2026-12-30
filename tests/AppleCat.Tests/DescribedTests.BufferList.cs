@@ -104,4 +104,29 @@ public partial class DescribedTests
         Assert.False(top.IsExpanded);
         Assert.Same(network.Server, tree.Selected);
     });
+
+    [Fact]
+    public Task The_open_tab_says_so_while_looking_at_another_one() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        network.Open("#cats", ConversationKind.Channel);
+        var dogs = network.Open("#dogs", ConversationKind.Channel);
+        var tabs = new ConversationTabs(app) { Shown = network.Server };
+        using var source = Unseen(tabs, 900, 100);
+        Settle(tabs);
+        var open = (ConversationTabRow)tabs.ItemContainerGenerator.ContainerFromIndex(0);
+        Assert.Equal(network.Server.Spoken, NameOf(open));
+        for (var i = 0; i < 2; i++)
+        {
+            WaitForKeys();
+            tabs.RaiseEvent(new KeyEventArgs(new Held(), source, 0, Key.Right) { RoutedEvent = Keyboard.KeyDownEvent });
+        }
+
+        Assert.Same(dogs, tabs.SelectedConversation);
+        Assert.Equal($"{network.Server.Spoken}, open", NameOf(open));
+        tabs.SelectedIndex = 0;
+        Assert.Equal(network.Server.Spoken, NameOf(open));
+        tabs.Release();
+    });
 }

@@ -73,7 +73,20 @@ internal sealed class ConversationTab : INotifyPropertyChanged
         }
     }
 
-    public override string ToString() => Conversation.Spoken;
+    public bool SaysOpen
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                PropertyChanged?.Invoke(this, new(nameof(SaysOpen)));
+            }
+        }
+    }
+
+    public override string ToString() => SaysOpen ? $"{Conversation.Spoken}, open" : Conversation.Spoken;
 }
 
 /// <summary>One tab: an icon, how much is unread, and the name.</summary>
@@ -168,6 +181,7 @@ internal sealed partial class ConversationTabs : RowList
         Padding = new Thickness(0);
         Refresh();
         ItemsSource = _tabs;
+        SelectionChanged += (_, _) => NameOpen();
         IsKeyboardFocusWithinChanged += (_, _) => SelectShown();
         Loaded += (_, _) => SelectShown();
         IsVisibleChanged += (_, _) => SelectShown();
@@ -193,6 +207,15 @@ internal sealed partial class ConversationTabs : RowList
             }
 
             SelectShown();
+            NameOpen();
+        }
+    }
+
+    private void NameOpen()
+    {
+        foreach (var tab in _tabs)
+        {
+            tab.SaysOpen = tab.IsShown && SelectedItem is not null && tab != SelectedItem;
         }
     }
 
