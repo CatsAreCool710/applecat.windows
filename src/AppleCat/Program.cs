@@ -70,6 +70,7 @@ internal static partial class Program
 
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += OnMistake;
+            app.Exit += (_, _) => Problems.Flush(long.MaxValue);
             app.Startup += (_, _) =>
             {
                 try
@@ -267,14 +268,48 @@ internal static partial class Program
         public static partial bool SetDllDirectory(string folder);
     }
 
+    private static readonly WindowProblems Problems = new(ErrorLog.Write);
+    private static DispatcherTimer? _flush;
+
+    private static void Flush(object? sender, EventArgs e)
+    {
+        Problems.Flush(Environment.TickCount64);
+        if (!Problems.HasAny)
+        {
+            _flush?.Stop();
+        }
+    }
+
+    private static void StopAfterMistakes()
+    {
+        try
+        {
+            _chat?.Rescue(TimeSpan.FromSeconds(3));
+        }
+        catch (Exception e)
+        {
+            ErrorLog.Write(e);
+        }
+
+        MessageBox.Show(
+            "The same error has stopped the window from working. AppleCat has tried to save your messages and will close. More about it is in errors.log.",
+            "AppleCat", MessageBoxButton.OK, MessageBoxImage.Error);
+        Application.Current.Shutdown(1);
+    }
+
     private static void OnMistake(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         // Something small going wrong shouldn't cost the user their conversations.
-        ErrorLog.Write(e.Exception);
         e.Handled = true;
         if (Application.Current.MainWindow is ChatWindow { IsLoaded: true })
         {
-            Tell(e.Exception);
+            Problems.Add(e.Exception, Environment.TickCount64, StopAfterMistakes);
+            if (!Problems.Ending)
+            {
+                _flush ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, Flush, Application.Current.Dispatcher);
+                _flush.Start();
+                Tell(e.Exception);
+            }
         }
         else
         {

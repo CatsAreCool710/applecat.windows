@@ -18,6 +18,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -82,13 +83,31 @@ internal abstract class Row : ListBoxItem
         Item = null;
     }
 
+    private static readonly ConditionalWeakTable<object, object> Reported = new();
+
     /// <summary>Draws the item again.</summary>
     public void Update()
     {
         if (Item is not null)
         {
-            AutomationProperties.SetName(this, Item.ToString() ?? "");
-            Content = Draw(Item);
+            var text = Item.ToString() ?? "";
+            AutomationProperties.SetName(this, text);
+            try
+            {
+                Content = Draw(Item);
+            }
+#pragma warning disable CA1031 // Otherwise WPF tries to lay out the same row forever.
+            catch (Exception error)
+#pragma warning restore CA1031
+            {
+                if (Reported.TryAdd(Item, new object()))
+                {
+                    ErrorLog.Write(error);
+                }
+
+                Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
+            }
+
             ShowSelection();
         }
     }
