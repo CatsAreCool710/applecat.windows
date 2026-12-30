@@ -113,4 +113,57 @@ public partial class DescribedTests
         Assert.Equal([cats, dogs], main.Split.Panes.Select(p => p.Shown));
         Assert.True(main.Split.Area.Now.IsBelow);
     });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public Task The_menus_change_the_size_of_the_split(bool below, bool grid) => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        var cats = network.Open("#cats", ConversationKind.Channel);
+        app.Current = cats;
+        var window = WindowOf(app);
+        app.Splits.Open(network.OpenChat("ann"), below);
+        if (grid)
+        {
+            app.Splits.Open(network.OpenChat("bea"), below);
+            app.Splits.Arrange(true);
+        }
+
+        app.Current = cats;
+        var split = app.Splits.Of(cats)!;
+        var menu = window.MenusFor(cats, new ChatLine(app.Wording) { Time = app.Clock.GetUtcNow(), Kind = LineKind.Message, Text = "hi" }, "ann").First(m => m.Name == "Buffer list").Items;
+        var entries = menu.OfType<MenuItem>().Single(i => (string)i.Header == "S_plits").Items.OfType<MenuItem>();
+        MenuItem Choice(string title) => Assert.Single(entries, i => ((string)i.Header).Replace("_", "", StringComparison.Ordinal) == title);
+        void Pick(string title) => Choice(title).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        var before = app.Splits.PercentOf(split);
+        Pick(below ? "Higher" : "Wider");
+        Assert.True(app.Splits.PercentOf(split) > before);
+        Assert.Contains($"{app.Splits.PercentOf(split)}%", app.Announcer.Last, StringComparison.Ordinal);
+        if (grid)
+        {
+            Pick("Higher");
+            Assert.True(app.Splits.FirstRow > 50);
+        }
+
+        Pick("Same size");
+        Assert.Equal(50, app.Splits.PercentOf(split));
+        Assert.Equal(50, app.Splits.FirstRow);
+        var top = LogicalTree((FrameworkElement)window.Content).OfType<MenuItem>().Single(i => i.Header is "_View");
+        top.RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent, top));
+        var view = Assert.Single(top.Items.OfType<MenuItem>(), i => i.Header is "S_plits");
+        var less = Assert.Single(view.Items.OfType<MenuItem>(), i => ((string)i.Header).Replace("_", "", StringComparison.Ordinal) == (below ? "Lower" : "Narrower"));
+        Assert.True(less.IsEnabled);
+        less.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.True(app.Splits.PercentOf(split) < 50);
+
+        Assert.Null(((IClientActions)window).Bind("split_equal", "Ctrl+Shift+F12"));
+        using var source = Unseen(new Border(), 50, 50);
+        var key = new KeyEventArgs(new Held(Key.LeftCtrl, Key.LeftShift), source, 0, Key.F12) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        window.OnKeys(key, hasAlt: false);
+        Assert.True(key.Handled);
+        Assert.Equal(50, app.Splits.PercentOf(split));
+    });
 }

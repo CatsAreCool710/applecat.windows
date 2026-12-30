@@ -337,6 +337,61 @@ internal sealed partial class ChatWindow
         }
     }
 
+    private static readonly (string Id, string Title, bool Height, int By)[] Sizes =
+    [
+        ("split_wider", "W_ider", false, 5), ("split_narrower", "Na_rrower", false, -5),
+        ("split_higher", "Hi_gher", true, 5), ("split_lower", "L_ower", true, -5),
+        ("split_equal", "S_ame size", false, 0),
+    ];
+
+    private bool CanSize(Conversation? conversation, bool height, int by)
+    {
+        var splits = _app.Splits;
+        if (_main is not null || !splits.IsSplit || splits.Of(conversation) is not { } split)
+        {
+            return false;
+        }
+
+        // The last of three in a grid has the whole row to itself.
+        return by == 0 || (_area.IsGrid ? height || splits.PercentOf(split) < 100 : height == _area.Now.IsBelow);
+    }
+
+    private void SizeSplit(Conversation conversation, bool height, int by)
+    {
+        var splits = _app.Splits;
+        if (!CanSize(conversation, height, by) || splits.Of(conversation) is not { } split)
+        {
+            Announce("That split is no longer there");
+            return;
+        }
+
+        if (by == 0)
+        {
+            splits.Resize([.. splits.All.Select(_ => 1d)]);
+            if (splits.IsGrid)
+            {
+                splits.ResizeRows(50);
+            }
+            else
+            {
+                ShowSplits();
+            }
+
+            Announce("Splits are the same size");
+        }
+        else if (_area.IsGrid && height)
+        {
+            var first = split == splits.All[0] || split == splits.All[1];
+            splits.ResizeRows(splits.FirstRow + (first ? by : -by));
+            Announce($"The first row has {Math.Round(splits.FirstRow)}% of the height");
+        }
+        else
+        {
+            var size = splits.Resize(split, splits.PercentOf(split) + by);
+            Announce($"{conversation.Buffer.Title}, {size}%");
+        }
+    }
+
     private void MakeSplitActions()
     {
         bool IsSplit() => _main is null && _app.Splits.IsSplit;
@@ -356,6 +411,11 @@ internal sealed partial class ChatWindow
             Announce(!_app.Splits.WantsGrid ? "One row" : _app.Splits.IsGrid ? _app.Splits.DescribeAll() : "Three or four buffers will be in two rows");
         })
         { CanRun = () => _main is null, Group = SplitMenu, IsOn = () => _app.Splits.WantsGrid });
+        foreach (var (id, title, height, by) in Sizes)
+        {
+            Add(id, title, "", () => SizeSplit(_shown!, height, by), () => CanSize(_shown, height, by));
+        }
+
         Add("close_split", "_Close split", "", () => _app.Splits.Close(_shown!), IsSplit);
     }
 
@@ -367,6 +427,14 @@ internal sealed partial class ChatWindow
         menu.Items.Add(Item("Open belo_w", () => OpenSplit(conversation, isBelow: true)));
         if (_app.Splits.IsSplit && _app.Splits.Of(conversation) is not null)
         {
+            foreach (var (_, title, height, by) in Sizes)
+            {
+                if (CanSize(conversation, height, by))
+                {
+                    menu.Items.Add(Item(title, () => SizeSplit(conversation, height, by)));
+                }
+            }
+
             menu.Items.Add(Item("_Close split", () => _app.Splits.Close(conversation)));
         }
 
