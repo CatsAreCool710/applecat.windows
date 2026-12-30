@@ -82,6 +82,9 @@ public sealed class RowListTests(WindowThread windows)
     }
 
     [Fact]
+    public Task Windows_of_tests_are_where_no_screen_reader_listens() => windows.Run(() => Assert.True(windows.HasOwnDesktop));
+
+    [Fact]
     public Task A_list_never_scrolls_by_whole_items_of_different_heights() => windows.Run(() =>
     {
         var list = new RowList("Rows");

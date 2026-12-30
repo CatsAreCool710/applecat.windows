@@ -137,6 +137,61 @@ public partial class DescribedTests
         Assert.InRange(same.TranslatePoint(default, scroll).Y, before - 1, before + 1);
     });
 
+    /// <summary>Up at the first line, again and again: older lines come in, and the keys go on from the same row.</summary>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(12, false)]
+    [InlineData(0, true)]
+    [InlineData(12, true)]
+    public Task Going_up_through_the_history_keeps_the_row_and_does_not_make_all_the_others(int before, bool hasDay) => windows.Run(() =>
+    {
+        var (list, cats) = ManyLines();
+        if (hasDay)
+        {
+            // The day stays the first line, and the older ones of that day come in below it.
+            cats.Lines.Insert(0, new(cats.Network.App.Wording) { Time = DateTimeOffset.UnixEpoch, Kind = LineKind.Day, Level = Levels.None, Text = "Thursday" });
+        }
+
+        using var source = Unseen(list, 430, 290);
+        Settle(list);
+        for (var round = 0; round < 4; round++)
+        {
+            var line = cats.Lines[hasDay ? 1 : 0];
+            list.FocusRow(cats.Lines[0]);
+            Settle(list);
+            Assert.True(list.IsKeyboardFocusWithin);
+            var top = list.RememberTop();
+            for (var i = 0; i < 220; i++)
+            {
+                cats.Lines.Insert(hasDay ? 1 : 0, new(cats.Network.App.Wording) { Time = DateTimeOffset.UnixEpoch, Kind = LineKind.Message, Level = Levels.Public, Sender = "bob", Text = i % 3 == 0 ? new string('a', 190 * (1 + (i % 4))) : $"old {round} {i}" });
+                if (i == before)
+                {
+                    Settle(list);
+                }
+            }
+
+            list.StayAt(line, 220, top);
+            Assert.Same(line, (Keyboard.FocusedElement as MessageRow)?.Item);
+            Settle(list);
+            Assert.Same(line, (Keyboard.FocusedElement as MessageRow)?.Item);
+
+            foreach (var (key, step) in new[] { (Key.Down, 1), (Key.Up, -1), (Key.Up, -1) })
+            {
+                var at = list.SelectedIndex;
+                var layouts = 0;
+                void Count(object? sender, EventArgs e) => layouts++;
+                list.LayoutUpdated += Count;
+                ((UIElement)Keyboard.FocusedElement).RaiseEvent(new KeyEventArgs(new Held(), source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
+                Settle(list);
+                list.LayoutUpdated -= Count;
+                Assert.Equal(at + step, list.SelectedIndex);
+
+                // A line higher than the list takes some steps. A way through hundreds of lines would take thousands.
+                Assert.InRange(layouts, 0, 60);
+            }
+        }
+    });
+
     [Theory]
     [InlineData(1)]
     [InlineData(4)]

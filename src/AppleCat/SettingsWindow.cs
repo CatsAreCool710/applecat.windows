@@ -2128,10 +2128,16 @@ internal sealed partial class SettingsWindow : Dialog
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Sound for " + Sounds.Of(sound).Name,
-            Filter = "Sounds|*.wav;*.mp3;*.wma;*.m4a;*.flac;*.ogg;*.opus|All files|*.*",
+            Filter = $"Sounds|{string.Join(';', OwnSounds.Kinds.Select(k => "*." + k))}|All files|*.*",
         };
         if (!dialog.Ask(this))
         {
+            return;
+        }
+
+        if (!OwnSounds.IsSound(dialog.FileName))
+        {
+            MessageBox.Show(this, $"Sounds can be {Phrases.Join(OwnSounds.Kinds)} files, which play on every system.", "Sound", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 

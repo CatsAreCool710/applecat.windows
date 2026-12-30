@@ -32,14 +32,22 @@ public sealed class WindowGroup : ICollectionFixture<WindowThread>
 public sealed class WindowThread : IDisposable
 {
     private readonly TaskCompletionSource<Dispatcher> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly Thread _thread;
+    private readonly ManualResetEventSlim _over = new();
 
-    public WindowThread()
+    public WindowThread() => OwnDesktop.Run(hasOwn =>
     {
-        _thread = new Thread(Start) { IsBackground = true };
-        _thread.SetApartmentState(ApartmentState.STA);
-        _thread.Start();
-    }
+        HasOwnDesktop = hasOwn;
+        try
+        {
+            Start();
+        }
+        finally
+        {
+            _over.Set();
+        }
+    });
+
+    internal bool HasOwnDesktop { get; private set; }
 
     private void Start()
     {
@@ -67,7 +75,8 @@ public sealed class WindowThread : IDisposable
             _ready.Task.Result.BeginInvokeShutdown(DispatcherPriority.Send);
         }
 
-        Assert.True(_thread.Join(TimeSpan.FromSeconds(5)), "The thread of the windows didn't stop");
+        Assert.True(_over.Wait(TimeSpan.FromSeconds(5)), "The thread of the windows didn't stop");
+        _over.Dispose();
     }
 
     private readonly SortedDictionary<int, string> _dump = [];

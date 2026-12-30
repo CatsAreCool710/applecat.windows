@@ -45,7 +45,13 @@ internal sealed class Suggestions
     {
         _app = app;
         AutomationProperties.SetName(_list, "Suggestions");
-        VirtualizingPanel.SetIsVirtualizing(_list, false);
+
+        // Only the rows that fit are made. All of them took a tenth of a second for each letter.
+        VirtualizingPanel.SetIsVirtualizing(_list, true);
+        VirtualizingPanel.SetVirtualizationMode(_list, VirtualizationMode.Recycling);
+        VirtualizingPanel.SetScrollUnit(_list, ScrollUnit.Pixel);
+        VirtualizingPanel.SetCacheLength(_list, new VirtualizationCacheLength(0));
+        ScrollViewer.SetCanContentScroll(_list, true);
         _list.ItemContainerStyle = new Style(typeof(ListBoxItem)) { Setters = { new Setter(UIElement.FocusableProperty, false) } };
         _list.ItemTemplate = EmojiBlock.Template();
         _list.PreviewMouseLeftButtonUp += (_, e) =>
@@ -73,6 +79,7 @@ internal sealed class Suggestions
             _pause.Stop();
             if (IsOpen && Chosen < 0)
             {
+                Draw();
                 _app.Announcer.Hint(Said(0, Keys));
             }
         };
@@ -86,29 +93,48 @@ internal sealed class Suggestions
     public bool IsOpen => Shown is not null;
 
     /// <summary>The choice that the arrows went to, or -1 while they weren't used.</summary>
-    public int Chosen => _list.SelectedIndex;
+    public int Chosen => _isWaiting ? -1 : _list.SelectedIndex;
+
+    /// <summary>What is shown isn't drawn yet.</summary>
+    private bool _isWaiting;
 
     public void Show(Completion? found)
     {
         _pause.Stop();
+        Shown = found;
         if (found is null)
         {
-            Shown = null;
+            _isWaiting = false;
             _popup.IsOpen = false;
             return;
         }
 
-        Fill(found);
-        _popup.IsOpen = true;
+        // Letters that come quickly go first, and only what fits the last of them is drawn.
+        if (!_isWaiting)
+        {
+            _isWaiting = true;
+            _popup.Dispatcher.BeginInvoke(DispatcherPriority.Background, Draw);
+        }
+
         if (_app.Preferences.SpeaksSuggestions)
         {
             _pause.Start();
         }
     }
 
+    /// <summary>Draws what waits for it, if anything does.</summary>
+    private void Draw()
+    {
+        if (_isWaiting && Shown is { } found)
+        {
+            Fill(found);
+            _popup.IsOpen = true;
+        }
+    }
+
     internal DockPanel Fill(Completion found)
     {
-        Shown = found;
+        (Shown, _isWaiting) = (found, false);
         Theme.Size(_inside, _app.Preferences.BoxSize);
         _list.ItemsSource = Enumerable.Range(0, Math.Min(Most, found.Count)).Select(i =>
             found.About(i) is { Length: > 0 } about ? $"{found.Choices[i]}   {Wording.Shorten(about, 80)}" : found.Choices[i]).ToList();
@@ -133,6 +159,7 @@ internal sealed class Suggestions
         }
 
         _pause.Stop();
+        Draw();
         var count = _list.Items.Count;
         var isFirst = Chosen < 0;
         _list.SelectedIndex = Chosen < 0 ? step > 0 ? 0 : count - 1 : (Chosen + step + count) % count;

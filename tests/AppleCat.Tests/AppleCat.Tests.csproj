@@ -21,6 +21,10 @@
     <Using Include="Xunit" />
     <Using Include="System.IO" />
   </ItemGroup>
+  <!-- The same short tone in every kind of file that a sound can be. -->
+  <ItemGroup>
+    <None Include="Sounds/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <!-- Projects with windows don't have this one by themselves. -->
   <ItemGroup>
     <Using Include="System.Net.Http" />

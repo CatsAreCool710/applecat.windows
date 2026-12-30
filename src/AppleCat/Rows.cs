@@ -488,9 +488,19 @@ internal class RowList : ListBox
             }
 
             base.SelectedItem = item;
-            ScrollIntoView(item);
+
+            // Right after rows came in, scrolling is put off until they are made. The row would be
+            // missing then, and focus stay with one that is far away.
             UpdateLayout();
-            if (ItemContainerGenerator.ContainerFromItem(item) is Row row)
+            var row = ItemContainerGenerator.ContainerFromItem(item) as Row;
+            for (var i = 0; i < 3 && (i == 0 || row is null); i++)
+            {
+                ScrollIntoView(item);
+                UpdateLayout();
+                row = ItemContainerGenerator.ContainerFromItem(item) as Row;
+            }
+
+            if (row is not null)
             {
                 if (SelectionMode != SelectionMode.Single)
                 {

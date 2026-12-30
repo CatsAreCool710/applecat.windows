@@ -109,6 +109,13 @@ public partial class DescribedTests
             var after = await app.History.LatestAsync(id, "ann", count + 2);
             Assert.Equal(count + 1 - change.Lines, after.Length);
             Assert.Equal("today", after[^1].Text);
+
+            // Log files go when nothing else is to be written, which takes longer on a busy computer.
+            for (var wait = 0; File.Exists(old) && wait < 200; wait++)
+            {
+                await Task.Delay(50, TestContext.Current.CancellationToken);
+            }
+
             Assert.False(File.Exists(old));
         }
         finally

@@ -20,6 +20,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
+using System.Windows.Threading;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -30,33 +31,20 @@ namespace AppleCat;
 /// Windows' own notifications. Windows' own voice speaks only if the user turned that on, and
 /// only while there is no screen reader.
 /// </summary>
-internal sealed partial class Speech : ISpeaker, IDisposable
+internal sealed class Speech : ISpeaker, IDisposable
 {
-    private readonly bool _hasTolk;
+    private readonly Dispatcher _window = Dispatcher.CurrentDispatcher;
+    private readonly ReaderThread _reader;
     private WindowsVoice? _voice;
     private bool _hasNarrator;
     private long? _lookedAt;
 
-    public Speech()
-    {
-        try
-        {
-            Tolk_TrySAPI(false);
-            Tolk_Load();
-            _hasTolk = true;
-        }
-        catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
-        {
-            ErrorLog.Write(e);
-        }
-    }
+    public Speech() => _reader = new ReaderThread(new Tolk(), (text, interrupts) => _window.BeginInvoke(() => SayOtherwise(text, interrupts)));
 
     /// <summary>The window that notifications come from.</summary>
     public UIElement? Source { get; set; }
 
-    public bool IsHeard => HasTolkReader || (IsNarratorRunning() ? AutomationPeer.ListenerExists(AutomationEvents.Notification) : _voice is not null);
-
-    private bool HasTolkReader => _hasTolk && Tolk_DetectScreenReader() != 0;
+    public bool IsHeard => _reader.IsRunning || (IsNarratorRunning() ? AutomationPeer.ListenerExists(AutomationEvents.Notification) : _voice is not null);
 
     /// <summary>Lets Windows' own voice speak while no screen reader is running, if the user wants that.</summary>
     public void UseWindowsVoice(Preferences preferences)
@@ -75,13 +63,16 @@ internal sealed partial class Speech : ISpeaker, IDisposable
 
     public void Say(string text, bool interrupts)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        if (!string.IsNullOrWhiteSpace(text))
         {
-            return;
+            _reader.Say(text, interrupts);
         }
+    }
 
-        // Asked each time: a screen reader can start or change while we run.
-        if ((HasTolkReader && Tolk_Output(text, interrupts)) || (_voice is not null && !HasTolkReader && !IsNarratorRunning() && _voice.Say(text, interrupts)))
+    /// <summary>No screen reader took it that Tolk knows.</summary>
+    private void SayOtherwise(string text, bool interrupts)
+    {
+        if (_voice is not null && !_reader.IsRunning && !IsNarratorRunning() && _voice.Say(text, interrupts))
         {
             return;
         }
@@ -98,11 +89,7 @@ internal sealed partial class Speech : ISpeaker, IDisposable
 
     public void Silence()
     {
-        if (_hasTolk)
-        {
-            Tolk_Silence();
-        }
-
+        _reader.Silence();
         _voice?.Silence();
     }
 
@@ -122,8 +109,39 @@ internal sealed partial class Speech : ISpeaker, IDisposable
 
     public void Dispose()
     {
+        _reader.Dispose();
         _voice?.Dispose();
-        if (_hasTolk)
+    }
+}
+
+/// <summary>Tolk, which has to be used from the thread that loaded it.</summary>
+internal sealed partial class Tolk : IReader
+{
+    private bool _isLoaded;
+
+    public void Start()
+    {
+        try
+        {
+            Tolk_TrySAPI(false);
+            Tolk_Load();
+            _isLoaded = true;
+        }
+        catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+        {
+            ErrorLog.Write(e);
+        }
+    }
+
+    public bool IsRunning() => _isLoaded && Tolk_DetectScreenReader() != 0;
+
+    public bool Say(string text, bool interrupts) => Tolk_Output(text, interrupts);
+
+    public void Silence() => Tolk_Silence();
+
+    public void Stop()
+    {
+        if (_isLoaded)
         {
             Tolk_Unload();
         }

@@ -275,7 +275,11 @@ The first version.
 
 ### Changed
 
+- Sounds and sound themes are wav, mp3, flac, ogg or opus files, which play on Windows, the Mac and Linux alike. m4a sounds that you imported before stay
 - Tab after a finished word says "No more matches" and stays in the message box, and only the next one leaves it
+- Going up through older messages no longer loses your place, which could stop AppleCat for some seconds at the next arrow key
+- The list of suggestions no longer slows down typing
+- A screen reader that is busy no longer holds up the window
 - Settings opens faster: each page and tab is made when you go to it for the first time. Ctrl+F there opens at once too
 - What servers write in is called the Status window everywhere in Settings and network settings
 - Pinned, Change buffer and Layouts are under Order and view in the Buffer menu

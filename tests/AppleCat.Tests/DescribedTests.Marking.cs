@@ -153,6 +153,44 @@ public partial class DescribedTests
     });
 
     [Fact]
+    public Task Only_suggestions_that_fit_are_made_and_all_can_be_reached() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var where = app.Networks[0].Open("#cats", ConversationKind.Channel);
+
+        // Every third has a letter that is drawn higher than the others.
+        where.SetPeople([.. Enumerable.Range(0, 300).Select(i => new ChannelMember(new UserInfo($"ann{i:000}{(i % 3 == 0 ? "\u0e35\u0e49\u0302\u0323" : "")}"), ""))]);
+        var box = new WriteBox(app);
+        box.Show(where);
+        var found = Assert.IsType<Completion>(Completion.Suggest(where, "@an", 3));
+        var inside = box.Choices.Fill(found);
+        var list = inside.Children.OfType<ListBox>().Single();
+        inside.Measure(new Size(360, 240));
+        inside.Arrange(new Rect(0, 0, 360, 240));
+        inside.UpdateLayout();
+        var made = Enumerable.Range(0, list.Items.Count).Count(i => list.ItemContainerGenerator.ContainerFromIndex(i) is not null);
+        Assert.InRange(made, 5, 25);
+        for (var i = 0; i < list.Items.Count + 1; i++)
+        {
+            Assert.True(box.Choices.Move(1));
+            inside.UpdateLayout();
+            Assert.NotNull(list.ItemContainerGenerator.ContainerFromIndex(list.SelectedIndex));
+        }
+
+        Assert.Equal(0, box.Choices.Chosen);
+
+        // A letter only asks for the list. It is drawn when nothing else is to do, or when it is used.
+        box.Choices.Show(Completion.Suggest(where, "@ann1", 5));
+        Assert.Equal((true, -1), (box.Choices.IsOpen, box.Choices.Chosen));
+        box.Choices.Move(1);
+        Assert.StartsWith("ann1", (string)list.SelectedItem, StringComparison.Ordinal);
+        box.Choices.Show(Completion.Suggest(where, "@ann2", 5));
+        box.Choices.Hide();
+        await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+        Assert.False(box.Choices.IsOpen);
+    });
+
+    [Fact]
     public Task A_suggestion_does_not_take_the_keyboard_from_the_box() => windows.Run(() =>
     {
         var app = WindowThread.Make().App;

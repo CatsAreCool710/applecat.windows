@@ -33,7 +33,7 @@ Put these into a zip file:
       Author: Ann
       Description: Quiet and short
 
-The sounds can be wav, ogg, mp3, flac, m4a or opus files, of up to 5 MB each and 50 MB together. What the theme has no sound for keeps AppleCat's own, so a theme with three sounds is fine. Files with other names are left out.
+The sounds can be wav, mp3, flac, ogg or opus files, which play on Windows, the Mac and Linux alike, of up to 5 MB each and 50 MB together. What the theme has no sound for keeps AppleCat's own, so a theme with three sounds is fine. Files with other names are left out.
 
 Adding a theme with the same name and author again replaces the one from before. So keep both when you make a new version.
 

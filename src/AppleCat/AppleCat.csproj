@@ -30,6 +30,10 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" />
     <PackageReference Include="NAudio.Wasapi" />
+    <!-- Windows reads ogg and opus only with an extension that not every PC has. -->
+    <PackageReference Include="Concentus" />
+    <PackageReference Include="Concentus.OggFile" />
+    <PackageReference Include="NVorbis" />
     <ProjectReference Include="../../applecat.core/src/AppleCat.Core/AppleCat.Core.csproj" />
     <InternalsVisibleTo Include="AppleCat.Tests" />
   </ItemGroup>

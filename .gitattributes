@@ -10,6 +10,10 @@
 .githooks/* text
 
 *.wav binary
+*.mp3 binary
+*.flac binary
+*.ogg binary
+*.opus binary
 *.dll binary
 *.exe binary
 *.png binary

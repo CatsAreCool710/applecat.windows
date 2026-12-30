@@ -403,6 +403,48 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
         Assert.Equal(text.StartsWith("Ctrl+Shift", StringComparison.Ordinal), keys.IsOther);
     }
 
+    /// <summary>The tone is 0.4 seconds long. Some kinds add a moment of silence around it.</summary>
+    [Fact]
+    public void Every_kind_of_sound_can_be_read()
+    {
+        Assert.All(OwnSounds.Kinds, kind =>
+        {
+            var samples = SoundPlayer.Read(Path.Combine(AppContext.BaseDirectory, "Sounds", "beep." + kind));
+            Assert.InRange(samples.Length / 2 / 48000.0, 0.35, 0.55);
+            Assert.InRange(samples.Max(), 0.4f, 0.65f);
+
+            // 660 times a second, from below zero to above it, on both sides alike.
+            var crossed = Enumerable.Range(1, (samples.Length / 2) - 1).Count(i => samples[(i - 1) * 2] < -0.01f != samples[i * 2] < -0.01f && samples[(i - 1) * 2] < samples[i * 2]);
+            Assert.InRange(crossed, 250, 280);
+            Assert.All(Enumerable.Range(0, samples.Length / 2), i => Assert.InRange(samples[i * 2] - samples[(i * 2) + 1], -0.02f, 0.02f));
+        });
+        var wrong = Path.Combine(Path.GetTempPath(), $"applecat-{Guid.NewGuid():N}.ogg");
+        try
+        {
+            File.WriteAllBytes(wrong, [.. "OggS"u8, .. new byte[200]]);
+            Assert.Throws<InvalidDataException>(() => SoundPlayer.Read(wrong));
+
+            // What comes from others can be cut off or broken anywhere, and that is an error like others.
+            foreach (var kind in new[] { "ogg", "opus" })
+            {
+                var whole = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Sounds", "beep." + kind));
+                for (var at = 60; at < whole.Length; at += 97)
+                {
+                    File.WriteAllBytes(wrong, whole[..at]);
+                    _ = Record.Exception(() => SoundPlayer.Read(wrong));
+                    var broken = (byte[])whole.Clone();
+                    broken[at] ^= 0xff;
+                    File.WriteAllBytes(wrong, broken);
+                    _ = Record.Exception(() => SoundPlayer.Read(wrong));
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(wrong);
+        }
+    }
+
     [Fact]
     public void Every_sound_has_a_file_that_can_be_played()
     {

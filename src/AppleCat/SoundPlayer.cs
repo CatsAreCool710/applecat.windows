@@ -111,8 +111,9 @@ internal sealed class SoundPlayer : IDisposable
     /// <summary>Reads a file into samples as the mixer wants them.</summary>
     internal static float[] Read(string path)
     {
-        using WaveStream reader = path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ? new WaveFileReader(path) : new MediaFoundationReader(path);
-        var samples = reader.ToSampleProvider();
+        using var ogg = OggSound.Open(path);
+        using WaveStream? reader = ogg is not null ? null : path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ? new WaveFileReader(path) : new MediaFoundationReader(path);
+        var samples = ogg ?? reader!.ToSampleProvider();
         if (samples.WaveFormat.SampleRate != Format.SampleRate)
         {
             samples = new WdlResamplingSampleProvider(samples, Format.SampleRate);
