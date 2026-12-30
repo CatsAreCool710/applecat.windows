@@ -165,6 +165,20 @@ internal static partial class PageView
         return Ask(there, "tagName") is not "A" ? isBack : ReferenceEquals(there, Ask(links, "item", isBack ? 0 : count - 1));
     }
 
+    /// <summary>Puts the reading, and so the screen reader, at a heading by its id. False when there is none.</summary>
+    internal static bool GoTo(object? document, string place)
+    {
+        if (Ask(document, "getElementById", place) is not { } heading || heading is DBNull)
+        {
+            return false;
+        }
+
+        heading.GetType().InvokeMember("tabIndex", BindingFlags.SetProperty, null, heading, [(short)-1], CultureInfo.InvariantCulture);
+        Ask(heading, "scrollIntoView", true);
+        heading.GetType().InvokeMember("focus", BindingFlags.InvokeMethod, null, heading, [], CultureInfo.InvariantCulture);
+        return true;
+    }
+
     /// <summary>Asks the page for something. Not with dynamic, which takes what it learned about the names in one page for true in all.</summary>
     internal static object? Ask(object? of, string name, params object[] with) =>
         of?.GetType().InvokeMember(name, with.Length > 0 ? BindingFlags.InvokeMethod : BindingFlags.GetProperty, null, of, with, CultureInfo.InvariantCulture);

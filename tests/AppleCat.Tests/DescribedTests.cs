@@ -787,7 +787,7 @@ public partial class DescribedTests(WindowThread windows)
     /// <summary>Tab goes from the last link of a help page to its Close button, and doesn't stay in the page.</summary>
     private static IEnumerable<string> LookAtHelp()
     {
-        foreach (var (links, body) in new[] { (0, "<h2>Keys</h2><p>None</p>"), (2, "<p><a href=\"https://a.example/\">A</a> <a href=\"https://b.example/\">B</a></p>") })
+        foreach (var (links, body) in new[] { (0, "<h2 id=\"keys\">Keys</h2><p>None</p>"), (2, "<p><a href=\"https://a.example/\">A</a> <a href=\"https://b.example/\">B</a></p>") })
         {
             var window = new HelpWindow(null, "Help", body, _ => { });
             var all = LogicalTree(window).ToList();
@@ -811,6 +811,12 @@ public partial class DescribedTests(WindowThread windows)
             {
                 yield return "Help didn't show its page";
                 continue;
+            }
+
+            if (links == 0 && (!PageView.GoTo(page.Document, "keys") || PageView.GoTo(page.Document, "cats")
+                || PageView.Ask(PageView.Ask(page.Document, "activeElement"), "id") is not "keys"))
+            {
+                yield return "Help doesn't go to a heading";
             }
 
             List<(bool Next, bool Back)> told = [(PageView.IsLastStop(page.Document, isBack: false), PageView.IsLastStop(page.Document, isBack: true))];

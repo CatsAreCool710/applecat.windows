@@ -723,6 +723,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "S_uggestions as you type (commands, @nicks, #channels and :emoji)", _p.ShowsSuggestions, v => _p.ShowsSuggestions = v);
         Check(f, "Say and show which ke_ys choose a suggestion", _p.TellsSuggestionKeys, v => _p.TellsSuggestionKeys = v);
         Check(f, "Enter uses the _first suggestion", _p.EnterTakesSuggestion, v => _p.EnterTakesSuggestion = v);
+        Check(f, "/help and a name op_ens the help window", _p.HelpOpensWindow, v => _p.HelpOpensWindow = v);
         Check(f, "Turn names such as :_heart: into emoji", _p.WritesEmoji, v => _p.WritesEmoji = v);
         Choice(f, "Emoji s_kin tone", [.. Enum.GetValues<SkinTone>().Select(t => t == SkinTone.None ? "None" : $"{SkinTones.NameOf(t)} {SkinTones.Apply("\U0001F44B", t)}")], (int)_p.SkinTone, v => _p.SkinTone = (SkinTone)Math.Max(0, v));
         Check(f, "Start _replies with the nick they are for", _p.NamesInReplies, v => _p.NamesInReplies = v);

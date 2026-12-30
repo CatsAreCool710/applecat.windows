@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- `/set help_window on`, or the box on the Typing tab in Settings, has `/help` and a name open the help window at that instead of answering in the message list. There is a help page with every setting too
 - **Portable copies can take saved passwords along.** When you make one with your data, choose whether the passwords work only for you on this computer, wherever the copy goes, or there with a password of your own that is asked for at each start. In a portable copy, `/set password_storage` and the Encryption tab in Settings change it
 - A setting for how many different sounds may play together. It is on the Flood protection tab under Sounds, and `/set sound_flood_together`. 1 is one sound at a time.
 - An Accessibility chapter and a public channel for help
@@ -282,6 +283,7 @@ The first version.
 
 ### Changed
 
+- Tab and the suggestions offer settings, sounds, aliases and what comes after `/help`, `/ns`, `/cs` and `/znc` in alphabetical order
 - If you leave the message list on its last message, you come back to the newest one. Choose "Last position" for "Return to the list at" in Settings, or `/set list_newest off`, to always come back to the same message
 - Empty lists show why they are empty, such as No timers running, and screen readers read it with the name of the list
 - `/set password_storage` is now called `/set secret_storage`, as it is about more than passwords: keys of scripts and plugins, channel keys and encryption keys are kept with them

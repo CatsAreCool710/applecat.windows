@@ -19,6 +19,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
 
@@ -28,6 +29,10 @@ namespace AppleCat;
 internal sealed class HelpWindow : Dialog
 {
     private static readonly Dictionary<string, HelpWindow> Open = [];
+    private readonly WebBrowser _page;
+    private readonly string _body;
+    private string _place = "";
+    private bool _isThere;
 
     internal HelpWindow(Window? owner, string title, string body, Action<string> openLink)
         : base(owner, title, canResize: true)
@@ -35,21 +40,61 @@ internal sealed class HelpWindow : Dialog
         OnItsOwn(owner);
         Size(860, 640);
         var close = MakeButton("Close", Close, isCancel: true);
-        Fill(PageView.For(this, title, body, openLink, close), close);
-        Closed += (_, _) => Open.Remove(title);
+        _body = body;
+        _page = PageView.For(this, title, body, openLink, close);
+        _page.LoadCompleted += (_, _) =>
+        {
+            _isThere = true;
+            Go();
+        };
+        Activated += (_, _) => Go();
+        Fill(_page, close);
+        Closed += (_, _) =>
+        {
+            if (Open.TryGetValue(title, out var there) && there == this)
+            {
+                Open.Remove(title);
+            }
+        };
+    }
+
+    /// <summary>Goes on reading at a heading of the page, as soon as it is there and the window is in front.</summary>
+    internal void GoTo(string place)
+    {
+        _place = place;
+        Go();
+    }
+
+    private void Go()
+    {
+        if (_isThere && IsActive && _place.Length > 0)
+        {
+            var place = _place;
+            _place = "";
+            _page.Focus();
+            PageView.GoTo(_page.Document, place);
+        }
     }
 
     /// <summary>Shows a page, or goes to it when it is open.</summary>
-    public static void Show(Window owner, string title, string body, Action<string> openLink)
+    /// <param name="place">The id of a heading to start at. A page that says something else by now is replaced then.</param>
+    public static void Show(Window owner, string title, string body, Action<string> openLink, string place = "")
     {
         if (Open.TryGetValue(title, out var there))
         {
-            BringUp(there);
-            return;
+            if (place.Length == 0 || there._body == body)
+            {
+                BringUp(there);
+                there.GoTo(place);
+                return;
+            }
+
+            there.Close();
         }
 
-        Open[title] = new HelpWindow(owner, title, body, openLink);
-        Open[title].Show();
+        var window = Open[title] = new HelpWindow(owner, title, body, openLink);
+        window.GoTo(place);
+        window.Show();
     }
 }
 

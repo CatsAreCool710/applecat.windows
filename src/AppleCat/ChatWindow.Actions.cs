@@ -238,6 +238,14 @@ internal sealed partial class ChatWindow : IClientActions
         return true;
     }
 
+    bool IClientActions.OpensHelp => _app.Preferences.HelpOpensWindow;
+
+    bool IClientActions.ShowHelp(HelpPlace place)
+    {
+        _ = Dispatcher.BeginInvoke(() => HelpWindow.Show(this, place.Title, place.Body, OpenLink, place.Anchor));
+        return true;
+    }
+
     bool IClientActions.ShowScreen(ScreenContent screen)
     {
         if (Main._separate.OfType<ScreenWindow>().FirstOrDefault(w => w.Screen == screen) is { } open)

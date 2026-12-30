@@ -46,6 +46,8 @@ A message that starts with `/` is a command. Type `/` to have them suggested. To
 - `/help autofocus_query`: a setting, what it can be, what it is now, and how to change it
 - `/help plugin NowPlaying`: a plugin, with its commands, settings, texts and variables. For a script it is `/help script` and its name
 
+The answer is in the message list. To have `/help` and a name open the help window at that instead, check that box on the Typing tab of the Writing page in Settings, or type `/set help_window on`.
+
 Everything has a place in the menus too.
 
 The Buffer menu, Alt+B, is about what is open, and has only what makes sense there. On a server it has the connection and the server's settings, in a channel the topic and channel tools, and in a private chat Whois and sending files.
