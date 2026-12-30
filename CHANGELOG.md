@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- A setting for how many different sounds may play together. It is on the Flood protection tab under Sounds, and `/set sound_flood_together`. 1 is one sound at a time.
 - An Accessibility chapter and a public channel for help
 - Windows can quiet AppleCat's message sounds or speech independently during Do not disturb, presentations and full-screen programs
 - Ctrl with plus and minus on the number pad zooms, and Ctrl with 0 on the number pad returns to the usual size
