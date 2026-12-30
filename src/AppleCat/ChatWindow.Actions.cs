@@ -119,7 +119,31 @@ internal sealed partial class ChatWindow : IClientActions
         // Not inside the script or command that asks: a dialog would keep it waiting past its time.
         _ = Dispatcher.BeginInvoke(a.Run);
         return true;
-    }))];
+    })
+    {
+        RunForCommandAsync = a.Id is "open_irc_links" or "find_older" or "find_newer" ? quiet => AnswerAsync(a, quiet) : null,
+    })];
+
+    // Keep the answer with the command while reading older messages. Only a question can wait until afterwards.
+    private async Task<bool> AnswerAsync(AppAction action, bool quiet)
+    {
+        if (!action.CanRun())
+        {
+            return false;
+        }
+
+        if (action.Id == "open_irc_links")
+        {
+            ChangeLinkHandling(quiet);
+        }
+        else
+        {
+            var newer = action.Id == "find_newer";
+            Announce(await _app.Finding.AgainAsync(_shown!, newer) ?? (newer ? "Found a newer message" : "Found an older message"));
+        }
+
+        return true;
+    }
 
     string? IClientActions.DescribeNotifications() => Main._outside?.Describe();
 
@@ -617,12 +641,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("start_with_windows", "Start with Windows", "", () => Tell(Registration.Try(
             () => Registration.Own.StartWithWindows(!Registration.Own.StartsWithWindows)), "Start with Windows", Registration.Own.StartsWithWindows),
             isOn: () => Registration.Own.StartsWithWindows);
-        Add("open_irc_links", "Open irc: links with AppleCat", "", () =>
-        {
-            var wanted = !Registration.Own.OpensLinks;
-            Tell(Registration.Try(() => Registration.Own.OpenLinks(wanted)), "Open irc: links with AppleCat", Registration.Own.OpensLinks);
-            AskWindowsForLinks(wanted);
-        }, isOn: () => Registration.Own.OpensLinks);
+        Add("open_irc_links", "Open irc: links with AppleCat", "", () => ChangeLinkHandling(quiet: false), isOn: () => LinkChoice.IsOn());
         Add("open_packages", "Open .applecat packages with AppleCat", "", () => Tell(Registration.Try(
             () => Registration.Own.OpenPackages(!Registration.Own.OpensPackages)), "Open .applecat packages with AppleCat", Registration.Own.OpensPackages),
             isOn: () => Registration.Own.OpensPackages);
@@ -635,6 +654,33 @@ internal sealed partial class ChatWindow : IClientActions
         Add("update", "Check for _updates…", "", () => _ = CheckForUpdatesAsync());
         Add("about", "_About AppleCat", "", () => new AboutWindow(this, _folder, _app).ShowDialog());
         MakeSplitActions();
+    }
+
+    internal sealed record LinkHandling(Func<bool> IsOn, Func<bool, string?> Change, Action<bool> Ask);
+
+    private LinkHandling? _linkChoice;
+    internal LinkHandling LinkChoice
+    {
+        get => _linkChoice ??= new(() => Registration.Own.OpensLinks, wanted => Registration.Try(() => Registration.Own.OpenLinks(wanted)), AskWindowsForLinks);
+        set => _linkChoice = value;
+    }
+
+    private void ChangeLinkHandling(bool quiet)
+    {
+        var choice = LinkChoice;
+        var wanted = !choice.IsOn();
+        var problem = choice.Change(wanted);
+        Tell(problem, "Open irc: links with AppleCat", choice.IsOn());
+        if (wanted && !quiet && problem is null)
+        {
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                if (!_isExiting && choice.IsOn())
+                {
+                    choice.Ask(true);
+                }
+            });
+        }
     }
 
     private void Tell(string? problem, string what, bool isOn) => Announce(problem ?? $"{what} {(isOn ? "on" : "off")}");

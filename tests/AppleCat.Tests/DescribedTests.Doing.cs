@@ -62,6 +62,49 @@ public partial class DescribedTests
 
     private static Button ButtonOf(Window window, string title) => LogicalTree(window).OfType<Button>().First(b => ((b.Content as string) ?? "").Replace("_", "", StringComparison.Ordinal) == title);
 
+    [Theory]
+    [InlineData("open_irc_links", false)]
+    [InlineData("open_irc_links", true)]
+    [InlineData("find_older", false)]
+    [InlineData("find_older", true)]
+    [InlineData("find_newer", false)]
+    [InlineData("find_newer", true)]
+    public Task An_answering_command_stays_in_the_buffer_unless_quiet(string command, bool quiet) => windows.Run(async () =>
+    {
+        var t = WindowThread.Make();
+        var here = t.App.Current = t.Network.Server;
+        var window = WindowOf(t.App);
+        var on = false;
+        var asked = 0;
+        window.LinkChoice = new(() => on, wants =>
+        {
+            on = wants;
+            return null;
+        }, _ => asked++);
+        t.App.Client = window;
+        Finding.Start(here, "absent");
+        Assert.True(Finding.HasStarted(here));
+        t.Listener.Take();
+        var before = here.Lines.Count;
+        Assert.True(await Commands.TypedAsync(t.App, here, (quiet ? "/^" : "/") + command));
+        var beforeQuestion = asked;
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.Equal(command == "open_irc_links", on);
+        Assert.Equal(0, beforeQuestion);
+        Assert.Equal(on && !quiet ? 1 : 0, asked);
+        var added = here.Lines.Skip(before).Where(l => !l.IsSeparator).ToList();
+        var heard = t.Listener.Take();
+        if (quiet)
+        {
+            Assert.Empty(added);
+            Assert.Empty(heard);
+        }
+        else
+        {
+            Assert.Equal("! " + Assert.Single(added).Text, Assert.Single(heard));
+        }
+    });
+
     /// <summary>What a menu has answers as other commands do when it is typed: with a line, spoken once, and not at all when that isn't wanted.</summary>
     private static IEnumerable<string> LookAtAnswers()
     {
