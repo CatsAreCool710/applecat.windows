@@ -255,4 +255,22 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Fact]
+    public Task The_buffer_number_hint_uses_digits() => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var window = new ConversationWindow(null!, t.Network.Open("ann", ConversationKind.Chat));
+        try
+        {
+            var field = NetworkField<TextBox>(window, "Window number (0 for the next free one)");
+            var help = string.Join(" ", Under(FormOf(field)).OfType<TextBox>().Where(c => c.IsReadOnly).Select(c => c.Text));
+            Assert.DoesNotContain("Alt+Q", help, StringComparison.Ordinal);
+            Assert.Contains("Alt+Shift+1", help, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }
