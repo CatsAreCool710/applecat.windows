@@ -1305,28 +1305,38 @@ internal sealed partial class ChatWindow : IClientActions
     private void AskForInvite()
     {
         var network = _shown!.Network;
-        if (FieldsWindow.For(
+        AskForInvite(() => FieldsWindow.For(
             this,
             "Ask for an invite",
             "The ops of the channel are asked to let you in. Not every server has this.",
             new Field("_Channel", _shown is { Kind: ConversationKind.Channel, IsIn: false } ? _shown.Name : "") { WhyNot = t => network.Rules.IsChannel(t) && !t.Any(char.IsWhiteSpace) ? null : "Type a channel, such as #cats" },
-            new Field("_Message to them")) is [var channel, var message])
+            new Field("_Message to them")), (where, text) => _ = Commands.TypedAsync(_app, where, text));
+    }
+
+    internal void AskForInvite(Func<string[]?> ask, Action<Conversation, string> send)
+    {
+        var where = _shown!;
+        if (ask() is [var channel, var message])
         {
-            _ = Commands.TypedAsync(_app, _shown!, $"/knock {channel} {message}");
+            send(where, $"/knock {channel} {message}");
         }
     }
 
     /// <summary>Someone who is there, or who last had a nick.</summary>
-    private void LookUp()
+    private void LookUp() => LookUp(() => FieldsWindow.For(
+        this,
+        "Look up someone",
+        null,
+        new Field("_Nick", _shown!.Nick) { WhyNot = Field.Word },
+        new Field("_Look for", "0", FieldKind.Choice) { Choices = ["Who has it now", "Who had it before"] }),
+        (where, text) => _ = Commands.TypedAsync(_app, where, text));
+
+    internal void LookUp(Func<string[]?> ask, Action<Conversation, string> send)
     {
-        if (FieldsWindow.For(
-            this,
-            "Look up someone",
-            null,
-            new Field("_Nick", _shown!.Nick) { WhyNot = Field.Word },
-            new Field("_Look for", "0", FieldKind.Choice) { Choices = ["Who has it now", "Who had it before"] }) is [var nick, var way])
+        var where = _shown!;
+        if (ask() is [var nick, var way])
         {
-            _ = Commands.TypedAsync(_app, _shown!, $"/{(way == "0" ? "whois" : "whowas")} {nick}");
+            send(where, $"/{(way == "0" ? "whois" : "whowas")} {nick}");
         }
     }
 
@@ -1343,7 +1353,13 @@ internal sealed partial class ChatWindow : IClientActions
 
     /// <summary>Opens one message by itself, in a box that can be read by letter and word.</summary>
     private void View(ChatLine line) =>
-        TextWindow.ForMessage(this, line, () => Copy(line), LinksOf(line) is { Count: > 0 } links ? () => OpenOneOf(links, line) : null).Show();
+        TextWindow.ForMessage(this, line, () => Copy(line), LinksInMessage(line, Join)).Show();
+
+    internal Action? LinksInMessage(ChatLine line, Action<ChatNetwork, string> join)
+    {
+        var network = ChatApp.HomeOf(_shown!, line).Network;
+        return LinksOf(line) is { Count: > 0 } links ? () => OpenOneOf(links, network, join) : null;
+    }
 
     private void FillPersonMenu(ItemCollection items, Conversation? where, string? nick)
     {
@@ -1931,7 +1947,10 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void OpenLinkOfMessage() => OpenOneOf(LinksOf(Message!), Message!);
 
-    private void OpenOneOf(List<string> links, ChatLine message)
+    private void OpenOneOf(List<string> links, ChatLine message) =>
+        OpenOneOf(links, ChatApp.HomeOf(_shown!, message).Network, Join);
+
+    private void OpenOneOf(List<string> links, ChatNetwork network, Action<ChatNetwork, string> join)
     {
         switch (links.Count)
         {
@@ -1939,24 +1958,36 @@ internal sealed partial class ChatWindow : IClientActions
                 Announce("No link in this message");
                 break;
             case 1:
-                OpenTarget(links[0], message);
+                OpenTarget(links[0], network, join);
                 break;
             default:
                 if (PickWindow.For(this, "Links", "_Links", links) is { } picked)
                 {
-                    OpenTarget(links[picked], message);
+                    OpenTarget(links[picked], network, join);
                 }
 
                 break;
         }
     }
 
+    private void Join(ChatNetwork network, string channel) => _ = _app.JoinAsync(network, channel);
+
     /// <summary>Opens a link. A channel is one of the network that the line with the link is from.</summary>
-    private void OpenTarget(string target, ChatLine? line)
+    private void OpenTarget(string target, ChatLine? line) =>
+        OpenTarget(target, line is not null && _shown is { } shown ? ChatApp.HomeOf(shown, line).Network : _shown?.Network, Join);
+
+    private void OpenTarget(string target, ChatNetwork? network, Action<ChatNetwork, string> join)
     {
-        if (_shown is { } shown && (line is null ? shown : ChatApp.HomeOf(shown, line)).Network is var network && network.Rules.IsChannel(target))
+        if (network is not null && network.Rules.IsChannel(target))
         {
-            _ = _app.JoinAsync(network, target);
+            if (_app.Networks.Contains(network))
+            {
+                join(network, target);
+            }
+            else
+            {
+                Announce($"{network.Title} was removed");
+            }
         }
         else if (IrcLink.Parse(target) is not null)
         {
