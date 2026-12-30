@@ -282,6 +282,7 @@ The first version.
 
 ### Changed
 
+- If you leave the message list on its last message, you come back to the newest one. Choose "Last position" for "Return to the list at" in Settings, or `/set list_newest off`, to always come back to the same message
 - Empty lists show why they are empty, such as No timers running, and screen readers read it with the name of the list
 - `/set password_storage` is now called `/set secret_storage`, as it is about more than passwords: keys of scripts and plugins, channel keys and encryption keys are kept with them
 - The saved passwords of a portable copy are in its folder at first, so they work on every computer, for anyone who has the copy. Lock them with a password of your own, or keep them with Windows, in Settings or with `/set password_storage`. Passwords that a portable copy saved with Windows before stay there
