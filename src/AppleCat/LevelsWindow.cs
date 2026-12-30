@@ -59,7 +59,7 @@ internal sealed class LevelsWindow : Dialog
         _text = form.AddText("_Levels", LevelText.Write(levels));
         form.Add("L_evels to choose", _list);
         Refill();
-        _list.Toggled += _ => Turn();
+        _list.Switches<Entry>(e => (e.Name, e.IsOn), Turn);
         _list.Chosen += _ => Turn();
         _text.TextChanged += (_, _) =>
         {
@@ -96,7 +96,9 @@ internal sealed class LevelsWindow : Dialog
 
     private sealed record Entry(Levels Level, bool IsOn)
     {
-        public override string ToString() => $"{LevelText.About(Level)} ({LevelText.Name(Level)}), {(IsOn ? "on" : "off")}";
+        public string Name => $"{LevelText.About(Level)} ({LevelText.Name(Level)})";
+
+        public override string ToString() => $"{Name}, {(IsOn ? "on" : "off")}";
     }
 
     /// <summary>The levels, or null when it was cancelled.</summary>

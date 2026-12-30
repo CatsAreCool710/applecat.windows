@@ -1658,7 +1658,7 @@ internal sealed partial class SettingsWindow : Dialog
         f.Add("_People with a sound of their own", _people);
         FillPeople();
         _people.Chosen += row => ChangePerson(row as PersonSound);
-        _people.Toggled += _ => TurnPerson();
+        _people.Switches<PersonSound>(p => ((p with { IsPaused = false }).ToString(), !p.IsPaused), TurnPerson);
         _people.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Delete)
@@ -1891,7 +1891,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         f.Add("Sound _events", _soundList);
         _soundList.Chosen += _ => TurnSound();
-        _soundList.Toggled += _ => TurnSound();
+        _soundList.Switches<SoundEntry>(e => (e.Name, e.IsOn), TurnSound);
         FillSounds();
         _profileName.SetResourceReference(TextBlock.ForegroundProperty, Theme.Dim);
         f.Children.Add(_profileName);
@@ -2141,7 +2141,11 @@ internal sealed partial class SettingsWindow : Dialog
 
     private sealed record SoundEntry(SoundInfo Info, bool IsOn, string? File)
     {
-        public override string ToString() => $"{Info.Name}, {(IsOn ? "on" : "off")}{(File is null ? "" : ", " + Path.GetFileName(File))}. {Info.Group}";
+        public string Name => Describe("");
+
+        public override string ToString() => Describe(IsOn ? ", on" : ", off");
+
+        private string Describe(string state) => $"{Info.Name}{state}{(File is null ? "" : ", " + Path.GetFileName(File))}. {Info.Group}";
     }
 
     private Form Defaults()

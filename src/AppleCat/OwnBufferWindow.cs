@@ -44,7 +44,7 @@ internal sealed class OwnBufferWindow : Dialog
         var form = new Form();
         _name = form.AddText("_Name", buffer?.Name ?? "");
         form.Add("_Channels and chats to show in it", _list);
-        _list.Toggled += _ => Turn();
+        _list.Switches<Entry>(e => (e.Name, e.IsOn), Turn);
         _list.Chosen += _ => Turn();
         _levels = LevelsWindow.AddField(this, form, "Also show other lines of these _levels", buffer?.Levels ?? Levels.None);
         _network = form.AddChoice("_From", ["Every network", .. _networks.Select(n => n.Title)],
@@ -141,7 +141,11 @@ internal sealed class OwnBufferWindow : Dialog
 
     private sealed record Entry(Conversation Conversation, bool IsOn, string In)
     {
-        public override string ToString() =>
-            $"{Conversation.Title}, {Conversation.Network.Title}, {(IsOn ? "on" : In.Length > 0 ? $"off, in {In}" : "off")}";
+        public string Name => Describe("");
+
+        public override string ToString() => Describe(IsOn ? ", on" : ", off");
+
+        private string Describe(string state) =>
+            $"{Conversation.Title}, {Conversation.Network.Title}{state}{(!IsOn && In.Length > 0 ? $", in {In}" : "")}";
     }
 }

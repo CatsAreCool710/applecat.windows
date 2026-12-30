@@ -41,7 +41,7 @@ internal sealed class ImportWindow : Dialog
         var form = new Form();
         form.Add("Networks to _import", _list);
         Refill();
-        _list.Toggled += _ => Turn();
+        _list.Switches<Entry>(e => (e.Name, e.IsOn), Turn);
         _list.Chosen += _ => Turn();
         var buttons = new System.Windows.Controls.WrapPanel();
         var turn = MakeButton("_Turn on or off", Turn);
@@ -166,6 +166,8 @@ internal sealed class ImportWindow : Dialog
 
     private sealed record Entry(ImportedNetwork Network, string Fate, bool IsOn)
     {
-        public override string ToString() => $"{Network}{(Fate.Length > 0 ? ", " + Fate : "")}, {(IsOn ? "on" : "off")}";
+        public string Name => $"{Network}{(Fate.Length > 0 ? ", " + Fate : "")}";
+
+        public override string ToString() => $"{Name}, {(IsOn ? "on" : "off")}";
     }
 }
