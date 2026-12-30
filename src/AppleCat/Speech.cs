@@ -24,20 +24,195 @@ using AppleCat.Core;
 
 namespace AppleCat;
 
+internal interface ISpeechOutput : IDisposable
+{
+    bool IsHeard { get; }
+    void UseWindowsVoice(bool use, string name, int speed, int volume, int pitch);
+    bool Say(string text, bool interrupts);
+    void Silence();
+}
+
 /// <summary>
 /// Speaks through the screen reader that is running, in speech and braille. Tolk reaches NVDA,
 /// JAWS and others whatever program is in front. Narrator, which it doesn't know, gets
 /// Windows' own notifications. Windows' own voice speaks only if the user turned that on, and
 /// only while there is no screen reader.
 /// </summary>
-internal sealed partial class Speech : ISpeaker, IDisposable
+internal sealed class Speech : ISpeaker, IDisposable
+{
+    private readonly Queue<(string? Text, bool Interrupts, int Turn)> _waiting = new();
+    private readonly Thread _thread;
+    private readonly System.Windows.Threading.Dispatcher _dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+    private volatile bool _heard;
+    private volatile bool _ended;
+    private int _turn;
+    private Voice? _next;
+
+    private readonly record struct Voice(bool Use, string Name, int Speed, int Volume, int Pitch);
+
+    public Speech() : this(() => new SpeechOutput()) { }
+
+    internal Speech(Func<ISpeechOutput> make)
+    {
+        _thread = new Thread(() => Work(make)) { IsBackground = true, Name = "Speech" };
+        _thread.Start();
+    }
+
+    /// <summary>The window that notifications come from.</summary>
+    public UIElement? Source { get; set; }
+
+    public bool IsHeard => _heard;
+
+    public void UseWindowsVoice(Preferences preferences)
+    {
+        lock (_waiting)
+        {
+            _next = new Voice(preferences.UsesWindowsVoice, preferences.Voice, preferences.VoiceSpeed, preferences.VoiceVolume, preferences.VoicePitch);
+            Monitor.Pulse(_waiting);
+        }
+    }
+
+    public void Say(string text, bool interrupts)
+    {
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            Add(text, interrupts);
+        }
+    }
+
+    public void Silence() => Add(null, interrupts: true);
+
+    private void Add(string? text, bool interrupts)
+    {
+        lock (_waiting)
+        {
+            if (!_ended)
+            {
+                if (interrupts)
+                {
+                    _waiting.Clear();
+                    _turn++;
+                }
+
+                _waiting.Enqueue((text, interrupts, _turn));
+                Monitor.Pulse(_waiting);
+            }
+        }
+    }
+
+    private void Work(Func<ISpeechOutput> make)
+    {
+        try
+        {
+            using var output = make();
+            while (!_ended)
+            {
+                try
+                {
+                    SayNext(output);
+                }
+                catch (Exception e) when (e is COMException or InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    _heard = false;
+                    ErrorLog.Write(e);
+                }
+
+                lock (_waiting)
+                {
+                    if (!_ended && _next is null && _waiting.Count == 0)
+                    {
+                        // A screen reader can start or change while nothing is said.
+                        Monitor.Wait(_waiting, TimeSpan.FromSeconds(3));
+                    }
+                }
+            }
+        }
+#pragma warning disable CA1031 // Losing a screen reader mustn't close AppleCat.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            _heard = false;
+            _ended = true;
+            ErrorLog.Write(e);
+        }
+    }
+
+    private void SayNext(ISpeechOutput output)
+    {
+        Voice? next;
+        lock (_waiting)
+        {
+            next = _next;
+            _next = null;
+        }
+
+        if (next is { } voice)
+        {
+            output.UseWindowsVoice(voice.Use, voice.Name, voice.Speed, voice.Volume, voice.Pitch);
+        }
+
+        try
+        {
+            _heard = output.IsHeard;
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            _heard = false;
+            ErrorLog.Write(e);
+        }
+
+        (string? Text, bool Interrupts, int Turn) line;
+        lock (_waiting)
+        {
+            if (_next is not null || !_waiting.TryDequeue(out line))
+            {
+                return;
+            }
+        }
+
+        if (line.Text is null)
+        {
+            output.Silence();
+        }
+        else if (!output.Say(line.Text, line.Interrupts))
+        {
+            _dispatcher.BeginInvoke(() => Notify(line.Text, line.Interrupts, line.Turn));
+        }
+    }
+
+    private void Notify(string text, bool interrupts, int turn)
+    {
+        if (!_ended && turn == _turn && Source is { } source && AutomationPeer.ListenerExists(AutomationEvents.Notification))
+        {
+            UIElementAutomationPeer.CreatePeerForElement(source)?.RaiseNotificationEvent(
+                interrupts ? AutomationNotificationKind.ActionCompleted : AutomationNotificationKind.Other,
+                interrupts ? AutomationNotificationProcessing.ImportantMostRecent : AutomationNotificationProcessing.All,
+                text,
+                "AppleCat");
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_waiting)
+        {
+            _ended = true;
+            _waiting.Clear();
+            Monitor.Pulse(_waiting);
+        }
+
+        _ = _thread.Join(TimeSpan.FromSeconds(1));
+    }
+}
+
+internal sealed partial class SpeechOutput : ISpeechOutput
 {
     private readonly bool _hasTolk;
     private WindowsVoice? _voice;
     private bool _hasNarrator;
     private long? _lookedAt;
 
-    public Speech()
+    public SpeechOutput()
     {
         try
         {
@@ -51,17 +226,14 @@ internal sealed partial class Speech : ISpeaker, IDisposable
         }
     }
 
-    /// <summary>The window that notifications come from.</summary>
-    public UIElement? Source { get; set; }
-
     public bool IsHeard => HasTolkReader || (IsNarratorRunning() ? AutomationPeer.ListenerExists(AutomationEvents.Notification) : _voice is not null);
 
     private bool HasTolkReader => _hasTolk && Tolk_DetectScreenReader() != 0;
 
     /// <summary>Lets Windows' own voice speak while no screen reader is running, if the user wants that.</summary>
-    public void UseWindowsVoice(Preferences preferences)
+    public void UseWindowsVoice(bool use, string name, int speed, int volume, int pitch)
     {
-        if (!preferences.UsesWindowsVoice)
+        if (!use)
         {
             _voice?.Silence();
             _voice?.Dispose();
@@ -70,31 +242,11 @@ internal sealed partial class Speech : ISpeaker, IDisposable
         }
 
         _voice ??= WindowsVoice.Make();
-        _voice?.Use(preferences.Voice, preferences.VoiceSpeed, preferences.VoiceVolume, preferences.VoicePitch);
+        _voice?.Use(name, speed, volume, pitch);
     }
 
-    public void Say(string text, bool interrupts)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return;
-        }
-
-        // Asked each time: a screen reader can start or change while we run.
-        if ((HasTolkReader && Tolk_Output(text, interrupts)) || (_voice is not null && !HasTolkReader && !IsNarratorRunning() && _voice.Say(text, interrupts)))
-        {
-            return;
-        }
-
-        if (Source is { } source && AutomationPeer.ListenerExists(AutomationEvents.Notification))
-        {
-            UIElementAutomationPeer.CreatePeerForElement(source)?.RaiseNotificationEvent(
-                interrupts ? AutomationNotificationKind.ActionCompleted : AutomationNotificationKind.Other,
-                interrupts ? AutomationNotificationProcessing.ImportantMostRecent : AutomationNotificationProcessing.All,
-                text,
-                "AppleCat");
-        }
-    }
+    public bool Say(string text, bool interrupts) => (HasTolkReader && Tolk_Output(text, interrupts))
+        || (_voice is not null && !HasTolkReader && !IsNarratorRunning() && _voice.Say(text, interrupts));
 
     public void Silence()
     {
