@@ -297,7 +297,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     string? IClientActions.UsualKeyUse(string keys) => KeyText.UsualUse(keys);
 
-    ClientAction? IClientActions.ActionWith(string keys) => _keys.Find(keys) is { } action ? Find(action) : null;
+    ClientAction? IClientActions.ActionWith(string keys) => (_keys.Find(keys) ?? _keys.PadZoom(keys)) is { } action ? Find(action) : null;
 
     ClientAction? IClientActions.ResetKeys(string keys)
     {
@@ -608,7 +608,7 @@ internal sealed partial class ChatWindow : IClientActions
             [.. _shown is null ? ["Not connected"] : (string[])[_shown.Spoken, Wording.StateOf(_shown.Network)], .. _app.Extensions.StatusTexts])));
         Add("zoom_in", "_Zoom in", "Ctrl++", () => Scale(_app.Preferences.TextScale + 0.1));
         Add("zoom_out", "Zoom _out", "Ctrl+-", () => Scale(_app.Preferences.TextScale - 0.1));
-        Add("default_zoom", "_Default zoom", "", () => Scale(1));
+        Add("default_zoom", "_Default zoom", "Ctrl+Numpad 0", () => Scale(1));
         Add("always_on_top", "_Always on top", "", () => Toggle("Always on top", p => p.StaysOnTop = !p.StaysOnTop), isOn: () => _app.Preferences.StaysOnTop);
 
         Add("scripts", "_Scripts and plugins…", "", () => new ScriptsWindow(this, _app, (page, on) => ChangeSettings(page, on)).ShowDialog());
@@ -2320,6 +2320,8 @@ internal sealed partial class ChatWindow : IClientActions
 /// <summary>What every key does. The guides have the same list.</summary>
 internal static class KeyHelp
 {
+    private static readonly string[] ZoomKeys = ["Ctrl+Numpad plus", "Ctrl+Numpad minus"];
+
     public static IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> ByMenu(
         IReadOnlyList<AppAction> actions, IReadOnlyList<(string Title, string[] Ids)> menus, KeyMap keys, IEnumerable<(string Keys, string Command)> commands, Preferences preferences)
     {
@@ -2365,6 +2367,9 @@ internal static class KeyHelp
         {
             yield return (title.Replace("_", "", StringComparison.Ordinal) + " menu", Entries(ids.Select(id => actions.FirstOrDefault(a => a.Id == id)).OfType<AppAction>()));
         }
+
+        yield return ("Number pad", ZoomKeys
+            .Where(k => keys.PadZoom(k) is not null).Select(k => (k, keys.PadZoom(k)!.Name)));
 
         yield return ("Not in a menu", Entries(actions.Where(a => !a.IsAdded && !menus.Any(m => m.Ids.Contains(a.Id)))));
         yield return ("From scripts and plugins", Entries(actions.Where(a => a.IsAdded)));

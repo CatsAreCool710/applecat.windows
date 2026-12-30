@@ -34,7 +34,7 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
         ("+", Key.OemPlus), ("=", Key.OemPlus), ("-", Key.OemMinus), (",", Key.OemComma), (".", Key.OemPeriod), (";", Key.OemSemicolon),
         ("/", Key.OemQuestion), ("\\", Key.OemPipe), ("'", Key.OemQuotes), ("`", Key.OemTilde), ("[", Key.OemOpenBrackets), ("]", Key.OemCloseBrackets),
         ("Page up", Key.PageUp), ("Page down", Key.PageDown), ("PageUp", Key.PageUp), ("PageDown", Key.PageDown), ("Escape", Key.Escape), ("Enter", Key.Enter),
-        ("Backspace", Key.Back), ("Numpad plus", Key.Add), ("Numpad minus", Key.Subtract), ("Numpad +", Key.Add), ("Numpad -", Key.Subtract),
+        ("Backspace", Key.Back), ("NumPad0", Key.NumPad0), ("Numpad 0", Key.NumPad0), ("Numpad plus", Key.Add), ("Numpad minus", Key.Subtract), ("Numpad +", Key.Add), ("Numpad -", Key.Subtract),
     ];
 
     /// <summary>What was pressed, or null for a key that only goes with others.</summary>
@@ -165,6 +165,11 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
         get
         {
             var key = Key;
+            if (key == Key.NumPad0)
+            {
+                return Held() + "Numpad 0";
+            }
+
             var sign = key is < Key.Oem1 or > Key.OemBackslash ? '\0'
                 : char.ToUpper((char)(MapVirtualKey((uint)KeyInterop.VirtualKeyFromKey(key), 2) & 0x7FFF), CultureInfo.CurrentCulture);
             if (sign <= ' ')
@@ -336,6 +341,31 @@ internal sealed record AppAction(string Id, string Title, string UsualKeys, Acti
 internal sealed class KeyMap(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed, IEnumerable<string>? commands = null)
 {
     private readonly Dictionary<string, AppAction> _byKeys = Build(actions, changed, [.. commands ?? []]);
+    private readonly Dictionary<string, AppAction> _pad = OnPad(actions, changed, [.. commands ?? []]);
+
+    /// <summary>Extra zoom keys, after the user's own choices, without displacing those in the menu.</summary>
+    public AppAction? PadZoom(string keys) =>
+        _pad.TryGetValue(keys, out var action) && !_byKeys.ContainsKey(keys) && !_byKeys.Keys.Any(k => Shortcuts.IsStart(keys, k)) ? action : null;
+
+    private static Dictionary<string, AppAction> OnPad(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed, List<string> commands)
+    {
+        var map = new Dictionary<string, AppAction>();
+        foreach (var action in actions)
+        {
+            var key = action.Id switch
+            {
+                "zoom_in" => "Ctrl+Numpad plus",
+                "zoom_out" => "Ctrl+Numpad minus",
+                _ => null,
+            };
+            if (key is not null && !changed.ContainsKey(action.Id) && !commands.Exists(k => k == key || Shortcuts.IsStart(key, k)))
+            {
+                map[key] = action;
+            }
+        }
+
+        return map;
+    }
 
     /// <summary>All shortcuts that do something.</summary>
     public IEnumerable<string> All => _byKeys.Keys;

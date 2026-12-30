@@ -113,4 +113,53 @@ public partial class DescribedTests
         Assert.Contains("word", t.App.Announcer.Last, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("/status", t.App.Preferences.CommandKeys["Ctrl+Left"]);
     });
+
+    [Fact]
+    public Task Zoom_works_on_the_number_pad() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var window = WindowOf(app);
+        using var source = Unseen(new Border(), 50, 50);
+        var before = Theme.Preferences;
+        try
+        {
+            foreach (var (press, size) in new[] { (Key.Add, 1.1), (Key.Subtract, 1.0), (Key.OemMinus, 0.9), (Key.NumPad0, 1.0), (Key.OemPlus, 1.1) })
+            {
+                var key = new KeyEventArgs(new Held(Key.LeftCtrl), source, 0, press) { RoutedEvent = Keyboard.KeyDownEvent };
+                window.OnKeys(key, hasAlt: false);
+                Assert.True(key.Handled);
+                Assert.Equal(size, app.Preferences.TextScale);
+            }
+        }
+        finally
+        {
+            Theme.Use(before);
+        }
+    });
+
+    [Fact]
+    public Task A_longer_shortcut_can_start_with_the_number_pad() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        app.Preferences.Keys["bold"] = "Ctrl+Numpad plus, C";
+        var window = WindowOf(app);
+        Assert.Null(((IClientActions)window).ActionWith("Ctrl+Numpad plus"));
+        Assert.DoesNotContain(window.KeysByMenu().SelectMany(g => g.Entries), e => e.Name == "Ctrl+Numpad plus");
+        Assert.Equal("bold", ((IClientActions)window).ActionWith("Ctrl+Numpad plus, C")?.Name);
+    });
+
+    [Fact]
+    public Task A_command_can_keep_the_plus_on_the_number_pad() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        app.Current = app.Networks[0].Server;
+        app.Preferences.CommandKeys["Ctrl+Numpad plus"] = "/status";
+        var window = WindowOf(app);
+        using var source = Unseen(new Border(), 50, 50);
+        var key = new KeyEventArgs(new Held(Key.LeftCtrl), source, 0, Key.Add) { RoutedEvent = Keyboard.KeyDownEvent };
+        window.OnKeys(key, hasAlt: false);
+        Assert.True(key.Handled);
+        Assert.Equal(1, app.Preferences.TextScale);
+        Assert.Equal("zoom_in", ((IClientActions)window).ActionWith("Ctrl+Plus")?.Name);
+    });
 }

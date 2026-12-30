@@ -63,6 +63,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+Shift+P**: Nick list
 - **Ctrl+Plus**: Zoom in
 - **Ctrl+Minus**: Zoom out
+- **Ctrl+Numpad 0**: Default zoom
 
 ## Buffer menu
 
@@ -119,6 +120,11 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **F1**: AppleCat help
 - **Ctrl+Shift+Slash**: Commands
 - **Ctrl+Slash**: Keyboard shortcuts
+
+## Number pad
+
+- **Ctrl+Numpad plus**: Zoom in
+- **Ctrl+Numpad minus**: Zoom out
 
 ## Not in a menu
 

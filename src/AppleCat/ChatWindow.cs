@@ -1227,7 +1227,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>Does what is on these keys. False when nothing is.</summary>
     private bool Press(string keys)
     {
-        if (_keys.Find(keys) is { } action)
+        if ((_keys.Find(keys) ?? _keys.PadZoom(keys)) is { } action)
         {
             if (action.CanRun())
             {
