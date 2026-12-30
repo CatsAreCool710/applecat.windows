@@ -8,6 +8,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- On GitHub only the packages that the lock files name are taken, also where a command doesn't ask for that. -->
+    <RestoreLockedMode Condition="'$(CI)' != ''">true</RestoreLockedMode>
     <Copyright>Copyright (C) 2026 Jeremiah Ticket</Copyright>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
     <Version>0.1.0</Version>
