@@ -45,8 +45,9 @@ public sealed class RowListTests(WindowThread windows)
     {
         protected override UIElement Draw(object item)
         {
-            (MinHeight, Height) = (0, ((Entry)item).Height);
-            return new Border();
+            // As with a message, what is in the row makes its height. With one of its own, the list never goes round in circles.
+            (MinHeight, Padding, BorderThickness) = (0, default, default);
+            return new Border { Height = ((Entry)item).Height };
         }
     }
 
@@ -103,7 +104,7 @@ public sealed class RowListTests(WindowThread windows)
     public Task The_end_of_a_list_settles_after_the_rows_have_been_measured(int group) => windows.Run(() =>
     {
         var random = new Random(413 + group);
-        double[] heights = [24, 43.2, 62.4, 80, 99.2, 176];
+        double[] heights = [24, 24, 24, 24, 43.2, 43.2, 62.4, 80, 99.2, 176];
         double[] last = [43.2, 43.2, 80, 24, 43.2, 24, 24, 24, 24, 24, 24];
         Entry Next() => new(heights[random.Next(heights.Length)]);
         for (var trial = 0; trial < 20; trial++)
