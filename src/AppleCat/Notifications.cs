@@ -33,7 +33,15 @@ internal sealed class Notifications
     private readonly Dictionary<string, Alert> _shown = [];
     private bool _hasFailed;
 
-    public Notifications() => Try(() => ToastNotificationManagerCompat.OnActivated += e =>
+    private readonly Action<string> _remove;
+
+    internal Notifications(Action clear, Action<string> remove)
+    {
+        _remove = remove;
+        Try(clear);
+    }
+
+    public Notifications() : this(() => ToastNotificationManagerCompat.History.Clear(), key => ToastNotificationManagerCompat.History.Remove(key, "AppleCat")) => Try(() => ToastNotificationManagerCompat.OnActivated += e =>
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => Used(e)));
 
     /// <summary>One was opened, or one of its buttons pressed: what it was about, what to do, and what was typed.</summary>
@@ -45,7 +53,7 @@ internal sealed class Notifications
         var key = KeyOf(alert);
         try
         {
-            var toast = new ToastContentBuilder().AddArgument("key", key).AddText(alert.Title).AddText(alert.Text)
+            var toast = new ToastContentBuilder().AddArgument("key", key).AddArgument("instance", Instance).AddText(alert.Title).AddText(alert.Text)
                 .AddAudio(new ToastAudio { Silent = true });
             if (hasSeveralNetworks && alert.Conversation.Kind != ConversationKind.Server)
             {
@@ -68,7 +76,7 @@ internal sealed class Notifications
             {
                 (t.Tag, t.Group, t.SuppressPopup) = (key, "AppleCat", !popsUp);
             });
-            _shown[key] = alert;
+            Remember(key, alert);
             return true;
         }
         catch (Exception e) when (IsOfWindows(e))
@@ -101,17 +109,13 @@ internal sealed class Notifications
         _ => "Windows doesn't say whether it shows notifications of AppleCat",
     };
 
-    /// <summary>Takes away those about what was read since.</summary>
-    public void Clean(bool isActive)
+    /// <summary>Takes away those about what was read or closed since.</summary>
+    public void Clean()
     {
-        // One that was tried out is about nothing that could be read.
-        foreach (var (key, alert) in _shown.Where(s => s.Value.Kind != AlertKind.Test).ToList())
+        foreach (var (key, _) in _shown.Where(s => s.Value.IsOver).ToList())
         {
-            if (alert.Conversation.IsTalk ? alert.Conversation.Unread == 0 && alert.Kind != AlertKind.Reaction || isActive && alert.Conversation == alert.Conversation.Network.App.Current : isActive)
-            {
-                _shown.Remove(key);
-                Try(() => ToastNotificationManagerCompat.History.Remove(key, "AppleCat"));
-            }
+            _shown.Remove(key);
+            Try(() => _remove(key));
         }
     }
 
@@ -145,16 +149,30 @@ internal sealed class Notifications
         }
     }
 
+    internal event Action<string, string>? NotSent;
+
+    internal void Remember(string key, Alert alert) => _shown[key] = alert;
+
     private void Used(ToastNotificationActivatedEventArgsCompat e)
     {
         var arguments = ToastArguments.Parse(e.Argument);
-        var alert = arguments.TryGetValue("key", out var key) ? _shown.GetValueOrDefault(key) : null;
-        if (key is not null)
+        Used(arguments.TryGetValue("key", out var key) ? key : null, arguments.TryGetValue("do", out var what) ? what : "open",
+            e.UserInput.TryGetValue("reply", out var reply) ? reply as string ?? "" : "", arguments.TryGetValue("instance", out var instance) ? instance : null);
+    }
+
+    internal string Instance { get; } = Guid.NewGuid().ToString("N");
+
+    internal void Used(string? key, string what, string text, string? instance = null)
+    {
+        // After a restart the same chat can already have another notification, with the same place in the list.
+        var alert = instance == Instance && key is not null && _shown.Remove(key, out var known) ? known : null;
+        if (alert is null && what == "reply" && text.Length > 0)
         {
-            _shown.Remove(key);
+            NotSent?.Invoke("This wasn't sent, as AppleCat was started again since", text);
+            return;
         }
 
-        Chosen?.Invoke(alert, arguments.TryGetValue("do", out var what) ? what : "open", e.UserInput.TryGetValue("reply", out var reply) ? reply as string ?? "" : "");
+        Chosen?.Invoke(alert, what, text);
     }
 
     /// <summary>Windows takes no more than 64 characters, and names can be longer.</summary>

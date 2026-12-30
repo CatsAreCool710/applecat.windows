@@ -65,6 +65,11 @@ internal sealed partial class Outside : IDisposable
         _window = window;
         _open = open;
         _notifications.Chosen += Chosen;
+        _notifications.NotSent += (title, text) =>
+        {
+            _open();
+            new TextWindow(_window, title, text).ShowDialog();
+        };
         _icon = new TrayIcon("AppleCat", ("Open AppleCat", open), ("Exit", exit));
         _icon.TextChosen += () => Open(_notifiedAbout);
         app.Alerted += OnAlert;
@@ -185,7 +190,14 @@ internal sealed partial class Outside : IDisposable
         _app.Preferences.FlashesTaskbar ? "The taskbar button flashes too" : "The taskbar button doesn't flash");
 
     /// <summary>Takes away the notifications about what was read since.</summary>
-    public void Clean() => _notifications.Clean(_app.IsActive);
+    public void Clean()
+    {
+        _notifications.Clean();
+        if (_notifiedAbout?.IsClosed == true)
+        {
+            _notifiedAbout = null;
+        }
+    }
 
     private void Open(Conversation? where)
     {
