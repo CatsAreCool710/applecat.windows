@@ -20,6 +20,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -30,8 +31,14 @@ namespace AppleCat;
 /// <summary>A network or conversation in the tree. Its name says what is unread in it.</summary>
 internal sealed class ConversationNode : TreeViewItem
 {
-    private readonly EmojiBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _count = new() { Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.Bold };
+    // The whole name, including the count, is on the tree item already.
+    private sealed class Part : EmojiBlock
+    {
+        protected override AutomationPeer? OnCreateAutomationPeer() => null;
+    }
+
+    private readonly Part _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Part _count = new() { Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.Bold };
 
     private readonly Border _mark = ConversationColors.MakeMark();
     private readonly Border _icon = new() { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -55,6 +62,15 @@ internal sealed class ConversationNode : TreeViewItem
         }
 
         Update();
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(ConversationNode owner) : TreeViewItemAutomationPeer(owner)
+    {
+        // The item itself expands and collapses. Its arrow isn't another button to visit.
+        protected override List<AutomationPeer>? GetChildrenCore() =>
+            base.GetChildrenCore()?.FindAll(c => c.GetAutomationControlType() == AutomationControlType.TreeItem);
     }
 
     public Conversation Conversation { get; }

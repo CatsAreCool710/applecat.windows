@@ -64,4 +64,26 @@ public partial class DescribedTests
         Assert.Equal([network.Server, dogs, cats], after);
         Assert.Equal((1, 1, 1), (added, moved, changes));
     });
+
+    [Fact]
+    public Task Only_the_two_channels_are_children_of_the_network_for_a_screen_reader() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        network.Open("#cats", ConversationKind.Channel);
+        network.Open("#dogs", ConversationKind.Channel);
+        var tree = new ConversationTree(app);
+        using var source = Unseen(tree, 360, 500);
+        Settle(tree);
+        var peer = UIElementAutomationPeer.CreatePeerForElement(tree);
+        var top = Assert.Single(peer.GetChildren());
+        Assert.NotNull(top.GetPattern(PatternInterface.ExpandCollapse));
+        var children = top.GetChildren();
+        Assert.Equal([AutomationControlType.TreeItem, AutomationControlType.TreeItem], children.Select(c => c.GetAutomationControlType()));
+        Assert.All(children, child =>
+        {
+            Assert.Equal(AutomationControlType.TreeItem, child.GetAutomationControlType());
+            Assert.Empty(child.GetChildren() ?? []);
+        });
+    });
 }
