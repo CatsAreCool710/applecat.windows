@@ -131,7 +131,12 @@ internal sealed class NetworksWindow : Dialog
     private ChatNetwork? Selected => (_list.SelectedItem as Entry)?.Network;
 
     /// <summary>Makes sure there is a nick to connect with. False when the user gave none.</summary>
-    public static bool HasNick(Window owner, ChatApp app, ChatNetwork network)
+    public static bool HasNick(Window owner, ChatApp app, ChatNetwork network) =>
+        HasNick(app, network, nick => AskWindow.For(owner, "Your nick", "_Nick", nick),
+            question => MessageBox.Show(owner, question, "Your nick", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
+            problem => MessageBox.Show(owner, problem, "Your nick", MessageBoxButton.OK, MessageBoxImage.Warning));
+
+    internal static bool HasNick(ChatApp app, ChatNetwork network, Func<string, string?> ask, Func<string, bool> agrees, Action<string> refuse)
     {
         if (network.Config.Nick.Length > 0)
         {
@@ -147,19 +152,22 @@ internal sealed class NetworksWindow : Dialog
         var nick = "";
         while (true)
         {
-            if (AskWindow.For(owner, "Your nick", "_Nick", nick) is not { } typed)
+            if (ask(nick) is not { } typed)
             {
                 return false;
             }
 
             nick = typed.Trim();
-            if (nick.Length > 0 && !nick.Any(char.IsWhiteSpace))
+            var (problem, question) = Nicks.WhyDoubtful(nick);
+            if (problem is not null)
+            {
+                refuse(problem + ".");
+            }
+            else if (question is null || agrees(question))
             {
                 app.UseNick(nick);
                 return true;
             }
-
-            MessageBox.Show(owner, "Type a nick, without spaces.", "Your nick", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

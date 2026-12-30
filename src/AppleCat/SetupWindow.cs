@@ -28,6 +28,7 @@ internal sealed class SetupWindow : Dialog
 
     private readonly ChatApp _app;
     private readonly TextBox _nick;
+    private readonly string _previous;
     private readonly List<Action> _apply = [];
 
     public SetupWindow(Window owner, ChatApp app)
@@ -36,7 +37,8 @@ internal sealed class SetupWindow : Dialog
         _app = app;
         var p = app.Preferences;
         var f = new Form();
-        _nick = f.AddText("_Nick", app.UsualNick);
+        _previous = app.UsualNick;
+        _nick = f.AddText("_Nick", _previous);
         Choice(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)p.Theme, v => p.Theme = (ThemeChoice)v);
         var size = Array.FindIndex(Sizes, s => s >= p.TextScale);
         Choice(f, "Text si_ze", Sizes.Select(s => s.ToString("P0", System.Globalization.CultureInfo.CurrentCulture)), size < 0 ? Sizes.Length - 1 : size, v =>
@@ -131,19 +133,42 @@ internal sealed class SetupWindow : Dialog
 
     private void Accept()
     {
+        if (ApplyNick(question => MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
+            text => Refuse(text, _nick)))
+        {
+            _apply.ForEach(a => a());
+            DialogResult = true;
+        }
+    }
+
+    internal bool ApplyNick(Func<string, bool> agrees, Action<string> refuse)
+    {
         var nick = _nick.Text.Trim();
-        if (nick.Length > 0 && (nick.Any(char.IsWhiteSpace) || char.IsAsciiDigit(nick[0]) || nick[0] is '#' or '&' or ':' or '@' or '+'))
+        if (nick.Length == 0)
         {
-            Refuse("A nick is one word that starts with a letter, such as ann or ann_away.", _nick);
-            return;
+            return true;
         }
 
-        if (nick.Length > 0)
+        if (nick != _previous)
         {
-            _app.UseNick(nick);
+            var (problem, question) = Nicks.WhyDoubtful(nick);
+            if (problem is not null)
+            {
+                refuse(problem + ".");
+                return false;
+            }
+
+            if (question is not null && !agrees(question))
+            {
+                _nick.Focus();
+                return false;
+            }
+
+            _app.ChangeUsualNick(_previous, nick);
         }
 
-        _apply.ForEach(a => a());
-        DialogResult = true;
+        _app.UseNick(nick);
+
+        return true;
     }
 }
