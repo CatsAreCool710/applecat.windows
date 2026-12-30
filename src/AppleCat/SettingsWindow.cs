@@ -1248,6 +1248,8 @@ internal sealed partial class SettingsWindow : Dialog
     }
 
     /// <summary>The user's own names for commands, those that AppleCat came with among them.</summary>
+    internal Func<Window, string, string?, Field[], string[]?> AskAlias { get; set; } = FieldsWindow.For;
+
     private Form Aliases()
     {
         var f = new Form();
@@ -1263,10 +1265,10 @@ internal sealed partial class SettingsWindow : Dialog
 
         void Change(AliasRow? old)
         {
-            var asked = FieldsWindow.For(this, old is null ? "Add alias" : "Change alias",
+            var asked = AskAlias(this, old is null ? "Add alias" : "Change alias",
                 "$* is all that you type after the name, $0 the first word of it, and $1- all from the second on. A ; goes between commands. /variables lists what else can be in it.",
-                new Field("_Name, such as hi", old?.Name ?? "") { WhyNot = t => WhyNotAlias(t.TrimStart('/'), aliases.Keys, old?.Name) },
-                new Field("_Command, such as /me waves at $*", old?.Text ?? "") { WhyNot = Field.Needed });
+                [new Field("_Name, such as hi", old?.Name ?? "") { WhyNot = t => WhyNotAlias(t.TrimStart('/'), aliases.Keys, old?.Name) },
+                new Field("_Command, such as /me waves at $*", old?.Text ?? "") { WhyNot = Field.Needed }]);
             if (asked is [var name, var text])
             {
                 name = name.TrimStart('/');
@@ -1305,7 +1307,17 @@ internal sealed partial class SettingsWindow : Dialog
         var add = MakeButton("A_dd…", () => Change(null));
         add.Margin = new Thickness(0);
         buttons.Children.Add(add);
-        buttons.Children.Add(MakeButton("_Change…", () => Change(list.SelectedItem as AliasRow ?? null)));
+        buttons.Children.Add(MakeButton("_Change…", () =>
+        {
+            if (list.SelectedItem is AliasRow row)
+            {
+                Change(row);
+            }
+            else
+            {
+                _say("Nothing selected");
+            }
+        }));
         buttons.Children.Add(MakeButton("_Remove", Remove));
         buttons.Children.Add(MakeButton("Restore de_faults", () =>
         {
@@ -1586,12 +1598,12 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "When a file _transfer is over", _p.NotifiesFiles, v => _p.NotifiesFiles = v);
         Check(f, "When fri_ends come online", _p.NotifiesFriends, v => _p.NotifiesFriends = v);
         Check(f, "When friends _go offline", _p.NotifiesFriendsGone, v => _p.NotifiesFriendsGone = v);
-        Number(f, "On servers that don't tell, ask who is online every (minutes)", _p.FriendCheckMinutes, 1, 60, v => _p.FriendCheckMinutes = v);
-        Number(f, "And ask whether friends are a_way every (minutes, 0 for never)", _p.FriendWhoisMinutes, 0, 1440, v => _p.FriendWhoisMinutes = v);
         Check(f, "_Reactions to your messages", _p.NotifiesReactions, v => _p.NotifiesReactions = v);
         Check(f, "Pop up even if a _screen reader has read the message", _p.PopsUpSpoken, v => _p.PopsUpSpoken = v);
         Check(f, "While AppleCat is in front too, for buffers that aren't open", _p.NotifiesInFront, v => _p.NotifiesInFront = v);
         Rest(f, shows);
+        Number(f, "On servers that don't tell, ask who is online every (minutes)", _p.FriendCheckMinutes, 1, 60, v => _p.FriendCheckMinutes = v);
+        Number(f, "And ask whether friends are a_way every (minutes, 0 for never)", _p.FriendWhoisMinutes, 0, 1440, v => _p.FriendWhoisMinutes = v);
         if (_app is { Networks.Count: > 0 } app)
         {
             var test = MakeButton("Sen_d a test notification", () => _ = Commands.RunOwnAsync(app, app.Current ?? app.Networks[0].Server, "notifications", "test"));

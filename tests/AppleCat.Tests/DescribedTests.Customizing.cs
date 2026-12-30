@@ -164,4 +164,72 @@ public partial class DescribedTests
             color.Close();
         }
     });
+
+    [Fact]
+    public Task Friends_can_be_checked_without_Windows_notifications() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        app.Preferences.ShowsNotifications = false;
+        var settings = SettingsFor(app);
+        try
+        {
+            Setting<TextBox>(settings, "On servers that don't tell").Text = "8";
+            Setting<TextBox>(settings, "And ask whether friends").Text = "14";
+            Assert.True(await settings.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
+            Assert.Equal((8, 14), (app.Preferences.FriendCheckMinutes, app.Preferences.FriendWhoisMinutes));
+        }
+        finally
+        {
+            settings.Close();
+        }
+    });
+
+    [Fact]
+    public Task A_network_can_read_levels_of_its_own() => windows.Run(() =>
+    {
+        var t = WindowThread.Make(TwoServers());
+        t.App.Preferences.SpokenLevels = Levels.Public;
+        var config = t.Network.Config.Copy();
+        var network = new NetworkEditor(null!, t.App, config, false);
+        try
+        {
+            var spoken = NetworkField<TextBox>(network, "Spoken levels");
+            Assert.Equal(LevelText.Write(Levels.Public), spoken.Text);
+            spoken.Text = LevelText.Write(Levels.Joins);
+            network.ApplySettings();
+            Assert.Equal(Levels.Joins, config.AlsoSpoken);
+            Assert.Equal(Levels.Public, config.Unspoken);
+        }
+        finally
+        {
+            network.Close();
+        }
+    });
+
+    [Fact]
+    public Task Change_without_an_alias_does_not_ask_for_a_new_one() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        List<string> answers = [];
+        var settings = new SettingsWindow(null!, app.Preferences, [], (_, _, _) => { }, answers.Add, app.DataFolder, app: app);
+        try
+        {
+            List<string> asked = [];
+            settings.AskAlias = (_, title, _, _) =>
+            {
+                asked.Add(title);
+                return null;
+            };
+            var aliases = Setting<RowList>(settings, "Aliases, names");
+            aliases.SelectedIndex = -1;
+            var button = Assert.Single(Under(FormOf(aliases)).OfType<Button>(), b => Equals(b.Content, "_Change…"));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Empty(asked);
+            Assert.Contains("Nothing selected", answers);
+        }
+        finally
+        {
+            settings.Close();
+        }
+    });
 }

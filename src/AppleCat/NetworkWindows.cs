@@ -790,6 +790,20 @@ internal sealed class NetworkEditor : Dialog
         var (f, c) = (new Form(), _config);
         var formats = c.SpeechFormats;
         Check(f, "_Speech", c.Spoken.IsOn ?? true, v => c.Spoken.IsOn = v ? null : false);
+        var usual = _app.Preferences.SpokenLevels;
+        var spoken = LevelsWindow.AddField(this, f, "Spoken _levels", (usual | c.AlsoSpoken) & ~c.Unspoken);
+        var before = spoken.Text;
+        _checks.Add((spoken, LevelsWindow.WhyNot));
+        _apply.Add(() =>
+        {
+            var chosen = Levels.None;
+            if (spoken.Text != before && LevelText.Change(spoken.Text, ref chosen) is null)
+            {
+                var general = _app.Preferences.SpokenLevels;
+                c.AlsoSpoken = chosen & ~general;
+                c.Unspoken = general & ~chosen;
+            }
+        });
         Own(f, "Messages in the _current buffer", "speech_open");
         Maybe(f, "Messages in _other channels", c.Spoken.WhenNotOpen, _app.Preferences.SpeaksOtherChannels, v => c.Spoken.WhenNotOpen = v);
         Own(f, "What ser_vers say while another buffer is open", "speech_servers");
