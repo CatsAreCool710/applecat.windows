@@ -185,12 +185,15 @@ public sealed class RowListTests(WindowThread windows)
         try
         {
             var content = (FrameworkElement)log.Content;
-            var list = Assert.IsType<RecentLines>(Find<RowList>(content));
             log.Content = null;
-            list.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(CountedPanel)));
             using var source = new HwndSource(new HwndSourceParameters("Rows", 440, 290) { ParentWindow = -3, WindowStyle = 0 }) { RootVisual = content };
             content.Measure(new Size(440, 290));
             content.Arrange(new Rect(0, 0, 440, 290));
+            content.UpdateLayout();
+
+            // Only now has the dialog's scroll viewer put the list on screen.
+            var list = Assert.IsType<RecentLines>(Find<RowList>(content));
+            list.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(CountedPanel)));
             content.UpdateLayout();
             var panel = Assert.IsType<CountedPanel>(Find<CountedPanel>(list));
             panel.Count = 0;

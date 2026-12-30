@@ -200,9 +200,19 @@ public partial class DescribedTests
             {
                 PassUntil(() => Shown<RowList>(content).First().ActualHeight >= 120);
                 var list = Shown<RowList>(content).First();
-                if (list.ActualHeight < 120 || Shown<ScrollViewer>(content).First().ScrollableHeight <= 0)
+                // The fields scroll together with the list. Outside them, the whole dialog can scroll too.
+                var fields = Shown<ScrollViewer>(content).Single(s => s.Content is Grid grid && grid.Children.Contains(list));
+                if (list.ActualHeight < 120 || fields.ScrollableHeight <= 0)
                 {
                     yield return $"{window.Title} has {list.ActualHeight:F0} left for its list in a small window, and can't be scrolled";
+                }
+
+                fields.ScrollToEnd();
+                content.UpdateLayout();
+                var bottom = list.TransformToAncestor(fields).Transform(new Point(0, list.ActualHeight)).Y;
+                if (bottom <= 0 || bottom > fields.ActualHeight + 1)
+                {
+                    yield return $"The bottom of the list in {window.Title} is out of reach";
                 }
 
                 content.Measure(new Size(420, 900));
