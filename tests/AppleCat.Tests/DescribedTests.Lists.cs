@@ -194,4 +194,40 @@ public partial class DescribedTests
         CheckEdge(tabs, true);
         tabs.Release();
     });
+
+    [Fact]
+    public Task Answering_a_delayed_send_keeps_the_message_read_in_the_meantime() => windows.Run(async () =>
+    {
+        var (_, cats) = ManyLines();
+        var app = cats.Network.App;
+        app.Current = cats;
+        var window = WindowOf(app);
+        var list = window.Split.Active.Messages;
+        var content = (FrameworkElement)window.Content!;
+        window.Content = null;
+        using var source = Unseen(content, 1200, 600);
+        Settle(content);
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task SendAsync()
+        {
+            list.Answering();
+            await sent.Task;
+            list.Answered();
+        }
+
+        var send = SendAsync();
+        var line = cats.Lines[^4];
+        list.SelectedItem = line;
+        var row = Assert.IsType<MessageRow>(list.ItemContainerGenerator.ContainerFromItem(line));
+        row.RaiseEvent(new KeyboardFocusChangedEventArgs(new Held(), 0, null, row) { RoutedEvent = Keyboard.GotKeyboardFocusEvent });
+        Assert.Same(line, list.Selected);
+        sent.SetResult();
+        await send;
+        Settle(list);
+        Assert.Same(line, list.Selected);
+        Assert.Same(line, list.SelectedItem);
+        Assert.True(((IClientActions)window).Actions.Single(a => a.Name == "reply").Run());
+        Settle(content);
+        Assert.Same(line, cats.ReplyingTo);
+    });
 }

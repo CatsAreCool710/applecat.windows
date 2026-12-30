@@ -1036,6 +1036,7 @@ internal sealed partial class MessageList : RowList
     protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
         base.OnGotKeyboardFocus(e);
+        _hasMoved = true;
         _isReading = true;
     }
 
@@ -1157,7 +1158,7 @@ internal sealed partial class MessageList : RowList
     public void Answered()
     {
         // What a command went to stays in view.
-        if (_hasMoved)
+        if (_hasMoved || IsKeyboardFocusWithin)
         {
             return;
         }
