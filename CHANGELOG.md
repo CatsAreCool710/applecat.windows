@@ -10,6 +10,15 @@ The first version.
 
 ### Added
 
+- When uploading a picture, you can type a description to go before its link
+- Use the Splits menu to change the size of a split or give all the splits the same size
+- The error log records when the window stops answering for five seconds
+- Choose whether to hear all formatting, only words struck out, or none
+- The guide says how to check a download, and what to do when Windows says that it protected your PC
+- Upload file that was held back, in the Buffer menu, sends a file that AppleCat held back for what is hidden in it
+- Removing a script or plugin asks whether to delete its data too, and the new Left behind tab lists and deletes what removed ones left
+- Struck-out words are named when messages are read. `/set speech_formatting all` has the other formatting told too, and `none` only the words
+- `/history repair` saves the messages that can still be read from a damaged history
 - **A font for people with dyslexia:** OpenDyslexic comes with AppleCat. Choose it in Settings under Appearance, for messages, for the rest of the window or for both, or with `/set font OpenDyslexic` and `/set window_font OpenDyslexic`.
 - **Send later,** in the Buffer menu or with `/schedule 18:30 hello`: a message goes out at a time, or after one, such as 10m. Scheduled messages in the Tools menu lists those that wait. One that couldn't go out in time isn't sent late: you are told, and it stays in the list.
 - **Hidden data in pictures is removed before you upload them,** such as where and when a photo was taken. Your own file stays as it is. `/upload -keep FILE` sends one as it is, and Settings has a check box for it.
@@ -259,6 +268,11 @@ The first version.
 
 ### Changed
 
+- Upload file that was held back is there only in the buffer that the file was meant for
+- Once a server has taken your password in a safer way, AppleCat doesn't send the password itself there any more, unless you allow it with `/network set sasl_method plain`
+- When very many people or unknown channels write at once, only the first 50 get buffers of their own, and the rest goes to the server's buffer
+- When you go away or come back on several networks at once, by yourself or with `/aaway`, it is said once, such as "You are away on 3 networks", with one sound
+- Joining several channels at once, as with `/join #a,#b`, uses the keys that are saved for them
 - The example of a plugin's or script's text has the values of its variables again, not their names.
 - Alternate nicks can be set once for all networks, beside your usual nick (`/set alternate_nick ann_`). A network can still have its own.
 - Drawing with the graphics card can be turned off, for a driver that makes trouble (`/set graphics_acceleration off`).
@@ -282,6 +296,74 @@ The first version.
 
 ### Fixed
 
+- Lines that were there before a channel was put into a buffer with others name their channel too, with the network when there are several
+- An answer stays in view until another answer or a key that does something
+- Help, the raw log and other windows with taskbar buttons can go behind the chat or stay open when you minimize it
+- Answers appear in the open dialog and no longer hide the name of a sound in the status bar
+- Larger buttons and list rows takes effect on buttons already on the screen
+- Windows moved to a larger screen can use all the extra room
+- Settings and buttons fit in narrow windows, and Networks keeps its buttons handy when you scroll through the list
+- Old notifications go away, and a reply to one from before a restart can be copied
+- Messages behind a dialog wait to be read until the chat is visible again
+- AppleCat asks before replacing a topic or nick changed while you were editing it
+- When a different chat opens, emoji, colors, invitations, lookups and channel links still go to the first one
+- AppleCat asks before closing when a long text being uploaded would be lost
+- When two chats in a buffer have the same name, AppleCat tells which network you are typing to
+- Replies that could not be sent and links of uploaded files stay in the right message box, even when sending another message later
+- Escape cancels a drag without canceling a reply or clearing search marks
+- While you move through buffer tabs a screen reader says which one is open
+- A folded network stays folded when you go to another of its buffers
+- Screen readers find the names and counts in the buffer list only once
+- Tabs and separate windows follow quiet buffers with Only unread buffers in the list on
+- A channel that closes while you make a buffer stays out of it
+- Alt and a buffer number says which buffer is open, and loading older messages works in each split
+- Fit lists to their names tells you both widths and changes all open windows
+- Windows opens again with three or four buffers in two rows and lets each have its own window
+- Pictures in messages no longer hold up scrolling while Windows reads them
+- Show picture lets you choose among the pictures in a message
+- Windows responds sooner when many people in a channel have pictures
+- At full size you can Tab to a picture and scroll it with the keyboard
+- Windows keeps responding when checking a background picture and warns if the file is not a picture
+- OK in Settings keeps changes made by commands and scripts in the meantime
+- An unknown accent color is reported, and Reset to default works when the color followed Windows
+- A hidden or turned off number in Settings no longer stops OK
+- Settings waits for your answer before deleting old messages and log files
+- Move the mouse to the text of a scroll mark to read it, or press Escape to close it
+- A row that cannot be drawn shows its text instead of holding up the window
+- Buttons appear over messages when the mouse points to them
+- Closed buffers no longer stay in memory after reading back
+- Going up the messages while sending keeps the right message for Reply
+- Clicking a suggestion puts it in the message box
+- The raw log and bouncer answers keep up with long lists
+- AppleCat could freeze at the end of a list with rows of different heights
+- Object navigation reaches the message box before the button with your nick
+- The page with what scripts and plugins left behind says when their passwords can't be counted
+- Links on the page What's new open
+- Pointing at a link to a broken page no longer brings an error message
+- Cancel stops the installing of a script or plugin, and nothing of it is installed
+- Commands say what was wrong with a mistyped option, a missing name or a word too many, before anything changes
+- `/back` stays in effect after reconnecting, also during Do not disturb
+- Friends who are online already are announced together, and those who are back after a short break aren't announced again
+- A message to a nick that only looks like yours no longer counts as a mention
+- Links leave out quotes and punctuation around them, and titles of pages come in the right letters
+- Search finds formatted words, smileys and emoji
+- The spam guard no longer hides you or your friends because others repeat what was said
+- A private chat no longer goes on with someone else who writes from the same address. They get a chat of their own
+- Two mistakes in the same script no longer interrupt every message in a busy channel, and a busy computer no longer turns a script off
+- Restoring a backup can finish after a file was in use, and names the commands and keys that it leaves out
+- A damaged or very large settings file no longer costs the settings that can still be read, and what a newer version added stays when you save
+- Starting with the wrong date no longer deletes old messages and text logs at once
+- Shorter limits for the history and text logs wait until you agree, and say how much would go
+- `/schedule at 9` means nine in the morning, and `/schedule in 9` nine minutes from now
+- Scheduled messages follow someone who changes nick, and wait for you when that person can't be found or somebody else has the nick
+- A renamed channel keeps its earlier lines, draft, bookmarks and settings
+- Channels that you close, or leave on another device, stay closed after reconnecting
+- Messages that were still waiting to go out when you quit or lose the connection are kept as not sent
+- A message that is played again after reconnecting shows only once, in the history and the text log too
+- Missed messages also come when there are more than one page of them, and AppleCat says when it couldn't check every private chat
+- A login that can't be imported no longer sends the password of your account to the server in its place. AppleCat says how the network logged in, and doesn't connect to it by itself
+- Importing old text logs finds the right day more often, keeps messages of several lines together, and brings nothing in twice
+- Importing from other programs reads more server lists and older files, keeps your own network settings, brings proxies along, tells bouncers on the same computer apart, and counts what it left out
 - Scripts no longer fail now and then with "It is closed" after you left a channel.
 - When only mentions and private messages are read in the background, connecting, losing the connection and friends who come and go are quiet there too. Their sounds and notifications stay.
 - **Encrypted private chats:** about one key in 200 was saved wrongly, and nobody could start an encrypted chat with it. AppleCat keeps keys exactly now, and replaces a damaged one when you need it.
@@ -357,3 +439,27 @@ The first version.
 - **Contrast themes:** who is away can be read in the selected row of the nick list.
 - **Speech:** a server window can be kept from being read while another buffer is open, in its own settings.
 - **Notes** in dialogs can be read line by line with the arrows.
+
+### Security
+
+- A link to an e-mail address opens with only the address
+- AppleCat asks before it opens an ftp or gemini link, and names the site
+- Libraries are only loaded from the folders of Windows and of AppleCat
+- In an encrypted chat, AppleCat says that a file isn't encrypted before you send it
+- A portable copy no longer leaves the names of channels and people in the menu of the taskbar button
+- AppleCat tells you when looking for its updates hasn't worked for two weeks
+- Links in the notes of updates, scripts and plugins are looked at before they are opened, as those in messages are
+- Pages of scripts and of updates get nothing from the web by themselves
+- An update whose installer is of another version than it should be isn't installed
+- Pictures from others are only read when they are PNG, JPEG, GIF or WebP
+- Updates leave scripts and plugins that you made or changed alone unless you say so, and keep your files when they replace them
+- Show in folder and Open folder always use the File Explorer of Windows, whatever lies in the folder where you last chose a file
+- When someone connects to your computer for a file or a direct chat, only the address that the server shows for them is let in
+- Passwords stay out of more places: debug reports, `/connect` in aliases and on keys, what you tell services, and the Up key
+- Programs that AppleCat starts are found only where the system has them
+- Links and pictures that others send can no longer make AppleCat fail, and aren't looked up in the network of your proxy
+- Scripts can't change who gets to see encrypted messages, can't put words of others into commands that `/exec` starts, and are looked at more closely for what they use
+- Files, pictures and texts go only to the site in your settings, and lose more of what is hidden in them, such as a name with the date
+- While Off-the-Record starts, ends or waits for a locked keyring, nothing that you type goes out without encryption or with old keys unless you say so. When a chat was closed on one side, both people are told
+- What AppleCat sends to a bot after joining a channel goes away when you close the channel, and is never sent while no bot is set for it. AppleCat names the commands that closed channels left behind. If one has a password, change it to be safe
+- A network that you added from your bouncer had the commands on connecting, friends and logs of the network that it was added from. AppleCat takes no more of them along, and names those that send the same password on connecting. Take the commands away there and change that password, as another network may have got it
