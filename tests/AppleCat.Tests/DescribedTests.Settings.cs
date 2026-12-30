@@ -255,6 +255,29 @@ public partial class DescribedTests
         }
     });
 
+    [Fact]
+    public Task The_interval_for_friends_is_checked_even_with_notifications_off() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var window = SettingsFor(app);
+        try
+        {
+            var shows = Setting<CheckBox>(window, "Show Windows notifications");
+            shows.IsChecked = true;
+            var minutes = Setting<TextBox>(window, "On servers that don't tell");
+            minutes.Text = "";
+            shows.IsChecked = false;
+            Assert.True(minutes.IsEnabled);
+            List<string> problems = [];
+            Assert.False(await window.AcceptAsync(null, _ => false, problems.Add));
+            Assert.Equal("On servers that don't tell, ask who is online every (minutes): a number from 1 to 60.", Assert.Single(problems));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -264,16 +287,21 @@ public partial class DescribedTests
         var window = SettingsFor(app);
         try
         {
-            var on = Setting<CheckBox>(window, hidden ? "Use a proxy" : "Show Windows notifications");
+            var on = Setting<CheckBox>(window, hidden ? "Use a proxy" : "Flood protection");
             on.IsChecked = true;
-            var number = Setting<TextBox>(window, hidden ? "Proxy port" : "On servers that");
+            var number = Setting<TextBox>(window, hidden ? "Proxy port" : "It is a flood after this many");
+            var row = Assert.IsAssignableFrom<UIElement>(number.Tag);
+            Assert.True(number.IsEnabled);
+            Assert.Equal(Visibility.Visible, row.Visibility);
             var old = number.Text;
             number.Text = "";
             on.IsChecked = false;
+            Assert.Equal(hidden ? Visibility.Collapsed : Visibility.Visible, row.Visibility);
+            Assert.Equal(hidden, number.IsEnabled);
             Setting<TextBox>(window, "Your usual nick").Text = "newnick";
             Assert.True(await window.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
             Assert.Equal("newnick", app.Preferences.UsualNick);
-            Assert.Equal(old, (hidden ? app.Preferences.ProxyPort : app.Preferences.FriendCheckMinutes).ToString(System.Globalization.CultureInfo.CurrentCulture));
+            Assert.Equal(old, (hidden ? app.Preferences.ProxyPort : app.Preferences.FloodCount).ToString(System.Globalization.CultureInfo.CurrentCulture));
         }
         finally
         {
