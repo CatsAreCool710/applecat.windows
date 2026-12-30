@@ -15,7 +15,6 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -122,6 +121,9 @@ internal sealed class AboutWindow : Dialog
 
     private void OpenFolder()
     {
-        using var _ = Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, ArgumentList = { _folder } });
+        if (Folders.Open(_folder) is { } problem)
+        {
+            _app?.Announcer.Answer(problem);
+        }
     }
 }

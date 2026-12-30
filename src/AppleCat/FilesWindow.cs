@@ -15,7 +15,6 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -182,18 +181,19 @@ internal sealed class FilesWindow : Dialog
         }
     }
 
-    /// <summary>Shows a file where it is. What someone sent isn't opened from here.</summary>
-    internal static void Show(string path)
+    private void Show(string path)
     {
-        var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false, Arguments = $"/select,\"{path}\"" };
-        using var _ = Process.Start(start);
+        if (Folders.Show(path) is { } problem)
+        {
+            _app.Announcer.Answer(problem);
+        }
     }
 
     /// <summary>Asks for files and offers them to someone.</summary>
     public static void Send(Window owner, ChatApp app, ChatNetwork network, string nick)
     {
         var dialog = new OpenFileDialog { Title = $"Send files to {nick}", Multiselect = true };
-        if (dialog.ShowDialog(owner) == true)
+        if (dialog.Ask(owner))
         {
             foreach (var file in dialog.FileNames)
             {

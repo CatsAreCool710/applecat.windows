@@ -121,7 +121,7 @@ internal sealed class ImportLogsWindow : Dialog
     private void AddFiles()
     {
         var picker = new Microsoft.Win32.OpenFileDialog { Title = "Logs to import", Filter = "Text logs|*.*log;*.txt;*.text|All files|*.*", Multiselect = true };
-        if (picker.ShowDialog(this) == true)
+        if (picker.Ask(this))
         {
             Add(picker.FileNames);
         }
@@ -130,7 +130,7 @@ internal sealed class ImportLogsWindow : Dialog
     private void AddFolder()
     {
         var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Folder with logs", Multiselect = true };
-        if (picker.ShowDialog(this) == true)
+        if (picker.Ask(this))
         {
             Add(picker.FolderNames);
         }

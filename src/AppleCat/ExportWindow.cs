@@ -216,11 +216,11 @@ internal sealed class ExportWindow : Dialog
         {
             // Many files go in a folder of their own, so that they aren't among others.
             var folder = new Microsoft.Win32.OpenFolderDialog { Title = "Where to put the folder with the files" };
-            return folder.ShowDialog(this) == true ? Path.Combine(folder.FolderName, Path.GetFileName(usual)) : null;
+            return folder.Ask(this) ? Path.Combine(folder.FolderName, Path.GetFileName(usual)) : null;
         }
 
         var ending = Path.GetExtension(usual);
         var picker = new Microsoft.Win32.SaveFileDialog { Title = $"Export history of {_name}", FileName = Path.GetFileName(usual), DefaultExt = ending, Filter = $"{ending[1..].ToUpperInvariant()} files|*{ending}|All files|*.*" };
-        return picker.ShowDialog(this) == true ? picker.FileName : null;
+        return picker.Ask(this) ? picker.FileName : null;
     }
 }

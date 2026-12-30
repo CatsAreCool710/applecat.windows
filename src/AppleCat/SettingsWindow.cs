@@ -443,7 +443,7 @@ internal sealed partial class SettingsWindow : Dialog
         var browse = MakeButton("Browse…", () =>
         {
             var picker = new Microsoft.Win32.OpenFolderDialog { Title = label.Replace("_", "", StringComparison.Ordinal) };
-            if (picker.ShowDialog(this) == true)
+            if (picker.Ask(this))
             {
                 box.Text = picker.FolderName;
             }
@@ -1874,7 +1874,7 @@ internal sealed partial class SettingsWindow : Dialog
     private void AddTheme()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Add a sound theme", Filter = "Sound themes|*.zip" };
-        if (dialog.ShowDialog(this) != true)
+        if (!dialog.Ask(this))
         {
             return;
         }
@@ -1954,7 +1954,7 @@ internal sealed partial class SettingsWindow : Dialog
         }
 
         var dialog = new Microsoft.Win32.SaveFileDialog { Title = "Save sound theme", Filter = "Sound themes|*.zip", FileName = string.Concat(name.Split(Path.GetInvalidFileNameChars())) + ".zip" };
-        if (dialog.ShowDialog(this) != true)
+        if (!dialog.Ask(this))
         {
             return;
         }
@@ -2029,7 +2029,7 @@ internal sealed partial class SettingsWindow : Dialog
             Title = "Sound for " + Sounds.Of(sound).Name,
             Filter = "Sounds|*.wav;*.mp3;*.wma;*.m4a;*.flac;*.ogg;*.opus|All files|*.*",
         };
-        if (dialog.ShowDialog(this) != true)
+        if (!dialog.Ask(this))
         {
             return;
         }

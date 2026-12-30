@@ -54,7 +54,7 @@ internal static partial class Program
             // AppleCat starts in the folder of a package that is opened, and what is in there, such as
             // downloads, must not be taken for a part of the program.
             _ = Native.SetDllDirectory("");
-            Environment.CurrentDirectory = Portable.ProgramFolder;
+            Folders.GoHome();
             AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash(e.ExceptionObject);
             TaskScheduler.UnobservedTaskException += (_, e) =>
             {

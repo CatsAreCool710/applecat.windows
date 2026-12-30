@@ -182,14 +182,14 @@ internal static class SoundPicker
     public static string? Pick(Window owner, string title)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = title, Filter = $"Sounds|{Sound}|All files|*.*" };
-        return dialog.ShowDialog(owner) == true && Plays(owner, dialog.FileName) ? dialog.FileName : null;
+        return dialog.Ask(owner) && Plays(owner, dialog.FileName) ? dialog.FileName : null;
     }
 
     /// <summary>Copies what the user chooses to AppleCat's folder, several at once if they like.</summary>
     public static IReadOnlyList<OwnSound> Import(Window owner, string folder)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Import sounds", Filter = $"Sounds and zip files|{Sound};*.zip", Multiselect = true };
-        if (dialog.ShowDialog(owner) != true)
+        if (!dialog.Ask(owner))
         {
             return [];
         }

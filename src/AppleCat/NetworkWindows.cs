@@ -900,7 +900,7 @@ internal sealed class NetworkEditor : Dialog
     private void Browse()
     {
         var dialog = new OpenFileDialog { Filter = "Certificates|*.pfx;*.p12;*.pem|All files|*.*" };
-        if (dialog.ShowDialog(this) == true)
+        if (dialog.Ask(this))
         {
             _certificate.Text = dialog.FileName;
         }

@@ -69,7 +69,7 @@ internal sealed partial class SettingsWindow
         var browse = MakeButton("Browse…", () =>
         {
             var picker = new Microsoft.Win32.OpenFileDialog { Title = "Background picture", Filter = "Pictures|*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp|All files|*.*" };
-            if (picker.ShowDialog(window) == true)
+            if (picker.Ask(window))
             {
                 box.Text = picker.FileName;
                 then?.Invoke();

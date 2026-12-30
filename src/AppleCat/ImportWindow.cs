@@ -64,7 +64,7 @@ internal sealed class ImportWindow : Dialog
     public static async Task<IReadOnlyList<ChatNetwork>> ForAsync(Window owner, ChatApp app)
     {
         var picker = new Microsoft.Win32.OpenFileDialog { Title = "Settings file of another IRC program", Filter = "All files|*.*", Multiselect = true };
-        if (picker.ShowDialog(owner) != true)
+        if (!picker.Ask(owner))
         {
             return [];
         }

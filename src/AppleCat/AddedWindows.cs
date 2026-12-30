@@ -211,7 +211,7 @@ internal sealed class PictureWindow : Dialog
         var ending = Pictures.EndingOf(picture.Image);
         var name = string.Concat(Wording.Shorten(picture.Title, 80).Split(Path.GetInvalidFileNameChars())).Trim(' ', '.', '…');
         var picker = new Microsoft.Win32.SaveFileDialog { Title = "Save picture", Filter = $"Picture|*{ending}|All files|*.*", FileName = (name.Length > 0 ? name : "Picture") + ending };
-        if (picker.ShowDialog(this) != true)
+        if (!picker.Ask(this))
         {
             return;
         }

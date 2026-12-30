@@ -104,11 +104,7 @@ internal sealed partial class ChatWindow
             : new(true, updater.Found is { } found ? updater.Skip(found) : updater.NoneNewer);
     }
 
-    bool IClientActions.ShowInFolder(string path)
-    {
-        FilesWindow.Show(path);
-        return true;
-    }
+    bool IClientActions.ShowInFolder(string path) => Folders.Show(path) is null;
 
     private const string StaysOpen = "AppleCat stays open for the changes in the script editor";
 

@@ -185,7 +185,7 @@ internal sealed class ColorThemesWindow : Dialog
     private void Add()
     {
         var picker = new Microsoft.Win32.OpenFileDialog { Title = "Add a color theme", Filter = Files };
-        if (picker.ShowDialog(this) == true)
+        if (picker.Ask(this))
         {
             Try(() =>
             {
@@ -204,7 +204,7 @@ internal sealed class ColorThemesWindow : Dialog
         }
 
         var picker = new Microsoft.Win32.SaveFileDialog { Title = "Export " + theme.Name, Filter = Files, FileName = string.Concat(theme.Name.Split(Path.GetInvalidFileNameChars())) + ".json" };
-        if (picker.ShowDialog(this) == true)
+        if (picker.Ask(this))
         {
             Try(() =>
             {

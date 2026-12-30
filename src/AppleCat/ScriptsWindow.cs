@@ -15,7 +15,6 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -437,7 +436,7 @@ internal sealed class ScriptsWindow : Dialog
     private void Install()
     {
         var picker = new Microsoft.Win32.OpenFileDialog { Title = "Install a script or plugin", Filter = $"AppleCat packages|*{ExtensionPackage.Ending}|All files|*.*" };
-        if (picker.ShowDialog(this) == true)
+        if (picker.Ask(this))
         {
             InstallWindow.Open(this, _app, picker.FileName);
         }
@@ -460,10 +459,13 @@ internal sealed class ScriptsWindow : Dialog
         }
     }
 
-    private static void Open(string folder)
+    private void Open(string folder)
     {
         Directory.CreateDirectory(folder);
-        using var _ = Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        if (Folders.Open(folder) is { } problem)
+        {
+            _app.Announcer.Answer(problem);
+        }
     }
 
     private sealed record Row(string Name, bool IsPlugin, string Version, bool IsLoaded, string? Update)

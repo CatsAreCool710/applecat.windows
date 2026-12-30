@@ -166,14 +166,14 @@ internal sealed partial class ChatWindow : IClientActions
             Title = title,
             Filter = (types.Count > 0 ? $"{string.Join(", ", types)}|{string.Join(';', types.Select(t => "*." + t))}|" : "") + "All files|*.*",
         };
-        return picker.ShowDialog(this) == true ? picker.FileName : null;
+        return picker.Ask(this) ? picker.FileName : null;
     }
 
     async Task<string?> IClientActions.PickFolderAsync(string title)
     {
         await Dispatcher.Yield();
         var picker = new Microsoft.Win32.OpenFolderDialog { Title = title };
-        return picker.ShowDialog(this) == true ? picker.FolderName : null;
+        return picker.Ask(this) ? picker.FolderName : null;
     }
 
     void IClientActions.Insert(string text) => _box.Insert(text);
@@ -662,7 +662,7 @@ internal sealed partial class ChatWindow : IClientActions
             Filter = "AppleCat backup|*.zip",
             InitialDirectory = Path.GetDirectoryName(usual),
         };
-        if (picker.ShowDialog(this) != true)
+        if (!picker.Ask(this))
         {
             return;
         }
@@ -683,7 +683,7 @@ internal sealed partial class ChatWindow : IClientActions
     private async Task RestoreAsync()
     {
         var picker = new Microsoft.Win32.OpenFileDialog { Title = "Restore a backup", Filter = "AppleCat backup|*.zip|All files|*.*" };
-        if (picker.ShowDialog(this) != true)
+        if (!picker.Ask(this))
         {
             return;
         }
@@ -724,7 +724,7 @@ internal sealed partial class ChatWindow : IClientActions
     private async Task MakePortableAsync()
     {
         var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Folder for the portable copy" };
-        if (picker.ShowDialog(this) != true)
+        if (!picker.Ask(this))
         {
             return;
         }
@@ -1678,7 +1678,7 @@ internal sealed partial class ChatWindow : IClientActions
     {
         var where = _shown!;
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = $"Send a file to {where.Title}", Multiselect = true };
-        if (dialog.ShowDialog(this) == true)
+        if (dialog.Ask(this))
         {
             foreach (var file in dialog.FileNames)
             {
