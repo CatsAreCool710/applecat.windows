@@ -105,10 +105,10 @@ public sealed class PageTests
         await using var t = new TestApp();
         var (cats, ann) = (t.Network.Open("#cats", ConversationKind.Channel), t.Network.Open("ann", ConversationKind.Chat));
         Assert.Equal("Send cat.png to Net? Anyone who has the link can see it.", FileQuestion.TextFor(cats, "cat.png"));
-        Assert.False(FileQuestion.IsPrivate(ann));
+        Assert.False(Uploads.IsEncryptedChat(ann));
         Assert.True(await Commands.TypedAsync(t.App, cats, "/setkey #cats correct-horse"));
-        Assert.True(FileQuestion.IsPrivate(cats));
+        Assert.True(Uploads.IsEncryptedChat(cats));
         Assert.EndsWith(" The file itself isn't encrypted, and the site can see it.", FileQuestion.TextFor(cats, "cat.png"), StringComparison.Ordinal);
-        Assert.False(FileQuestion.IsPrivate(ann));
+        Assert.False(Uploads.IsEncryptedChat(ann));
     });
 }

@@ -23,17 +23,13 @@ namespace AppleCat;
 /// <summary>What is asked before a file goes to a server or site.</summary>
 internal static class FileQuestion
 {
-    /// <summary>Whether what is said there is encrypted, or was until one of the two ended that.</summary>
-    internal static bool IsPrivate(Conversation where) =>
-        where.IsEncrypted || (where.Kind == ConversationKind.Chat && where.Network.Otr.StateOf(where.Name) != OtrState.Off);
-
     internal static string TextFor(Conversation where, string what) =>
         $"Send {what} to {where.Network.App.Uploads.Place(where.Network)}? Anyone who has the link can see it."
-        + (IsPrivate(where) ? " The file itself isn't encrypted, and the site can see it." : "");
+        + (Uploads.IsEncryptedChat(where) ? $" {Uploads.NotEncrypted}." : "");
 
     /// <summary>Asks. In an encrypted chat, No is what Enter does.</summary>
     public static bool Ask(Window owner, Conversation where, string what) =>
-        MessageBox.Show(owner, TextFor(where, what), "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, IsPrivate(where) ? MessageBoxResult.No : MessageBoxResult.Yes) == MessageBoxResult.Yes;
+        MessageBox.Show(owner, TextFor(where, what), "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, Uploads.IsEncryptedChat(where) ? MessageBoxResult.No : MessageBoxResult.Yes) == MessageBoxResult.Yes;
 
     /// <summary>What to call these files in the question.</summary>
     public static string NameOf(IReadOnlyList<string> files) => files.Count == 1 ? System.IO.Path.GetFileName(files[0]) : $"{files.Count} files";

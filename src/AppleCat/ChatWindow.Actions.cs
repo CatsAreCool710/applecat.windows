@@ -544,7 +544,8 @@ internal sealed partial class ChatWindow : IClientActions
             }
         }, () => _shown is { IsTalk: true, Kind: not ConversationKind.Direct });
         Add("send_file", "Upload _file…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanSendFiles == true);
-        Add("send_held_back", "Upload file that was held bac_k", "", () => _ = _app.Uploads.SendHeldBackAsync(_shown!), () => _shown?.Network.CanSendFiles == true);
+        Add("send_held_back", "Upload file that was held bac_k", "", () => _ = _app.Uploads.SendHeldBackAsync(_shown!),
+            () => _shown is { } shown && shown.Network.CanSendFiles && _app.Uploads.HeldBack?.Where == shown);
         Add("pinned", "Pi_nned", "", () =>
         {
             _shown!.Buffer.IsPinned = !_shown.Buffer.IsPinned;
@@ -1681,7 +1682,7 @@ internal sealed partial class ChatWindow : IClientActions
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = $"Send a file to {where.Title}", Multiselect = true };
 
         // Choosing it says that it should go, but not that others can see it all the same.
-        if (dialog.Ask(this) && (!FileQuestion.IsPrivate(where) || FileQuestion.Ask(this, where, FileQuestion.NameOf(dialog.FileNames))))
+        if (dialog.Ask(this) && (!Uploads.IsEncryptedChat(where) || FileQuestion.Ask(this, where, FileQuestion.NameOf(dialog.FileNames))))
         {
             foreach (var file in dialog.FileNames)
             {

@@ -475,6 +475,31 @@ public sealed class ScriptsWindowTests : IDisposable
     });
 
     [Fact]
+    public void What_is_left_says_when_passwords_are_not_counted() => Run(async () =>
+    {
+        await using var t = new TestApp(folder: Data, web: _site, secrets: new Locked());
+        t.App.Settings.Extensions["greet"] = new() { Values = { ["loud"] = "on" } };
+        var window = new ScriptsWindow(null!, t.App);
+        window.ShowLeftovers();
+        Assert.Single(window.Leftovers.List.Items);
+        Assert.EndsWith(" Their passwords and keys aren't counted here, because saved passwords can't be read now: the store is locked.", window.Leftovers.State, StringComparison.Ordinal);
+        window.Close();
+    });
+
+    private sealed class Locked : ISecretStore
+    {
+        public IReadOnlyCollection<string> Names => [];
+
+        public string? Problem => "the store is locked";
+
+        public string? Find(string name) => null;
+
+        public void Keep(string name, string? value)
+        {
+        }
+    }
+
+    [Fact]
     public void A_package_that_is_nested_too_deeply_gets_a_sentence() => Run(async () =>
     {
         await using var t = App();

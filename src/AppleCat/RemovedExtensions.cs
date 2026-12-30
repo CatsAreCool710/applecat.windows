@@ -130,14 +130,16 @@ internal sealed class LeftBehindPage : Form
     /// <summary>Looks again at what there is.</summary>
     public void Refresh()
     {
-        var (left, problem) = _app.Extensions.LeftBehind();
+        var found = _app.Extensions.LeftBehind();
+        var (left, problem) = found;
         _list.Refill([.. left.Select(d => new Row(d))], r => r.Data.Name);
 
         // An empty list has no row to read, so its name says why.
         var nothing = problem is not null ? problem.TrimEnd('.') + "." : left.Count == 0 ? "Nothing is left behind by scripts and plugins that you removed." : "";
         AutomationProperties.SetName(_list, nothing.Length > 0 ? $"{Named}: {nothing}" : Named);
         _state.Text = nothing.Length > 0 ? nothing
-            : "These belong to scripts and plugins that you removed. If you install one again, it has its settings and files again, unless you delete them here.";
+            : "These belong to scripts and plugins that you removed. If you install one again, it has its settings and files again, unless you delete them here."
+                + (found.Uncounted is { } uncounted ? $" {uncounted.TrimEnd('.')}." : "");
         EnableButtons();
     }
 
