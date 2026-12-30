@@ -283,6 +283,18 @@ internal sealed class WriteBox : FieldText
         }
     }
 
+    internal void AddWord(string word)
+    {
+        var words = _app.Preferences.SpellingWords;
+        if (!words.Contains(word, StringComparer.OrdinalIgnoreCase))
+        {
+            words.Add(word);
+            _app.ApplyPreferences();
+        }
+
+        _app.Announcer.Answer($"Added {word} to the dictionary");
+    }
+
     private string _words = "";
 
     // Files and pictures can be pasted and dropped here. As that is easily done by mistake, and
@@ -514,7 +526,16 @@ internal sealed class WriteBox : FieldText
         _suggestions.Hide();
     }
 
-    private bool Send()
+    internal Func<string, int?>? AskBeforeSending { get; set; }
+
+    protected override void FillMenu(ContextMenu menu)
+    {
+        base.FillMenu(menu);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(ChatWindow.Item("Send _message", () => Send()));
+    }
+
+    internal bool Send()
     {
         if (_conversation is not { } conversation)
         {
@@ -537,7 +558,7 @@ internal sealed class WriteBox : FieldText
 
         if (IsPasted && _app.Preferences.AsksAboutPastedCommands)
         {
-            switch (ChoiceWindow.For(Window.GetWindow(this)!, "Pasted command", "You pasted this _command", Wording.Shorten(text, 300), "_Run it", "_Send it as a message"))
+            switch (AskBeforeSending is { } ask ? ask("Pasted command") : ChoiceWindow.For(Window.GetWindow(this)!, "Pasted command", "You pasted this _command", Wording.Shorten(text, 300), "_Run it", "_Send it as a message"))
             {
                 case 0:
                     break;
@@ -554,7 +575,9 @@ internal sealed class WriteBox : FieldText
             if (PasteGuard.Usual(conversation, text) is not { } choice)
             {
                 var choices = PasteGuard.Choices(conversation, text);
-                if (PickWindow.For(Window.GetWindow(this)!, PasteGuard.Question(conversation, text, count), "_How", [.. choices.Select(c => c.Text)]) is not { } picked)
+                var question = PasteGuard.Question(conversation, text, count);
+                var answer = AskBeforeSending is { } ask ? ask(question) : PickWindow.For(Window.GetWindow(this)!, question, "_How", [.. choices.Select(c => c.Text)]);
+                if (answer is not { } picked)
                 {
                     return true;
                 }

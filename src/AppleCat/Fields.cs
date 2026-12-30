@@ -151,6 +151,63 @@ internal class FieldText : TextBox
     {
         SetResourceReference(StyleProperty, typeof(TextBox));
         EmojiOver.Watch(this);
+        ContextMenu = ChatWindow.MakeContextMenu(this, FillMenu);
+    }
+
+    /// <summary>The same menu without showing it, for tests.</summary>
+    internal ContextMenu EditMenu()
+    {
+        var menu = new ContextMenu();
+        FillMenu(menu);
+        return menu;
+    }
+
+    protected virtual void FillMenu(ContextMenu menu)
+    {
+        var items = menu.Items;
+        void Edit(string title, RoutedUICommand command) =>
+            items.Add(new MenuItem { Header = title, Command = command, CommandTarget = this });
+
+        if (!IsReadOnly)
+        {
+            Corrections(items);
+            Edit("_Undo", ApplicationCommands.Undo);
+            items.Add(new Separator());
+            Edit("Cu_t", ApplicationCommands.Cut);
+        }
+
+        Edit("_Copy", ApplicationCommands.Copy);
+        if (!IsReadOnly)
+        {
+            Edit("_Paste", ApplicationCommands.Paste);
+            Edit("_Delete", ApplicationCommands.Delete);
+        }
+
+        items.Add(new Separator());
+        Edit("Select _all", ApplicationCommands.SelectAll);
+    }
+
+    private void Corrections(ItemCollection items)
+    {
+        if (!SpellCheck.IsEnabled || GetSpellingError(CaretIndex) is not { } mistake)
+        {
+            return;
+        }
+
+        var start = GetSpellingErrorStart(CaretIndex);
+        var word = Text.Substring(start, GetSpellingErrorLength(CaretIndex));
+        foreach (var suggestion in mistake.Suggestions)
+        {
+            items.Add(ChatWindow.Item(ChatWindow.Plain(suggestion), () => mistake.Correct(suggestion)));
+        }
+
+        items.Add(ChatWindow.Item("_Ignore all", mistake.IgnoreAll));
+        if (this is WriteBox box)
+        {
+            items.Add(ChatWindow.Item("Add to dictionar_y", () => box.AddWord(word)));
+        }
+
+        items.Add(new Separator());
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);

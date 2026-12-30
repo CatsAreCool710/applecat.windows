@@ -130,4 +130,95 @@ public partial class DescribedTests
             Assert.Null(spans[^1].Style.Foreground);
         }
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Sending_from_a_menu_keeps_both_paste_questions(bool inBox) => windows.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config()) { Server = server };
+        var connecting = t.Network.ConnectAsync();
+        await server.Accept();
+        await connecting;
+        await t.Until(() => t.Network.ConnectedFor is not null, "connected");
+        var chat = t.App.Current = t.Network.Open("bob", ConversationKind.Chat);
+        t.App.Preferences.PasteAsksFrom = 2;
+        t.App.Preferences.LongPaste = LongPaste.Ask;
+        var window = WindowOf(t.App);
+        var box = window.Writing.Box;
+        List<string> asked = [];
+        box.AskBeforeSending = question =>
+        {
+            asked.Add(question);
+            return null;
+        };
+
+        void Send(string text)
+        {
+            box.NotePaste(text);
+            box.Text = text;
+            var line = new ChatLine(t.App.Wording) { Kind = LineKind.Message, Text = "one", Time = t.App.Clock.GetUtcNow() };
+            var edit = EntryOf(window.MenusFor(chat, line, "bob").First().Items, "Edit");
+            edit.RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent, edit));
+            var menu = inBox ? box.EditMenu().Items : edit.Items;
+            var send = EntryOf(menu, "Send message");
+            Assert.True(send.IsEnabled);
+            send.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        }
+
+        Send("/echo one");
+        Assert.Equal("/echo one", box.Text);
+        Assert.Equal("Pasted command", Assert.Single(asked));
+        box.Clear();
+        asked.Clear();
+        const string Several = "one\r\ntwo\r\nthree";
+        Send(Several);
+        Assert.Equal(Several, box.Text);
+        Assert.Equal(PasteGuard.Question(chat, Several, 3), Assert.Single(asked));
+        box.Clear();
+        asked.Clear();
+        Send("hello");
+        Assert.Equal("PRIVMSG bob hello", await server.Expect("PRIVMSG bob "));
+        Assert.Empty(box.Text);
+        Assert.Empty(asked);
+        Assert.Single(await server.Rest(t), s => s.Contains("PRIVMSG bob", StringComparison.Ordinal));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_text_fields_menu_has_the_editing_commands_that_fit(bool readOnly) => windows.Run(() =>
+    {
+        var field = new FieldText { IsReadOnly = readOnly, Text = "hello" };
+        var menu = field.EditMenu();
+        var names = menu.Items.OfType<MenuItem>().Select(LabelOf);
+        Assert.Equal(readOnly ? ["Copy", "Select all"] : new[] { "Undo", "Cut", "Copy", "Paste", "Delete", "Select all" }, names);
+        Assert.Empty(Doubled("Text", menu.Items));
+        var copy = EntryOf(menu.Items, "Copy");
+        Assert.Same(ApplicationCommands.Copy, copy.Command);
+        Assert.Same(field, copy.CommandTarget);
+    });
+
+    [Fact]
+    public Task The_message_box_offers_corrections_and_can_keep_a_word() => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var box = new WriteBox(t.App) { Text = "helllo world", CaretIndex = 3 };
+        using var source = Unseen(box, 400, 80);
+        t.App.Preferences.ChecksSpelling = true;
+        t.App.Preferences.SpellingLanguage = "en-US";
+        box.CheckSpelling(t.App.Preferences, Path.Combine(t.App.DataFolder, "words.lex"));
+        Assert.SkipWhen(box.GetSpellingError(3) is not { } mistake || !mistake.Suggestions.Contains("hello", StringComparer.Ordinal), "Windows has no English spelling suggestion for helllo");
+        var menu = box.EditMenu();
+        Assert.True(EntryOf(menu.Items, "Ignore all").IsEnabled);
+        EntryOf(menu.Items, "hello").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Equal("hello world", box.Text);
+        box.CaretIndex = 2;
+        Assert.DoesNotContain(box.EditMenu().Items.OfType<MenuItem>(), item => LabelOf(item) == "Ignore all");
+        box.Text = "helllo world";
+        box.CaretIndex = 2;
+        EntryOf(box.EditMenu().Items, "Add to dictionary").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Contains("helllo", t.App.Preferences.SpellingWords);
+    });
 }
