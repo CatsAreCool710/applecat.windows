@@ -42,12 +42,12 @@ internal sealed class LayoutsWindow : Dialog
                 MakeButton("_Keep all numbers", () =>
                 {
                     _layouts.KeepNumbers();
-                    _say("Every window keeps its number");
+                    _say("Every buffer keeps its number");
                 }),
                 MakeButton("_Number as in the list", () =>
                 {
                     _layouts.FreeNumbers();
-                    _say("Windows are numbered as in the list");
+                    _say("Buffers are numbered as in the list");
                 }),
             },
         });
@@ -60,9 +60,20 @@ internal sealed class LayoutsWindow : Dialog
 
     private void Refresh() => _list.Refill([.. _layouts.Names], n => n);
 
-    private void Use()
+    private string? Selected()
     {
         if (_list.SelectedItem is string name)
+        {
+            return name;
+        }
+
+        _say("Nothing selected");
+        return null;
+    }
+
+    private void Use()
+    {
+        if (Selected() is { } name)
         {
             // Windows open for it, which would come before this one.
             Close();
@@ -74,8 +85,8 @@ internal sealed class LayoutsWindow : Dialog
     private void Save()
     {
         if (AskWindow.For(this, "Save layout", "_Name", _list.SelectedItem as string ?? "", t => t.Length == 0 ? "Type a name" : null)?.Trim() is { Length: > 0 } name
-            && (_layouts.Names.FirstOrDefault(n => n.Equals(name, StringComparison.OrdinalIgnoreCase)) is not { } same
-                || MessageBox.Show(this, $"There is a layout {same} already. Replace it?", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes))
+            && (!_layouts.Has(name)
+                || MessageBox.Show(this, $"There is a layout {name} already. Replace it?", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes))
         {
             _layouts.Save(name);
             Refresh();
@@ -85,10 +96,11 @@ internal sealed class LayoutsWindow : Dialog
 
     private void Remove()
     {
-        if (_list.SelectedItem is string name && _layouts.Remove(name))
+        if (Selected() is { } name && AgreesToRemove($"Remove the layout {name}?"))
         {
+            var removed = _layouts.Remove(name);
             Refresh();
-            _say($"Layout {name} removed");
+            _say(removed ? $"Layout {name} removed" : $"Layout {name} is gone already");
         }
     }
 }

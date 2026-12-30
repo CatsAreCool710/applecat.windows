@@ -131,10 +131,9 @@ internal sealed class LaterWindow : Dialog
 
     private void Remove()
     {
-        if (Selected() is { } message)
+        if (Selected() is { } message && AgreesToRemove($"Remove this scheduled message?\n\n{_app.Later.Describe(message)}"))
         {
-            _app.Later.Remove(message);
-            _app.Announcer.Answer("Removed");
+            _app.Announcer.Answer(_app.Later.Remove(message) ? "Removed" : "It was sent or removed meanwhile");
             _list.FocusRow();
         }
     }

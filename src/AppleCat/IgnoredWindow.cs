@@ -195,6 +195,12 @@ internal sealed class IgnoredWindow : Dialog
     {
         if (_list.SelectedItem is not Row row)
         {
+            _network.App.Announcer.Answer("Nothing selected");
+            return;
+        }
+
+        if (!AgreesToRemove($"Remove {row.Text} from {Kinds[Kind].Name}?"))
+        {
             return;
         }
 

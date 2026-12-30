@@ -73,9 +73,20 @@ internal sealed class BookmarksWindow : Dialog
         _list.Refill([.. _all.Where(b => words.Length == 0 || b.ToString().Contains(words, StringComparison.CurrentCultureIgnoreCase))], b => b.Id);
     }
 
-    private void GoTo()
+    private Bookmark? Selected()
     {
         if (_list.SelectedItem is Bookmark bookmark)
+        {
+            return bookmark;
+        }
+
+        _app.Announcer.Answer("Nothing selected");
+        return null;
+    }
+
+    private void GoTo()
+    {
+        if (Selected() is { } bookmark)
         {
             Opened?.Invoke(bookmark.Found);
         }
@@ -83,7 +94,7 @@ internal sealed class BookmarksWindow : Dialog
 
     private void ChangeNote()
     {
-        if (_list.SelectedItem is Bookmark bookmark && AskWindow.For(this, "Note", "_Note (blank for none)", bookmark.Note) is { } note)
+        if (Selected() is { } bookmark && AskWindow.For(this, "Note", "_Note (blank for none)", bookmark.Note) is { } note)
         {
             _app.Bookmarks.Note(bookmark, note);
         }
@@ -91,7 +102,7 @@ internal sealed class BookmarksWindow : Dialog
 
     private void Copy()
     {
-        if (_list.SelectedItem is Bookmark bookmark)
+        if (Selected() is { } bookmark)
         {
             Clipboards.Copy(_app, bookmark.ToString(), "Copied");
         }
@@ -99,7 +110,7 @@ internal sealed class BookmarksWindow : Dialog
 
     private void Remove()
     {
-        if (_list.SelectedItem is Bookmark bookmark)
+        if (Selected() is { } bookmark && AgreesToRemove($"Remove this bookmark?\n\n{bookmark}"))
         {
             _app.Bookmarks.Remove(bookmark);
             _app.Announcer.Answer("Bookmark removed");

@@ -89,9 +89,12 @@ internal sealed class TimersWindow : Dialog
     {
         if (_list.SelectedItem is Row row)
         {
-            _app.StopTimer(row.Timer.Name);
-            _app.Announcer.Answer($"{row.Timer.Name} is stopped");
-            _list.FocusRow();
+            if (AgreesToRemove($"Stop the timer {row.Timer.Name}?"))
+            {
+                var stopped = _app.Timers.Contains(row.Timer) && _app.StopTimer(row.Timer.Name);
+                _app.Announcer.Answer(stopped ? $"{row.Timer.Name} is stopped" : $"{row.Timer.Name} has ended already");
+                _list.FocusRow();
+            }
         }
         else
         {

@@ -1863,8 +1863,11 @@ internal sealed partial class SettingsWindow : Dialog
 
     private void RemoveProfile() => WithOwnProfile("removed", old =>
     {
-        SoundProfiles.Rename(_sounds, old, null);
-        ShowProfile($"{old} removed. {SoundProfiles.Current(_sounds).Name} is selected");
+        if (AgreesToRemove($"Remove the sound profile {old}?"))
+        {
+            SoundProfiles.Rename(_sounds, old, null);
+            ShowProfile($"{old} removed. {SoundProfiles.Current(_sounds).Name} is selected");
+        }
     });
 
     private void WithOwnProfile(string what, Action<string> act)

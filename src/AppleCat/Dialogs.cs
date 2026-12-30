@@ -72,6 +72,8 @@ internal class Dialog : Window
     private readonly Size _room;
     private readonly AnswerLine _answer;
 
+    internal Func<string, bool> AgreesToRemove { get; set; }
+
     internal void AnswerHere(string text) => _answer.Tell(text);
 
     internal void Hint(Announcer announcer, string message)
@@ -86,6 +88,7 @@ internal class Dialog : Window
     public Dialog(Window? owner, string title, bool canResize = false)
     {
         Title = title;
+        AgreesToRemove = question => MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
         _answer = new AnswerLine(this) { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 4, 8, 0) };
 
