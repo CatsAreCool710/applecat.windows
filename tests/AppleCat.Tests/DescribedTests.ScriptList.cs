@@ -99,4 +99,19 @@ public partial class DescribedTests
         Assert.Equal("_Load", button.Content);
         scripts.Close();
     });
+
+    [Fact]
+    public Task Editing_a_second_time_goes_to_the_open_editor() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var editor = Editor(app);
+        var scripts = new ScriptsWindow(WindowOf(app), app);
+        var closed = false;
+        scripts.Closed += (_, _) => closed = true;
+        ScriptEditor? shown = null;
+        scripts.Edit("Hello", existing => shown = existing, second => second.Close());
+        editor.Close();
+        Assert.True(closed);
+        Assert.Same(editor, shown);
+    });
 }

@@ -137,10 +137,13 @@ internal sealed class ScriptEditor : Dialog
 
     internal string State => _state.Text;
 
+    public static ScriptEditor? Editing(ChatApp app, string name) =>
+        _open.Find(e => e._app == app && e._name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Opens a script, or brings its window up when it is open already.</summary>
     public static void Open(Window owner, ChatApp app, string name)
     {
-        if (_open.Find(e => e._name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } open)
+        if (Editing(app, name) is { } open)
         {
             BringUp(open);
             return;

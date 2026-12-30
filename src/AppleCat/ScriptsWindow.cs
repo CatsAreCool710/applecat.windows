@@ -343,9 +343,21 @@ internal sealed class ScriptsWindow : Dialog
     {
         if (Selected is { IsPlugin: false } row)
         {
-            new ScriptEditor(this, _app, row.Name).ShowDialog();
-            Refresh();
+            Edit(row.Name, editor => Dispatcher.BeginInvoke(() => BringUp(editor)), editor => editor.ShowDialog());
         }
+    }
+
+    internal void Edit(string name, Action<ScriptEditor> bringUp, Action<ScriptEditor> show)
+    {
+        if (ScriptEditor.Editing(_app, name) is { } open)
+        {
+            Close();
+            bringUp(open);
+            return;
+        }
+
+        show(new ScriptEditor(this, _app, name));
+        Refresh();
     }
 
     private void Make()
