@@ -141,6 +141,7 @@ internal sealed class ScriptsWindow : Dialog
             var (list, isPlugin) = (_lists[i], i == 0);
             List<Row> rows = [.. _app.Extensions.Available(isPlugin).Select(n => new Row(n, isPlugin, _app.Extensions.InfoOf(n, isPlugin).Version,
                 _app.Extensions.Find(n) is { } found && found.IsPlugin == isPlugin,
+                _app.Extensions.Find(n) is null && _app.Settings.Extensions.GetValueOrDefault(n) is { IsOn: true },
                 _app.Catalog.Find(n, isPlugin) is { } item && _app.Catalog.IsUpdate(item) ? item.Info.Version : null))];
             var updates = rows.Count(r => r.Update is not null);
             var title = (isPlugin ? "Plugins" : "Scripts") + (updates > 0 ? $" ({Wording.Count(updates, "update", "updates")})" : "");
@@ -163,8 +164,8 @@ internal sealed class ScriptsWindow : Dialog
         var row = Selected;
         var (hadFocus, isLoaded) = (new[] { _load, _reload, _how, _update, _news, _updateAll, _remove, _edit }.Any(b => b.IsKeyboardFocused), row?.IsLoaded == true);
         _load.IsEnabled = row is not null;
-        _load.Content = isLoaded ? "Un_load" : "_Load";
-        _reload.IsEnabled = isLoaded;
+        _load.Content = row?.Action ?? "_Load";
+        _reload.IsEnabled = isLoaded || row?.IsOn == true;
         _how.IsEnabled = isLoaded;
         _update.IsEnabled = row?.Update is not null;
         _updateAll.IsEnabled = _app.Catalog.Updates.Count > 0;
@@ -230,10 +231,14 @@ internal sealed class ScriptsWindow : Dialog
             Add("What's _new…", ShowNews);
         }
 
-        Add(row.IsLoaded ? "Un_load" : "_Load", Toggle);
-        if (row.IsLoaded)
+        Add(row.Action, Toggle);
+        if (row.IsLoaded || row.IsOn)
         {
             Add("_Reload", () => Load(row));
+        }
+
+        if (row.IsLoaded)
+        {
             Add("_How to use it…", () => ShowHelp(row));
         }
 
@@ -420,10 +425,10 @@ internal sealed class ScriptsWindow : Dialog
             return;
         }
 
-        if (row.IsLoaded)
+        if (row.IsLoaded || row.IsOn)
         {
             _app.Extensions.TurnOff(row.Name);
-            _app.Announcer.Answer($"{row.Name} unloaded");
+            _app.Announcer.Answer(row.IsLoaded ? $"{row.Name} unloaded" : $"{row.Name} turned off");
         }
         else
         {
@@ -481,8 +486,10 @@ internal sealed class ScriptsWindow : Dialog
         using var _ = Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
     }
 
-    private sealed record Row(string Name, bool IsPlugin, string Version, bool IsLoaded, string? Update)
+    private sealed record Row(string Name, bool IsPlugin, string Version, bool IsLoaded, bool IsOn, string? Update)
     {
-        public override string ToString() => $"{Name}{(Version.Length > 0 ? " " + Version : "")}, {(IsLoaded ? "loaded" : "not loaded")}{(Update is null ? "" : $", update to {Update} available")}";
+        public string Action => IsLoaded ? "Un_load" : IsOn ? "_Turn off" : "_Load";
+
+        public override string ToString() => $"{Name}{(Version.Length > 0 ? " " + Version : "")}, {(IsLoaded ? "loaded" : IsOn ? "not loaded, on at startup" : "not loaded")}{(Update is null ? "" : $", update to {Update} available")}";
     }
 }

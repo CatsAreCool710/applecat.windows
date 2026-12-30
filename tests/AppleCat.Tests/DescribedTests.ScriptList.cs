@@ -16,6 +16,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using AppleCat.Core;
+using AppleCat.Core.Extensions;
 
 namespace AppleCat.Tests;
 
@@ -76,6 +80,23 @@ public partial class DescribedTests
         scripts.Watch("hello", isPlugin: false, isOn: true);
         Assert.StartsWith(reply, app.Announcer.Last, StringComparison.Ordinal);
         Assert.Equal(which == "ready", app.Extensions.Watched(false).Contains("hello"));
+        scripts.Close();
+    });
+
+    [Fact]
+    public Task A_script_that_could_not_load_can_be_turned_off_for_the_next_start() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        app.Extensions.Make("hello");
+        File.WriteAllText(app.Extensions.ScriptPath("hello"), "let a ! 2");
+        app.Settings.Extensions["hello"] = new ExtensionConfig { IsOn = true };
+        Assert.Null(app.Extensions.Find("hello"));
+        var scripts = new ScriptsWindow(WindowOf(app), app);
+        var button = ButtonOf(scripts, "Turn off");
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(app.Settings.Extensions["hello"].IsOn);
+        Assert.Contains("hello", app.Announcer.Last, StringComparison.Ordinal);
+        Assert.Equal("_Load", button.Content);
         scripts.Close();
     });
 }
