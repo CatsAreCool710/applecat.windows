@@ -311,18 +311,27 @@ internal sealed class ScriptsWindow : Dialog
         }
     }
 
-    private void Watch(Row row, bool isOn)
+    private void Watch(Row row, bool isOn) => Watch(row.Name, row.IsPlugin, isOn);
+
+    internal void Watch(string name, bool isPlugin, bool isOn)
     {
         if (!isOn)
         {
-            _app.Extensions.Unwatch(row.Name, row.IsPlugin);
+            _app.Extensions.Unwatch(name, isPlugin);
+            _app.Announcer.Answer($"{name} isn't watched any more");
         }
-        else if (_app.Current is { } where)
+        else if (_app.Current is not { } where)
         {
-            _app.Extensions.Watch(row.Name, row.IsPlugin, where);
+            _app.Announcer.Answer("Open a buffer first");
         }
-
-        _app.Announcer.Answer(isOn ? $"{row.Name} is loaded again each time that its file changes, until AppleCat closes" : $"{row.Name} isn't watched any more");
+        else if (_app.Extensions.Watch(name, isPlugin, where) is { } watched)
+        {
+            _app.Announcer.Answer($"{watched} is loaded again each time that its file changes, until AppleCat closes");
+        }
+        else
+        {
+            _app.Announcer.Answer($"There is no {(isPlugin ? "plugin" : "script")} {name}");
+        }
     }
 
     private void Edit()

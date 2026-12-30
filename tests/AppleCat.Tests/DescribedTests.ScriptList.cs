@@ -15,6 +15,8 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.IO;
+
 namespace AppleCat.Tests;
 
 public partial class DescribedTests
@@ -53,5 +55,27 @@ public partial class DescribedTests
         }
 
         Assert.Equal(answer, app.Announcer.Last);
+    });
+
+    [Theory]
+    [InlineData("closed", "Open a buffer first")]
+    [InlineData("missing", "There is no script hello")]
+    [InlineData("ready", "hello is loaded again")]
+    public Task Watching_says_whether_there_is_a_script_and_a_place_to_report_to(string which, string reply) => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var app = t.App;
+        app.Extensions.Make("hello");
+        var scripts = new ScriptsWindow(WindowOf(app), app);
+        app.Current = which == "closed" ? null : t.Network.Server;
+        if (which == "missing")
+        {
+            File.Delete(app.Extensions.ScriptPath("hello"));
+        }
+
+        scripts.Watch("hello", isPlugin: false, isOn: true);
+        Assert.StartsWith(reply, app.Announcer.Last, StringComparison.Ordinal);
+        Assert.Equal(which == "ready", app.Extensions.Watched(false).Contains("hello"));
+        scripts.Close();
     });
 }
