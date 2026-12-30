@@ -112,7 +112,8 @@ def release(version):
     set_version(version)
     check()
     commit(f"Release {version}")
-    print("Merge dev into main and push main. GitHub then builds and publishes it.")
+    print("git switch main && git merge --no-ff dev && git switch dev && git merge --ff-only main && git push origin main")
+    print("GitHub then builds and publishes it.")
 
 
 def start_next(version):
