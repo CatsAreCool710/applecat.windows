@@ -31,15 +31,6 @@ public partial class DescribedTests
     private static ChatWindow WindowOf(ChatApp app)
     {
         var window = ChatWindow.Unseen(app);
-        app.Splits.Changed += window.ShowSplits;
-        app.PreferencesChanged += window.UseLook;
-        app.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ChatApp.Current))
-            {
-                window.ShowSplits();
-            }
-        };
         window.ShowSplits();
         return window;
     }

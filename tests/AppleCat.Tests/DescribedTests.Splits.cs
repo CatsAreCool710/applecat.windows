@@ -46,14 +46,6 @@ public partial class DescribedTests
         var (ants, bees, cats) = (network.Open("#ants", ConversationKind.Channel), network.Open("#bees", ConversationKind.Channel), network.Open("#cats", ConversationKind.Channel));
         app.Current = cats;
         var window = ChatWindow.Unseen(app);
-        app.Splits.Changed += window.ShowSplits;
-        app.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ChatApp.Current))
-            {
-                window.ShowSplits();
-            }
-        };
         window.ShowSplits();
         var made = app.AddWindow("insects", Levels.None)!;
         app.Hold(made, ants);
@@ -95,14 +87,6 @@ public partial class DescribedTests
         var (ants, bees, cats) = (network.Open("#ants", ConversationKind.Channel), network.Open("#bees", ConversationKind.Channel), network.Open("#cats", ConversationKind.Channel));
         app.Current = ants;
         var window = ChatWindow.Unseen(app);
-        app.Splits.Changed += window.ShowSplits;
-        app.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ChatApp.Current))
-            {
-                window.ShowSplits();
-            }
-        };
         window.ShowSplits();
         string Now() => string.Join("|", window.Split.Panes.Select(p => $"{p.Shown?.Title}{(p == window.Split.Active ? "*" : "")}"));
         if (Now() != "#ants*" || NameOf(window.Split.Active.Box) != "Message" || NameOf(window.Split.Active.Topic) != "Topic")
