@@ -39,6 +39,12 @@ Most networks let you register your nick, so that nobody else can use it. Regist
 
 If you have an account already, open the network's settings and fill it in under Identity and login. Passwords are kept encrypted by Windows.
 
+## Removing AppleCat
+
+In Windows Settings, open Apps, find AppleCat in the list of installed apps and choose Uninstall. Your settings, history, scripts and plugins stay on the computer unless you choose **Settings, history, passwords, scripts and plugins** and confirm. Deleting them can't be undone.
+
+Files you received and logs you exported to other folders stay there. Portable copies stay too. To remove one, delete its folder, including the Data folder inside it. Save anything you want to keep first.
+
 ## If something doesn't work
 
 [Troubleshooting](troubleshooting) has the usual reasons, and how to report a problem. [With a screen reader](screen-readers) says what AppleCat does with yours.
