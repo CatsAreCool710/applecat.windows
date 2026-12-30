@@ -242,4 +242,26 @@ public partial class DescribedTests
             await first;
         }
     });
+
+    [Fact]
+    public Task A_new_buffer_leaves_out_a_channel_that_closed_after_it_was_chosen() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        var cats = network.Open("#cats", ConversationKind.Channel);
+        var dialog = new OwnBufferWindow(null!, app, null, cats);
+        try
+        {
+            await network.CloseAsync(cats);
+            var other = network.Open("#cats", ConversationKind.Channel);
+            var made = app.AddWindow("pets", Levels.None)!;
+            dialog.UseChosen(made);
+            Assert.Empty(made.Parts);
+            Assert.False(cats.IsPart || other.IsPart);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    });
 }

@@ -120,6 +120,14 @@ internal sealed class OwnBufferWindow : Dialog
             _app.BindWindow(buffer, network);
         }
 
+        UseChosen(buffer);
+        Made = buffer;
+        DialogResult = true;
+    }
+
+    internal void UseChosen(Conversation buffer)
+    {
+        _chosen.RemoveAll(c => !_app.Networks.Contains(c.Network) || !c.Network.Conversations.Contains(c));
         foreach (var gone in buffer.Parts.Except(_chosen).ToList())
         {
             _app.Release(gone);
@@ -129,9 +137,6 @@ internal sealed class OwnBufferWindow : Dialog
         {
             _app.Hold(buffer, part);
         }
-
-        Made = buffer;
-        DialogResult = true;
     }
 
     private sealed record Entry(Conversation Conversation, bool IsOn, string In)
