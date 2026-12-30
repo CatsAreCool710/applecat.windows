@@ -202,4 +202,49 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Fact]
+    public Task A_burst_of_avatars_draws_each_list_once() => windows.Run(() =>
+    {
+        var (_, cats) = ManyLines();
+        cats.SetPeople([new ChannelMember(new UserInfo("ann"), "@")]);
+        var app = cats.Network.App;
+        app.Current = cats;
+        app.Preferences.ConversationTabs = TabPlace.Top;
+        var window = WindowOf(app);
+        var content = (FrameworkElement)window.Content;
+        window.Content = null;
+        using var source = Unseen(content, 1240, 800);
+        Settle(content);
+        var tabs = LogicalTree(content).OfType<ConversationTabs>().Single();
+        var people = LogicalTree(window.Around.People).OfType<RowList>().Single();
+        var rows = new[] { tabs, people, window.Split.Active.Messages }.Select(list => Enumerable.Range(0, list.Items.Count)
+            .Select(list.ItemContainerGenerator.ContainerFromIndex).OfType<Row>().First()).ToList();
+        var changes = new Dictionary<Row, int>();
+        var descriptor = DependencyPropertyDescriptor.FromProperty(ContentControl.ContentProperty, typeof(Row));
+        void Changed(object? sender, EventArgs e) => changes[(Row)sender!]++;
+        foreach (var row in rows)
+        {
+            changes[row] = 0;
+            descriptor.AddValueChanged(row, Changed);
+        }
+
+        try
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                window.OnPictureCame(cats.Network);
+            }
+
+            Settle(content);
+            Assert.All(changes.Values, count => Assert.Equal(1, count));
+        }
+        finally
+        {
+            foreach (var row in rows)
+            {
+                descriptor.RemoveValueChanged(row, Changed);
+            }
+        }
+    });
 }

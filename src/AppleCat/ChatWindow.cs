@@ -796,23 +796,37 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
     }
 
-    /// <summary>A picture of someone or of a network is there now, or they have another color.</summary>
-    private void OnPictureCame(ChatNetwork network)
+    private readonly HashSet<ChatNetwork> _pictures = [];
+
+    /// <summary>A picture or color changed. A channel can bring hundreds at once.</summary>
+    internal void OnPictureCame(ChatNetwork network)
     {
-        if (!Dispatcher.CheckAccess())
+        lock (_pictures)
         {
-            _ = Dispatcher.BeginInvoke(() => OnPictureCame(network));
-            return;
+            if (_pictures.Add(network) && _pictures.Count == 1)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, DrawPictures);
+            }
+        }
+    }
+
+    private void DrawPictures()
+    {
+        ChatNetwork[] networks;
+        lock (_pictures)
+        {
+            networks = [.. _pictures];
+            _pictures.Clear();
         }
 
         _tree?.Redraw();
         _tabs?.Redraw();
-        if (network == _shown?.Network)
+        if (_shown is { } shown && networks.Contains(shown.Network))
         {
             _people.Redraw();
         }
 
-        _panes.FindAll(p => p.Shown?.Network == network).ForEach(p => p.Messages.Redraw());
+        _panes.FindAll(p => p.Shown is { } at && networks.Contains(at.Network)).ForEach(p => p.Messages.Redraw());
     }
 
     private void OnThemeChanged()
