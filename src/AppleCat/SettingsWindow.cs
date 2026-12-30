@@ -57,6 +57,12 @@ internal sealed partial class SettingsWindow : Dialog
 
     /// <summary>The page that is shown.</summary>
     internal string Page => _pages.Title;
+
+    /// <summary>Every field that can be changed, on all pages.</summary>
+    internal IEnumerable<FoundField> Fields => _pages.Fields();
+
+    /// <summary>The pages after the first are there too.</summary>
+    internal bool HasAllPages => _pages.IsFinished;
     private readonly Action<string> _say;
     private readonly ChatApp? _app;
     private readonly List<(TextBox Field, Func<string, string?> WhyNot)> _checks = [];
@@ -82,28 +88,32 @@ internal sealed partial class SettingsWindow : Dialog
         _actions = actions;
         _menus = menus ?? [];
         _keys = new(actions, preferences);
-        _pages.Add("General", ("Program", Program()), ("Scrolling and mouse", Scrolling()), ("Running programs", Programs()), ("Updates", Updates()));
-        _pages.Add("Writing", ("Typing", Typing()), ("Long pastes", Pastes()), ("Spelling", Spelling()));
-        _pages.Add("Connection", ("Connecting", Connecting()), ("Reconnecting", Reconnecting()), ("Bouncers", Bouncers()), ("Sending speed", Sending()), ("Proxy", Proxy()));
-        _pages.Add("Appearance", ("Window", Look()), ("Arrangement", Arrangement()), ("Colors", ColorsPage()), ("Message list", List()), ("Timestamps", Times()), ("Nick list", NickList()));
-        _pages.Add("Accessibility", ("Vision", Vision()), ("Hearing", Hearing()), ("Fallback voice", Voice()));
-        _pages.Add("Messages", ("Highlights and filters", Filters()), ("Private chats", Chats()), ("Routing", Routes()), ("Reading and copying", Copies()));
-        _pages.Add("Channels", ("Joining", Joining()), ("What channels show", Places()), ("For ops", Ops()));
-        _pages.Add("Speech", ("What is spoken", Speech()), ("How it is spoken", Spoken()), ("In the background", InBackground()), ("Summaries", Summaries()), ("Lists", ReadLists()));
-        _pages.Add("Sounds", ("When playing", SoundsPage()), ("Flood protection", Floods()), ("Profiles", Profiles()), ("Events", SoundEvents()), ("People", SoundsOfPeople()), ("Themes", Themes()));
-        _pages.Add("Notifications", ("Windows notifications", Notifications()), ("Do not disturb", Quiet()));
-        _pages.Add("Default messages", ("Quit, part and kick", Defaults()), ("Away", Away()), ("Away limits", AwayLimits()), ("CTCP replies", Replies()));
-        _pages.Add("History and logs", ("History", History()), ("Text logs", Logs()));
-        _pages.Add("Privacy and security", ("Links", LinkGuarding()), ("Spam protection", Spam()), ("Floods", AutoIgnoring()), ("Encryption", Encryption()), ("Privacy", Private()));
-        _pages.Add("File transfers", Files());
-        _pages.Add("Keyboard shortcuts", ("Shortcuts", KeysPage()), ("Number keys", NumberPage()));
-        _pages.Add("Aliases", Aliases());
+        _pages.AddLater("General", ("Program", Program), ("Scrolling and mouse", Scrolling), ("Running programs", Programs), ("Updates", Updates));
+        _pages.AddLater("Writing", ("Typing", Typing), ("Long pastes", Pastes), ("Spelling", Spelling));
+        _pages.AddLater("Connection", ("Connecting", Connecting), ("Reconnecting", Reconnecting), ("Bouncers", Bouncers), ("Sending speed", Sending), ("Proxy", Proxy));
+        _pages.AddLater("Appearance", ("Window", Look), ("Arrangement", Arrangement), ("Colors", ColorsPage), ("Message list", List), ("Timestamps", Times), ("Nick list", NickList));
+        _pages.AddLater("Accessibility", ("Vision", Vision), ("Hearing", Hearing), ("Fallback voice", Voice));
+        _pages.AddLater("Messages", ("Highlights and filters", Filters), ("Private chats", Chats), ("Routing", Routes), ("Reading and copying", Copies));
+        _pages.AddLater("Channels", ("Joining", Joining), ("What channels show", Places), ("For ops", Ops));
+        _pages.AddLater("Speech", ("What is spoken", Speech), ("How it is spoken", Spoken), ("In the background", InBackground), ("Summaries", Summaries), ("Lists", ReadLists));
+        _pages.AddLater("Sounds", ("When playing", SoundsPage), ("Flood protection", Floods), ("Profiles", Profiles), ("Events", SoundEvents), ("People", SoundsOfPeople), ("Themes", Themes));
+        _pages.AddLater("Notifications", ("Windows notifications", Notifications), ("Do not disturb", Quiet));
+        _pages.AddLater("Default messages", ("Quit, part and kick", Defaults), ("Away", Away), ("Away limits", AwayLimits), ("CTCP replies", Replies));
+        _pages.AddLater("History and logs", ("History", History), ("Text logs", Logs));
+        _pages.AddLater("Privacy and security", ("Links", LinkGuarding), ("Spam protection", Spam), ("Floods", AutoIgnoring), ("Encryption", Encryption), ("Privacy", Private));
+        _pages.AddLater("File transfers", ("", Files));
+        _pages.AddLater("Keyboard shortcuts", ("Shortcuts", KeysPage), ("Number keys", NumberPage));
+        _pages.AddLater("Aliases", ("", Aliases));
         foreach (var extension in extensions?.Where(e => e.OwnSettings.Count > 0) ?? [])
         {
             AddPage(extension);
         }
 
-        _followDensity!();
+        _pages.Finished = () =>
+        {
+            _followDensity!();
+            ShowPreview();
+        };
         var find = MakeButton("Find a setting…", FindSetting);
         AutomationProperties.SetAcceleratorKey(find, "Ctrl+F");
         find.ToolTip = "Ctrl+F";
@@ -119,8 +129,11 @@ internal sealed partial class SettingsWindow : Dialog
         _reset = MakeButton("Reset settings…", ResetSection);
         List<Button> buttons = _app is null ? [find] : [find, _reset];
         Fill(_pages, [.. buttons, _ok, MakeButton("Cancel", () => { }, isCancel: true)]);
-        Loaded += (_, _) => _pages.FocusName();
-        ShowPreview();
+        Loaded += (_, _) =>
+        {
+            _pages.FocusName();
+            _pages.FinishWhenIdle(() => _closed);
+        };
     }
 
     /// <summary>What the user wanted put back. The window is closed for it, as its fields have what was there before.</summary>
@@ -174,7 +187,7 @@ internal sealed partial class SettingsWindow : Dialog
 
     private void AddPage(Extension extension)
     {
-        var tabs = extension.OwnSettings.GroupBy(s => s.Tab).Select(tab =>
+        Form Make(IGrouping<string, ExtensionSetting> tab)
         {
             var form = new Form();
             HashSet<char> letters = tab.Any(s => s.HasVariables) ? ['R'] : [];
@@ -196,16 +209,11 @@ internal sealed partial class SettingsWindow : Dialog
                 form.Children.Add(enter);
             }
 
-            return (Title: tab.Key.Length > 0 ? tab.Key : "Settings", Form: form);
-        }).ToArray();
-        if (tabs.Length == 1)
-        {
-            _pages.Add(extension.Title, tabs[0].Form);
+            return form;
         }
-        else
-        {
-            _pages.Add(extension.Title, tabs);
-        }
+
+        var tabs = extension.OwnSettings.GroupBy(s => s.Tab).ToList();
+        _pages.AddLater(extension.Title, [.. tabs.Select(t => (tabs.Count == 1 ? "" : t.Key.Length > 0 ? t.Key : "Settings", (Func<Form>)(() => Make(t))))]);
     }
 
     private void AddSetting(Form form, Extension extension, ExtensionSetting setting, HashSet<char> letters) =>
@@ -728,7 +736,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "_Speech", _p.Speaks, v => _p.Speaks = v);
         Check(f, "Messages in the _current buffer", _p.SpeaksOpenConversation, v => _p.SpeaksOpenConversation = v);
-        Choice(f, "Also _read messages from", ["Nowhere else", "Server windows", "All other buffers", "All other buffers except server windows"], (int)_p.SpokenPlaces,
+        Choice(f, "Also _read messages from", ["Nowhere else", "Status windows", "All other buffers", "All other buffers except Status windows"], (int)_p.SpokenPlaces,
             v => _p.SpokenPlaces = (SpokenPlaces)Math.Max(0, v));
         Check(f, "_Mentions", _p.SpeaksMentions, v => _p.SpeaksMentions = v);
         Check(f, "_Private messages", _p.SpeaksPrivateMessages, v => _p.SpeaksPrivateMessages = v);
@@ -831,6 +839,7 @@ internal sealed partial class SettingsWindow : Dialog
         Number(f, "Name at most so many who quit in a netsplit (0 for all)", _p.MostSplitNicks, 0, 1000, v => _p.MostSplitNicks = v);
         Number(f, "And so many who are back (0 for all)", _p.MostNetjoinNicks, 0, 1000, v => _p.MostNetjoinNicks = v);
         Check(f, "Show a quit in only one channel, with the names of all of them", _p.ShowsQuitOnce, v => _p.ShowsQuitOnce = v);
+        Check(f, "In a buffer with several channels, tell once who joins or leaves more than one of them", _p.ShowsJoinsOnce, v => _p.ShowsJoinsOnce = v);
         Number(f, "Inactive after (_minutes)", _p.IdleMinutes, 1, 1440, v => _p.IdleMinutes = v);
         return f;
     }
@@ -891,6 +900,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Show the account and _real name of who joins", _p.ShowsExtendedJoins, v => _p.ShowsExtendedJoins = v);
         Check(f, "Show who _logs in to an account or out of it", _p.ShowsAccounts, v => _p.ShowsAccounts = v);
         Check(f, "Show _your own new nick only once", _p.ShowsOwnNickOnce, v => _p.ShowsOwnNickOnce = v);
+        Check(f, "Tell once that I'm away or back on several networks, and not for each", _p.ShowsOwnAwayOnce, v => _p.ShowsOwnAwayOnce = v);
         Check(f, "Show a _notice to you about a channel, such as [#cats], in that channel", _p.PutsNoticesInChannels, v => _p.PutsNoticesInChannels = v);
         Check(f, "Look for who left when /whois _finds nobody", _p.AsksWhowas, v => _p.AsksWhowas = v);
         Check(f, "/whois shows the short names of channels such as !12345cats", _p.HidesChannelIds, v => _p.HidesChannelIds = v);
@@ -916,7 +926,8 @@ internal sealed partial class SettingsWindow : Dialog
     private Form Routes()
     {
         var f = new Form();
-        string[] routes = ["Server window", "Server window and current buffer", "All buffers"];
+        Check(f, "One St_atus window for all networks", _p.UsesStatusWindow, v => _p.UsesStatusWindow = v);
+        string[] routes = ["Status window", "Status window and current buffer", "All buffers"];
         Choice(f, "Show _errors in", routes, (int)_p.ErrorsGo, v => _p.ErrorsGo = (RoutePlace)v);
         Choice(f, "Also show _channel errors in", ["None", "Current buffer", "All buffers"], (int)_p.ChannelErrorsGo, v => _p.ChannelErrorsGo = (RoutePlace)v);
         Choice(f, "Show _invites in", routes, (int)_p.InvitesGo, v => _p.InvitesGo = (RoutePlace)v);
@@ -1343,6 +1354,8 @@ internal sealed partial class SettingsWindow : Dialog
             IfChanged(() => IsOwn() ? copied.Text.Trim() : copies.SelectedIndex < 0 || copies.SelectedIndex == usual ? "" : ways[copies.SelectedIndex].Format, keep);
         }
 
+        Check(f, "Close a buffer of your own with the last channel in it", _p.ClosesEmptyWindows, v => _p.ClosesEmptyWindows = v);
+        Check(f, "In a buffer with several channels, also name the one you type to", _p.NamesActiveChannel, v => _p.NamesActiveChannel = v);
         Choice(f, "Closing a channel that you are _in", ["Leaves and closes it", "Asks first", "Leaves it but keeps it open, and closes it the next time"], (int)_p.JoinedClosing, v => _p.JoinedClosing = (JoinedClosing)Math.Max(0, v));
         var close = f.AddChoice("Ctrl+_W closes", ["The buffer", "The window"], (int)_p.CloseKey);
         var closed = close.SelectedIndex;
@@ -2521,6 +2534,7 @@ internal sealed partial class SettingsWindow : Dialog
             return false;
         }
 
+        _pages.Finish();
         List<Action> values = [];
         foreach (var (text, before, keep) in _levels)
         {

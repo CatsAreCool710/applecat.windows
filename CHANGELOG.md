@@ -10,6 +10,13 @@ The first version.
 
 ### Added
 
+- In a buffer with several channels, a quit or new nick of someone in more than one of them is one line. A setting does that for joins and parts too
+- When you go away on several networks, each line says which network it is about. A setting tells it once for all of them
+- A buffer of your own can close with the last channel in it, and leave out the name of the channel you type to. See Settings, Messages, Reading and copying
+- Protect from closing, under Order and view in the Buffer menu, keeps a buffer from being closed by hand
+- Any channel or private chat can take others into its buffer, with Change buffer or Put in buffer in its menu
+- One Status window can have what the servers of all networks write. See Settings, Messages, Routing
+- Ctrl+W closes a network's Status window until you open it again from the Go menu, and errors come where you are meanwhile
 - When uploading a picture, you can type a description to go before its link
 - Use the Splits menu to change the size of a split or give all the splits the same size
 - The error log records when the window stops answering for five seconds
@@ -268,6 +275,9 @@ The first version.
 
 ### Changed
 
+- Settings opens faster: its first page is there at once, and the others follow while you are in it
+- What servers write in is called the Status window everywhere in Settings and network settings
+- Pinned, Change buffer and Layouts are under Order and view in the Buffer menu
 - Upload file that was held back is there only in the buffer that the file was meant for
 - Once a server has taken your password in a safer way, AppleCat doesn't send the password itself there any more, unless you allow it with `/network set sasl_method plain`
 - When very many people or unknown channels write at once, only the first 50 get buffers of their own, and the rest goes to the server's buffer

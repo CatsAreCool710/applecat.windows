@@ -362,7 +362,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         switch (_app.Preferences.MiddleClick)
         {
-            case MiddleClick.Close when conversation.Kind != ConversationKind.Server:
+            case MiddleClick.Close:
                 _ = conversation.Network.CloseByHandAsync(conversation);
                 break;
             case MiddleClick.OwnWindow:
@@ -985,7 +985,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
 
         Title = _shown is null ? "AppleCat"
-            : _shown.IsTalk ? $"{_shown.Title}{(_shown.IsPart ? $" in {_shown.Buffer.Title}" : "")}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title} - AppleCat";
+            : _shown.IsTalk ? $"{_shown.Title}{(_shown.IsPart ? $" in {_shown.Buffer.Title}" : "")}, {_shown.Network.Title} - AppleCat" : $"{_shown.Title}{(_shown.Kind == ConversationKind.Server ? " status" : "")} - AppleCat";
         _status.Text = string.Join(". ", [_shown is null ? "Not connected" : Wording.StateOf(_shown.Network), .. _app.Quiet.IsOn ? (string[])[_app.Quiet.Text] : []]);
         _added.Text = string.Join(". ", _app.Extensions.StatusTexts);
         _added.ToolTip = _added.Text.Length > 0 ? _added.Text : null;

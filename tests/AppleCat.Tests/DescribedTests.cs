@@ -363,7 +363,23 @@ public partial class DescribedTests(WindowThread windows)
         var line = new ChatLine(app.Wording) { Kind = LineKind.Message, Sender = "ann", Text = "Look at https://example.org/cat.png", Time = DateTimeOffset.UtcNow };
         channel.Add(line);
         var window = ChatWindow.Unseen(app);
-        return window.MenusFor(channel, line, "ann").SelectMany(m => Doubled(m.Name, m.Items)).Concat(LookAtBufferMenu(app, window, channel));
+        return window.MenusFor(channel, line, "ann").SelectMany(m => Doubled(m.Name, m.Items)).ToList()
+            .Concat(LookAtBufferMenu(app, window, channel))
+            .Concat(window.MenusFor(channel, line, "ann").SelectMany(m => Doubled(m.Name + " with one Status window", m.Items)));
+
+        // While the Status window is closed, the channel has what is about the server too. Then one is there for all.
+        static IEnumerable<(string Name, Conversation Where, string[] Has, string[] Lacks)> WithoutServer(ChatApp app, Conversation channel)
+        {
+            app.Current = channel;
+            app.CloseStatus(channel.Network.Server);
+            yield return ("channel without its server", channel, ["Connection", "Say topic", "Close"], ["Server features", "Type to"]);
+            app.Preferences.UsesStatusWindow = true;
+            app.LookAtList();
+            yield return ("server among others", channel.Network.Server, ["Connection", "Type to", "Network settings…", "Close"], ["Say topic"]);
+            var dogs = channel.Network.Open("#dogs", ConversationKind.Channel);
+            app.Share(channel, dogs);
+            yield return ("channel with another", channel, ["#cats", "Type to", "Order and view", "Close"], ["Say topic"]);
+        }
 
         // The menu of what is open has what makes sense there, and nothing else.
         static IEnumerable<string> LookAtBufferMenu(ChatApp app, ChatWindow window, Conversation channel)
@@ -372,14 +388,14 @@ public partial class DescribedTests(WindowThread windows)
             var own = app.AddWindow("pets", default)!;
             (string Name, Conversation Where, string[] Has, string[] Lacks)[] all =
             [
-                ("server", network.Server, ["New buffer…", "Join channel…", "Connection", "Server features", "Server settings…", "Network settings…"],
-                    ["Say topic", "Channel tools…", "Whois", "Encryption…", "Pinned", "Close", "Leave and close", "Change buffer…"]),
-                ("channel", channel, ["Join channel…", "Encryption…", "Pinned", "Mute", "Window order", "Channel settings…", "Close"],
-                    ["Connection", "Server features", "Network settings…", "Whois", "Change buffer…", "Type to"]),
-                ("chat", network.Open("bob", ConversationKind.Chat), ["Encryption…", "Chat settings…", "Close"], ["Connection", "Say topic", "Channel tools…", "Leave but keep open", "Change buffer…"]),
-                ("own buffer", own, ["New buffer…", "Change buffer…", "Buffer settings…", "Close"], ["Connection", "Say topic", "Encryption…", "Whois", "Channel settings…"]),
+                ("server", network.Server, ["New buffer…", "Join channel…", "Connection", "Server features", "Server settings…", "Network settings…", "Close"],
+                    ["Say topic", "Channel tools…", "Whois", "Encryption…", "Leave and close", "Type to"]),
+                ("channel", channel, ["Join channel…", "Encryption…", "Mute", "Order and view", "Channel settings…", "Close"],
+                    ["Connection", "Server features", "Network settings…", "Whois", "Type to"]),
+                ("chat", network.Open("bob", ConversationKind.Chat), ["Encryption…", "Chat settings…", "Close"], ["Connection", "Say topic", "Channel tools…", "Leave but keep open"]),
+                ("own buffer", own, ["New buffer…", "Order and view", "Buffer settings…", "Close"], ["Connection", "Say topic", "Encryption…", "Whois", "Channel settings…"]),
             ];
-            foreach (var (name, where, has, lacks) in all)
+            foreach (var (name, where, has, lacks) in all.Concat(WithoutServer(app, channel)))
             {
                 var menu = window.BufferMenuFor(where);
                 var there = menu.OfType<System.Windows.Controls.MenuItem>().Select(i => ((string)i.Header).Replace("_", "", StringComparison.Ordinal)).ToList();

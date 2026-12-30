@@ -119,7 +119,7 @@ internal sealed class ConversationTabRow : Row
 
         var name = new EmojiBlock
         {
-            Shown = c.Kind == ConversationKind.Server ? c.Network.Title : c.Name,
+            Shown = c.ListedName,
             FontWeight = c.Unread > 0 ? FontWeights.Bold : FontWeights.Normal,
             MaxWidth = 200,
             TextTrimming = TextTrimming.CharacterEllipsis,

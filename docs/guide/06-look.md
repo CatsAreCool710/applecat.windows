@@ -142,16 +142,32 @@ The one you are in is the open buffer, for speech, sounds, commands and the list
 
 In a narrow window or with large text, they are below each other when there is no room beside each other. When there is no room for that either, you see the one you are in. The splits come back the next time you start AppleCat.
 
+### Status windows
+
+What a server says that belongs to no channel or chat is in its Status window: connecting, the message of the day, notices and errors. In the list, it is the row with the name of the network, and the network's channels are below it.
+
+- **Closing it:** Ctrl+W closes it like any other buffer. It stays closed until you open it with Status window in the Go menu or `/buffer status`, also after a restart. Ctrl+Shift+T brings it back right after you closed it. When nothing else is open, it stays.
+- **While it is closed,** errors and lost connections come where you are, with the name of the network. Everything else goes on being kept in it. The channels are at the top of the list, and say which network they are on when you have several. Their menu has Server, for connecting, disconnecting and the network's settings.
+- **One for all networks:** One Status window for all networks, in Settings under Messages, Routing, puts what all servers write in one buffer. Each line says which network it is from. Ctrl+Shift+K goes to the next network to type to.
+- **Where errors go** is in the same place. With only the Status window chosen there, they stay in it, also while it is closed.
+
 ### Your own buffers
+
+Any channel or private chat can take others into its buffer. Change buffer, in the Buffer menu under Order and view, lists them, and `/buffer add #dogs` does the same. Such a buffer is called after what is in it. When only one is left, that has its own buffer again. `/join -window #dogs` and `/query -window ann` open one there right away.
 
 New buffer, in the Buffer menu, makes a buffer of your own. It can be empty, show several channels and private chats together, collect lines of some kinds from elsewhere, such as notices, or do all of that.
 
 - **Channels and chats in it:** choose them in a list, where Space puts one in or takes it out. You can also use Put in buffer in the menu of a channel or chat, or type `/buffer new pets #cats #dogs`, and later `/buffer add #birds` and `/buffer remove #birds`.
 - **Reading:** their messages are in one list, by time, and each says which channel it is from.
 - **Writing:** what you type goes to one of them at a time. Ctrl+Shift+K goes to the next, says which it is, and keeps what you have written so far. The name of the message box and the title of the window have it too. The nick list, the topic and commands are about that one.
-- **In the list,** the buffer is there once, in place of its channels, with what is unread in all of them. Its menu has Type to, for going to one of them right away, and Change buffer, for everything above. The Buffer menu has both too while it is open.
+- **In the list,** the buffer is there once, in place of its channels, with what is unread in all of them. Its menu has Type to, for going to one of them right away, and Change buffer, for everything above. The Buffer menu has both too while it is open, with Change buffer under Order and view.
 - **Closing it** with Ctrl+W doesn't leave any channel. They go back to their own places in the list.
+- **When it is empty,** it stays, unless you turn on closing it with the last channel in it, in Settings under Messages, Reading and copying.
 - **Lines from elsewhere:** the levels say which. `/buffer new notices NOTICES` makes a buffer for all notices. `/help levels` has all of them.
+
+When someone who is in several channels of a buffer quits or takes a new nick, that is one line there, with the names of the channels. Joining and leaving has a line for each channel. In Settings under Messages, Highlights and filters, you can have that told once too, or with `/set show_joins_once on`.
+
+Protect from closing, in the same menu, keeps any buffer from being closed with Ctrl+W, the mouse or `/buffer close` until you turn it off. `/buffer close 5 10` closes the buffers from 5 to 10, apart from protected ones.
 
 A channel is in one buffer at a time. When you leave one and join it again later, it comes back to the buffer that it was in.
 
@@ -161,6 +177,6 @@ Ctrl+Shift+Page up and Ctrl+Shift+Page down move the open buffer up and down in 
 
 In the list and the tabs, the first letters of a name go to it. The # of a channel can be left out.
 
-Window order, in the Buffer menu, has the same, and Layouts. A layout keeps the numbers, order and pins of all buffers, which have their own window and which are beside each other, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
+Order and view, in the Buffer menu, has the same, and Layouts. A layout keeps the numbers, order and pins of all buffers, which have their own window and which are beside each other, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
 
 Pins that soju keeps for all your programs stay as they are when you load a layout.

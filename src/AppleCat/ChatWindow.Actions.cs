@@ -43,7 +43,7 @@ internal sealed partial class ChatWindow : IClientActions
     private const string DirectMenu = "_DCC";
 
     /// <summary>Where the open conversation is among the others.</summary>
-    private const string OrderMenu = "_Window order";
+    private const string OrderMenu = "Order and vie_w";
 
     private const string MuteMenu = "_Mute";
 
@@ -51,7 +51,7 @@ internal sealed partial class ChatWindow : IClientActions
     private const string BufferMenu = "_Buffer";
 
     /// <summary>The connection of a server. In a menu of its own, as its letters are taken in that of the buffer.</summary>
-    private const string ConnectionMenu = "_Connection";
+    private const string ConnectionMenu = "Co_nnection";
 
     /// <summary>Not an action but a menu, with the channels and chats in a buffer of the user's.</summary>
     private const string TypeTo = "type_to";
@@ -72,7 +72,7 @@ internal sealed partial class ChatWindow : IClientActions
     [
         "speech_here", "speech_background", "do_not_disturb", "mute_here", "sounds_here", "notifications_here", "status",
         "nick_list", "conversation_list", "topic_bar", "status_bar", "menu_bar", "unread_only", "fit_lists", "split_grid", "always_on_top", "full_screen", "zoom_in", "zoom_out", "default_zoom",
-        "next", "previous", "next_channel", "last_window", "last_query", "next_network", "previous_network", "activity", "previous_activity", "first_unread",
+        "next", "previous", "next_channel", "status_window", "protected", "last_window", "last_query", "next_network", "previous_network", "activity", "previous_activity", "first_unread",
         "pinned", "move_up", "move_down", "split_beside", "split_below", "swap_splits", "split_wider", "split_narrower", "split_higher", "split_lower", "split_equal", "copy_words", "copy_with_time", "copy_nick",
         "mark_read", "mark_all_read", "capabilities", "start_with_windows", "open_packages",
     ];
@@ -87,9 +87,9 @@ internal sealed partial class ChatWindow : IClientActions
         ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
         ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "split_wider", "split_narrower", "split_higher", "split_lower", "split_equal", "close_split", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "menu_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         (BufferMenu, ["new_window", "join", "chat", "channels", "look_up", "", .. ConnectionIds, "capabilities", "", .. TalkIds, "",
-            "mark_read", "mark_all_read", "history", "clear", "", .. HereIds, "pinned", "move_up", "move_down", "layouts", "",
-            "change_window", TypeTo, "conversation_settings", "network_settings", "", "leave", "detach_channel", "close", "reopen"]),
-        ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
+            "mark_read", "mark_all_read", "history", "clear", "", .. HereIds, "pinned", "move_up", "move_down", "layouts", "change_window", "protected", "",
+            TypeTo, "conversation_settings", "network_settings", "", "leave", "detach_channel", "close", "reopen"]),
+        ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "status_window", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
         ("_Speech", ["speech", "speech_background", "do_not_disturb", "", "repeat", "earlier_speech", "status", "lag"]),
         (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "timers", "scheduled", "saved_history", "import_logs", "operator", "capabilities", "raw", "", "backup", "restore", "portable_copy"]),
         (ExtrasMenu, []),
@@ -434,7 +434,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("next", "_Next buffer", "Ctrl+Tab", () => Go(_app.Neighbor(1)), HasShown);
         Add("previous", "Pre_vious buffer", "Ctrl+Shift+Tab", () => Go(_app.Neighbor(-1)), HasShown);
         Add("new_window", "New _buffer…", "", MakeWindow, () => _app.Networks.Count > 0);
-        Add("change_window", "Chan_ge buffer…", "", () => OwnBufferWindow.Change(this, _app, _shown!.Buffer), () => _shown?.Buffer.Window is not null);
+        Add("change_window", "Chan_ge buffer…", "", () => OwnBufferWindow.Change(this, _app, _shown!.Buffer), () => _shown is { IsTalk: true } or { Buffer.Window.IsStatus: false }, group: OrderMenu);
         Add("next_channel", "Type to ne_xt channel", "Ctrl+Shift+K", () =>
         {
             if (_app.NeighborPart(1) is { } part)
@@ -443,9 +443,10 @@ internal sealed partial class ChatWindow : IClientActions
             }
             else
             {
-                Announce("There is no other channel in this buffer");
+                Announce(_shown!.Buffer.IsStatus ? "There is no other server in this window" : "There is no other channel in this buffer");
             }
         }, HasShown);
+        Add("status_window", "Status windo_w", "", () => _app.OpenStatus(_shown!.Network), HasShown);
         Add("last_window", "L_ast viewed buffer", "Ctrl+Shift+Q", () => Go(_app.GoingBack()), () => _app.Previous is not null);
         Add("next_network", "Next _server", "Ctrl+Page down", () => GoToNetwork(1), HasShown);
         Add("previous_network", "Previous serve_r", "Ctrl+Page up", () => GoToNetwork(-1), HasShown);
@@ -508,7 +509,13 @@ internal sealed partial class ChatWindow : IClientActions
         Add("read_as_text", "Read as te_xt", "Ctrl+Shift+Y", ReadAsText, HasShown);
         Add("clear", "Clea_r", "", () => _ = Commands.TypedAsync(_app, _shown!, "/clear"), HasShown);
         Add("leave", "Lea_ve but keep open", "", () => _ = _shown!.Network.LeaveAsync(_shown, staysOpen: true), () => IsChannel() && _shown!.IsIn);
-        Add("close", "_Close", "Ctrl+W", () => _ = _shown!.Buffer.Network.CloseByHandAsync(_shown.Buffer), () => _shown is { Kind: not ConversationKind.Server });
+        Add("close", "_Close", "Ctrl+W", () => _ = _shown!.Buffer.Network.CloseByHandAsync(_shown.Buffer), HasShown);
+        Add("protected", "Protect _from closing", "", () =>
+        {
+            var here = _shown!.Buffer;
+            here.IsProtected = !here.IsProtected;
+            Announce(here.IsProtected ? "Protected from closing" : "Not protected from closing");
+        }, HasShown, () => _shown?.Buffer.IsProtected == true, group: OrderMenu);
         Add("reopen", "Reopen closed _buffer", "Ctrl+Shift+T", () => _ = _app.ReopenBufferAsync(), () => _app.CanReopen);
         Add("close_window", "Close _window", "", Close);
 
@@ -551,7 +558,7 @@ internal sealed partial class ChatWindow : IClientActions
         {
             _shown!.Buffer.IsPinned = !_shown.Buffer.IsPinned;
             Announce(_shown.Buffer.IsPinned ? "Pinned" : "Not pinned");
-        }, () => _shown is { IsTalk: true, IsPart: false }, () => _shown?.IsPinned == true);
+        }, () => _shown is { IsTalk: true, IsPart: false }, () => _shown?.IsPinned == true, group: OrderMenu);
         Add("move_up", "Move _up", "Ctrl+Shift+Page up", () => MoveWindow(-1), HasShown, group: OrderMenu);
         Add("move_down", "Move _down", "Ctrl+Shift+Page down", () => MoveWindow(1), HasShown, group: OrderMenu);
         Add("layouts", "_Layouts…", "", () => new LayoutsWindow(this, _app).ShowDialog(), group: OrderMenu);
@@ -920,7 +927,7 @@ internal sealed partial class ChatWindow : IClientActions
     private void FillBufferMenu(ItemCollection items)
     {
         items.Clear();
-        var (shown, own) = (_shown, _shown?.Buffer.Window is null ? null : _shown.Buffer);
+        var (shown, own) = (_shown, _shown?.Buffer.Window is { IsStatus: false } ? _shown.Buffer : null);
         var kind = own is null ? shown?.Kind : ConversationKind.Window;
         var part = own is not null && shown != own ? shown : null;
         bool Fits(string id) => id switch
@@ -971,6 +978,12 @@ internal sealed partial class ChatWindow : IClientActions
             Put(items, ConnectionIds, ConnectionMenu);
             Put(items, ["capabilities", ""]);
         }
+        else if (shown is { IsTalk: true, Network.Server.IsListed: false })
+        {
+            // Its server has no place in the list where this would be.
+            Put(items, ConnectionIds, ConnectionMenu);
+            Line();
+        }
 
         if (part is not null)
         {
@@ -988,10 +1001,10 @@ internal sealed partial class ChatWindow : IClientActions
         }
 
         Put(items, ["mark_read", "mark_all_read", "history", "clear", ""]);
-        Put(items, [.. part is null ? HereIds : [], "pinned", "move_up", "move_down", "layouts", "", "change_window"]);
-        if (own is { Parts.Count: > 0 })
+        Put(items, [.. part is null ? HereIds : [], "pinned", "move_up", "move_down", "layouts", "change_window", "protected", ""]);
+        if (shown?.Buffer is { Parts.Count: > 0 } several)
         {
-            items.Add(TypeToItems(own));
+            items.Add(TypeToItems(several));
         }
 
         if (part is not null)
@@ -1022,7 +1035,7 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>The channels and chats in a buffer of the user's, to choose which one to type to.</summary>
     internal MenuItem TypeToItems(Conversation own)
     {
-        var to = new MenuItem { Header = "_Type to" };
+        var to = new MenuItem { Header = "T_ype to" };
         foreach (var part in own.Parts)
         {
             to.Items.Add(Item(Plain(part.TalkName), () => Go(part, focusesBox: true), part == own.Talk));
@@ -1094,12 +1107,14 @@ internal sealed partial class ChatWindow : IClientActions
             return menu;
         }
 
+        var open = _shown;
         _shown = where;
         yield return ("Menu bar", _menu.Items);
         yield return ("Message", Filled(m => FillMessageMenu(m, line)).Items);
         yield return ("Buffer list", Filled(m => FillConversationMenu(m, where)).Items);
         yield return ("Server", Filled(m => FillConversationMenu(m, where.Network.Server)).Items);
         yield return ("Nick list", Filled(m => FillPersonMenu(m.Items, where, nick)).Items);
+        _shown = open;
     }
 
     private void FillMessageMenu(ContextMenu menu, ChatLine? line)
@@ -1538,6 +1553,21 @@ internal sealed partial class ChatWindow : IClientActions
         items.Add(power);
     }
 
+    private void AddServerItems(ItemCollection items, ChatNetwork network)
+    {
+        if (network.State is ConnectionState.Disconnected or ConnectionState.WaitingToReconnect)
+        {
+            items.Add(Item("Co_nnect", () => _ = network.ConnectAsync()));
+        }
+
+        if (network.State != ConnectionState.Disconnected)
+        {
+            items.Add(Item("_Disconnect", () => _ = network.DisconnectAsync()));
+        }
+
+        items.Add(Item("C_hannel list", () => new ChannelListWindow(this, _app, network).Show()));
+    }
+
     private void FillConversationMenu(ContextMenu menu, Conversation? conversation)
     {
         if (conversation is null)
@@ -1545,21 +1575,13 @@ internal sealed partial class ChatWindow : IClientActions
             return;
         }
 
-        var network = conversation.Network;
+        // One Status window for all is about the server that is typed to there.
+        var server = conversation.IsStatus ? conversation.Talk : null;
+        var network = (server ?? conversation).Network;
         menu.Items.Add(Item("_Open", () => Go(conversation, focusesBox: true)));
-        if (conversation.Kind == ConversationKind.Server)
+        if (server is not null)
         {
-            if (network.State is ConnectionState.Disconnected or ConnectionState.WaitingToReconnect)
-            {
-                menu.Items.Add(Item("_Connect", () => _ = network.ConnectAsync()));
-            }
-
-            if (network.State != ConnectionState.Disconnected)
-            {
-                menu.Items.Add(Item("_Disconnect", () => _ = network.DisconnectAsync()));
-            }
-
-            menu.Items.Add(Item("C_hannel list", () => new ChannelListWindow(this, _app, network).Show()));
+            AddServerItems(menu.Items, network);
         }
         else
         {
@@ -1577,6 +1599,16 @@ internal sealed partial class ChatWindow : IClientActions
             {
                 menu.Items.Add(Item("W_hois", () => _ = network.WhoisAsync(conversation.Nick)));
             }
+        }
+
+        if (server is null && conversation.IsTalk && !network.Server.IsListed)
+        {
+            // Its server has no place in the list to do this at.
+            var there = new MenuItem { Header = "Se_rver" };
+            AddServerItems(there.Items, network);
+            there.Items.Add(Item("_Status window", () => _app.OpenStatus(network)));
+            there.Items.Add(Item("Ne_twork settings…", () => NetworkEditor.Edit(this, _app, network)));
+            menu.Items.Add(there);
         }
 
         // The same names, letters and order as in the Buffer menu.
@@ -1602,7 +1634,11 @@ internal sealed partial class ChatWindow : IClientActions
         }
 
         menu.Items.Add(Item("_Levels…", () => ChangeLevels(conversation)));
-        if (conversation.Window is not null)
+        if (conversation.Window is { IsStatus: true })
+        {
+            menu.Items.Add(TypeToItems(conversation));
+        }
+        else if (conversation.Window is not null)
         {
             menu.Items.Add(Item("Chan_ge buffer…", () => OwnBufferWindow.Change(this, _app, conversation)));
             if (conversation.Parts.Count > 0)
@@ -1613,7 +1649,16 @@ internal sealed partial class ChatWindow : IClientActions
         else if (conversation.IsTalk)
         {
             var into = new MenuItem { Header = "Put _in buffer" };
-            foreach (var window in _app.Windows)
+            if (_shown is { Buffer: { IsTalk: true } here } && here != conversation)
+            {
+                into.Items.Add(Item(Plain(here.Title), () =>
+                {
+                    _app.Share(here, conversation);
+                    Announce($"{conversation.Title} and {here.Title} are in one buffer");
+                }));
+            }
+
+            foreach (var window in _app.Windows.Where(w => !w.IsStatus))
             {
                 into.Items.Add(Item(window.Name.Replace("_", "__", StringComparison.Ordinal), () =>
                 {
@@ -1632,15 +1677,16 @@ internal sealed partial class ChatWindow : IClientActions
             menu.Items.Add(into);
         }
 
-        menu.Items.Add(Item(SettingsTitle(conversation.Kind), () => new ConversationWindow(this, conversation).ShowDialog()));
-        if (conversation.Kind == ConversationKind.Server)
+        var its = server ?? conversation;
+        menu.Items.Add(Item(SettingsTitle(its.Kind), () => new ConversationWindow(this, its).ShowDialog()));
+        if (server is not null)
         {
             menu.Items.Add(Item("Ne_twork settings…", () => NetworkEditor.Edit(this, _app, network)));
         }
 
-        if (conversation.Kind != ConversationKind.Server)
+        menu.Items.Add(new Separator());
+        if (server is null)
         {
-            menu.Items.Add(new Separator());
             if (conversation is { Kind: ConversationKind.Channel, IsIn: true })
             {
                 menu.Items.Add(Item("Lea_ve but keep open", () => _ = network.LeaveAsync(conversation, staysOpen: true)));
@@ -1650,10 +1696,12 @@ internal sealed partial class ChatWindow : IClientActions
             {
                 menu.Items.Add(Item("Detac_h", () => _ = DetachAsync(conversation)));
             }
-
-            menu.Items.Add(Item(conversation is { Kind: ConversationKind.Channel, IsIn: true } ? "Leave and _close" : "_Close",
-                () => _ = network.CloseAsync(conversation)));
         }
+
+        menu.Items.Add(Item("Protect _from closing", () => Told(
+            () => conversation.IsProtected = !conversation.IsProtected, () => conversation.IsProtected ? "Protected from closing" : "Not protected from closing"), conversation.IsProtected));
+        menu.Items.Add(Item(conversation is { Kind: ConversationKind.Channel, IsIn: true } ? "Leave and _close" : "_Close",
+            () => _ = conversation.IsProtected ? network.CloseByHandAsync(conversation) : network.CloseAsync(conversation)));
 
         AddFromScripts(menu.Items, ActionPlace.Conversation, new(conversation));
     }
@@ -2294,9 +2342,11 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>The Buffer menu as it is for something that is open, for the tests.</summary>
     internal ItemCollection BufferMenuFor(Conversation where)
     {
+        var open = _shown;
         _shown = where;
         var menu = new MenuItem();
         FillBufferMenu(menu.Items);
+        _shown = open;
         return menu.Items;
     }
 

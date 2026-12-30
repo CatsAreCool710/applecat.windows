@@ -88,6 +88,47 @@ public partial class DescribedTests
     });
 
     [Fact]
+    public Task Channels_move_to_the_top_while_their_status_window_is_closed() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        var cats = network.Open("#cats", ConversationKind.Channel);
+        var dogs = network.Open("#dogs", ConversationKind.Channel);
+        app.Current = cats;
+        var tree = new ConversationTree(app) { Shown = cats };
+        using var source = Unseen(tree, 360, 500);
+        Settle(tree);
+        static Conversation[] RowsOf(ItemsControl of) => [.. of.Items.Cast<ConversationNode>().Select(n => n.Conversation)];
+        var top = Assert.IsType<ConversationNode>(Assert.Single(tree.Items));
+        Assert.Equal([cats, dogs], RowsOf(top));
+        var node = (ConversationNode)top.Items[1]!;
+        Assert.True(app.CloseStatus(network.Server));
+        Assert.Equal([cats, dogs], RowsOf(tree));
+        Assert.Same(node, tree.Items[1]);
+        Assert.Same(cats, tree.Selected);
+
+        app.OpenStatus(network);
+        top = Assert.IsType<ConversationNode>(Assert.Single(tree.Items));
+        Assert.Equal([cats, dogs], RowsOf(top));
+        Assert.Same(node, top.Items[1]);
+
+        // One for all networks is the first row, and has none below it.
+        app.Preferences.UsesStatusWindow = true;
+        app.LookAtList();
+        Assert.Equal([app.StatusWindow!, cats, dogs], RowsOf(tree));
+        Assert.Empty(((ConversationNode)tree.Items[0]!).Items);
+
+        // Two in one buffer are one row after the others.
+        Assert.True(app.Share(cats, dogs));
+        Assert.Equal([app.StatusWindow!, cats.Buffer], RowsOf(tree));
+        Assert.True(app.Release(dogs));
+        Assert.Equal([app.StatusWindow!, cats, dogs], RowsOf(tree));
+        app.Preferences.UsesStatusWindow = false;
+        app.LookAtList();
+        Assert.Equal([network.Server], RowsOf(tree));
+    });
+
+    [Fact]
     public Task Going_to_another_channel_in_a_folded_network_leaves_it_folded() => windows.Run(() =>
     {
         var app = WindowThread.Make().App;

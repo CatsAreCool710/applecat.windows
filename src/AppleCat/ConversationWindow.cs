@@ -178,6 +178,7 @@ internal sealed class ConversationWindow : Dialog
         }
 
         Check(f, "_Pin above other buffers", c.IsPinned, v => c.IsPinned = v);
+        Check(f, "Prote_ct from closing", c.IsProtected, v => c.IsProtected = v);
         if (c.IsTalk)
         {
             Check(f, "Show the pictu_res of links", c.ShowsPictures, v => c.ShowsPictures = v);

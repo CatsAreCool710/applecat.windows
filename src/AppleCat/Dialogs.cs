@@ -19,6 +19,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -273,11 +274,11 @@ internal class Dialog : Window
         {
             if (from is Pages pages)
             {
-                foreach (var form in pages.Forms)
+                pages.WithEach(form =>
                 {
                     FindWidths(form);
-                }
-
+                    InvalidateMeasure();
+                });
                 return;
             }
 
@@ -528,6 +529,7 @@ internal sealed class Pages : DockPanel
     private readonly RowList _names;
     private readonly TextBlock _title = new() { FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 8, 4) };
     private readonly ContentControl _page = new() { Focusable = false };
+    private readonly Queue<Action> _later = [];
 
     public Pages(string name)
     {
@@ -556,21 +558,104 @@ internal sealed class Pages : DockPanel
     public void Add(string title, Form form) => Add(title, Scrolled(form), form);
 
     /// <summary>A page with a tab for each form.</summary>
-    public void Add(string title, params (string Title, Form Form)[] parts)
+    public void Add(string title, params (string Title, Form Form)[] parts) =>
+        Add(title, Tabbing(title, parts.Select(p => (p.Title, Scrolled(p.Form)))), [.. parts.Select(p => p.Form)]);
+
+    /// <summary>
+    /// A page of which only the names are there at first, so that a window with many pages is there at
+    /// once. The first page is made now. The others are made in their order by <see cref="FinishWhenIdle"/>,
+    /// or as soon as anything asks for more than the first. One part without a title has no tab.
+    /// </summary>
+    public void AddLater(string title, params (string Title, Func<Form> Make)[] parts)
+    {
+        var forms = new Form[parts.Length];
+        var places = parts.Select(_ => Scrolled(null)).ToArray();
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var at = i;
+            _later.Enqueue(() =>
+            {
+                forms[at] = parts[at].Make();
+                Put(places[at], forms[at]);
+                _made?.Invoke(forms[at]);
+            });
+        }
+
+        if (_all.Count == 0)
+        {
+            while (_later.TryDequeue(out var make))
+            {
+                make();
+            }
+        }
+
+        Add(title, parts is [("", _)] ? places[0] : Tabbing(title, parts.Select((p, i) => (p.Title, places[i]))), forms);
+    }
+
+    private Action<Form>? _made;
+
+    /// <summary>Does something with every form that is there, and with the others when they are made.</summary>
+    internal void WithEach(Action<Form> act)
+    {
+        _all.SelectMany(p => p.Forms).Where(f => f is not null).ToList().ForEach(act);
+        _made += act;
+    }
+
+    /// <summary>All pages are made.</summary>
+    internal bool IsFinished => _later.Count == 0;
+
+    /// <summary>What to do when all pages are made.</summary>
+    public Action? Finished { get; set; }
+
+    /// <summary>Makes the pages that aren't there yet.</summary>
+    public void Finish()
+    {
+        while (MakeNext())
+        {
+        }
+    }
+
+    /// <summary>Makes them one by one, whenever there is nothing else to do.</summary>
+    public void FinishWhenIdle(Func<bool> isClosed) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+    {
+        if (!isClosed() && MakeNext())
+        {
+            FinishWhenIdle(isClosed);
+        }
+    });
+
+    private bool MakeNext()
+    {
+        if (_later.TryDequeue(out var make))
+        {
+            make();
+            if (_later.Count > 0)
+            {
+                return true;
+            }
+        }
+
+        var finished = Finished;
+        Finished = null;
+        finished?.Invoke();
+        return false;
+    }
+
+    private static Tabs Tabbing(string title, IEnumerable<(string Title, ScrollViewer Place)> parts)
     {
         var tabs = new Tabs { Margin = new Thickness(8, 0, 0, 0) };
         AutomationProperties.SetName(tabs, title);
         foreach (var part in parts)
         {
             // Only the tab tells its name, not the text on it once more.
-            var tab = new TabItem { Header = new GroupTitle { Text = part.Title }, Content = Scrolled(part.Form) };
+            var tab = new TabItem { Header = new GroupTitle { Text = part.Title }, Content = part.Place };
             AutomationProperties.SetName(tab, part.Title);
             TextSearch.SetText(tab, part.Title);
             tabs.Items.Add(tab);
         }
 
         tabs.SelectedIndex = 0;
-        Add(title, tabs, [.. parts.Select(p => p.Form)]);
+        return tabs;
     }
 
     private void Add(string title, FrameworkElement body, params Form[] forms)
@@ -583,11 +668,22 @@ internal sealed class Pages : DockPanel
         }
     }
 
-    private static ScrollViewer Scrolled(Form form)
+    private static ScrollViewer Scrolled(Form? form)
+    {
+        var place = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        if (form is not null)
+        {
+            Put(place, form);
+        }
+
+        return place;
+    }
+
+    private static void Put(ScrollViewer place, Form form)
     {
         // These windows have a width of their own. With large text it can be less than a form has elsewhere, and what doesn't fit goes on in the next line.
         form.MinWidth = 0;
-        return new() { Content = form, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        place.Content = form;
     }
 
     /// <summary>What all pages and tabs are called. No two may be the same.</summary>
@@ -595,12 +691,22 @@ internal sealed class Pages : DockPanel
         ? tabs.Items.Cast<TabItem>().Select(AutomationProperties.GetName).Prepend(p.Title) : [p.Title]);
 
     /// <summary>The tabs of the pages that have some.</summary>
-    internal IEnumerable<Tabs> Tabbed => _all.Select(p => p.Body).OfType<Tabs>();
+    internal IEnumerable<Tabs> Tabbed => All.Select(p => p.Body).OfType<Tabs>();
 
     /// <summary>How many forms there are, on all pages.</summary>
     public int Count => _all.Sum(p => p.Forms.Length);
 
-    internal IEnumerable<Form> Forms => _all.SelectMany(p => p.Forms);
+    internal IEnumerable<Form> Forms => All.SelectMany(p => p.Forms);
+
+    /// <summary>The pages with everything on them.</summary>
+    private List<(string Title, FrameworkElement Body, Form[] Forms)> All
+    {
+        get
+        {
+            Finish();
+            return _all;
+        }
+    }
 
     /// <summary>How many tabs the open page has.</summary>
     internal int TabCount => _page.Content is TabControl tabs ? tabs.Items.Count : 0;
@@ -644,7 +750,7 @@ internal sealed class Pages : DockPanel
         static IEnumerable<Control> Under(DependencyObject parent) => LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>()
             .Where(c => c is not UIElement { Visibility: not Visibility.Visible } and not UIElement { IsEnabled: false })
             .SelectMany(c => c is TextBox or CheckBox or ComboBox or PasswordBox or RowList or Button ? [(Control)c] : Under(c));
-        foreach (var (title, body, forms) in _all)
+        foreach (var (title, body, forms) in All)
         {
             for (var i = 0; i < forms.Length; i++)
             {
@@ -675,7 +781,7 @@ internal sealed class Pages : DockPanel
             return false;
         }
 
-        var forms = _all.SelectMany(p => p.Forms).ToList();
+        var forms = All.SelectMany(p => p.Forms).ToList();
         Select(Math.Max(0, forms.FindIndex(f => Has(f, field))));
         UpdateLayout();
     }
@@ -684,6 +790,11 @@ internal sealed class Pages : DockPanel
     {
         if (_names.SelectedIndex is >= 0 and var at)
         {
+            if (at > 0)
+            {
+                Finish();
+            }
+
             _title.Text = _all[at].Title;
             _page.Content = _all[at].Body;
         }

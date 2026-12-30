@@ -26,6 +26,9 @@ internal sealed class OwnBufferWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly Conversation? _buffer;
+
+    /// <summary>The channel or chat whose own buffer this is about, while it is alone there.</summary>
+    private readonly Conversation? _talk;
     private readonly TextBox _name;
     private readonly RowList _list = new("Channels and chats to show in it") { Height = 240, MinWidth = 480 };
     private readonly TextBox _levels;
@@ -38,11 +41,16 @@ internal sealed class OwnBufferWindow : Dialog
     internal OwnBufferWindow(Window owner, ChatApp app, Conversation? buffer, Conversation? first = null)
         : base(owner, buffer is null ? "New buffer" : "Change " + buffer.Name)
     {
+        if (buffer is { IsTalk: true })
+        {
+            (_talk, first, buffer) = (buffer, buffer, null);
+        }
+
         (_app, _buffer) = (app, buffer);
         _chosen = buffer is not null ? [.. buffer.Parts] : first is { IsTalk: true } ? [first] : [];
         _networks = [.. app.Networks.Where(n => n.IsShown)];
         var form = new Form();
-        _name = form.AddText("_Name", buffer?.Name ?? "");
+        _name = form.AddText(IsNamedByParts ? "_Name, or nothing to call it after what is in it" : "_Name", IsNamedByParts ? "" : buffer?.Name ?? "");
         form.Add("_Channels and chats to show in it", _list);
         _list.Toggled += _ => Turn();
         _list.Chosen += _ => Turn();
@@ -69,6 +77,8 @@ internal sealed class OwnBufferWindow : Dialog
 
     private Conversation? Made { get; set; }
 
+    private bool IsNamedByParts => _talk is not null || _buffer?.Window is { IsFromTalk: true };
+
     /// <summary>Those that are open, in the order of the list. What is in another buffer says so.</summary>
     private void Refill() => _list.Refill(
         [.. _networks.SelectMany(n => n.Conversations).Where(c => c.IsTalk).Select(c => new Entry(c, _chosen.Contains(c), c.IsPart && c.Buffer != _buffer ? c.Buffer.Name : ""))], e => e.Conversation);
@@ -89,7 +99,7 @@ internal sealed class OwnBufferWindow : Dialog
     private void Accept()
     {
         var name = _name.Text.Trim();
-        if (name.Length == 0 || _app.Windows.Any(w => w != _buffer && w.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        if ((name.Length == 0 && !IsNamedByParts) || _app.Windows.Any(w => w != _buffer && w.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
         {
             MessageBox.Show(this, name.Length == 0 ? "Type a name for the buffer." : $"There is a buffer called {name} already.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
             _name.Focus();
@@ -103,13 +113,26 @@ internal sealed class OwnBufferWindow : Dialog
         }
 
         var network = _network.SelectedIndex > 0 ? _networks[_network.SelectedIndex - 1] : null;
-        var buffer = _buffer ?? _app.AddWindow(name, levels);
+        if (_talk is not null)
+        {
+            UseWith(_talk);
+        }
+
+        var buffer = _buffer ?? (_talk is null || (_talk.Buffer == _talk && (name.Length > 0 || levels != Levels.None))
+            ? _app.AddWindow(name.Length > 0 ? name : _talk!.Title, levels) : _talk.Buffer);
         if (buffer is null)
         {
             return;
         }
 
-        if (buffer.Name != name)
+        if (buffer == _talk)
+        {
+            // It is alone in its own buffer, as it was.
+            DialogResult = true;
+            return;
+        }
+
+        if (name.Length > 0 && buffer.Name != name)
         {
             _app.RenameWindow(buffer, name);
         }
@@ -125,17 +148,27 @@ internal sealed class OwnBufferWindow : Dialog
         DialogResult = true;
     }
 
+    /// <summary>Puts the chosen ones where the channel or chat is.</summary>
+    private void UseWith(Conversation talk)
+    {
+        foreach (var part in _chosen.Where(c => c != talk && _app.Networks.Contains(c.Network) && c.Network.Conversations.Contains(c)).ToList())
+        {
+            _app.Share(talk, part);
+        }
+    }
+
     internal void UseChosen(Conversation buffer)
     {
         _chosen.RemoveAll(c => !_app.Networks.Contains(c.Network) || !c.Network.Conversations.Contains(c));
-        foreach (var gone in buffer.Parts.Except(_chosen).ToList())
-        {
-            _app.Release(gone);
-        }
-
         foreach (var part in _chosen)
         {
             _app.Hold(buffer, part);
+        }
+
+        // One that AppleCat made goes with the last but one of them, so the new ones come first.
+        foreach (var gone in buffer.Parts.Except(_chosen).ToList())
+        {
+            _app.Release(gone);
         }
     }
 

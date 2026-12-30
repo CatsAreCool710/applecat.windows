@@ -235,7 +235,7 @@ internal sealed class OperatorWindow : Dialog
         {
             var name = ServerNotices.NameOf(kind);
             var letter = name.IndexOf(Keys[at], StringComparison.OrdinalIgnoreCase);
-            var choice = f.AddChoice(name.Insert(Math.Max(0, letter), "_"), ["Server window", "A window of its own", "Hidden"], (int)_app.Preferences.NoticePlaces.GetValueOrDefault(kind));
+            var choice = f.AddChoice(name.Insert(Math.Max(0, letter), "_"), ["Status window", "A window of its own", "Hidden"], (int)_app.Preferences.NoticePlaces.GetValueOrDefault(kind));
             choice.SelectionChanged += (_, _) =>
             {
                 _app.Preferences.NoticePlaces[kind] = (NoticePlace)Math.Max(0, choice.SelectedIndex);
@@ -249,7 +249,7 @@ internal sealed class OperatorWindow : Dialog
     private Form Server()
     {
         var f = new Form();
-        f.AddNote("The answers come in the server window.");
+        f.AddNote("The answers come in the Status window.");
         f.Children.Add(Buttons(
             MakeButton("Who _runs it", () => Run("admin")), MakeButton("_Program", () => Run("info")), MakeButton("_Uptime", () => Run("uptime")),
             MakeButton("_Links", () => Run("links")), MakeButton("_Map", () => Run("map"))));

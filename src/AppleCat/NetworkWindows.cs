@@ -717,6 +717,7 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "Show hosts in joins, parts and _quits", "show_hosts");
         Own(f, "Group joins, _parts and quits in a row into one line", "group_traffic");
         Own(f, "Show a quit in only one channel, with the names o_f all of them", "show_quit_once");
+        Own(f, "In a buffer with several channels, tell once who joins or leaves more than one of them", "show_joins_once");
         Own(f, "Show in channels when people go away and come bac_k", "show_away");
         Own(f, "_Only in the open channel, and not in all that you share", "show_away_once");
         Own(f, "_Tell the away message too, also my own", "show_away_message");
@@ -750,7 +751,7 @@ internal sealed class NetworkEditor : Dialog
     private Form Routes()
     {
         var f = new Form();
-        string[] routes = ["Server window", "Server window and current buffer", "All buffers"];
+        string[] routes = ["Status window", "Status window and current buffer", "All buffers"];
         Own(f, "Show _errors in", "route_errors", routes);
         Own(f, "Also show _channel errors in", "route_channel_errors", "None", "Current buffer", "All buffers");
         Own(f, "Show _invites in", "route_invites", routes);
