@@ -65,7 +65,7 @@ public partial class DescribedTests
     /// <summary>What a menu has answers as other commands do when it is typed: with a line, spoken once, and not at all when that isn't wanted.</summary>
     private static IEnumerable<string> LookAtAnswers()
     {
-        var test = new TestApp();
+        var test = WindowThread.Make();
         var app = test.App;
         var cats = app.Networks[0].Open("#cats", ConversationKind.Channel);
         app.Current = cats;
@@ -94,7 +94,7 @@ public partial class DescribedTests
     /// <summary>Everything is in a menu, or on a list of what needn't be. And what is put in the message box stays as it is.</summary>
     private static IEnumerable<string> LookAtPlaces()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         app.Networks[0].Open("#cats", ConversationKind.Channel);
         var window = ChatWindow.Unseen(app);
         string[] known =
@@ -156,25 +156,27 @@ public partial class DescribedTests
         text.Close();
     }
 
-    /// <summary>Colors fit the theme that they are shown with, and what stands out does so everywhere, in any size.</summary>
+    private static IEnumerable<string> LookAtThemeColors()
+    {
+        Assert.SkipWhen(Theme.IsContrast, Contrast);
+        var used = new Preferences { Theme = ThemeChoice.Light };
+        Theme.Use(used);
+        var dark = new Preferences { Theme = ThemeChoice.Dark, HasHighContrast = true };
+        if (Theme.FitOf(used) != (Theme.TextBackground, Theme.Contrast) || Theme.FitOf(new() { Theme = ThemeChoice.Light }).Background != Theme.TextBackground)
+        {
+            yield return "Text isn't fitted to the theme in use";
+        }
+
+        if (Theme.FitOf(dark) != (Readable.From(WindowColors.StrongDark.Selected), ReadableColors.Strong))
+        {
+            yield return "The preview of a theme fits its colors to another one";
+        }
+    }
+
     private static IEnumerable<string> LookAtFit()
     {
         var used = new Preferences { Theme = ThemeChoice.Light };
         Theme.Use(used);
-        if (!Theme.IsContrast)
-        {
-            var dark = new Preferences { Theme = ThemeChoice.Dark, HasHighContrast = true };
-            if (Theme.FitOf(used) != (Theme.TextBackground, Theme.Contrast) || Theme.FitOf(new() { Theme = ThemeChoice.Light }).Background != Theme.TextBackground)
-            {
-                yield return "Text isn't fitted to the theme in use";
-            }
-
-            if (Theme.FitOf(dark) != (Readable.From(WindowColors.StrongDark.Selected), ReadableColors.Strong))
-            {
-                yield return "The preview of a theme fits its colors to another one";
-            }
-        }
-
         Theme.Use(new Preferences { Theme = ThemeChoice.Light, TextScale = 3 });
         using (var source = Unseen(new Border(), 100, 100))
         {
@@ -189,7 +191,7 @@ public partial class DescribedTests
         Theme.Use(used);
 
         // What is left in a window at four times the size.
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         foreach (var window in new Dialog[] { new SearchWindow(null!, app, app.Networks[0].Server, ""), new ChannelListWindow(null!, app, app.Networks[0]) })
         {
             var content = (FrameworkElement)window.Content!;
@@ -232,7 +234,7 @@ public partial class DescribedTests
     /// <summary>The tabs of conversations show in words what their names tell, and that there are more.</summary>
     private static IEnumerable<string> LookAtTabs()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var channel = app.Networks[0].Open("#a_channel_with_a_name_that_is_too_long_for_a_tab", ConversationKind.Channel);
         var tabs = new ConversationTabs(app);
         using var source = Unseen(tabs, 200, 60);
@@ -253,7 +255,7 @@ public partial class DescribedTests
     /// <summary>Channel tools keep the colors of a topic, and know when one becomes an operator.</summary>
     private static IEnumerable<string> LookAtChannelTools()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var channel = app.Networks[0].Open("#cats", ConversationKind.Channel);
         void Be(string status) => channel.SetPeople([new(new("me"), status), new(new("ann"), "@")]);
         Be("");
@@ -315,7 +317,7 @@ public partial class DescribedTests
     /// <summary>Only the newest search says what it found, and none does after the window is closed.</summary>
     private static IEnumerable<string> LookAtSearching()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var window = new SearchWindow(null!, app, app.Networks[0].Open("#cats", ConversationKind.Channel), "");
         var box = LogicalTree(window).OfType<TextBox>().First();
         List<string> said = [];
@@ -343,7 +345,7 @@ public partial class DescribedTests
     /// <summary>Scheduled messages go out while their window is open.</summary>
     private static IEnumerable<string> LookAtLater()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var where = app.Networks[0].Open("#cats", ConversationKind.Channel);
         var now = app.Clock.GetUtcNow();
         app.Later.Add(where, "one", now.AddHours(1));
@@ -377,7 +379,7 @@ public partial class DescribedTests
     /// <summary>Timers run and end by themselves while the window is open.</summary>
     private static IEnumerable<string> LookAtTimers()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var where = app.Networks[0].Open("#cats", ConversationKind.Channel);
         app.StartTimer("tea", "/speak Tea", TimeSpan.FromMinutes(4), 3, where);
         app.StartTimer("cake", "/speak Cake", TimeSpan.FromMinutes(5), 1, where);

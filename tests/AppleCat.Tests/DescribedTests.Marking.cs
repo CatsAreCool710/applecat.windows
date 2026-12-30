@@ -144,7 +144,7 @@ public partial class DescribedTests
             }
         }
 
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         app.Preferences.Theme = theme;
         Theme.Use(app.Preferences);
         var network = app.Networks[0];

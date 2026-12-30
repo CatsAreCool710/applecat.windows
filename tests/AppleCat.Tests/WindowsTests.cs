@@ -23,7 +23,8 @@ using AppleCat.Core.Tests;
 namespace AppleCat.Tests;
 
 /// <summary>What only Windows has, apart from the window itself.</summary>
-public sealed class WindowsTests : IDisposable
+[Collection(nameof(WindowThread))]
+public sealed class WindowsTests(WindowThread windows) : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("applecat-test-").FullName;
 
@@ -34,14 +35,16 @@ public sealed class WindowsTests : IDisposable
     {
         // Nothing is said. Some editions of Windows have no voices, and then there is nothing to try.
         using var voice = WindowsVoice.Make();
-        if (voice?.Names() is { Count: > 0 } names)
+        var available = voice?.Names();
+        Assert.SkipWhen(available is not { Count: > 0 }, "Windows has no voices");
+        if (available is { Count: > 0 } names)
         {
             Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-            Assert.All(names, n => Assert.True(voice.Use(n, 50, 100, 60), n));
+            Assert.All(names, n => Assert.True(voice!.Use(n, 50, 100, 60), n));
 
             // None in particular is the one that Windows has, also after another.
             using var usual = WindowsVoice.Make();
-            Assert.True(voice.Use("", 50, 100, 60));
+            Assert.True(voice!.Use("", 50, 100, 60));
             Assert.Equal(usual!.Name, voice.Name);
         }
     }
@@ -463,45 +466,28 @@ public sealed class WindowsTests : IDisposable
     public static TheoryData<bool> Themes => [false, true];
 
     [Fact]
-    public void A_window_comes_back_to_where_it_was_on_any_screen()
+    public Task A_window_comes_back_to_where_it_was_on_any_screen() => windows.Run(() =>
     {
-        Exception? failure = null;
-        var thread = new Thread(() =>
+        foreach (var screen in System.Windows.Forms.Screen.AllScreens)
         {
-            try
-            {
-                foreach (var screen in System.Windows.Forms.Screen.AllScreens)
-                {
-                    // It has a handle, but is never shown.
-                    var place = new WindowPlace { Left = screen.WorkingArea.Left + 60, Top = screen.WorkingArea.Top + 50, Width = 640, Height = 480 };
-                    var window = new System.Windows.Window();
-                    new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
-                    Placement.Put(window, place);
-                    var now = new WindowPlace();
-                    Placement.Keep(window, now);
-                    Assert.Equal((place.Left, place.Top, place.Width, place.Height), (now.Left, now.Top, now.Width, now.Height));
+            // It has a handle, but is never shown.
+            var place = new WindowPlace { Left = screen.WorkingArea.Left + 60, Top = screen.WorkingArea.Top + 50, Width = 640, Height = 480 };
+            var window = new System.Windows.Window();
+            new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+            Placement.Put(window, place);
+            var now = new WindowPlace();
+            Placement.Keep(window, now);
+            Assert.Equal((place.Left, place.Top, place.Width, place.Height), (now.Left, now.Top, now.Width, now.Height));
 
-                    // Without a place it stays where Windows put it.
-                    Placement.Put(window, new WindowPlace());
-                    var still = new WindowPlace();
-                    Placement.Keep(window, still);
-                    Assert.Equal((now.Left, now.Width), (still.Left, still.Width));
-                    Assert.False(window.IsVisible);
-                    window.Close();
-                }
-            }
-#pragma warning disable CA1031 // It is thrown again below, on the thread of the test.
-            catch (Exception e)
-#pragma warning restore CA1031
-            {
-                failure = e;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        Assert.Null(failure);
-    }
+            // Without a place it stays where Windows put it.
+            Placement.Put(window, new WindowPlace());
+            var still = new WindowPlace();
+            Placement.Keep(window, still);
+            Assert.Equal((now.Left, now.Width), (still.Left, still.Width));
+            Assert.False(window.IsVisible);
+            window.Close();
+        }
+    });
 
     [Theory]
     [MemberData(nameof(Themes))]

@@ -103,6 +103,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         BuildMenus();
         (Width, Height, WindowStartupLocation) = (Math.Max(400, place.Width), Math.Max(300, place.Height), WindowStartupLocation.CenterScreen);
         Loaded += (_, _) => Restore();
+        Listen();
         if (isUnseen)
         {
             // Those who only look at it want to know the keys too.
@@ -130,11 +131,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
             Closed += (_, _) => OnOwnClosed();
         }
 
-        _app.PreferencesChanged += UsePreferences;
-        _app.Extensions.Changed += UseExtensions;
-        _app.Extensions.StatusChanged += ShowState;
-        _app.Avatars.Came += OnPictureCame;
-        _app.ColorsChanged += OnPictureCame;
         _app.Sounded += OnSounded;
         _app.SoundTried += OnSoundTried;
         _app.FileSounded += OnFileSounded;
@@ -165,6 +161,18 @@ internal sealed partial class ChatWindow : Window, IDisposable
             }
         };
 
+        ListenToWindow(conversation);
+    }
+
+    /// <summary>The buffer list, tabs, splits and drafts work the same in a window that is never shown.</summary>
+    private void Listen()
+    {
+        _app.PreferencesChanged += UsePreferences;
+        _app.Extensions.Changed += UseExtensions;
+        _app.Extensions.StatusChanged += ShowState;
+        _app.Avatars.Came += OnPictureCame;
+        _app.ColorsChanged += OnPictureCame;
+
         if (_tree is not null)
         {
             _tree.Chosen += conversation => Go(conversation, focusesBox: true);
@@ -180,7 +188,33 @@ internal sealed partial class ChatWindow : Window, IDisposable
             _app.Layouts.Used += OnConversationsChanged;
         }
 
-        ListenToWindow(conversation);
+        if (_main is not null)
+        {
+            return;
+        }
+
+        _app.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatApp.Current))
+            {
+                FollowCurrent();
+            }
+        };
+        _app.Splits.Changed += ShowSplits;
+        _app.Uploads.Finished += (where, link) =>
+        {
+            var pane = All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p?.Shown == where);
+            if (pane is not null)
+            {
+                pane.Box.AddText(link);
+            }
+            else
+            {
+                where.Draft = where.Draft.Length == 0 ? link + " " : $"{where.Draft.TrimEnd()} {link} ";
+            }
+
+            Announce($"The link is in the message box{(where == _app.Current ? "" : " of " + where.Title)}");
+        };
     }
 
     /// <summary>What a pane tells of, while it is the one that is being made.</summary>
@@ -244,14 +278,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         _app.MayOpen = () => Front._box.Text.Trim().Length == 0;
         _app.IsBeingReadAbove = c => All.Any(w => w.PaneOf(c)?.Messages.IsReadingAbove == true);
-        _app.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ChatApp.Current))
-            {
-                FollowCurrent();
-            }
-        };
-        _app.Splits.Changed += ShowSplits;
         _app.WhoisArrived += (network, whois) => Front.ShowText(whois.User.Nick, string.Join(Environment.NewLine, network.DescribeWhois(whois)));
         _app.WindowAsked += (request, conversation, text) => Front.OnWindowAsked(request, conversation, text);
         _app.Client = this;
@@ -261,20 +287,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
             {
                 Front.Flash();
             }
-        };
-        _app.Uploads.Finished += (where, link) =>
-        {
-            var pane = All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p?.Shown == where);
-            if (pane is not null)
-            {
-                pane.Box.AddText(link);
-            }
-            else
-            {
-                where.Draft = where.Draft.Length == 0 ? link + " " : $"{where.Draft.TrimEnd()} {link} ";
-            }
-
-            Announce($"The link is in the message box{(where == _app.Current ? "" : " of " + where.Title)}");
         };
         _app.LineAsked += (_, line) => Front.GoToLine(line);
         // What is said in a dialog answers no command, so it isn't a line in the messages.

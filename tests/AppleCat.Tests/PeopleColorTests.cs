@@ -29,43 +29,16 @@ using AppleCat.Irc.Session;
 namespace AppleCat.Tests;
 
 /// <summary>The colors of people, networks and new messages, as the lists draw them. Nothing is shown.</summary>
-public sealed class PeopleColorTests
+[Collection(nameof(WindowThread))]
+public sealed class PeopleColorTests(WindowThread windows)
 {
-    private static void Run(Action test)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                // The thread of the windows, as in the app.
-                SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
-                test();
-            }
-#pragma warning disable CA1031 // It is thrown again below, on the thread of the test.
-            catch (Exception e)
-#pragma warning restore CA1031
-            {
-                failure = e;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (failure is not null)
-        {
-            // As it was thrown, so that a skipped test counts as skipped.
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
-        }
-    }
-
     private static IEnumerable<T> Parts<T>(DependencyObject from) =>
         LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>().SelectMany(Parts<T>).Concat(from is T it ? [it] : []);
 
     [Fact]
-    public void A_network_tells_what_is_new_while_its_buffers_are_put_away() => Run(() =>
+    public Task A_network_tells_what_is_new_while_its_buffers_are_put_away() => windows.Run(() =>
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var network = app.Networks[0];
         app.Current = network.Server;
         var cats = network.Open("#cats", ConversationKind.Channel);
@@ -97,10 +70,10 @@ public sealed class PeopleColorTests
     });
 
     [Fact]
-    public void A_conversation_has_the_mark_of_its_network_and_the_color_of_what_is_new() => Run(() =>
+    public Task A_conversation_has_the_mark_of_its_network_and_the_color_of_what_is_new() => windows.Run(() =>
     {
         Assert.SkipWhen(SystemParameters.HighContrast, "Windows has a contrast theme, which has none of these colors");
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var network = app.Networks[0];
         var cats = network.Open("#cats", ConversationKind.Channel);
         app.Current = network.Server;
@@ -141,10 +114,10 @@ public sealed class PeopleColorTests
     });
 
     [Fact]
-    public void A_nick_is_drawn_in_the_color_that_it_was_given() => Run(() =>
+    public Task A_nick_is_drawn_in_the_color_that_it_was_given() => windows.Run(() =>
     {
         Assert.SkipWhen(SystemParameters.HighContrast, "Windows has a contrast theme, which has none of these colors");
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var network = app.Networks[0];
         var p = new Preferences { Theme = ThemeChoice.Light, ColorsNicks = false };
         Assert.Null(ConversationColors.OfNick(network, "ann", isOwn: false, p));
@@ -161,9 +134,9 @@ public sealed class PeopleColorTests
     });
 
     [Fact]
-    public void Colors_can_be_taken_away_and_wrong_ones_are_not_shown() => Run(() =>
+    public Task Colors_can_be_taken_away_and_wrong_ones_are_not_shown() => windows.Run(() =>
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var network = app.Networks[0];
         Assert.Null(network.SetNickColor("ann", "purple"));
         var window = new NickColorWindow(null, network, "ann");

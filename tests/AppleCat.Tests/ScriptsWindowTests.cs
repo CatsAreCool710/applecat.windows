@@ -28,9 +28,8 @@ using AppleCat.Core.Tests;
 namespace AppleCat.Tests;
 
 /// <summary>What the windows for scripts and plugins do. None of them is shown.</summary>
-/// <remarks>Not at the same time as those that have an application, since WPF then gives what it made for one thread to the other.</remarks>
-[Collection(nameof(DescribedTests))]
-public sealed class ScriptsWindowTests : IDisposable
+[Collection(nameof(WindowThread))]
+public sealed class ScriptsWindowTests(WindowThread windows) : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("applecat-test-").FullName;
     private readonly Site _site = new();
@@ -65,51 +64,6 @@ public sealed class ScriptsWindowTests : IDisposable
             }
 
             return Files.TryGetValue(path, out var file) ? new HttpResponseMessage { Content = new ByteArrayContent(file) } : new HttpResponseMessage(HttpStatusCode.NotFound);
-        }
-    }
-
-    /// <summary>Runs on a thread for windows, with a limit in time.</summary>
-    private static void Run(Func<Task> test)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-            var frame = new DispatcherFrame();
-            var limit = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
-            limit.Tick += (_, _) =>
-            {
-                failure = new TimeoutException("It took more than a minute.");
-                frame.Continue = false;
-            };
-            limit.Start();
-            async void Start()
-            {
-                try
-                {
-                    await test();
-                }
-#pragma warning disable CA1031 // It is thrown again below, on the thread of the test.
-                catch (Exception e)
-#pragma warning restore CA1031
-                {
-                    failure = e;
-                }
-
-                frame.Continue = false;
-            }
-
-            Dispatcher.CurrentDispatcher.BeginInvoke(Start);
-            Dispatcher.PushFrame(frame);
-            limit.Stop();
-            Dispatcher.CurrentDispatcher.InvokeShutdown();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (failure is not null)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
         }
     }
 
@@ -192,7 +146,7 @@ public sealed class ScriptsWindowTests : IDisposable
     }
 
     [Fact]
-    public void What_you_changed_is_only_replaced_when_you_say_so() => Run(async () =>
+    public Task What_you_changed_is_only_replaced_when_you_say_so() => windows.Run(async () =>
     {
         await using var t = App();
         await Installed(t, "greet", "purr");
@@ -235,7 +189,7 @@ public sealed class ScriptsWindowTests : IDisposable
     });
 
     [Fact]
-    public void One_of_your_own_with_a_name_of_the_site_has_no_update() => Run(async () =>
+    public Task One_of_your_own_with_a_name_of_the_site_has_no_update() => windows.Run(async () =>
     {
         await using var t = App();
         Write("purr", "// Mine.\n// @version 1.0.0");
@@ -259,7 +213,7 @@ public sealed class ScriptsWindowTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Cancel_means_that_nothing_is_installed(bool comesAfterwards) => Run(async () =>
+    public Task Cancel_means_that_nothing_is_installed(bool comesAfterwards) => windows.Run(async () =>
     {
         await using var t = App();
         Offer(Packed("tally", Library("1.0.0")));
@@ -288,7 +242,7 @@ public sealed class ScriptsWindowTests : IDisposable
     });
 
     [Fact]
-    public void An_install_from_the_site_has_a_button_that_stops_it() => Run(async () =>
+    public Task An_install_from_the_site_has_a_button_that_stops_it() => windows.Run(async () =>
     {
         await using var t = App();
         Offer(Packed("greet", Script("1.0.0", "one")), Packed("purr", Script("1.0.0", "one")));
@@ -318,7 +272,7 @@ public sealed class ScriptsWindowTests : IDisposable
     });
 
     [Fact]
-    public void Stopping_all_updates_says_how_many_were_done() => Run(async () =>
+    public Task Stopping_all_updates_says_how_many_were_done() => windows.Run(async () =>
     {
         await using var t = App();
         await Installed(t, "greet", "purr");
@@ -347,7 +301,7 @@ public sealed class ScriptsWindowTests : IDisposable
     }
 
     [Fact]
-    public void Removing_one_asks_about_its_data() => Run(async () =>
+    public Task Removing_one_asks_about_its_data() => windows.Run(async () =>
     {
         await using var t = App();
         Write("greet", Greet);
@@ -395,7 +349,7 @@ public sealed class ScriptsWindowTests : IDisposable
     });
 
     [Fact]
-    public void What_is_asked_before_removing_has_Cancel_for_Enter_and_Escape() => Run(async () =>
+    public Task What_is_asked_before_removing_has_Cancel_for_Enter_and_Escape() => windows.Run(async () =>
     {
         await using var t = App();
         Write("greet", Greet);
@@ -411,7 +365,7 @@ public sealed class ScriptsWindowTests : IDisposable
     });
 
     [Fact]
-    public void What_removed_ones_left_behind_is_listed_and_can_be_deleted() => Run(async () =>
+    public Task What_removed_ones_left_behind_is_listed_and_can_be_deleted() => windows.Run(async () =>
     {
         await using var t = App();
         string[] files = [.. new[] { "a", "b", "c", "d" }.Select(n => Leave(t, n))];
@@ -475,7 +429,7 @@ public sealed class ScriptsWindowTests : IDisposable
     });
 
     [Fact]
-    public void What_is_left_says_when_passwords_are_not_counted() => Run(async () =>
+    public Task What_is_left_says_when_passwords_are_not_counted() => windows.Run(async () =>
     {
         await using var t = new TestApp(folder: Data, web: _site, secrets: new Locked());
         t.App.Settings.Extensions["greet"] = new() { Values = { ["loud"] = "on" } };
@@ -500,7 +454,7 @@ public sealed class ScriptsWindowTests : IDisposable
     }
 
     [Fact]
-    public void A_package_that_is_nested_too_deeply_gets_a_sentence() => Run(async () =>
+    public Task A_package_that_is_nested_too_deeply_gets_a_sentence() => windows.Run(async () =>
     {
         await using var t = App();
         var path = Path.Combine(_folder, "deep.applecat");

@@ -132,17 +132,21 @@ internal sealed class SavedHistoryWindow : Dialog
     }
 
     /// <summary>Deletes a buffer's history once the user is sure.</summary>
-    public static async Task<bool> DeleteAsync(Window owner, ChatApp app, string networkId, string key, string name)
+    public static Task<bool> DeleteAsync(Window owner, ChatApp app, string networkId, string key, string name) =>
+        DeleteAsync(app, networkId, key, name,
+            text => MessageBox.Show(owner, text, "Delete history", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes,
+            text => MessageBox.Show(owner, text, "Delete history", MessageBoxButton.OK, MessageBoxImage.Warning));
+
+    internal static async Task<bool> DeleteAsync(ChatApp app, string networkId, string key, string name, Func<string, bool> asks, Action<string> problem)
     {
-        if (MessageBox.Show(owner, $"Delete all saved history of {name}? This can't be undone. Text logs, bookmarks, and what a server or bouncer keeps, aren't deleted.",
-            "Delete history", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (!asks($"Delete all saved history of {name}? This can't be undone. Text logs, bookmarks, and what a server or bouncer keeps, aren't deleted."))
         {
             return false;
         }
 
         if (await app.DeleteHistoryAsync(networkId, key) is null)
         {
-            MessageBox.Show(owner, $"The history of {name} couldn't be deleted. The error log says why.", "Delete history", MessageBoxButton.OK, MessageBoxImage.Warning);
+            problem($"The history of {name} couldn't be deleted. The error log says why.");
             return false;
         }
 

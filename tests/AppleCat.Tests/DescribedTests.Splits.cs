@@ -41,19 +41,11 @@ public partial class DescribedTests
     /// <summary>Several channels in one buffer of the user's, of which they type to one.</summary>
     private static IEnumerable<string> LookAtOwnBuffers()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var network = app.Networks[0];
         var (ants, bees, cats) = (network.Open("#ants", ConversationKind.Channel), network.Open("#bees", ConversationKind.Channel), network.Open("#cats", ConversationKind.Channel));
         app.Current = cats;
         var window = ChatWindow.Unseen(app);
-        app.Splits.Changed += window.ShowSplits;
-        app.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ChatApp.Current))
-            {
-                window.ShowSplits();
-            }
-        };
         window.ShowSplits();
         var made = app.AddWindow("insects", Levels.None)!;
         app.Hold(made, ants);
@@ -90,19 +82,11 @@ public partial class DescribedTests
 
     private static IEnumerable<string> LookAtSplits()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var network = app.Networks[0];
         var (ants, bees, cats) = (network.Open("#ants", ConversationKind.Channel), network.Open("#bees", ConversationKind.Channel), network.Open("#cats", ConversationKind.Channel));
         app.Current = ants;
         var window = ChatWindow.Unseen(app);
-        app.Splits.Changed += window.ShowSplits;
-        app.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ChatApp.Current))
-            {
-                window.ShowSplits();
-            }
-        };
         window.ShowSplits();
         string Now() => string.Join("|", window.Split.Panes.Select(p => $"{p.Shown?.Title}{(p == window.Split.Active ? "*" : "")}"));
         if (Now() != "#ants*" || NameOf(window.Split.Active.Box) != "Message" || NameOf(window.Split.Active.Topic) != "Topic")
@@ -249,7 +233,7 @@ public partial class DescribedTests
     /// <summary>A bouncer comes into the list and the tabs, and leaves them, without leaving anything behind.</summary>
     private static IEnumerable<string> LookAtHiddenBouncer()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var bouncer = app.AddNetwork(new NetworkConfig { Name = "soju", Host = "bnc.example", Nick = "me", Bouncer = BouncerKind.Soju, BouncerUser = "me", ConnectAtStart = true });
         var tree = new ConversationTree(app);
         var tabs = new ConversationTabs(app);
@@ -279,7 +263,7 @@ public partial class DescribedTests
 
     private static IEnumerable<string> LookAtDragging()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var network = app.Networks[0];
         foreach (var name in new[] { "#ants", "#bees", "#cats" })
         {
@@ -295,6 +279,7 @@ public partial class DescribedTests
         app.ListOrder.SortByName(network);
         var tabs = new ConversationTabs(app);
         tree.Changed += tabs.Refresh;
+        WaitForKeys();
         tabs.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, new TextComposition(InputManager.Current, tabs, "b")) { RoutedEvent = TextCompositionManager.TextInputEvent });
         if (tabs.SelectedConversation?.Name != "#bees")
         {

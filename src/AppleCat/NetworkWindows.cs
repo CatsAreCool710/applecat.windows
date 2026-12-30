@@ -745,6 +745,7 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "_Mentions", "speech_mentions");
         Own(f, "_Private messages", "speech_private");
         Own(f, "Your o_wn messages", "speech_own");
+        Own(f, "Say formatt_ing", "speech_formatting", SettingsWindow.FormattingChoices);
         Own(f, "Connec_tion status", "speech_connection");
         Own(f, "_Friends going online and offline", "speech_friends");
         Own(f, "Topic when you _join a channel", "speech_topic_on_join");
