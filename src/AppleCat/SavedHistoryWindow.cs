@@ -33,18 +33,26 @@ internal sealed class SavedHistoryWindow : Dialog
     private readonly Button _exportAll;
     private readonly Button _delete;
     private bool _isFilled;
+    private bool _closed;
+    private bool _reading;
+    private int _request;
 
     public SavedHistoryWindow(Window? owner, ChatApp app)
         : base(owner, "Closed buffers and history")
     {
         _app = app;
+        Closed += (_, _) => _closed = true;
         var form = new Form();
         _onlyClosed = form.AddCheck("Only _closed buffers", true);
         form.Add("_Buffers", _list);
         _open = MakeButton("_Open", Open, isDefault: true);
         _export = MakeButton("_Export…", () => Export([Selected!.Saved], Selected.Name));
         _delete = MakeButton("_Delete…", () => _ = DeleteAsync());
-        _exportAll = MakeButton("Export _all…", () => Export([.. Rows.Select(r => r.Saved)], Wording.Count(Rows.Count(), "buffer", "buffers")));
+        _exportAll = MakeButton("Export _all…", () =>
+        {
+            var rows = ForExport;
+            Export(rows, Wording.Count(rows.Count, "buffer", "buffers"));
+        });
         Fill(form, _open, _export, _delete, _exportAll, MakeButton("Close", Close, isCancel: true));
         _list.SelectionChanged += (_, _) => EnableButtons();
         _list.Chosen += _ => Open();
@@ -56,7 +64,8 @@ internal sealed class SavedHistoryWindow : Dialog
                 _ = DeleteAsync();
             }
         };
-        _onlyClosed.Click += async (_, _) => await RefreshAsync(tellsCount: true);
+        _onlyClosed.Checked += async (_, _) => await RefreshAsync(tellsCount: true);
+        _onlyClosed.Unchecked += async (_, _) => await RefreshAsync(tellsCount: true);
         EnableButtons();
         Loaded += async (_, _) =>
         {
@@ -69,9 +78,9 @@ internal sealed class SavedHistoryWindow : Dialog
         };
     }
 
-    private Row? Selected => _list.SelectedItem as Row;
+    private Row? Selected => _reading ? null : _list.SelectedItem as Row;
 
-    private IEnumerable<Row> Rows => _list.Items.OfType<Row>();
+    internal IReadOnlyList<SavedConversation> ForExport => _reading ? [] : [.. _list.Rows<Row>().Select(r => r.Saved)];
 
     private void EnableButtons()
     {
@@ -79,13 +88,18 @@ internal sealed class SavedHistoryWindow : Dialog
 
         // What was on a network that isn't there any more has nowhere to be shown.
         _open.IsEnabled = Selected is { } row && _app.NetworkOf(row.Saved) is not null;
-        _exportAll.IsEnabled = _list.Items.Count > 0;
+        _exportAll.IsEnabled = !_reading && _list.Items.Count > 0;
     }
 
-    private async Task RefreshAsync(bool tellsCount)
+    internal Task RefreshAsync(bool tellsCount) => RefreshAsync(tellsCount, _app.TryKeptAsync());
+
+    internal async Task RefreshAsync(bool tellsCount, Task<(IReadOnlyList<SavedConversation> Rows, string? Problem)> reading)
     {
-        var saved = await _app.KeptAsync();
-        if (!IsLoaded)
+        var request = ++_request;
+        _reading = true;
+        EnableButtons();
+        var (saved, problem) = await reading;
+        if (_closed || request != _request)
         {
             return;
         }
@@ -93,8 +107,13 @@ internal sealed class SavedHistoryWindow : Dialog
         var isOnlyClosed = _onlyClosed.IsChecked == true;
         List<Row> rows = [.. saved.Where(s => !isOnlyClosed || !_app.IsOpen(s)).Select(s => new Row(s, _app.NameOf(s), _app.Describe(s)))];
         _list.Refill(rows, r => (r.Saved.NetworkId, r.Saved.Name));
+        _reading = false;
         EnableButtons();
-        if (rows.Count == 0)
+        if (problem is not null)
+        {
+            _app.Announcer.Answer(problem);
+        }
+        else if (rows.Count == 0)
         {
             _app.Announcer.Answer(saved.Count == 0 ? "No history is saved" : "No closed buffer has history");
         }
@@ -134,7 +153,7 @@ internal sealed class SavedHistoryWindow : Dialog
     /// <summary>Deletes a buffer's history once the user is sure.</summary>
     public static Task<bool> DeleteAsync(Window owner, ChatApp app, string networkId, string key, string name) =>
         DeleteAsync(app, networkId, key, name,
-            text => MessageBox.Show(owner, text, "Delete history", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes,
+            text => ChoiceWindow.Agrees(owner, text, "Delete history", "_Delete history"),
             text => MessageBox.Show(owner, text, "Delete history", MessageBoxButton.OK, MessageBoxImage.Warning));
 
     internal static async Task<bool> DeleteAsync(ChatApp app, string networkId, string key, string name, Func<string, bool> asks, Action<string> problem)

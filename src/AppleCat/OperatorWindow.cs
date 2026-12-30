@@ -44,15 +44,24 @@ internal sealed class OperatorWindow : Dialog
         Loaded += (_, _) => pages.FocusName();
     }
 
+    private void RunOwn(string name, string rest = "") => _ = Commands.RunOwnAsync(_app, _network.Server, name, rest);
+
     private void Run(string command) => _ = Commands.TypedAsync(_app, _network.Server, "/" + command);
 
     /// <summary>Asks first, showing what goes to the server.</summary>
     private void Ask(params string[] words)
     {
         var shown = string.Join(' ', words);
-        if (MessageBox.Show(this, $"Send this to the server?\n\n{shown}", "IRCop tools", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (ChoiceWindow.Agrees(this, $"Send this to the server?\n\n{shown}", "IRCop tools", "_Send"))
         {
-            _ = _network.SendAsync(words[0], words[1..]);
+            _ = SendAsync(words);
+        }
+    }
+
+    internal async Task SendAsync(string[] words)
+    {
+        if (await _network.SendAsync(words[0], words[1..]))
+        {
             _app.Announcer.Answer("Sent");
         }
     }
@@ -133,7 +142,7 @@ internal sealed class OperatorWindow : Dialog
             }
         });
         f.Children.Add(Buttons(
-            MakeButton("_Whois", () => With(who => Run("whois " + who))),
+            MakeButton("_Whois", () => With(who => RunOwn("whois", who))),
             MakeButton("_Disconnect (kill)…", () => With(who => Ask("KILL", who, reason.Text.Trim() is { Length: > 0 } why ? why : "No reason given"))),
             MakeButton("Make _join…", () => InChannel((who, room) => Ask("SAJOIN", who, room))),
             MakeButton("Make _leave…", () => InChannel((who, room) => Ask(reason.Text.Trim() is { Length: > 0 } why ? ["SAPART", who, room, why] : ["SAPART", who, room]))),
@@ -251,15 +260,15 @@ internal sealed class OperatorWindow : Dialog
         var f = new Form();
         f.AddNote("The answers come in the Status window.");
         f.Children.Add(Buttons(
-            MakeButton("Who _runs it", () => Run("admin")), MakeButton("_Program", () => Run("info")), MakeButton("_Uptime", () => Run("uptime")),
-            MakeButton("_Links", () => Run("links")), MakeButton("_Map", () => Run("map"))));
+            MakeButton("Who _runs it", () => RunOwn("admin")), MakeButton("_Program", () => RunOwn("info")), MakeButton("_Uptime", () => RunOwn("uptime")),
+            MakeButton("_Links", () => RunOwn("links")), MakeButton("_Map", () => RunOwn("map"))));
         var letter = f.AddText("_Statistics letter, such as u or k", "");
         f.Children.Add(Buttons(
             MakeButton("Show statisti_cs", () =>
             {
                 if (Word(letter, "Type a letter.") is { } which)
                 {
-                    Run("stats " + which);
+                    RunOwn("stats", which);
                 }
             }),
             MakeButton("R_ead the server's settings again…", () => Ask("REHASH"))));

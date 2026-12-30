@@ -12,7 +12,7 @@ The Keyboard shortcuts page of Settings lists every shortcut there is. Add makes
 
 The second has two keys: F8, and then A. The third runs two commands. An action can have several shortcuts. `/bind` alone lists all shortcuts, and `/bind -list` every action that can have one. `/bind -delete Ctrl+F2` takes one away, and `/bind -reset F9` gives a key back what it usually does. `/bind -reset -all -yes` does so for all of them.
 
-The tab Number keys has what to hold with a number to go to a buffer or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. A shortcut of your own goes before the numbers, so you can put something else on Alt+Q, for example.
+The tab Number keys has what to hold with a number to go to a buffer or to read a recent message. Two of these can't have the same keys: choose what another one has, and they change places. Alt+Shift+1 to Alt+Shift+0 open buffers 11 to 20. If you already use any of those keys, you keep them and that group starts with None. You can change it here or with `/set keys_more_buffers`. Alt with a letter opens its menu. To bring back an old shortcut, type `/bind Alt+Q /11`, for example.
 
 ## Aliases
 
@@ -28,7 +28,11 @@ An alias is a name of your own for one or more commands. AppleCat comes with som
 
     /exec ipconfig
 
-`/exec -o` sends it to the open channel or chat instead, and `/exec -msg ann` to ann. Mistakes that the program writes stay with you either way. Up to 20 lines are read to you. Of more, you hear how many there are, and find them in the message list.
+`/exec -o` sends it to the open channel or chat instead, and `/exec -msg ann` to ann. Mistakes that the program writes stay with you either way.
+
+AppleCat treats output in the first two seconds after the program starts as an answer to your command. After that, the speech settings of the buffer apply. You hear up to 20 lines at a time. After three seconds of quiet, or when you type something to the program with `/exec -in`, AppleCat starts counting again. When the program ends, it tells you how many lines it left out of the message list.
+
+`/exec -window %0` moves the output of program 0 to your current buffer. If you close the buffer, new lines go to the server buffer.
 
 `/exec` by itself lists what is still running, and `/exec -close %0` ends number 0. All of them end when AppleCat closes.
 
@@ -82,7 +86,11 @@ Scripts are written in JavaScript. [How to write one](scripting) has everything 
 
 If you use another editor, `/script watch hello` loads the script again each time that you save it. `/script check hello` says what to mend before you give it to others. `/script test hello` tries it out in a pretend channel, with people, a bot and a lost connection, and says what went wrong. Nothing goes to a real network. All three are in the menu on Shift+F10 too. For plugins, `/plugin new Hello` begins one.
 
-New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`. What you change there is kept every two seconds. If AppleCat or the computer stops before you save, it is there the next time that you open the script.
+New script and Edit, on the Scripts tab, open an editor. So do `/script new hello` and `/script edit hello`. AppleCat keeps your changes whenever you stop typing for two seconds, and at least every ten seconds. If AppleCat or the computer stops before you save, your changes are there the next time you open the script.
+
+If the script changed in the meantime, choose Newer script or What I wrote. Newer script has focus first. If AppleCat can't read the changes it kept, Problems says where to find them. You can go on editing without losing that copy.
+
+When you sign out of Windows, AppleCat tries a temporary folder if it can't keep your changes beside the script. At the next start it tells you where to find them. Move them somewhere you can keep them before Windows clears that folder. If neither place works, AppleCat asks Windows to wait for you to save the script.
 
 - Ctrl+S saves. F5 saves the script and loads it again, so that you can try it at once.
 - If something is wrong with it, AppleCat says what and in which line, and puts the caret there. Problems keeps the message.

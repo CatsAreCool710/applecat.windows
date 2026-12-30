@@ -100,14 +100,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
         MakeWritingBars();
         BuildLayout();
         MakeActions();
+        _keys = new KeyMap(_actions, app.Preferences.Keys, CommandKeys);
         BuildMenus();
         (Width, Height, WindowStartupLocation) = (Math.Max(400, place.Width), Math.Max(300, place.Height), WindowStartupLocation.CenterScreen);
         Loaded += (_, _) => Restore();
         Listen();
         if (isUnseen)
         {
-            // Those who only look at it want to know the keys too.
-            _keys = new KeyMap(_actions, app.Preferences.Keys, app.Preferences.CommandKeys.Keys);
             NameFormatBar();
             if (main is not null)
             {
@@ -129,7 +128,14 @@ internal sealed partial class ChatWindow : Window, IDisposable
                     ShowUpdate(_updater.Found!);
                 }
             };
-            _outside = new Outside(app, this, () => Front.ComeBack(), () => _ = AskToExitAsync());
+            _outside = new Outside(app, this, () => Front.ComeBack(), () =>
+            {
+                Front.ComeBack();
+                if (!_app.HasDialog && Blocking is null && !_isAskingToExit && !_isExiting)
+                {
+                    Front.ChangeSettings();
+                }
+            }, () => _ = AskToExitAsync());
             ListenToApp();
         }
         else
@@ -163,6 +169,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>The buffer list, tabs, splits and drafts work the same in a window that is never shown.</summary>
     private void Listen()
     {
+        if (_main is null)
+        {
+            _app.MayOpen = () => Front._box.Text.Trim().Length == 0;
+            _app.Written = () => Front._box.Text;
+        }
+
         PreviewKeyDown += (_, e) =>
         {
             if (!e.Handled && !IsDraggingBuffer && e.Key == Key.Escape && _panes.Any(p => p.Marks.CloseTip()))
@@ -275,7 +287,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>What there is once for the whole program goes through the main window.</summary>
     private void ListenToApp()
     {
-        _app.MayOpen = () => Front._box.Text.Trim().Length == 0;
         _app.IsBeingReadAbove = c => All.Any(w => w.PaneOf(c)?.Messages.IsReadingAbove == true);
         _app.WhoisArrived += (network, whois) => Front.ShowText(whois.User.Nick, string.Join(Environment.NewLine, network.DescribeWhois(whois)));
         _app.WindowAsked += (request, conversation, text) => Front.OnWindowAsked(request, conversation, text);
@@ -536,20 +547,23 @@ internal sealed partial class ChatWindow : Window, IDisposable
     public event Action? Exiting;
 
     /// <summary>Called once the window is up.</summary>
-    public async void Begin(string? problem, bool isOlder, string? unfinished, string? link)
+    public async void Begin(string? problem, string? unfinished, string? link)
     {
         _box.Focus();
         _clock.Start();
         if (problem is not null)
         {
-            MessageBox.Show(
-                this, $"Your settings couldn't be read, so AppleCat starts with {(isOlder ? "the ones saved before" : "the defaults")}. A copy of the file is in {_folder}.\n\n{problem}",
-                "AppleCat", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, problem, "AppleCat", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         if (unfinished is not null)
         {
             MessageBox.Show(this, unfinished, "AppleCat", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        if (ScriptEditor.KeptAtSignOut(_app) is { } scripts)
+        {
+            MessageBox.Show(this, scripts, "Unsaved scripts", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         OnConversationsChanged();
@@ -746,9 +760,16 @@ internal sealed partial class ChatWindow : Window, IDisposable
     private void UsePreferences()
     {
         var p = _app.Preferences;
+        NumberKeyUses.CheckMore(p);
+        KeyChord.ForMoreWindows = p.MoreConversationKeys;
         (KeyChord.ForWindows, KeyChord.ForMessages, KeyChord.ForOther) = (p.ConversationKeys, p.MessageKeys, p.OtherMessageKeys);
-        _keys = new KeyMap(_actions, p.Keys, p.CommandKeys.Keys);
-        BuildMenus();
+        var previous = _keys;
+        _keys = new KeyMap(_actions, p.Keys, CommandKeys);
+        if (!_keys.All.SequenceEqual(previous.All) || _keys.All.Any(k => _keys.Find(k) != previous.Find(k)))
+        {
+            BuildMenus();
+        }
+
         if (_main is null)
         {
             Theme.Use(p);
@@ -1113,14 +1134,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
                 Go(wanted);
             }
-            else if (number > 10 && _menus.Any(m => m.Title.Contains("_" + keys.Key, StringComparison.OrdinalIgnoreCase)))
-            {
-                // Without a window for it, the key opens the menu with that letter.
-                e.Handled = false;
-            }
             else
             {
-                Announce("There is no window " + number);
+                Announce("There is no buffer " + number);
             }
         }
         else if (keys.MessageNumber is > 0 and var back)
@@ -1183,7 +1199,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>The first keys of a shortcut of several, such as Ctrl+K of Ctrl+K, C, or empty.</summary>
     private string _begun = "";
 
-    private bool IsStart(string keys) => _keys.All.Concat(_app.Preferences.CommandKeys.Keys).Any(k => Shortcuts.IsStart(keys, k));
+    private bool IsStart(string keys) => _keys.All.Concat(CommandKeys).Any(k => Shortcuts.IsStart(keys, k));
 
     private void Begin(string keys)
     {
@@ -1216,7 +1232,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>Does what is on these keys. False when nothing is.</summary>
     private bool Press(string keys)
     {
-        if (_keys.Find(keys) is { } action)
+        if ((_keys.Find(keys) ?? _keys.PadZoom(keys)) is { } action)
         {
             if (action.CanRun())
             {
@@ -1285,28 +1301,39 @@ internal sealed partial class ChatWindow : Window, IDisposable
         var window = new SearchWindow(this, _app, conversation, text);
         window.Opened += async found =>
         {
-            if (await GoToFoundAsync(found, window) is { } line && _app.Current is { } where)
+            var words = window.Words;
+            if (await GoToFoundAsync(found, window) is { } hit)
             {
                 // F3 goes on from there.
-                Finding.Start(where, window.Words, line);
+                Finding.Start(hit.Where, words, hit.Line);
             }
         };
         window.Show();
     }
 
     /// <summary>Closes the window that it was found in, and goes to it.</summary>
-    private async Task<ChatLine?> GoToFoundAsync(FoundLine found, Window window)
+    private Task<(Conversation Where, ChatLine Line)?> GoToFoundAsync(FoundLine found, Window window) => GoToFoundAsync(found, line =>
     {
-        if (await _app.OpenAsync(found) is not { } line)
+        window.Close();
+        Front.ComeBack();
+        Front.GoToLine(line);
+    });
+
+    internal async Task<(Conversation Where, ChatLine Line)?> GoToFoundAsync(FoundLine found, Action<ChatLine> show)
+    {
+        if (await _app.OpenAsync(found, _app.Ask()) is not { } hit)
         {
             Announce("That message isn't in the history any more");
             return null;
         }
 
-        window.Close();
-        Front.ComeBack();
-        Front.GoToLine(line);
-        return line;
+        if (!hit.Went)
+        {
+            return null;
+        }
+
+        show(hit.Line);
+        return (hit.Where, hit.Line);
     }
 
     /// <summary>Shows every mention or link, and says so when there is none.</summary>
@@ -1479,7 +1506,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     }
 
     internal static bool MayLeave(Window owner, ChatApp app) => MayLeave(app,
-        text => MessageBox.Show(owner, text, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        text => ChoiceWindow.Agrees(owner, text, "AppleCat", "_Exit anyway"))
         && ScriptEditor.MayClose();
 
     /// <summary>Exits unless the user stays for an upload or changes to a script.</summary>
@@ -1487,23 +1514,49 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private Task LeaveOnceAsync() => _exit ??= LeaveAsync();
 
-    /// <summary>
-    /// Windows is shutting down or signing out. It ends every program that isn't done within
-    /// seconds, so this comes back only when everything is on the disk.
-    /// </summary>
-    public void EndWithWindows()
+    internal static bool TrySignOut(string? temporary, Action<string> tellWindows, Action leave)
+    {
+        var failed = ScriptEditor.KeepAll(signingOut: true, temporary);
+        if (failed.Count > 0)
+        {
+            tellWindows($"Save your changes to {string.Join(", ", failed)} before signing out. AppleCat couldn't keep them.");
+            return false;
+        }
+
+        tellWindows("Saving your messages and settings");
+        leave();
+        return true;
+    }
+
+    private bool _stayed;
+
+    /// <summary>Windows can't take the time to ask about each script before it signs out.</summary>
+    public bool EndWithWindows()
     {
         var window = new WindowInteropHelper(this).Handle;
-        Native.ShutdownBlockReasonCreate(window, "Saving your messages and settings");
+        if (_stayed)
+        {
+            Native.ShutdownBlockReasonDestroy(window);
+        }
+
+        _stayed = !TrySignOut(null, text => Native.ShutdownBlockReasonCreate(window, text), LeaveWithWindows);
+        if (!_stayed)
+        {
+            Native.ShutdownBlockReasonDestroy(window);
+        }
+
+        return !_stayed;
+    }
+
+    private void LeaveWithWindows()
+    {
         _app.LeavingLimit = TimeSpan.FromSeconds(2);
         var frame = new DispatcherFrame();
 
-        // Nothing can be asked now. What can't be kept is in the error log.
         LeaveOnceAsync().ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
         var limit = new DispatcherTimer(TimeSpan.FromSeconds(4), DispatcherPriority.Send, (_, _) => frame.Continue = false, Dispatcher);
         Dispatcher.PushFrame(frame);
         limit.Stop();
-        Native.ShutdownBlockReasonDestroy(window);
     }
 
     private bool _isKeptAwake;
@@ -1566,6 +1619,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
             {
                 window.Hide();
             }
+
+            // Let a portable copy finish replacing the old files or putting them back.
+            await CopyFinished;
 
             // Saying goodbye takes a moment, but a server that doesn't answer isn't waited for.
             await _app.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));

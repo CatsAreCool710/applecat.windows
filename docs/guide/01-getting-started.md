@@ -2,12 +2,18 @@
 
 ## Installing
 
-AppleCat needs 64-bit Windows 10, version 1809 or later, or Windows 11. There are two ways to have it:
+AppleCat needs 64-bit Windows 10, version 1809 or later, or Windows 11. On the [releases page](https://github.com/CatsAreCool710/applecat.windows/releases), look under **Assets** for `setup.exe` at the end of the name, or `portable.zip` to run without installing.
 
-- **The installer** is for you alone and needs no administrator rights. It also opens `irc:` links and `.applecat` packages with AppleCat, and asks whether to start it with Windows. It goes into a folder of its own, so choose a new or an empty one.
+Windows may say "Windows protected your PC" or stop Setup from running. The [download instructions](https://github.com/CatsAreCool710/applecat.windows#running-it) explain how to check the file before you decide whether to continue.
+
+There are two ways to have it:
+
+- **The installer** is for you alone and needs no administrator rights. It opens `.applecat` packages with AppleCat and asks whether to open `irc:` and `ircs:` links and start with Windows. Opening links is checked at first only if no other program opens them. It goes into a folder of its own, so choose a new or an empty one.
 - **The portable copy** is a zip file. Unpack it anywhere, such as on a USB stick. It keeps everything in the `Data` folder beside it. Passwords only work on the computer where you typed them.
 
 When you start the installer, Windows may say "Windows protected your PC", with Don't run as the only button. That is because the installer isn't signed with a certificate that Windows knows, and it doesn't mean that something is wrong with the file. [Updates and privacy](updates-privacy) says how to check that a download is ours. If it is, choose More info and then Run anyway. Leave this protection of Windows on: it is there for all your other downloads.
+
+If Windows marks the portable help file as a download, F1 offers **Read the Windows guide online**. You can also find the commands and keyboard shortcuts in the Help menu without going online.
 
 Create portable copy, in the Tools menu, makes one from the AppleCat that you use, and asks whether to copy your settings, history and saved passwords too. `/portable_copy -data E:\AppleCat` does so without a window.
 
@@ -25,7 +31,7 @@ Then join a channel with Ctrl+J, or by typing `/join #channel`. If you don't kno
 
 ## Finding your way
 
-The main window has the list of buffers, which are the servers, channels and private chats that you have open, the messages, the message box and the nick list. F6 and Shift+F6 go from one to the next. Typing in the message list goes on in the message box, and Escape goes there too.
+The main window has the list of buffers, which are the servers, channels and private chats that you have open, the messages, the message box and the nick list. F6 and Shift+F6 go from one to the next. With one pane and an empty message box, Tab goes to the nick list if it's shown and Shift+Tab goes back toward the messages, stopping at buttons like Cancel reply if they're there. Typing in the message list goes on in the message box, and Escape goes there too.
 
 Alt+1 opens the first buffer, Alt+2 the second and so on. The [keyboard shortcuts](keys) have all of them.
 
@@ -34,6 +40,12 @@ Alt+1 opens the first buffer, Alt+2 the second and so on. The [keyboard shortcut
 Most networks let you register your nick, so that nobody else can use it. Register account, in the AppleCat menu, does that on the network you are in, and AppleCat logs in by itself from then on. Some networks send you an email that you have to confirm.
 
 If you have an account already, open the network's settings and fill it in under Identity and login. Passwords are kept encrypted by Windows.
+
+## Removing AppleCat
+
+In Windows Settings, open Apps, find AppleCat in the list of installed apps and choose Uninstall. Your settings, history, scripts and plugins stay on the computer unless you choose **Settings, history, passwords, scripts and plugins** and confirm. Deleting them can't be undone.
+
+Files you received and logs you exported to other folders stay there. Portable copies stay too. To remove one, delete its folder, including the Data folder inside it. Save anything you want to keep first.
 
 ## If something doesn't work
 

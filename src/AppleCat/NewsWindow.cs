@@ -18,6 +18,7 @@
 using System.Net;
 using System.Windows;
 using System.Windows.Controls;
+using AppleCat.Core;
 using AppleCat.Core.Extensions;
 
 namespace AppleCat;

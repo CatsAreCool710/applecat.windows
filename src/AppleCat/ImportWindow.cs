@@ -30,7 +30,7 @@ internal sealed class ImportWindow : Dialog
     private readonly HashSet<ImportedNetwork> _chosen;
     private readonly System.Windows.Controls.ComboBox _connects;
 
-    internal ImportWindow(Window? owner, ChatApp app, IReadOnlyList<ImportedNetwork> found)
+    internal ImportWindow(Window? owner, ChatApp app, IReadOnlyList<ImportedNetwork> found, string notice = "")
         : base(owner, "Import networks")
     {
         _app = app;
@@ -41,7 +41,7 @@ internal sealed class ImportWindow : Dialog
         var form = new Form();
         form.Add("Networks to _import", _list);
         Refill();
-        _list.Toggled += _ => Turn();
+        _list.Switches<Entry>(e => (e.Name, e.IsOn), Turn);
         _list.Chosen += _ => Turn();
         var buttons = new System.Windows.Controls.WrapPanel();
         var turn = MakeButton("_Turn on or off", Turn);
@@ -51,6 +51,11 @@ internal sealed class ImportWindow : Dialog
         buttons.Children.Add(MakeButton("All _off", () => TurnAll(false)));
         form.Children.Add(buttons);
         _connects = form.AddChoice("_Connect now", ["To those that connected by themselves there", "To all that are on", "To none"], 0);
+        if (notice.Length > 0)
+        {
+            form.AddNote(notice + ".");
+        }
+
         if (found.Count > _found.Count)
         {
             form.AddNote($"{Wording.Count(found.Count - _found.Count, "network is", "networks are")} in your list already.");
@@ -63,38 +68,44 @@ internal sealed class ImportWindow : Dialog
     /// <summary>Asks for files and what to take from them. The networks that were added, or none.</summary>
     public static async Task<IReadOnlyList<ChatNetwork>> ForAsync(Window owner, ChatApp app)
     {
-        var picker = new Microsoft.Win32.OpenFileDialog { Title = "Settings file of another IRC program", Filter = "All files|*.*", Multiselect = true };
+        var picker = new Microsoft.Win32.OpenFileDialog { Title = "File with the list of servers", Filter = "All files|*.*", Multiselect = true };
         if (!picker.Ask(owner))
         {
             return [];
         }
 
-        string? problem = null;
-        IReadOnlyList<ImportedNetwork> found = [];
-        try
-        {
-            found = await Importing.ReadAsync(picker.FileNames);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            problem = e.Message;
-        }
-
+        var (found, problem, notice) = await ReadAsync(app, picker.FileNames);
         if (!owner.IsVisible)
         {
             return [];
         }
 
-        problem ??= found.Count == 0 ? "There are no networks in that file that AppleCat can read."
-            : found.All(n => Importing.Known(app, n) is not null) ? "All of its networks are in your list already." : null;
         if (problem is not null)
         {
             MessageBox.Show(owner, problem, "Import networks", MessageBoxButton.OK, MessageBoxImage.Information);
             return [];
         }
 
-        var window = new ImportWindow(owner, app, found);
+        var window = new ImportWindow(owner, app, found, notice);
         return window.ShowDialog() == true ? window.Added : [];
+    }
+
+    internal static async Task<(IReadOnlyList<ImportedNetwork> Found, string? Problem, string Notice)> ReadAsync(ChatApp app, string[] files)
+    {
+        string notice;
+        IReadOnlyList<ImportedNetwork> found;
+        try
+        {
+            (found, notice) = await Importing.PreviewAsync(files);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return ([], e.Message, "");
+        }
+
+        var problem = found.Count == 0 ? "There are no networks in that file that AppleCat can read."
+            : found.All(n => Importing.Known(app, n) is not null) ? "All of its networks are in your list already." : null;
+        return (found, problem is not null && notice.Length > 0 ? $"{problem} {notice}." : problem, notice);
     }
 
     internal IReadOnlyList<ChatNetwork> Added { get; private set; } = [];
@@ -166,6 +177,8 @@ internal sealed class ImportWindow : Dialog
 
     private sealed record Entry(ImportedNetwork Network, string Fate, bool IsOn)
     {
-        public override string ToString() => $"{Network}{(Fate.Length > 0 ? ", " + Fate : "")}, {(IsOn ? "on" : "off")}";
+        public string Name => $"{Network}{(Fate.Length > 0 ? ", " + Fate : "")}";
+
+        public override string ToString() => $"{Name}, {(IsOn ? "on" : "off")}";
     }
 }

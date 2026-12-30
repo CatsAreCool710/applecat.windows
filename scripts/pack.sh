@@ -56,6 +56,8 @@ mkdir -p artifacts/portable artifacts/release
 dotnet publish src/AppleCat --configuration Release --self-contained --output artifacts/app "-p:Version=$version" -p:DebugType=none \
     -p:ContinuousIntegrationBuild=true "-p:PathMap=$(cygpath -w "$PWD")=/applecat" $quiet
 cp LICENSE README.md artifacts/app/
+rm -f artifacts/app/*.xml
+sh scripts/check-download.sh artifacts/app
 
 # The help file. Its compiler answers 1 when all is well.
 # shellcheck disable=SC2086

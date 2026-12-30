@@ -39,7 +39,7 @@ internal sealed partial class ChatWindow
 
     async Task<ClientAnswer> IClientActions.CopyPortableAsync(string folder, bool hasData)
     {
-        if (Portable.WhyNot(Portable.ProgramFolder, _folder, folder) is { } problem)
+        if (await Portable.WhyNotAsync(Portable.ProgramFolder, _folder, folder) is { } problem)
         {
             return new(false, problem);
         }
@@ -113,15 +113,62 @@ internal sealed partial class ChatWindow
 
     private async Task PrepareRestoreAsync(string path, string password)
     {
-        await Backup.PrepareAsync(path, _folder, password, f => new WindowsSecretStore(f));
+        await PrepareBackupAsync(_app, _folder, path, password);
         Program.StartsAgain = true;
     }
+
+    internal static Task PrepareBackupAsync(ChatApp app, string folder, string path, string password) =>
+        Backup.PrepareAsync(path, folder, password, f => new WindowsSecretStore(f), app.Settings.AgreedLimits);
+
+    private TaskCompletionSource? _copying;
+
+    internal Task CopyFinished => Main._copying?.Task ?? Task.CompletedTask;
+
+    internal async Task WhileCopyingAsync(Func<Task> make)
+    {
+        if (Main._isExiting)
+        {
+            throw new IOException("AppleCat is closing");
+        }
+
+        if (Main._copying is not null)
+        {
+            throw new IOException("A portable copy is being made already");
+        }
+
+        var done = Main._copying = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            await make();
+        }
+        finally
+        {
+            Main._copying = null;
+            done.SetResult();
+        }
+    }
+
+    internal static async Task<string?> SaveBeforeCopyAsync(ChatApp app) =>
+        await app.SaveNowAsync() is { } problem ? "Settings couldn't be saved: " + problem : null;
 
     /// <summary>Makes a portable copy, and gives what to say about it.</summary>
     private async Task<string> CopyToAsync(string folder, bool hasData)
     {
-        _app.SaveNow();
-        await Portable.MakeAsync(Portable.ProgramFolder, folder, hasData ? _folder : null, _folder, _app.History);
-        return "Portable copy created in " + folder + (Portable.HasRuntime ? "" : ". It needs .NET 11 on the computer it runs on");
+        await WhileCopyingAsync(async () =>
+        {
+            if (hasData && await SaveBeforeCopyAsync(_app) is { } problem)
+            {
+                throw new IOException(problem);
+            }
+
+            if (Main._isExiting)
+            {
+                throw new IOException("AppleCat is closing");
+            }
+
+            await Portable.MakeAsync(Portable.ProgramFolder, folder, hasData ? _folder : null, _folder, _app.History);
+        });
+
+        return "Portable copy created in " + folder + (await Task.Run(() => Portable.HasRuntime) ? "" : ". It needs .NET 11 on the computer it runs on");
     }
 }

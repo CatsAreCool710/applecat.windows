@@ -40,6 +40,11 @@ public sealed class ReaderThreadTests
             Asked.Release();
             Answers.Wait();
             Done.Enqueue(interrupts ? text + "!" : text);
+            if (text == "broken")
+            {
+                throw new InvalidOperationException("The screen reader ended");
+            }
+
             return text != "refused";
         }
 
@@ -54,7 +59,7 @@ public sealed class ReaderThreadTests
     public void Texts_are_said_in_order_and_the_last_ones_before_it_closes()
     {
         using var reader = new Reader();
-        using (var thread = new ReaderThread(reader, (_, _) => { }))
+        using (var thread = new ReaderThread(reader, (_, _, _) => { }))
         {
             thread.Say("one", false);
             thread.Say("two", false);
@@ -69,7 +74,7 @@ public sealed class ReaderThreadTests
     {
         using var reader = new Reader();
         reader.Answers.Reset();
-        var thread = new ReaderThread(reader, (_, _) => { });
+        var thread = new ReaderThread(reader, (_, _, _) => { });
         thread.Say("first", false);
         Assert.True(await reader.Asked.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
 
@@ -94,7 +99,7 @@ public sealed class ReaderThreadTests
     {
         using var reader = new Reader();
         reader.Answers.Reset();
-        var thread = new ReaderThread(reader, (_, _) => { });
+        var thread = new ReaderThread(reader, (_, _, _) => { });
         thread.Say("first", false);
         Assert.True(await reader.Asked.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         thread.Say("old", false);
@@ -110,19 +115,83 @@ public sealed class ReaderThreadTests
     {
         using var reader = new Reader();
         ConcurrentQueue<string> other = [];
-        using (var thread = new ReaderThread(reader, (text, interrupts) => other.Enqueue($"{text} {interrupts}")))
+        using (var thread = new ReaderThread(reader, (text, interrupts, _) => other.Enqueue($"{text} {interrupts}")))
         {
             thread.Say("refused", true);
         }
 
         Assert.Equal(["refused True"], other);
         reader.Runs = false;
-        using (var thread = new ReaderThread(reader, (text, interrupts) => other.Enqueue($"{text} {interrupts}")))
+        using (var thread = new ReaderThread(reader, (text, interrupts, _) => other.Enqueue($"{text} {interrupts}")))
         {
             thread.Say("nobody", false);
         }
 
         Assert.Equal(["refused True", "nobody False"], other);
         Assert.DoesNotContain("nobody", reader.Done);
+    }
+
+    [Fact]
+    public void One_that_fails_does_not_end_the_speech()
+    {
+        using var reader = new Reader();
+        ConcurrentQueue<string> other = [];
+        using (var thread = new ReaderThread(reader, (text, _, _) => other.Enqueue(text)))
+        {
+            thread.Say("broken", false);
+            thread.Prepare(() => throw new InvalidOperationException("No voice"));
+            thread.Say("next", false);
+        }
+
+        Assert.Equal(["broken"], other);
+        Assert.Equal(["start", "broken", "next", "stop"], reader.Done);
+    }
+
+    [Fact]
+    public void What_is_said_some_other_way_knows_when_something_newer_came()
+    {
+        using var reader = new Reader { Runs = false };
+        ConcurrentQueue<(string Text, Func<bool> IsCurrent)> other = [];
+        using var said = new SemaphoreSlim(0);
+        using var thread = new ReaderThread(reader, (text, _, isCurrent) =>
+        {
+            other.Enqueue((text, isCurrent));
+            said.Release();
+        });
+        void Say(string text, bool interrupts)
+        {
+            thread.Say(text, interrupts);
+            Assert.True(said.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        }
+
+        Say("old", false);
+        Say("also", false);
+        Assert.All(other, o => Assert.True(o.IsCurrent()));
+        Say("answer", true);
+        Assert.Equal([false, false, true], other.Select(o => o.IsCurrent()));
+    }
+
+    [Fact]
+    public void The_voice_is_prepared_on_the_same_thread_before_the_next_text()
+    {
+        using var reader = new Reader();
+        reader.Answers.Reset();
+        var preparedOn = 0;
+        using (var thread = new ReaderThread(reader, (_, _, _) => { }))
+        {
+            thread.Say("first", false);
+            Assert.True(reader.Asked.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+            thread.Prepare(() => reader.Done.Enqueue("replaced"));
+            thread.Prepare(() =>
+            {
+                preparedOn = Environment.CurrentManagedThreadId;
+                reader.Done.Enqueue("voice");
+            });
+            thread.Say("second", false);
+            reader.Answers.Set();
+        }
+
+        Assert.Equal(["start", "first", "voice", "second", "stop"], reader.Done);
+        Assert.NotEqual(Environment.CurrentManagedThreadId, preparedOn);
     }
 }

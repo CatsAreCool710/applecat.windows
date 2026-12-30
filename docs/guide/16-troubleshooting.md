@@ -32,7 +32,7 @@
 
 **Old messages are missing.** What your bouncer or server no longer has can't be brought back. Under History and logs, look whether the history on this computer is on and how long it is kept.
 
-**You don't see someone's messages.** Look at Ignored in the Tools menu, which has everyone you ignore, and at the filters under Messages in Settings. Someone new may wait under message requests in the Tools menu.
+**You don't see someone's messages.** Look under Ignored, friends, relay bots and nick colors in the Tools menu. Also check the filters under Messages in Settings. Someone new may wait under message requests in the Tools menu.
 
 **Joins and quits are missing.** They can be hidden, grouped, or left out for people who haven't said anything lately. The page Joins, quits and away in the channel's settings (Alt+Enter) has what is shown there.
 
@@ -59,6 +59,8 @@ Without a screen reader, nothing is spoken unless the fallback voice is on.
 
 **An upload was held back.** The file tells where or when it was made, or with what, and AppleCat can't remove that. [Encryption and files](encryption-files) says what to do.
 
+**A transfer won't continue.** If the sender doesn't answer within 15 seconds, AppleCat keeps the part you have. Ask for another offer. To start over in a separate file, type `/dcc get -new ann cat.jpg` with the sender's nick and the file name.
+
 ## Scripts and plugins
 
 If something odd started after you added one, unload it in Scripts and plugins and try again. One that needs a newer AppleCat says so.
@@ -75,7 +77,9 @@ If something odd started after you added one, unload it in Scripts and plugins a
 
 ## Reporting a problem
 
-Open an issue on [GitHub](https://github.com/CatsAreCool710/applecat.windows/issues). Issues are public. Say:
+Open an issue on [GitHub](https://github.com/CatsAreCool710/applecat.windows/issues). Issues are public. You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
+
+When you report a problem, include as much of this as you can.
 
 - what you did, what you expected, and what happened
 - the version, from About AppleCat

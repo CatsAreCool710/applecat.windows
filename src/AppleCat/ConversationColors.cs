@@ -63,7 +63,7 @@ internal static class ConversationColors
         }
 
         var (back, contrast) = Theme.FitOf(preferences);
-        return NickColors.Of(network, nick, isOwn, preferences, new Rgb(back.R, back.G, back.B), contrast) is { } its ? Brush(its) : null;
+        return NickColors.Of(network, nick, isOwn, preferences, new Rgb(back.R, back.G, back.B), contrast) is { } its ? Brush(Theme.ForText(preferences, its)) : null;
     }
 
     /// <summary>Gives a nick the color that the user chose for it, where nicks have no color otherwise. False without one.</summary>

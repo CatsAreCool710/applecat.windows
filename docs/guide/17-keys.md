@@ -22,8 +22,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 ## By number
 
 - **Alt+1 to Alt+0**: Buffers 1 to 10
-- **Alt+Q to Alt+P**: Buffers 11 to 20
-- **Alt+A to Alt+Semicolon**: Buffers 21 to 30
+- **Alt+Shift+1 to Alt+Shift+0**: Buffers 11 to 20. For later ones, use Go to buffer or type /21 and so on
 - **Ctrl+1 to Ctrl+0**: The last ten messages, the newest first. Once: read it. Twice: copy it. Three times: copy its link
 - **Ctrl+Shift+1 to Ctrl+Shift+0**: The same messages. Once: copy it in the other format. Twice: go to it in the message list. Three times: open its link
 
@@ -64,6 +63,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+Shift+P**: Nick list
 - **Ctrl+Plus**: Zoom in
 - **Ctrl+Minus**: Zoom out
+- **Ctrl+Numpad 0**: Default zoom
 
 ## Buffer menu
 
@@ -120,6 +120,11 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **F1**: AppleCat help
 - **Ctrl+Shift+Slash**: Commands
 - **Ctrl+Slash**: Keyboard shortcuts
+
+## Number pad
+
+- **Ctrl+Numpad plus**: Zoom in
+- **Ctrl+Numpad minus**: Zoom out
 
 ## Not in a menu
 

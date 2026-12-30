@@ -11,7 +11,7 @@ on:
         type: string
         default: ''
   pull_request:
-    paths: ['packaging/**', 'scripts/pack.sh', '.github/workflows/package.yml']
+    paths: ['packaging/**', 'scripts/pack.sh', 'scripts/try-setup.sh', '.github/workflows/package.yml']
 
 permissions:
   contents: read
@@ -32,6 +32,8 @@ jobs:
         with:
           global-json-file: global.json
       - run: choco install nsis --version 3.12.0 --no-progress --yes
+      - shell: bash
+        run: scripts/try-setup.sh
       - run: choco install html-help-workshop --version 1.32.1 --no-progress --yes
       - run: dotnet restore --locked-mode
       - shell: bash

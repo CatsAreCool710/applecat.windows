@@ -107,6 +107,25 @@ public partial class DescribedTests(WindowThread windows)
     public Task Line_height_in_the_window() => Check(LookAtLineHeight);
 
     [Fact]
+    public Task A_missing_number_and_the_order_menu_refer_to_buffers() => windows.Run(async () =>
+    {
+        var t = WindowThread.Make();
+        var room = t.App.Current = t.Network.Open("#cats", ConversationKind.Channel);
+        await t.Network.CloseAsync(t.Network.Open("ann", ConversationKind.Chat));
+        var window = WindowOf(t.App);
+        window.UseLook();
+        using var source = Unseen(new Border(), 50, 50);
+        var key = new KeyEventArgs(new Held(Key.LeftAlt), source, 0, Key.D7) { RoutedEvent = Keyboard.KeyDownEvent };
+        window.OnKeys(key, hasAlt: true);
+        Assert.True(key.Handled);
+        Assert.Equal("There is no buffer 7", t.App.Announcer.Last);
+        var menu = window.BufferMenuFor(room);
+        Assert.NotNull(EntryOf(menu, "Order and view"));
+        Assert.NotNull(EntryOf(menu, "Reopen closed buffer"));
+        Assert.Empty(Doubled("Buffer", menu));
+    });
+
+    [Fact]
     public Task Menus_in_the_window() => Check(LookAtMenus);
 
     [Fact]
@@ -375,7 +394,7 @@ public partial class DescribedTests(WindowThread windows)
             yield return ("channel without its server", channel, ["Connection", "Say topic", "Close"], ["Server features", "Type to"]);
             app.Preferences.UsesStatusWindow = true;
             app.LookAtList();
-            yield return ("server among others", channel.Network.Server, ["Connection", "Type to", "Network settings…", "Close"], ["Say topic"]);
+            yield return ("server among others", channel.Network.Server, ["Connection", "Type to", "Network settings", "Close"], ["Say topic"]);
             var dogs = channel.Network.Open("#dogs", ConversationKind.Channel);
             app.Share(channel, dogs);
             yield return ("channel with another", channel, ["#cats", "Type to", "Order and view", "Close"], ["Say topic"]);
@@ -388,12 +407,12 @@ public partial class DescribedTests(WindowThread windows)
             var own = app.AddWindow("pets", default)!;
             (string Name, Conversation Where, string[] Has, string[] Lacks)[] all =
             [
-                ("server", network.Server, ["New buffer…", "Join channel…", "Connection", "Server features", "Server settings…", "Network settings…", "Close"],
-                    ["Say topic", "Channel tools…", "Whois", "Encryption…", "Leave and close", "Type to"]),
-                ("channel", channel, ["Join channel…", "Encryption…", "Mute", "Order and view", "Channel settings…", "Close"],
-                    ["Connection", "Server features", "Network settings…", "Whois", "Type to"]),
-                ("chat", network.Open("bob", ConversationKind.Chat), ["Encryption…", "Chat settings…", "Close"], ["Connection", "Say topic", "Channel tools…", "Leave but keep open"]),
-                ("own buffer", own, ["New buffer…", "Order and view", "Buffer settings…", "Close"], ["Connection", "Say topic", "Encryption…", "Whois", "Channel settings…"]),
+                ("server", network.Server, ["New buffer…", "Join channel…", "Connection", "Server features", "Server settings", "Network settings", "Close"],
+                    ["Say topic", "Channel tools", "Whois", "Encryption…", "Leave and close", "Type to"]),
+                ("channel", channel, ["Join channel…", "Encryption…", "Mute", "Order and view", "Channel settings", "Close"],
+                    ["Connection", "Server features", "Network settings", "Whois", "Type to"]),
+                ("chat", network.Open("bob", ConversationKind.Chat), ["Encryption…", "Chat settings", "Close"], ["Connection", "Say topic", "Channel tools", "Leave but keep open"]),
+                ("own buffer", own, ["New buffer…", "Order and view", "Buffer settings", "Close"], ["Connection", "Say topic", "Encryption…", "Whois", "Channel settings"]),
             ];
             foreach (var (name, where, has, lacks) in all.Concat(WithoutServer(app, channel)))
             {
@@ -421,23 +440,23 @@ public partial class DescribedTests(WindowThread windows)
                 }
             }
         }
+    }
 
-        static IEnumerable<string> Doubled(string name, System.Windows.Controls.ItemCollection items)
+    private static IEnumerable<string> Doubled(string name, System.Windows.Controls.ItemCollection items)
+    {
+        // Two of them are read as one, and only what comes from others has any in its name. Nothing here does.
+        foreach (var one in items.OfType<System.Windows.Controls.MenuItem>().Where(i => i.Header is string text && text.Contains("__", StringComparison.Ordinal)))
         {
-            // Two of them are read as one, and only what comes from others has any in its name. Nothing here does.
-            foreach (var one in items.OfType<System.Windows.Controls.MenuItem>().Where(i => i.Header is string text && text.Contains("__", StringComparison.Ordinal)))
-            {
-                yield return $"\"{one.Header}\" is read with an underscore";
-            }
+            yield return $"\"{one.Header}\" is read with an underscore";
+        }
 
-            var all = items.OfType<System.Windows.Controls.MenuItem>().ToList();
-            var letters = all.Select(i => (Title: (string)i.Header, At: ((string)i.Header).Replace("__", "  ", StringComparison.Ordinal).IndexOf('_', StringComparison.Ordinal)))
-                .Where(i => i.At >= 0).GroupBy(i => char.ToUpperInvariant(i.Title[i.At + 1]));
-            foreach (var wrong in letters.Where(l => l.Count() > 1).Select(l => $"{name}: {l.Key} is for {string.Join(" and ", l.Select(i => i.Title))}")
-                .Concat(all.Where(i => i.HasItems).SelectMany(i => Doubled($"{name}, {i.Header}", i.Items))))
-            {
-                yield return wrong;
-            }
+        var all = items.OfType<System.Windows.Controls.MenuItem>().ToList();
+        var letters = all.Select(i => (Title: (string)i.Header, At: ((string)i.Header).Replace("__", "  ", StringComparison.Ordinal).IndexOf('_', StringComparison.Ordinal)))
+            .Where(i => i.At >= 0).GroupBy(i => char.ToUpperInvariant(i.Title[i.At + 1]));
+        foreach (var wrong in letters.Where(l => l.Count() > 1).Select(l => $"{name}: {l.Key} is for {string.Join(" and ", l.Select(i => i.Title))}")
+            .Concat(all.Where(i => i.HasItems).SelectMany(i => Doubled($"{name}, {i.Header}", i.Items))))
+        {
+            yield return wrong;
         }
     }
 
@@ -445,7 +464,7 @@ public partial class DescribedTests(WindowThread windows)
     private static IEnumerable<string> LookAtNumberKeys(Pages pages)
     {
         var all = pages.Fields().Where(f => f.Name.EndsWith(" and", StringComparison.Ordinal)).Select(f => f.Field).OfType<System.Windows.Controls.ComboBox>().ToList();
-        if (all.Count != 3)
+        if (all.Count != 4)
         {
             yield return $"There are {all.Count} fields for number keys";
             yield break;
@@ -453,7 +472,7 @@ public partial class DescribedTests(WindowThread windows)
 
         var before = all.Select(b => b.SelectedIndex).ToList();
         all[0].SelectedIndex = before[1];
-        if (all[1].SelectedIndex != before[0] || all.Select(b => b.SelectedIndex).Distinct().Count() != 3)
+        if (all[1].SelectedIndex != before[0] || all.Select(b => b.SelectedIndex).Distinct().Count() != 4)
         {
             yield return $"Two uses of the numbers have the same keys: {string.Join(", ", all.Select(b => b.SelectedItem))}";
         }
@@ -593,8 +612,7 @@ public partial class DescribedTests(WindowThread windows)
         editor.Keep();
         var one = File.ReadAllText(draft);
 
-        // Nothing can be written where a folder is.
-        var inTheWay = Directory.CreateDirectory(draft + ".new");
+        editor.WriteDraft = _ => throw new IOException("No room left");
         editor.Text.Text = saved + "\n// two";
         List<string> asked = [];
         Func<ScriptEditor, string, string, UnkeptAnswer> Answering(params UnkeptAnswer[] answers) => (_, name, _) =>
@@ -639,7 +657,7 @@ public partial class DescribedTests(WindowThread windows)
             yield return "Changes since the last question are lost without one";
         }
 
-        inTheWay.Delete();
+        editor.WriteDraft = null;
         editor.KeepWhileTyping();
         if (editor.State != "None" || !ScriptEditor.MayClose(Answering()) || !File.ReadAllText(draft).EndsWith("// two!", StringComparison.Ordinal))
         {

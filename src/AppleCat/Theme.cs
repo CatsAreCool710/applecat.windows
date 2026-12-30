@@ -74,17 +74,27 @@ internal static class Theme
     public static Color Background { get; private set; } = Readable.From(WindowColors.Light.Back);
 
     /// <summary>
-    /// The background that text is hardest to read on: that of a selected line. A colour that can
-    /// be read there can be read on the others too.
+    /// The background that text is hardest to read on, such as that of a mention or a selected row.
     /// </summary>
-    public static Color TextBackground { get; private set; } = Readable.From(WindowColors.Light.Selected);
+    public static Color TextBackground { get; private set; } = Readable.From(WindowColors.Light.Hardest);
 
     /// <summary>
     /// What text is fitted to with some preferences: the background it is hardest to read on, and the
     /// contrast it has there at least. The preview in the settings has others than those in use.
     /// </summary>
     public static (Color Background, double Contrast) FitOf(Preferences preferences) =>
-        (IsContrast || ReferenceEquals(preferences, _preferences) ? TextBackground : Readable.From(WindowColors.Of(preferences, IsWindowsDark()).Selected), ContrastOf(preferences));
+        (IsContrast || ReferenceEquals(preferences, _preferences) ? TextBackground : Readable.From(WindowColors.Of(preferences, IsWindowsDark()).Hardest), ContrastOf(preferences));
+
+    /// <summary>Both white and black can fit a gray selection. Keep the one that fits the other rows too.</summary>
+    public static Rgb ForText(Preferences preferences, Rgb wanted)
+    {
+        var colors = ColorsOf(preferences);
+        var contrast = ContrastOf(preferences);
+        var made = ReadableColors.On(colors.Hardest, wanted, contrast);
+        return ReadableColors.Contrast(made, colors.Back) >= contrast && ReadableColors.Contrast(made, colors.Selected) >= contrast
+            && ReadableColors.Contrast(made, colors.Mention) >= contrast && ReadableColors.Contrast(made, colors.Shade) >= contrast
+            ? made : colors.Text;
+    }
 
     /// <summary>The font for messages, or Windows' own when there is none of that name.</summary>
     public static FontFamily Family(string name) => OwnFonts.FilesOf(name) is { } files
@@ -109,14 +119,46 @@ internal static class Theme
         // An outline that can be seen, on whatever has the keyboard. The usual ones are faint.
         EventManager.RegisterClassHandler(
             typeof(FrameworkElement), Keyboard.PreviewGotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(ShowFocus), true);
-        SystemEvents.UserPreferenceChanged += (_, _) => Application.Current?.Dispatcher.BeginInvoke(Apply);
+        SystemEvents.UserPreferenceChanged += (_, _) => WindowsChanged();
         Use(preferences);
+    }
+
+    private static int _waiting;
+    private static WindowsLook? _last;
+
+    private sealed record WindowsLook(
+        bool IsContrast, bool IsDark, Rgb Accent, double Scale,
+        Color Back, Color Text, Color Selected, Color SelectedText, Color Link,
+        string MessageFont, string MenuFont, string StatusFont, double MessageSize, double MenuSize, double StatusSize);
+
+    private static WindowsLook LookOfWindows(Rgb? accent = null) => new(
+        SystemParameters.HighContrast, IsWindowsDark(), accent ?? new Rgb(SystemColors.AccentColor.R, SystemColors.AccentColor.G, SystemColors.AccentColor.B), WindowsTextScale(),
+        SystemColors.WindowColor, SystemColors.WindowTextColor, SystemColors.HighlightColor, SystemColors.HighlightTextColor, SystemColors.HotTrackColor,
+        SystemFonts.MessageFontFamily.Source, SystemFonts.MenuFontFamily.Source, SystemFonts.StatusFontFamily.Source,
+        SystemFonts.MessageFontSize, SystemFonts.MenuFontSize, SystemFonts.StatusFontSize);
+
+    internal static void WindowsChanged(Rgb? accent = null)
+    {
+        if (Application.Current?.Dispatcher is not { } dispatcher || Interlocked.Exchange(ref _waiting, 1) != 0)
+        {
+            return;
+        }
+
+        dispatcher.BeginInvoke(() =>
+        {
+            Volatile.Write(ref _waiting, 0);
+            var look = LookOfWindows(accent);
+            if (_last != look)
+            {
+                Apply(look);
+            }
+        });
     }
 
     public static void Use(Preferences preferences)
     {
         _preferences = preferences;
-        Apply();
+        Apply(LookOfWindows());
     }
 
     /// <summary>Makes a window's content as large as the user wants it.</summary>
@@ -131,13 +173,14 @@ internal static class Theme
 
     private static void Resize(FrameworkElement element, double scale) => element.LayoutTransform = scale == 1 ? Transform.Identity : new ScaleTransform(scale, scale);
 
-    private static void Apply()
+    private static void Apply(WindowsLook look)
     {
+        _last = look;
         System.Windows.Media.RenderOptions.ProcessRenderMode = Preferences.UsesGraphicsCard ? System.Windows.Interop.RenderMode.Default : System.Windows.Interop.RenderMode.SoftwareOnly;
         var app = Application.Current;
-        IsContrast = SystemParameters.HighContrast;
-        Accents.System = new Rgb(SystemColors.AccentColor.R, SystemColors.AccentColor.G, SystemColors.AccentColor.B);
-        var colors = Colors = WindowColors.Of(_preferences, IsWindowsDark());
+        IsContrast = look.IsContrast;
+        Accents.System = look.Accent;
+        var colors = Colors = WindowColors.Of(_preferences, look.IsDark);
         var isDark = !IsContrast && colors.IsDark;
         var mode = IsContrast ? ThemeMode.None : isDark ? ThemeMode.Dark : ThemeMode.Light;
         if (app.ThemeMode != mode)
@@ -145,7 +188,7 @@ internal static class Theme
             app.ThemeMode = mode;
         }
 
-        Scale = Math.Clamp(_preferences.TextScale * WindowsTextScale(), 0.5, 6);
+        Scale = Math.Clamp(_preferences.TextScale * look.Scale, 0.5, 6);
 
         Background = IsContrast ? SystemColors.WindowColor : Readable.From(colors.Back);
         var resources = app.Resources;
@@ -170,7 +213,7 @@ internal static class Theme
         }
         else
         {
-            TextBackground = Readable.From(colors.Selected);
+            TextBackground = Readable.From(colors.Hardest);
             PaintWindow(resources, colors);
         }
 
@@ -234,7 +277,7 @@ internal static class Theme
         {
             var isDetail = color.Name is "time" or "event" or "bot";
             var its = isDetail && preferences.HasFullContrast && ChatColors.OwnOf(preferences, color.Name) is null ? ChatColors.All.First(c => c.Name == "text") : color;
-            Put(resources, Chat(color.Name), !IsContrast ? Readable.From(ChatColors.Of(preferences, its, colors.IsDark, colors.Selected))
+            Put(resources, Chat(color.Name), !IsContrast ? Readable.From(ChatColors.Of(preferences, its, colors))
                 : color.Name == "link" ? SystemColors.HotTrackColor : SystemColors.WindowTextColor);
         }
 

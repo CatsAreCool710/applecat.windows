@@ -131,7 +131,7 @@ internal sealed class ColorThemesWindow : Dialog
 
     private static string? AskName(Window owner, IEnumerable<string> there, string title, string name = "") =>
         AskWindow.For(owner, title, "_Name", name, ColorThemes.WhyNot)?.Trim() is { Length: > 0 } typed
-            && (there.All(n => !IsSame(n, typed)) || MessageBox.Show(owner, $"There is a color theme {typed} already. Replace it?", title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            && (there.All(n => !IsSame(n, typed)) || ChoiceWindow.Agrees(owner, $"There is a color theme {typed} already. Replace it?", title, "_Replace"))
             ? typed : null;
 
     /// <summary>Asks for a name and keeps the colors of some preferences as a theme. Null when it wasn't kept.</summary>
@@ -264,7 +264,7 @@ internal sealed class ColorThemesWindow : Dialog
     }
 
     private bool Agrees(string question, string title) =>
-        MessageBox.Show(this, question, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+        ChoiceWindow.Agrees(this, question, title, "_Remove");
 
     private void Try(Action change)
     {

@@ -118,7 +118,7 @@ internal sealed class PeopleSoundsWindow : Dialog
         {
             MessageBox.Show(this, $"{Phrases.Join(people)} {(people.Count == 1 ? "has" : "have")} this sound. Give them another one first, and choose OK in Settings.", Named, MessageBoxButton.OK, MessageBoxImage.Information);
         }
-        else if (MessageBox.Show(this, $"Delete AppleCat's copy of {sound.Name}?", Named, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        else if (ChoiceWindow.Agrees(this, $"Delete AppleCat's copy of {sound.Name}?", Named, "_Delete copy"))
         {
             var at = _list.SelectedIndex;
             OwnSounds.Remove(sound);

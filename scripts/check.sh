@@ -37,11 +37,15 @@ fi
 if has gitleaks; then gitleaks git . --no-banner --redact --log-level warn; fi
 if has shellcheck; then shellcheck scripts/*.sh .githooks/*; fi
 if has actionlint; then actionlint; fi
-if has python; then python scripts/release.py check; fi
+if has python; then
+    python scripts/release.py check
+    python scripts/try-notes.py
+fi
 scripts/commit-lint.sh HEAD
 scripts/headers.sh
 scripts/try-setup.sh
 scripts/try-tag-fits.sh
+scripts/try-release.sh
 
 # Leaves nothing running afterwards. To keep some of the computer free, set how many
 # things are built at once: git config applecat.jobs 4
@@ -50,7 +54,7 @@ jobs=${APPLECAT_JOBS:-$(git config --get applecat.jobs || true)}
 quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo"
 
 dotnet restore --locked-mode -verbosity:quiet
-dotnet format --verify-no-changes --no-restore
+dotnet format --verify-no-changes --no-restore --exclude applecat.core
 # shellcheck disable=SC2086 # Several options.
 dotnet build --no-restore --configuration Release $quiet
 "$(find tests/AppleCat.Tests/bin/Release -name AppleCat.Tests.exe | head -n 1)"

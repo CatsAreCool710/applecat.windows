@@ -2,7 +2,9 @@
 
 ## Writing
 
-Enter sends, and Shift+Enter starts a new line. To send with Ctrl+Enter instead, change "Send messages with" under Writing, Typing in Settings. Text that starts with a / is a command, and all of them are on the [commands](commands) page. Start with // to send a / as text. A command leaves the message box when you press Enter, also when it can't be done. Up brings it back to change it. What you typed and didn't send is kept when AppleCat closes.
+Enter sends, and Shift+Enter starts a new line. To send with the mouse, choose Send message from Edit or from the menu of the message box. It asks the same questions about pasted text. To send with Ctrl+Enter instead, change "Send messages with" under Writing, Typing in Settings. Text that starts with a / is a command, and all of them are on the [commands](commands) page. Start with // to send a / as text. A command leaves the message box when you press Enter, also when it can't be done. Up brings it back to change it. What you typed and didn't send is kept when AppleCat closes.
+
+With Check spelling on, go to a misspelled word in the message box and press Shift+F10. Choose a correction, Ignore all for this time, or Add to dictionary to keep the word.
 
 Tab finishes what you began: a nick, a channel, a command, one of its options, or an emoji's name such as `:cat`. Press it again for the next one, or for what can follow, such as the value of a setting. When there is nothing more, AppleCat says "No more matches" and you stay in the message box. Only the Tab after that goes on to the next control. After `/topic `, it puts in the topic there is, so that you can change a part of it.
 

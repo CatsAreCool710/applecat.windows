@@ -15,12 +15,16 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Collections.Immutable;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Threading;
 using AppleCat.Core;
+using AppleCat.Irc.Text;
 
 namespace AppleCat;
 
@@ -73,6 +77,10 @@ internal class Dialog : Window
     private readonly Size _room;
     private readonly AnswerLine _answer;
 
+    internal Func<string, bool> AgreesToRemove { get; set; }
+
+    protected virtual string RemoveButton => "_Remove";
+
     internal void AnswerHere(string text) => _answer.Tell(text);
 
     internal void Hint(Announcer announcer, string message)
@@ -87,6 +95,7 @@ internal class Dialog : Window
     public Dialog(Window? owner, string title, bool canResize = false)
     {
         Title = title;
+        AgreesToRemove = question => ChoiceWindow.Agrees(this, question, Title, RemoveButton);
 
         _answer = new AnswerLine(this) { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 4, 8, 0) };
 
@@ -454,9 +463,14 @@ internal class Form : StackPanel
         return control;
     }
 
-    public TextBox AddText(string label, string value, bool hasLines = false)
+    public TextBox AddText(string label, string value, bool hasLines = false, InputScopeNameValue? purpose = null)
     {
         var box = new FieldText { Text = value };
+        if (purpose is { } name)
+        {
+            box.InputScope = new InputScope { Names = { new InputScopeName(name) } };
+        }
+
         if (hasLines)
         {
             box.AcceptsReturn = true;
@@ -1098,15 +1112,44 @@ internal sealed class ChoiceWindow : Dialog
 {
     private int? _chosen;
 
-    internal ChoiceWindow(Window owner, string title, string label, string text, params string[] answers)
+    internal static ChoiceWindow Question(Window? owner, string title, string text, string action, string? other, bool accepts) =>
+        new(owner, title, "_Question", text, other is null ? [action] : [action, other], accepts);
+
+    public static bool Agrees(Window? owner, string text, string title, string action, bool accepts = false) =>
+        Question(owner, title, text, action, null, accepts).ShowDialog() == true;
+
+    public static MessageBoxResult Ask(Window? owner, string text, string title, string action, string other)
+    {
+        var window = Question(owner, title, text, action, other, accepts: true);
+        return window.ShowDialog() != true ? MessageBoxResult.Cancel : window._chosen == 0 ? MessageBoxResult.Yes : MessageBoxResult.No;
+    }
+
+    internal ChoiceWindow(Window? owner, string title, string label, string text, params string[] answers)
+        : this(owner, title, label, text, answers, null)
+    {
+    }
+
+    private ChoiceWindow(Window? owner, string title, string label, string text, string[] answers, bool? accepts)
         : base(owner, title)
     {
         var form = new Form();
         var box = form.AddText(label, text, hasLines: true);
         box.IsReadOnly = true;
         box.TextWrapping = TextWrapping.Wrap;
-        Fill(form, [.. answers.Select((a, i) => MakeButton(a, () => Choose(i))), MakeButton("Cancel", () => { }, isCancel: true)]);
-        Loaded += (_, _) => box.Focus();
+        var buttons = answers.Select((a, i) => MakeButton(a, () => Choose(i))).ToList();
+        buttons.Add(MakeButton("Cancel", () => { }, isCancel: true));
+        Fill(form, [.. buttons]);
+        if (accepts is { } first)
+        {
+            var usual = first ? buttons[0] : buttons[^1];
+            usual.IsDefault = true;
+            AutomationProperties.SetHelpText(usual, text);
+            Loaded += (_, _) => usual.Focus();
+        }
+        else
+        {
+            Loaded += (_, _) => box.Focus();
+        }
     }
 
     private void Choose(int answer)
@@ -1146,14 +1189,14 @@ internal sealed class TextWindow : Dialog
     /// <param name="openLink">Opens its link, or asks which one. Null when it has none.</param>
     public static TextWindow ForMessage(Window owner, ChatLine line, Action copy, Action? openLink)
     {
-        var (title, text) = Wording.Viewed(line);
+        var (title, _) = Wording.Viewed(line, out var parts);
         List<Button> buttons = [MakeButton("_Copy message", copy)];
         if (openLink is not null)
         {
             buttons.Add(MakeButton("Open _link", openLink));
         }
 
-        var window = new TextWindow(owner, title, text, false, [.. buttons]);
+        var window = new TextWindow(owner, title, Marked([parts]), false, buttons);
         window.Size(640, 360);
 
         // The title has said who it is from.
@@ -1161,13 +1204,41 @@ internal sealed class TextWindow : Dialog
         return window;
     }
 
-    private readonly TextBox _text;
+    internal static TextWindow ForBuffer(Window owner, Conversation room)
+    {
+        var wording = room.Network.App.Wording;
+        return new(owner, room.Title, Marked(room.Lines.Select(l => wording.MarkedLine(l, TimePlace.Before))), true, []);
+    }
+
+    // With a run per style a screen reader can ask about just the word under the caret.
+    private static RichTextBox Marked(IEnumerable<ImmutableArray<TextSpan>> lines)
+    {
+        var document = new FlowDocument { PagePadding = new Thickness(0) };
+        foreach (var line in lines)
+        {
+            var paragraph = new Paragraph { Margin = new Thickness(0), FlowDirection = Fields.DirectionOf(string.Concat(line.Select(p => p.Text))) };
+            foreach (var span in line)
+            {
+                var run = new Run(span.Text);
+                MessageRow.Dress(run, span.Style, Theme.Preferences);
+                paragraph.Inlines.Add(run);
+            }
+
+            document.Blocks.Add(paragraph);
+        }
+
+        return new RichTextBox(document)
+        {
+            IsReadOnly = true,
+            IsReadOnlyCaretVisible = true,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+    }
+
+    private readonly TextBoxBase _text;
 
     public TextWindow(Window owner, string title, string text, bool startsAtEnd = false, params Button[] buttons)
-        : base(owner, title, canResize: true)
-    {
-        Size(760, 560);
-        var box = new FieldText
+        : this(owner, title, new FieldText
         {
             Text = text,
             IsReadOnly = true,
@@ -1175,13 +1246,28 @@ internal sealed class TextWindow : Dialog
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             FlowDirection = Fields.DirectionOf(text),
-        };
+        }, startsAtEnd, buttons)
+    {
+    }
+
+    private TextWindow(Window owner, string title, TextBoxBase box, bool startsAtEnd, IReadOnlyList<Button> buttons)
+        : base(owner, title, canResize: true)
+    {
+        Size(760, 560);
         _text = box;
         AutomationProperties.SetName(box, title);
         Fill(box, [.. buttons, MakeButton("Close", Close, isCancel: true)]);
         Loaded += (_, _) =>
         {
-            box.CaretIndex = startsAtEnd ? box.Text.LastIndexOf('\n') + 1 : 0;
+            if (box is TextBox plain)
+            {
+                plain.CaretIndex = startsAtEnd ? plain.Text.LastIndexOf('\n') + 1 : 0;
+            }
+            else if (box is RichTextBox rich && startsAtEnd && rich.Document.Blocks.LastBlock is { } last)
+            {
+                rich.CaretPosition = last.ContentStart;
+            }
+
             box.Focus();
             if (startsAtEnd)
             {
@@ -1296,10 +1382,11 @@ internal sealed class SearchWindow : Dialog
     /// <summary>The number of the newest search. What an older one finds is no longer asked for.</summary>
     private int _search;
 
-    internal async Task SearchAsync()
+    internal async Task SearchAsync(Func<bool>? stillHere = null, Task<ImmutableArray<FoundLine>>? pending = null)
     {
         var search = ++_search;
         var from = Keyboard.FocusedElement;
+        var (words, name) = (_text.Text, _sender.Text);
         var hasName = _conversation.IsTalk;
         var scope = _where.SelectedIndex + (hasName ? 0 : 1);
         var network = scope < 2 ? _conversation.Network : null;
@@ -1314,15 +1401,17 @@ internal sealed class SearchWindow : Dialog
             _app.Announcer.Answer(_count.Text);
         }
 
-        var found = await _app.Finding.SearchAsync(
-            _text.Text, network, scope == 0 ? _conversation.Name : null, _sender.Text.Trim() is { Length: > 0 } sender ? sender : null, asksBouncer);
+        var found = await (pending ?? _app.Finding.SearchAsync(
+            words, network, scope == 0 ? _conversation.Name : null, name.Trim() is { Length: > 0 } sender ? sender : null, asksBouncer));
         if (search != _search)
         {
             return;
         }
 
         // It can take a while, and whoever went on to something else stays there. In the list, the row they were on is gone.
-        var takesFocus = _found.IsKeyboardFocusWithin || (from is not null && Keyboard.FocusedElement == from);
+        Words = words.Trim();
+        var takesFocus = words == _text.Text && name == _sender.Text
+            && (stillHere?.Invoke() ?? (_found.IsKeyboardFocusWithin || (from is not null && Keyboard.FocusedElement == from)));
 
         // Two networks can both have a #cats.
         var networks = scope == 2 ? _app.Networks.ToDictionary(n => n.Config.Id, n => n.Title) : [];
@@ -1347,7 +1436,7 @@ internal sealed class SearchWindow : Dialog
     private void Open(object item) => Opened?.Invoke(((Hit)item).Found);
 
     /// <summary>What was looked for, to go on with once the window is closed.</summary>
-    public string Words => _text.Text.Trim();
+    public string Words { get; private set; } = "";
 }
 
 /// <summary>A message that was found, as a row: where it is when that isn't clear, who said it, and when.</summary>
@@ -1406,6 +1495,7 @@ internal sealed class ChannelListWindow : Dialog
     private async void Ask()
     {
         _isWaiting = true;
+        _channels.ItemsSource = null;
         Say("Loading channels");
         if (!await _network.ListChannelsAsync())
         {

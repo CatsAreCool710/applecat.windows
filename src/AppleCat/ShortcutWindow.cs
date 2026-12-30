@@ -37,7 +37,7 @@ internal sealed class ShortcutEdits(IReadOnlyList<AppAction> actions, Preference
     public Dictionary<string, string> OfActions { get; } = new(preferences.Keys);
 
     /// <summary>Commands by their keys.</summary>
-    public Dictionary<string, string> OfCommands { get; } = new(preferences.CommandKeys);
+    public Dictionary<string, string> OfCommands { get; } = Shortcuts.CommandsFor(preferences, ClientKind.Gui);
 
     public KeyMap Map => new(actions, OfActions, OfCommands.Keys);
 
@@ -121,7 +121,15 @@ internal sealed class ShortcutEdits(IReadOnlyList<AppAction> actions, Preference
     public static bool CanReset(Shortcut its) => its.Action is { } action && KeyText.Canon(action.UsualKeys) is { } usual && usual != its.Keys;
 
     /// <summary>Gives every action its usual keys, unless a command has them.</summary>
-    public void ResetAll() => Shortcuts.ResetAll(OfActions, OfCommands.Keys, keys => Map.Find(keys)?.Id);
+    public void ResetAll()
+    {
+        var terminal = OfActions.Where(a => a.Key.StartsWith(Shortcuts.TerminalPrefix, StringComparison.Ordinal)).ToList();
+        Shortcuts.ResetAll(OfActions, OfCommands.Keys, keys => Map.Find(keys)?.Id);
+        foreach (var (name, keys) in terminal)
+        {
+            OfActions[name] = keys;
+        }
+    }
 }
 
 /// <summary>Something that a shortcut can be for. Its text is what goes into the field.</summary>
@@ -252,11 +260,17 @@ internal sealed class ShortcutWindow : Dialog
         }
 
         return keys == own || Question(all, keys, what) is not { } question
-            || MessageBox.Show(owner, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            || ChoiceWindow.Agrees(owner, question, Title, "_Use shortcut", accepts: true);
     }
 
     /// <summary>What to ask before something loses its keys, or null when nothing has them. No password in a command is in it.</summary>
-    internal static string? Question(ShortcutEdits all, string keys, string what) =>
+    internal static string? Question(ShortcutEdits all, string keys, string what)
+    {
+        var question = Replaces(all, keys, what);
+        return KeyText.UsualUse(keys) is { } use ? $"{use}. {question ?? "Use it anyway?"}" : question;
+    }
+
+    private static string? Replaces(ShortcutEdits all, string keys, string what) =>
         all.WhatHas(keys) is { } had ? $"{KeyText.Shown(keys)} is the shortcut for {had}. Use it for {(Commands.HasSecret(what) ? "the command with a password in it" : what)} instead?" : null;
 }
 

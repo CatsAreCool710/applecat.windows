@@ -15,6 +15,8 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using AppleCat.Core;
+
 namespace AppleCat;
 
 /// <summary>What reaches the screen reader. All of it is only called from one thread.</summary>
@@ -40,17 +42,22 @@ internal sealed class ReaderThread : IDisposable
     /// <summary>More than this don't wait. The oldest go first, as nobody wants to hear them by then.</summary>
     internal const int Most = 200;
 
-    private readonly record struct Work(string? Text, bool Interrupts);
+    private readonly record struct Work(string? Text, bool Interrupts, int Turn);
 
     private readonly IReader _reader;
-    private readonly Action<string, bool> _otherwise;
+    private readonly Action<string, bool, Func<bool>> _otherwise;
     private readonly Queue<Work> _waiting = [];
     private readonly Thread _thread;
+    private Action? _preparation;
     private bool _isOver;
+    private int _turn;
     private volatile bool _isRunning;
 
-    /// <param name="otherwise">Says a text some other way, when no screen reader took it. Called from the thread.</param>
-    public ReaderThread(IReader reader, Action<string, bool> otherwise)
+    /// <param name="otherwise">
+    /// Says a text some other way, when no screen reader took it. Called from the thread, with a way to ask
+    /// whether anything interrupted it since.
+    /// </param>
+    public ReaderThread(IReader reader, Action<string, bool, Func<bool>> otherwise)
     {
         (_reader, _otherwise) = (reader, otherwise);
         _thread = new Thread(Run) { IsBackground = true, Name = "Screen reader" };
@@ -63,11 +70,21 @@ internal sealed class ReaderThread : IDisposable
     /// <summary>Whether a screen reader was there when it was last looked for, a few seconds ago at most.</summary>
     public bool IsRunning => _isRunning;
 
-    public void Say(string text, bool interrupts) => Add(new(text, interrupts));
+    public void Say(string text, bool interrupts) => Add(text, interrupts);
 
-    public void Silence() => Add(new(null, true));
+    public void Silence() => Add(null, true);
 
-    private void Add(Work work)
+    /// <summary>Does something to the screen reader before the next text. Only the last of several counts.</summary>
+    public void Prepare(Action preparation)
+    {
+        lock (_waiting)
+        {
+            _preparation = preparation;
+            Monitor.Pulse(_waiting);
+        }
+    }
+
+    private void Add(string? text, bool interrupts)
     {
         lock (_waiting)
         {
@@ -77,9 +94,10 @@ internal sealed class ReaderThread : IDisposable
             }
 
             // What it interrupts would be cut off at once.
-            if (work.Interrupts)
+            if (interrupts)
             {
                 _waiting.Clear();
+                Volatile.Write(ref _turn, _turn + 1);
             }
 
             while (_waiting.Count >= Most)
@@ -87,45 +105,84 @@ internal sealed class ReaderThread : IDisposable
                 _waiting.Dequeue();
             }
 
-            _waiting.Enqueue(work);
+            _waiting.Enqueue(new(text, interrupts, _turn));
             Monitor.Pulse(_waiting);
         }
     }
 
     private void Run()
     {
-        _reader.Start();
-        _isRunning = _reader.IsRunning();
-        while (Next(out var work))
+        Try(() =>
         {
-            // Looked for each time: one can start or change while AppleCat runs.
+            _reader.Start();
             _isRunning = _reader.IsRunning();
-            if (work is not { Text: { } text, Interrupts: var interrupts })
+        });
+        while (Next(out var work, out var preparation))
+        {
+            if (preparation is not null)
+            {
+                Try(preparation);
+            }
+
+            // Looked for each time: one can start or change while AppleCat runs.
+            if (!Try(() => _isRunning = _reader.IsRunning()))
+            {
+                _isRunning = false;
+            }
+
+            if (work is not { Text: { } text, Interrupts: var interrupts, Turn: var turn })
             {
                 if (_isRunning && work.Interrupts)
                 {
-                    _reader.Silence();
+                    Try(_reader.Silence);
                 }
             }
-            else if (!_isRunning || !_reader.Say(text, interrupts))
+            else
             {
-                _otherwise(text, interrupts);
+                var isSaid = false;
+                if (_isRunning)
+                {
+                    Try(() => isSaid = _reader.Say(text, interrupts));
+                }
+
+                if (!isSaid)
+                {
+                    _otherwise(text, interrupts, () => Volatile.Read(ref _turn) == turn);
+                }
             }
         }
 
-        _reader.Stop();
+        Try(_reader.Stop);
+    }
+
+    /// <summary>A screen reader that fails mustn't close AppleCat, whatever goes wrong with it.</summary>
+    private static bool Try(Action action)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+#pragma warning disable CA1031
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            ErrorLog.Write(e);
+            return false;
+        }
     }
 
     /// <summary>Waits for the next one. Without any for a while, it gives one that only looks for a screen reader.</summary>
-    private bool Next(out Work work)
+    private bool Next(out Work work, out Action? preparation)
     {
         lock (_waiting)
         {
-            if (_waiting.Count == 0 && !_isOver)
+            if (_waiting.Count == 0 && _preparation is null && !_isOver)
             {
                 Monitor.Wait(_waiting, TimeSpan.FromSeconds(3));
             }
 
+            (preparation, _preparation) = (_preparation, null);
             return _waiting.TryDequeue(out work) || !_isOver;
         }
     }

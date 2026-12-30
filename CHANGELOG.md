@@ -10,6 +10,11 @@ The first version.
 
 ### Added
 
+- An Accessibility chapter and a public channel for help
+- Windows can quiet AppleCat's message sounds or speech independently during Do not disturb, presentations and full-screen programs
+- Ctrl with plus and minus on the number pad zooms, and Ctrl with 0 on the number pad returns to the usual size
+- Choose Send message from Edit or the menu of the message box. With spelling checked you can also correct a word or add it to your dictionary
+- Ask your screen reader about formatting with F4 or Read as text. In the message box, choose Say formatting at the caret from Edit, Format
 - In a buffer with several channels, a quit or new nick of someone in more than one of them is one line. A setting does that for joins and parts too
 - When you go away on several networks, each line says which network it is about. A setting tells it once for all of them
 - A buffer of your own can close with the last channel in it, and leave out the name of the channel you type to. See Settings, Messages, Reading and copying
@@ -275,6 +280,12 @@ The first version.
 
 ### Changed
 
+- Setup offers a choice about opening IRC links and leaves it off when another program opens them
+- Each release page starts with links to the downloads
+- The downloads include the license and third-party notices for .NET
+- Alt with the letters from Q to P and A to Semicolon leaves them to menus. Alt+Shift+1 to Alt+Shift+0 open buffers 11 to 20. To bring one back, type /bind Alt+Q /11
+- Buttons in questions say what they do, such as Delete or Replace
+- Settings and other menu items that simply open windows no longer end in dots
 - Sounds and sound themes are wav, mp3, flac, ogg or opus files, which play on Windows, the Mac and Linux alike. m4a sounds that you imported before stay
 - Tab after a finished word says "No more matches" and stays in the message box, and only the next one leaves it
 - Going up through older messages no longer loses your place, which could stop AppleCat for some seconds at the next arrow key
@@ -311,6 +322,66 @@ The first version.
 
 ### Fixed
 
+- The script editor leaves unreadable changes alone and asks which copy to open when the saved script has changed
+- AppleCat keeps unsaved changes to scripts at least every ten seconds even while you type
+- If AppleCat cannot keep your script changes anywhere, signing out of Windows waits for you to save them
+- Closing the window while importing logs or updating scripts and plugins no longer hides the result
+- Reload when saved tells you when the file or a buffer to report to is missing
+- A script that failed to load can be turned off for the next start
+- Editing the same script twice goes to the first editor and leaves its changes alone
+- Setup keeps a portable copy portable and accepts its own folder after an incomplete removal
+- Giving IRC links back to the previous program restores its icon, other actions and settings
+- Sounds follow the default device when it changes and use less memory
+- The taskbar menu still opens a channel after you put it in a buffer of your own
+- A restart by Windows leaves AppleCat in the background if it was there before
+- Choosing Exit twice shows only one question
+- Closing to the notification area leaves the window minimized when Windows refuses the icon
+- Screen readers can turn settings on and off in lists
+- Export all follows Only closed buffers, including when a screen reader changes it
+- Removing an item such as a bookmark or layout asks for confirmation
+- The text and time stay when a scheduled message could not be changed
+- Switching lists while waiting for the server no longer reads the wrong one
+- Sound import problems no longer end with two periods
+- A list can say how many entries it shows after it opens
+- An alias no longer changes what Clear and other chat menu items do
+- Opening a search result no longer interrupts a new message in another buffer
+- Changing the first server keeps its settings and checks the port first
+- Channel tools follow the network's ban type and let anyone invite unless the channel is invite only
+- Changing the nick in Setup also changes it on networks that used the old one
+- The touch keyboard knows when to expect an email address or name
+- Editing a network keeps changes to its friends and channels made meanwhile
+- Bouncer settings keep the usual port and one command per line, and removal waits for an answer
+- IRCop tools no longer say Sent when a command could not be sent
+- Changing keyboard shortcuts on Windows keeps those of the terminal
+- Keyboard shortcuts leave screen reader keys alone and warn about taking keys away from menus or editing
+- /open_irc_links, /find_older and /find_newer answer in the buffer and stay quiet with /^
+- Help offers the Windows guide online when the help file cannot open
+- Closing several help windows can no longer add a second each when leaving
+- Updates, scripts and plugins report when a web page cannot open
+- You can reopen a closed buffer from the Buffer menu. Both menus for a channel follow your choice for closing it
+- The menus of messages, nicks and buffers leave out what a script or plugin says is for other rows
+- A number just before or after a color stays in the message
+- Replacing an older portable copy keeps the window responsive
+- A portable copy waits for settings without holding up the window
+- The startup message names a copy of the settings only when one was made
+- Editing a search while waiting keeps the cursor in the field and the right words with the results
+- Join can no longer use an old channel while the list is being refreshed
+- An earlier list of links no longer replaces the one you asked for last
+- The import window points to a list of servers beside a chosen file with no networks
+- Settings and Setup show the exact text sizes and line height you chose
+- A custom message time can be just the hour, as with /set
+- A custom log name starts with the pattern you just chose
+- Adding a nick color no longer offers to leave the color blank
+- Spoken levels can be changed per network, friends can be checked without notifications and Change asks for an alias to be selected
+- Alt+C picks the picture file in a buffer and Alt+T the custom copy format in Settings
+- Buffer settings name Alt+Shift+1 to Alt+Shift+0 for buffers 11 to 20
+- AppleCat redraws less often when you change Windows settings
+- Changing pages in Settings no longer makes typing with emoji slower
+- Nicks and colored messages are easier to read on mentions in several themes
+- An alias no longer replaces a command chosen in the bouncer, operator or channel tools
+- Restoring a backup keeps the agreed limits for messages and logs that stay on this computer
+- Saving a backup tells you which files and settings it left out
+- An IRC link asks which network to use when several match
 - Going away on every network, or by itself, leaves out the bouncer's own connection, which counted as one more network, even when hidden
 - /script test keeps what it found when the computer is too busy to finish, and says that not everything was tried
 - Lines that were there before a channel was put into a buffer with others name their channel too, with the network when there are several

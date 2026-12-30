@@ -83,6 +83,7 @@ internal sealed partial class SettingsWindow : Dialog
         _sounds = new(preferences);
         _files = new(preferences.SoundFiles);
         _p = preferences;
+        _lineHeights = Including([100, 115, 125, 150, 175, 200, 250], _p.LineHeight);
         _keeping = HistoryLimits.Of(preferences);
         Closed += (_, _) => _closed = true;
         _folder = dataFolder;
@@ -149,8 +150,7 @@ internal sealed partial class SettingsWindow : Dialog
         }
 
         if (PickWindow.For(this, "Reset settings", "_Sections with changes", [.. changed.Select(NameOf)]) is { } picked
-            && MessageBox.Show(this, $"Put back everything in \"{NameOf(changed[picked])}\"? What you changed in other sections is saved.", "Reset settings",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            && ChoiceWindow.Agrees(this, $"Put back everything in \"{NameOf(changed[picked])}\"? What you changed in other sections is saved.", "Reset settings", "_Reset section"))
         {
             Save(changed[picked]);
         }
@@ -419,17 +419,12 @@ internal sealed partial class SettingsWindow : Dialog
         box.Unchecked += (_, _) => ShowPreview();
     }
 
+    private static int[] Including(int[] choices, int value) => choices.Contains(value) ? choices : [.. choices.Append(value).Order()];
+
     private ComboBox Percent(Form form, string label, int[] choices, int value, Action<Preferences, int> keep)
     {
-        var at = Array.IndexOf(choices, choices.MinBy(c => Math.Abs(c - value)));
-        return Pick(form, label, [.. choices.Select(c => (c / 100.0).ToString("P0", CultureInfo.CurrentCulture))], at, (p, v) =>
-        {
-            // One set with a command can lie between these. Leave it unless another was chosen.
-            if (v != at)
-            {
-                keep(p, choices[v]);
-            }
-        });
+        var sizes = Including(choices, value);
+        return Pick(form, label, [.. sizes.Select(Percentage)], Array.IndexOf(sizes, value), (p, v) => keep(p, sizes[v]));
     }
 
     private CheckBox Check(Form form, string label, bool value, Action<bool> keep)
@@ -610,7 +605,33 @@ internal sealed partial class SettingsWindow : Dialog
         Text(f, "Your _usual nick, for new networks", _p.UsualNick, v => _p.UsualNick = v, static t => t.Length > 0 && Field.Word(t) is { } wrong ? wrong : null);
         Text(f, "Alternat_e nicks for when it is taken, separated by spaces", _p.AlternateNicks, v => _p.AlternateNicks = string.Join(' ', v.Split((char[])[' ', ','], StringSplitOptions.RemoveEmptyEntries)));
         f.AddNote("They are for networks that have none of their own.");
-        Check(f, "_Keep running in the notification area when closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
+        var keep = Check(f, "_Keep running in the notification area when closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
+        var wanted = WindowsQuiet.WantsIcon(_p);
+        var icon = Check(f, "Show an icon in the _notification area", wanted, v =>
+        {
+            if (!_p.KeepsRunning)
+            {
+                _ = WindowsQuiet.Tray.Write(_p, v ? "on" : "off");
+            }
+        });
+        keep.Checked += (_, _) =>
+        {
+            wanted = icon.IsChecked == true;
+            icon.IsChecked = true;
+            icon.IsEnabled = false;
+        };
+        keep.Unchecked += (_, _) =>
+        {
+            icon.IsChecked = wanted;
+            icon.IsEnabled = true;
+        };
+        if (_p.KeepsRunning)
+        {
+            icon.IsChecked = true;
+            icon.IsEnabled = false;
+        }
+
+        f.AddNote(WindowsQuiet.NeedsIcon + ".");
         Check(f, "_Ask before exiting while connected", _p.AsksBeforeExit, v => _p.AsksBeforeExit = v);
         Check(f, "Keep the co_mputer awake while connected", _p.KeepsAwake, v => _p.KeepsAwake = v);
         InWindows(f, "Start with W_indows", Registration.Own.StartsWithWindows, Registration.Own.StartWithWindows);
@@ -962,7 +983,7 @@ internal sealed partial class SettingsWindow : Dialog
         var format = Choice(f, "_Format", ["Windows default, " + Sample(TimeFormat.System), "24-hour, " + Sample(TimeFormat.Hours24),
             "12-hour, " + Sample(TimeFormat.Hours12), "Custom"], (int)_p.TimeFormat, v => _p.TimeFormat = (TimeFormat)Math.Max(0, v));
         var pattern = Text(f, "Custom _pattern, such as HH:mm:ss", _p.TimePattern, v => _p.TimePattern = v,
-            t => format.SelectedIndex == (int)TimeFormat.Custom && t.Length > 0 ? LogStyle.WhyNotTime(t) : null);
+            t => format.SelectedIndex == (int)TimeFormat.Custom && t.Length > 0 ? Wording.WhyNotTimePattern(t) : null);
         void ShowPattern() => Form.Show(pattern, format.SelectedIndex == (int)TimeFormat.Custom);
         format.SelectionChanged += (_, _) => ShowPattern();
         ShowPattern();
@@ -1011,7 +1032,7 @@ internal sealed partial class SettingsWindow : Dialog
         var fonts = FontsWith(_p.Font);
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
         _spacing = Pick(f, "_Spacing", ["Tight", "Normal", "Relaxed"], (int)_p.Spacing, (p, v) => p.Spacing = (MessageSpacing)v);
-        _lineHeight = Percent(f, "Line _height", LineHeights, _p.LineHeight, (p, v) => p.LineHeight = v);
+        _lineHeight = Percent(f, "Line _height", _lineHeights, _p.LineHeight, (p, v) => p.LineHeight = v);
         _followDensity?.Invoke();
         Number(f, "Longest line of a message, in characters (0 for the width of the list)", _p.MessageWidth, 0, 500, v => _p.MessageWidth = v is > 0 and < 20 ? 20 : v);
         Tick(f, "_Dividers between messages", _p.HasDividers, (p, v) => p.HasDividers = v);
@@ -1247,6 +1268,8 @@ internal sealed partial class SettingsWindow : Dialog
     }
 
     /// <summary>The user's own names for commands, those that AppleCat came with among them.</summary>
+    internal Func<Window, string, string?, Field[], string[]?> AskAlias { get; set; } = FieldsWindow.For;
+
     private Form Aliases()
     {
         var f = new Form();
@@ -1262,10 +1285,10 @@ internal sealed partial class SettingsWindow : Dialog
 
         void Change(AliasRow? old)
         {
-            var asked = FieldsWindow.For(this, old is null ? "Add alias" : "Change alias",
+            var asked = AskAlias(this, old is null ? "Add alias" : "Change alias",
                 "$* is all that you type after the name, $0 the first word of it, and $1- all from the second on. A ; goes between commands. /variables lists what else can be in it.",
-                new Field("_Name, such as hi", old?.Name ?? "") { WhyNot = t => WhyNotAlias(t.TrimStart('/'), aliases.Keys, old?.Name) },
-                new Field("_Command, such as /me waves at $*", old?.Text ?? "") { WhyNot = Field.Needed });
+                [new Field("_Name, such as hi", old?.Name ?? "") { WhyNot = t => WhyNotAlias(t.TrimStart('/'), aliases.Keys, old?.Name) },
+                new Field("_Command, such as /me waves at $*", old?.Text ?? "") { WhyNot = Field.Needed }]);
             if (asked is [var name, var text])
             {
                 name = name.TrimStart('/');
@@ -1304,7 +1327,17 @@ internal sealed partial class SettingsWindow : Dialog
         var add = MakeButton("A_dd…", () => Change(null));
         add.Margin = new Thickness(0);
         buttons.Children.Add(add);
-        buttons.Children.Add(MakeButton("_Change…", () => Change(list.SelectedItem as AliasRow ?? null)));
+        buttons.Children.Add(MakeButton("_Change…", () =>
+        {
+            if (list.SelectedItem is AliasRow row)
+            {
+                Change(row);
+            }
+            else
+            {
+                _say("Nothing selected");
+            }
+        }));
         buttons.Children.Add(MakeButton("_Remove", Remove));
         buttons.Children.Add(MakeButton("Restore de_faults", () =>
         {
@@ -1385,7 +1418,7 @@ internal sealed partial class SettingsWindow : Dialog
         Choice(f, "_Return to the list at", ["Last position", "Newest message"], _p.ListStartsAtNewest ? 1 : 0, v => _p.ListStartsAtNewest = v == 1);
         Number(f, "Show only the start of messages _longer than (characters, 0 for never)", _p.FoldsMessagesAt, 0, 100000, v => _p.FoldsMessagesAt = v is > 0 and < 100 ? 100 : v);
         f.AddNote("Enter on such a message shows all of it. When it arrives, it is spoken whole.");
-        Way("Copy _messages as", "_Custom copy format, such as {nick}: {message}", _p.CopyFormat, 0, v => _p.CopyFormat = v);
+        Way("Copy _messages as", "Cus_tom copy format, such as {nick}: {message}", _p.CopyFormat, 0, v => _p.CopyFormat = v);
         Way("The _other format", "Custom other _format, such as {message}", _p.OtherCopyFormat, 1, v => _p.OtherCopyFormat = v);
         f.AddNote("Ctrl+C in the message list copies the first way, and Ctrl+Shift+C copies a link. Number keys, under Keyboard shortcuts, has which keys use which format. "
                 + "Other shortcuts can copy only what was said, with the time, or the nick.");
@@ -1440,7 +1473,7 @@ internal sealed partial class SettingsWindow : Dialog
         return f;
     }
 
-    private static readonly int[] LineHeights = [100, 115, 125, 150, 175, 200, 250];
+    private readonly int[] _lineHeights;
     private ComboBox? _spacing;
     private ComboBox? _lineHeight;
     private Action? _followDensity;
@@ -1464,7 +1497,7 @@ internal sealed partial class SettingsWindow : Dialog
             isApplying = true;
             _pages.Need("Appearance", "Message list");
             _spacing!.SelectedIndex = (int)wanted.Spacing;
-            _lineHeight!.SelectedIndex = Array.IndexOf(LineHeights, wanted.LineHeight);
+            _lineHeight!.SelectedIndex = Array.IndexOf(_lineHeights, wanted.LineHeight);
             compact.IsChecked = wanted.IsCompact;
             isApplying = false;
         };
@@ -1476,7 +1509,7 @@ internal sealed partial class SettingsWindow : Dialog
                 density.SelectedIndex = (int)Densities.Of(new Preferences
                 {
                     Spacing = _spacing is null ? _p.Spacing : (MessageSpacing)Math.Max(0, _spacing.SelectedIndex),
-                    LineHeight = _lineHeight is null ? _p.LineHeight : LineHeights[Math.Max(0, _lineHeight.SelectedIndex)],
+                    LineHeight = _lineHeight is null ? _p.LineHeight : _lineHeights[Math.Max(0, _lineHeight.SelectedIndex)],
                     IsCompact = compact.IsChecked == true,
                 });
                 isApplying = false;
@@ -1600,15 +1633,15 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "When a file _transfer is over", _p.NotifiesFiles, v => _p.NotifiesFiles = v);
         Check(f, "When fri_ends come online", _p.NotifiesFriends, v => _p.NotifiesFriends = v);
         Check(f, "When friends _go offline", _p.NotifiesFriendsGone, v => _p.NotifiesFriendsGone = v);
-        Number(f, "On servers that don't tell, ask who is online every (minutes)", _p.FriendCheckMinutes, 1, 60, v => _p.FriendCheckMinutes = v);
-        Number(f, "And ask whether friends are a_way every (minutes, 0 for never)", _p.FriendWhoisMinutes, 0, 1440, v => _p.FriendWhoisMinutes = v);
         Check(f, "_Reactions to your messages", _p.NotifiesReactions, v => _p.NotifiesReactions = v);
         Check(f, "Pop up even if a _screen reader has read the message", _p.PopsUpSpoken, v => _p.PopsUpSpoken = v);
         Check(f, "While AppleCat is in front too, for buffers that aren't open", _p.NotifiesInFront, v => _p.NotifiesInFront = v);
         Rest(f, shows);
+        Number(f, "On servers that don't tell, ask who is online every (minutes)", _p.FriendCheckMinutes, 1, 60, v => _p.FriendCheckMinutes = v);
+        Number(f, "And ask whether friends are a_way every (minutes, 0 for never)", _p.FriendWhoisMinutes, 0, 1440, v => _p.FriendWhoisMinutes = v);
         if (_app is { Networks.Count: > 0 } app)
         {
-            var test = MakeButton("Sen_d a test notification", () => _ = Commands.TypedAsync(app, app.Current ?? app.Networks[0].Server, "/notifications test"));
+            var test = MakeButton("Sen_d a test notification", () => _ = Commands.RunOwnAsync(app, app.Current ?? app.Networks[0].Server, "notifications", "test"));
             test.HorizontalAlignment = HorizontalAlignment.Left;
             test.Margin = new Thickness(0, 0, 0, 8);
             f.Children.Add(test);
@@ -1627,6 +1660,9 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Set me _away", _p.QuietIsAway, v => _p.QuietIsAway = v);
         Check(f, "_Block Windows notifications", _p.QuietStopsNotifications, v => _p.QuietStopsNotifications = v);
         Check(f, "Allow _private messages", _p.QuietAllowsPrivate, v => _p.QuietAllowsPrivate = v);
+        Check(f, "Mute _sounds when Windows is set to Do not disturb", WindowsQuiet.Sounds.Read(_p) == "on", v => WindowsQuiet.Sounds.Write(_p, v ? "on" : "off"));
+        Check(f, "Mute spee_ch when Windows is set to Do not disturb", WindowsQuiet.Speech.Read(_p) == "on", v => WindowsQuiet.Speech.Write(_p, v ? "on" : "off"));
+        f.AddNote("Both also apply to presentations and full-screen programs. Answers to what you do are still spoken.");
         var hours = Text(f, "Turn it on every day in these hou_rs, such as 22:00-07:00 (blank for never)", _p.QuietHours, v => _p.QuietHours = v, static t => t.Length > 0 ? DoNotDisturb.WhyNotHours(t) : null);
         var nicks = f.AddText("Allowed _nicks, one per line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
         IfChanged(() => nicks.Text, v => _p.QuietAllowed = Lines(v));
@@ -1665,7 +1701,7 @@ internal sealed partial class SettingsWindow : Dialog
         f.Add("_People with a sound of their own", _people);
         FillPeople();
         _people.Chosen += row => ChangePerson(row as PersonSound);
-        _people.Toggled += _ => TurnPerson();
+        _people.Switches<PersonSound>(p => ((p with { IsPaused = false }).ToString(), !p.IsPaused), TurnPerson);
         _people.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Delete)
@@ -1875,8 +1911,11 @@ internal sealed partial class SettingsWindow : Dialog
 
     private void RemoveProfile() => WithOwnProfile("removed", old =>
     {
-        SoundProfiles.Rename(_sounds, old, null);
-        ShowProfile($"{old} removed. {SoundProfiles.Current(_sounds).Name} is selected");
+        if (AgreesToRemove($"Remove the sound profile {old}?"))
+        {
+            SoundProfiles.Rename(_sounds, old, null);
+            ShowProfile($"{old} removed. {SoundProfiles.Current(_sounds).Name} is selected");
+        }
     });
 
     private void WithOwnProfile(string what, Action<string> act)
@@ -1903,7 +1942,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         f.Add("Sound _events", _soundList);
         _soundList.Chosen += _ => TurnSound();
-        _soundList.Toggled += _ => TurnSound();
+        _soundList.Switches<SoundEntry>(e => (e.Name, e.IsOn), TurnSound);
         FillSounds();
         _profileName.SetResourceReference(TextBlock.ForegroundProperty, Theme.Dim);
         f.Children.Add(_profileName);
@@ -1989,7 +2028,7 @@ internal sealed partial class SettingsWindow : Dialog
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
         {
-            MessageBox.Show(this, e.Message + ".", "Sound theme", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, SoundPicker.Reason(e.Message), "Sound theme", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -2021,7 +2060,7 @@ internal sealed partial class SettingsWindow : Dialog
             return;
         }
 
-        if (MessageBox.Show(this, $"Remove {theme.Title}?", "Sound theme", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (!ChoiceWindow.Agrees(this, $"Remove {theme.Title}?", "Sound theme", "_Remove theme"))
         {
             return;
         }
@@ -2159,7 +2198,11 @@ internal sealed partial class SettingsWindow : Dialog
 
     private sealed record SoundEntry(SoundInfo Info, bool IsOn, string? File)
     {
-        public override string ToString() => $"{Info.Name}, {(IsOn ? "on" : "off")}{(File is null ? "" : ", " + Path.GetFileName(File))}. {Info.Group}";
+        public string Name => Describe("");
+
+        public override string ToString() => Describe(IsOn ? ", on" : ", off");
+
+        private string Describe(string state) => $"{Info.Name}{state}{(File is null ? "" : ", " + Path.GetFileName(File))}. {Info.Group}";
     }
 
     private Form Defaults()
@@ -2301,12 +2344,17 @@ internal sealed partial class SettingsWindow : Dialog
             example.Text = LogStyle.WhyNotName(Name()) ?? new LogStyle("", Name()).PathOf("Libera", "#cats", DateTimeOffset.Now);
         }
 
+        var previous = way?.Split ?? LogSplit.Conversation;
         split.SelectionChanged += (_, _) =>
         {
             // One's own starts from what was chosen before it.
-            if (IsOwn() && LogStyle.WayOf(name.Text.Trim()) is not null && period.SelectedIndex > 0)
+            if (!IsOwn())
             {
-                name.Text = LogStyle.NameFor(LogSplit.Conversation, (LogPeriod)period.SelectedIndex, (LogFolders)folders.SelectedIndex);
+                previous = (LogSplit)split.SelectedIndex;
+            }
+            else if (LogStyle.WayOf(name.Text.Trim()) is not null)
+            {
+                name.Text = LogStyle.NameFor(previous, (LogPeriod)period.SelectedIndex, (LogFolders)folders.SelectedIndex);
             }
 
             Changed();
@@ -2399,6 +2447,7 @@ internal sealed partial class SettingsWindow : Dialog
         string[] held = ["Alt", "Ctrl", "Alt+Shift", "Ctrl+Shift", "None"];
         void Does(string label, MessageAction now, Action<MessageAction> keep) => Choice(f, label, [.. MessageActions.Names], (int)now, v => keep((MessageAction)Math.Max(0, v)));
         var conversations = Choice(f, "_Go to buffers with a number and", held, (int)_p.ConversationKeys, v => _p.ConversationKeys = (NumberKeys)Math.Max(0, v));
+        var next = Choice(f, "Go to _buffers 11 to 20 with a number and", held, (int)_p.MoreConversationKeys, v => _p.MoreConversationKeys = (NumberKeys)Math.Max(0, v));
         var messages = Choice(f, "The newest _messages with a number and", held, (int)_p.MessageKeys, v => _p.MessageKeys = (NumberKeys)Math.Max(0, v));
         Check(f, "/3 goes to buffer 3, an_d so on", _p.HasNumberCommands, v => _p.HasNumberCommands = v);
         Does("P_ressed once", _p.MessageOnce, v => _p.MessageOnce = v);
@@ -2408,7 +2457,17 @@ internal sealed partial class SettingsWindow : Dialog
         Does("Those pressed _once", _p.OtherMessageOnce, v => _p.OtherMessageOnce = v);
         Does("Those pressed t_wice", _p.OtherMessageTwice, v => _p.OtherMessageTwice = v);
         Does("Those pressed t_hree times", _p.OtherMessageThrice, v => _p.OtherMessageThrice = v);
-        KeepApart((conversations, "Buffers"), (messages, "The newest messages"), (more, "More with the same messages"));
+        KeepApart((conversations, "Buffers 1 to 10"), (next, "Buffers 11 to 20"), (messages, "The newest messages"), (more, "More with the same messages"));
+        f.AddNote("The row above the letters goes to buffers 1 to 10 and 11 to 20. A shortcut of your own on one of the second ten leaves that choice at None. For later buffers use Go to buffer or type /21 and so on.");
+        _applyLast.Add(() =>
+        {
+            var wanted = _p.MoreConversationKeys;
+            NumberKeyUses.CheckMore(_p);
+            if (_p.MoreConversationKeys != wanted)
+            {
+                _say("A shortcut already uses those keys. Buffers 11 to 20 have none");
+            }
+        });
         f.AddNote("Two of them can't have the same keys. When you choose what another one has, they change places. Each press does its own thing at once, so pressing three times does all three. They count together when they come as quickly as a double click, which Windows has a setting for.");
         return f;
     }
@@ -2481,7 +2540,7 @@ internal sealed partial class SettingsWindow : Dialog
 
             if (!commands.SequenceEqual(_keys.OfCommands))
             {
-                _p.CommandKeys = _keys.OfCommands;
+                Shortcuts.SetCommands(_p, ClientKind.Gui, _keys.OfCommands);
             }
         });
         return f;
@@ -2538,8 +2597,7 @@ internal sealed partial class SettingsWindow : Dialog
 
     private void ResetShortcuts()
     {
-        if (MessageBox.Show(this, "Give every action its usual shortcut again, or none if it has none? Shortcuts for commands stay as they are.", "Keyboard shortcuts",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (ChoiceWindow.Agrees(this, "Give every action its usual shortcut again, or none if it has none? Shortcuts for commands stay as they are.", "Keyboard shortcuts", "_Reset shortcuts"))
         {
             _keys.ResetAll();
             FillKeys(_keys.All is [var first, ..] ? first.Keys : null);
@@ -2549,7 +2607,7 @@ internal sealed partial class SettingsWindow : Dialog
     private async void Save(string? reset)
     {
         if (await AcceptAsync(reset,
-            question => MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes,
+            question => ChoiceWindow.Agrees(this, question, Title, "_Delete old history"),
             problem => MessageBox.Show(this, problem, Title, MessageBoxButton.OK, MessageBoxImage.Warning)) && IsLoaded)
         {
             DialogResult = true;

@@ -68,7 +68,7 @@ NSIS
         /^Var / { print }
         /^!macro BOTH un$/ { copies = 1 }
         /^!insertmacro BOTH "un\."$/ { copies = 0 }
-        /^Function (IsFolderFree|PutInPlace)$/ { copies = 1; ends = 1 }
+        /^Function (IsFolderFree|NoticePortable|PutInPlace)$/ { copies = 1; ends = 1 }
         /^Function un\.RemoveFiles$/ { copies = 1; ends = 1; only = 1 }
         only { gsub(/un\./, "") }
         copies { print }
@@ -79,6 +79,18 @@ Section
   ${GetOptions} $R0 "/WHAT=" $R1
   ${If} $R1 == "free"
     Call IsFolderFree
+  ${ElseIf} $R1 == "recorded"
+    StrCpy $InstalledAt "$INSTDIR"
+    Call IsFolderFree
+  ${ElseIf} $R1 == "portable"
+    StrCpy $Portable 0
+    Call NoticePortable
+    StrCpy $0 $Portable
+  ${ElseIf} $R1 == "held"
+    FileOpen $R4 "$INSTDIR\gone.dll" r
+    Call RemoveFiles
+    FileClose $R4
+    IntOp $0 $Left ^ 1
   ${ElseIf} $R1 == "put"
     Call PutInPlace
     StrCpy $0 $Went
@@ -123,6 +135,21 @@ old() {
     printf '%s\r\n' AppleCat.exe 'Sounds\a.wav' gone.dll "Sounds\\" "$@" > "$to/files.lst"
 }
 
+about="a portable copy stays portable"
+old
+does portable 1
+does put 1
+has AppleCat.exe new
+has Data/settings.json mine
+gone uninstall.exe
+does portable 1
+rm "$to/Data/settings.json"
+does portable 0
+mkdir "$to/Data/Logs"
+does portable 1
+echo old > "$to/uninstall.exe"
+does portable 0
+
 about="an update"
 old
 does free 1
@@ -161,6 +188,21 @@ has mine.txt mine
 does put 1
 has mine.txt mine
 has AppleCat.exe new
+
+about="only the registered folder with our list can be used again after a partial removal"
+old
+does held 0
+gone AppleCat.exe
+has gone.dll old
+does free 0
+does recorded 1
+does put 1
+has AppleCat.exe new
+gone gone.dll
+has mine.txt mine
+rm "$to/AppleCat.exe"
+printf 'mine.txt\r\n' > "$to/files.lst"
+does recorded 0
 
 # A folder by the name of a file can't be deleted as one, like a file in use.
 about="a removal that isn't complete"
@@ -205,6 +247,7 @@ cp "$to/files.lst" "$to/applecat-old/files.lst"
 cp "$work/new/files.lst" "$to/applecat-old/new.lst"
 mv "$to/AppleCat.exe" "$to/applecat-old/"
 : > "$to/applecat-old/begun"
+does portable 1
 does free 1
 does put 1
 has AppleCat.exe new

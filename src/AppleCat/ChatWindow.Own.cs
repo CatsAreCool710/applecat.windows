@@ -321,7 +321,7 @@ internal sealed partial class ChatWindow
 
         (ShowActivated, WindowState) = (false, WindowState.Minimized);
         Show();
-        if (_app.Preferences.KeepsRunning)
+        if (_app.Preferences.KeepsRunning && _outside?.HasIcon == true)
         {
             Hide();
         }
@@ -419,13 +419,38 @@ internal sealed partial class ChatWindow
         (_place.IsMaximized, _place.IsFullScreen) = (_isMaximized, _isFullScreen);
     }
 
+    private bool _isAskingToExit;
+
     /// <summary>Exits, unless the user wants to be asked and says no.</summary>
-    private async Task AskToExitAsync()
+    internal async Task AskToExitAsync(Func<bool>? ask = null, Action? front = null)
     {
-        if (!_app.Preferences.AsksBeforeExit || !_app.Networks.Any(n => n.IsConnected)
-            || MessageBox.Show(this, "You are still connected. Exit AppleCat?", "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        if (_isAskingToExit)
         {
-            await ExitAsync();
+            if (front is not null)
+            {
+                front();
+            }
+            else
+            {
+                var owner = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                _ = Native.SetForegroundWindow(Native.GetLastActivePopup(owner));
+            }
+
+            return;
+        }
+
+        _isAskingToExit = true;
+        try
+        {
+            if (ask?.Invoke() ?? (!_app.Preferences.AsksBeforeExit || !_app.Networks.Any(n => n.IsConnected)
+                || ChoiceWindow.Agrees(this, "You are still connected. Exit AppleCat?", "AppleCat", "_Exit", accepts: true)))
+            {
+                await ExitAsync();
+            }
+        }
+        finally
+        {
+            _isAskingToExit = false;
         }
     }
 
@@ -480,6 +505,27 @@ internal sealed partial class ChatWindow
         }
     }
 
+    private const string StillRunning = "AppleCat is still running, in the notification area";
+    private bool _toldWhere;
+
+    internal bool MayHide(bool hasIcon, Action<string> notify)
+    {
+        if (!hasIcon)
+        {
+            WindowState = WindowState.Minimized;
+            Announce("AppleCat minimized because Windows couldn't show the icon in the notification area");
+            return false;
+        }
+
+        if (!_toldWhere)
+        {
+            _toldWhere = true;
+            notify(StillRunning);
+        }
+
+        return true;
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
@@ -501,10 +547,14 @@ internal sealed partial class ChatWindow
             Dispatcher.BeginInvoke(() =>
             {
                 CloseWindows();
+                if (_outside is null || !MayHide(_outside.HasIcon, _outside.StillRunning))
+                {
+                    return;
+                }
 
                 Hide();
                 _app.IsActive &= _own.Any(w => w.IsActive);
-                Announce(_own.Count > 0 ? "Main window closed" : "AppleCat is still running, in the notification area");
+                Announce(_own.Count > 0 ? "Main window closed" : StillRunning);
             });
         }
         else

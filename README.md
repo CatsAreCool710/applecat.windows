@@ -6,7 +6,9 @@ Status: the first version is written, and not released yet. Its logic is tested 
 
 ## Running it
 
-Installers and portable copies are on the [releases page](https://github.com/CatsAreCool710/applecat.windows/releases). Windows may say "Windows protected your PC" when you start the installer, because it isn't signed with a certificate that Windows knows. Check first that the file is ours. If it is, choose More info and then Run anyway. Leave SmartScreen on: it is there for all your other downloads.
+Installers and portable copies are on the [releases page](https://github.com/CatsAreCool710/applecat.windows/releases). Under **Assets**, choose the file ending in `setup.exe` to install AppleCat or `portable.zip` to run it without installing.
+
+Windows may say "Windows protected your PC" when you start the installer, because it isn't signed with a certificate that Windows knows. Check first that the file is ours. If it is, choose More info and then Run anyway. Leave SmartScreen on: it is there for all your other downloads.
 
 GitHub signs which repository, workflow, and commit made each download. To check one, with the [GitHub CLI](https://cli.github.com):
 
@@ -55,7 +57,7 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Quiet:** Do not disturb, for a time or until you turn it off, and filters, sounds, notifications and speech for each buffer.
 - **Scripts and plugins:** in [JavaScript and C#](applecat.core/docs/scripting.md), with commands, settings, variables, menu items and keys of their own. They live in the `scripts` and `plugins` folders beside the settings. Packages of them, which end in `.applecat`, open with Enter in File Explorer: AppleCat shows what is in one, who made it and its license, and asks before it installs it. Some are ready in [applecat-plugins](https://github.com/CatsAreCool710/applecat-plugins), with `/np` and `/sysinfo`, and [applecat-scripts](https://github.com/CatsAreCool710/applecat-scripts).
 - **Backup:** settings, scripts and history in one file, with passwords only if you protect it with one.
-- **Accessibility:** a page of its own in the settings, with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names in the status bar, a frame around the window for mentions, and the fallback voice. There is a font for low vision too, and sounds that remind you of what waits.
+- **Accessibility:** a page of its own in the settings, with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names in the status bar, a frame around the window for mentions, and the fallback voice. Atkinson Hyperlegible is a font for low vision and OpenDyslexic is one for people with dyslexia. Sounds remind you of what waits.
 - **Look:** light, dark, or the Windows contrast theme, with zoom from 50% to 400%, four layouts for messages, one of them your own, and your choice of spacing, icons and colors.
 
 Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+Semicolon go to buffers 1 to 30, Ctrl+Shift+W gives a buffer its own window, F11 is full screen, Ctrl+1 to Ctrl+0 say the newest ten messages, copy them when pressed twice, and copy their link when pressed three times, and Ctrl+Q goes to the last private chat.
@@ -64,6 +66,10 @@ F1 opens the help file, Ctrl+Shift+/ lists the commands and Ctrl+/ the keyboard 
 
 A file between people goes over a direct connection, so each of you learns the other's address, and one of you must be able to accept connections. By default they connect to you if your address can be reached from everywhere, and otherwise you to them. Direct chats work the same way, and both can be encrypted (SDCC).
 
+
+## Getting help
+
+Report a problem on [GitHub](https://github.com/CatsAreCool710/applecat.windows/issues). You can also ask in [#applecat on irc.stormux.org](ircs://irc.stormux.org:6697/applecat). The channel is public. Don't post passwords there.
 
 ## Tests
 

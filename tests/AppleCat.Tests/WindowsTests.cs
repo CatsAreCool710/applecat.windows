@@ -371,6 +371,13 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     [InlineData("A")]
     [InlineData("Shift+A")]
     [InlineData("Ctrl+Alt+A")]
+    [InlineData("Ctrl+Insert")]
+    [InlineData("Ctrl+CapsLock")]
+    [InlineData("Ctrl+NumLock")]
+    [InlineData("Ctrl+RightShift")]
+    [InlineData("Ctrl+LeftAlt")]
+    [InlineData("Ctrl+Escape")]
+    [InlineData("Ctrl+Shift+Escape")]
     [InlineData("Ctrl+C")]
     [InlineData("Alt+F4")]
     [InlineData("Escape")]
@@ -384,12 +391,46 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     public void Nonsense_is_no_key(string text) => Assert.Null(KeyChord.Parse(text));
 
     [Theory]
+    [InlineData("Ctrl+Insert", "screen readers")]
+    [InlineData("F8, Insert", "screen readers")]
+    [InlineData("Ctrl+NumLock", "NumLock")]
+    [InlineData("F8, CapsLock", "Caps")]
+    [InlineData("Ctrl+LeftShift", "LeftShift")]
+    [InlineData("F8, LeftCtrl", "LeftCtrl")]
+    [InlineData("Ctrl+Escape", "Windows")]
+    [InlineData("Ctrl+Shift+Escape", "Windows")]
+    public void Keys_that_cannot_reach_a_shortcut_are_explained(string text, string reason) =>
+        Assert.Contains(reason, KeyText.WhyNot(text), StringComparison.OrdinalIgnoreCase);
+
+    [Theory]
+    [InlineData("Ctrl+Left", "word")]
+    [InlineData("Ctrl+Right", "word")]
+    [InlineData("Ctrl+Backspace", "word")]
+    [InlineData("Ctrl+Delete", "word")]
+    [InlineData("Ctrl+Home", "start")]
+    [InlineData("Ctrl+End", "end")]
+    [InlineData("F10", "menu")]
+    [InlineData("Shift+F10", "menu")]
+    public void Keys_for_editing_and_menus_can_be_taken_after_a_question(string keys, string part)
+    {
+        Assert.Null(KeyText.WhyNot(keys));
+        var edits = new ShortcutEdits([], new Preferences());
+        var question = ShortcutWindow.Question(edits, keys, "/back");
+        Assert.Contains(part, question, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith("?", question, StringComparison.Ordinal);
+        var map = new KeyMap([new("status", "Status", "F6", () => { })], new() { ["status"] = keys });
+        Assert.Equal("status", map.Find(keys)?.Id);
+    }
+
+    [Theory]
     [InlineData("Alt+1", 1, 0)]
     [InlineData("Alt+0", 10, 0)]
-    [InlineData("Alt+Q", 11, 0)]
-    [InlineData("Alt+P", 20, 0)]
-    [InlineData("Alt+A", 21, 0)]
-    [InlineData("Alt+;", 30, 0)]
+    [InlineData("Alt+Shift+1", 11, 0)]
+    [InlineData("Alt+Shift+0", 20, 0)]
+    [InlineData("Alt+Q", 0, 0)]
+    [InlineData("Alt+P", 0, 0)]
+    [InlineData("Alt+A", 0, 0)]
+    [InlineData("Alt+;", 0, 0)]
     [InlineData("Alt+Z", 0, 0)]
     [InlineData("Ctrl+1", 0, 1)]
     [InlineData("Ctrl+0", 0, 10)]
@@ -481,7 +522,8 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
         // The keys of a window's number can have something else, and it says what they did.
         map = new KeyMap(actions, new() { ["b"] = "Alt+Q" });
         Assert.Equal("b", map.Find("Alt+Q")?.Id);
-        Assert.Equal("going to window 11", KeyText.ByNumber("Alt+Q"));
+        Assert.Null(KeyText.ByNumber("Alt+Q"));
+        Assert.Equal("going to buffer 11", KeyText.ByNumber("Alt+Shift+1"));
         Assert.Equal("message 1 from the end", KeyText.ByNumber("Ctrl+1"));
         Assert.Null(KeyText.ByNumber("Ctrl+J"));
     }
@@ -547,19 +589,19 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
 
             foreach (var part in ChatColors.All)
             {
-                var color = Readable.From(ChatColors.Of(new(), part, isDark, new Rgb(p.Selected.R, p.Selected.G, p.Selected.B)));
+                var color = Readable.From(ChatColors.Of(new(), part, its));
                 Assert.True(Readable.Contrast(color, background) >= Readable.Enough, $"{part.Name} on {background}: {Readable.Contrast(color, background):F2}");
             }
 
-            // Nicks and coloured text are fitted to the selected background only.
+            var hardest = Readable.From(its.Hardest);
             foreach (var nick in new[] { "ann", "bob", "carol", "dave", "eve", "frank", "grace", "heidi", "ivan", "judy", "mallory", "niaj" })
             {
-                Assert.True(Readable.Contrast(Readable.ForNick(nick, p.Selected), background) >= Readable.Enough, $"{nick} on {background}");
+                Assert.True(Readable.Contrast(Readable.ForNick(nick, hardest), background) >= Readable.Enough, $"{nick} on {background}");
             }
 
             for (var i = 0; i < 99; i++)
             {
-                var color = Readable.On(p.Selected, Readable.From(Irc.Text.TextColor.Numbered(i)));
+                var color = Readable.On(hardest, Readable.From(Irc.Text.TextColor.Numbered(i)));
                 Assert.True(Readable.Contrast(color, background) >= Readable.Enough, $"Colour {i} on {background}");
             }
         }
@@ -592,6 +634,156 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     }
 
     [Fact]
+    public void A_second_background_start_leaves_the_first_alone()
+    {
+        Assert.Equal("", Program.RestartArguments("", false));
+        Assert.Equal("--background", Program.RestartArguments("", true));
+        var folder = Path.Combine(_folder, "with a space");
+        Assert.Equal($"--background --data \"{folder}\"", Program.RestartArguments(folder, true));
+        Assert.Equal($"--data \"{folder}\"", Program.RestartArguments(folder, false));
+        var called = 0;
+        bool Call(string text)
+        {
+            called++;
+            return true;
+        }
+
+        Assert.True(SingleInstance.HandOver("", true, Call));
+        Assert.Equal(0, called);
+        Assert.True(SingleInstance.HandOver("", false, Call));
+        Assert.True(SingleInstance.HandOver(IconMenu.Quiet, true, Call));
+        Assert.Equal(2, called);
+    }
+
+    [Fact]
+    public Task The_icon_is_tried_again_and_only_then_can_the_window_hide() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var window = ChatWindow.Unseen(app);
+        var tries = 0;
+        using var icon = new TrayIcon(() => ++tries >= 3);
+        icon.IsVisible = true;
+        var told = new List<string>();
+        Assert.False(icon.IsVisible);
+        Assert.False(window.MayHide(icon.IsVisible, told.Add));
+        Assert.Equal(System.Windows.WindowState.Minimized, window.WindowState);
+        Assert.False(icon.ShowText("test", "nothing"));
+        icon.Retry();
+        Assert.False(icon.IsVisible);
+        icon.Retry();
+        Assert.True(icon.IsVisible);
+        Assert.True(window.MayHide(icon.IsVisible, told.Add));
+        Assert.True(window.MayHide(icon.IsVisible, told.Add));
+        Assert.Equal("AppleCat is still running, in the notification area", Assert.Single(told));
+        icon.IsVisible = false;
+        icon.Retry();
+        Assert.False(icon.IsVisible);
+        Assert.Equal(3, tries);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task The_first_time_a_window_is_hidden_it_also_says_where_it_went() => windows.Run(() =>
+    {
+        var window = ChatWindow.Unseen(WindowThread.Make().App);
+        var told = new List<string>();
+        Assert.True(window.MayHide(true, told.Add));
+        Assert.True(window.MayHide(true, told.Add));
+        Assert.Equal("AppleCat is still running, in the notification area", Assert.Single(told));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task Exit_asks_only_once_at_a_time() => windows.Run(async () =>
+    {
+        var window = ChatWindow.Unseen(WindowThread.Make().App);
+        var asked = 0;
+        var front = 0;
+        bool Ask()
+        {
+            if (++asked == 1)
+            {
+                _ = window.AskToExitAsync(Ask, () => front++);
+            }
+
+            return false;
+        }
+
+        await window.AskToExitAsync(Ask);
+        Assert.Equal(1, asked);
+        Assert.Equal(1, front);
+        await window.AskToExitAsync(Ask);
+        Assert.Equal(2, asked);
+    });
+
+    [Fact]
+    public Task Windows_can_be_quiet_for_sounds_or_speech_or_both() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make(new NetworkConfig { Name = "Test", ConnectAtStart = false }).App;
+        var server = app.Networks[0].Server;
+        WindowsQuiet.Install(app);
+        foreach (var (mode, state) in new[] { (1, 5), (2, 5), (0, 2), (0, 3), (0, 4) })
+        {
+            WindowsQuiet.Apply(app, mode, state);
+            Assert.True(app.Quiet.SystemMutesSounds);
+            Assert.False(app.Quiet.SystemMutesSpeech);
+            Assert.False(app.Quiet.IsOn);
+        }
+
+        Assert.True(await Commands.TypedAsync(app, server, "/set dnd_system_speech on"));
+        Assert.True(await Commands.TypedAsync(app, server, "/set dnd_system_sounds off"));
+        WindowsQuiet.Apply(app, 1, 5);
+        Assert.True(app.Quiet.SystemMutesSpeech);
+        Assert.False(app.Quiet.SystemMutesSounds);
+        foreach (var state in new[] { 0, 1, 5, 7 })
+        {
+            WindowsQuiet.Apply(app, 0, state);
+            Assert.False(app.Quiet.SystemMutesSpeech);
+            Assert.False(app.Quiet.SystemMutesSounds);
+        }
+    });
+
+    [Fact]
+    public Task The_icon_is_needed_while_AppleCat_can_stay_running() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make(new NetworkConfig { Name = "Test", ConnectAtStart = false }).App;
+        var server = app.Networks[0].Server;
+        WindowsQuiet.Install(app);
+        var p = app.Preferences;
+        var tray = Assert.Single(app.SystemSettings, option => option.Name == "tray_icon");
+        Assert.Equal("on", tray.Read(p));
+        Assert.True(await Commands.TypedAsync(app, server, "/set tray_icon off"));
+        Assert.Equal("off", tray.Read(p));
+        Assert.True(p.ShowsNotifications);
+        Assert.True(await Commands.TypedAsync(app, server, "/set keep_running on"));
+        Assert.Equal("on", tray.Read(p));
+        Assert.False(await Commands.TypedAsync(app, server, "/set tray_icon off"));
+        Assert.Contains("keep", app.Announcer.Last, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("on", tray.Read(p));
+        Assert.True(await Commands.TypedAsync(app, server, "/set keep_running off"));
+        Assert.Equal("off", tray.Read(p));
+    });
+
+    [Fact]
+    public Task The_icon_menu_follows_do_not_disturb() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var actions = new List<string>();
+        var menu = Outside.TrayCommands(app, () => actions.Add("open"), () => actions.Add("settings"), () => actions.Add("exit"));
+        Assert.Equal(["Open AppleCat", "Do not disturb", "Settings", "Exit"], menu.Select(item => item.Title));
+        Assert.False(menu[1].IsChecked);
+        menu[0].Run();
+        menu[1].Run();
+        Assert.True(app.Quiet.IsOn);
+        Assert.True(menu[1].IsChecked);
+        app.Quiet.Toggle();
+        Assert.False(menu[1].IsChecked);
+        menu[2].Run();
+        menu[3].Run();
+        Assert.Equal(["open", "settings", "exit"], actions);
+    });
+
+    [Fact]
     public void The_menu_of_the_icon_leads_back_to_its_buffers() => OneThread.Run(async () =>
     {
         await using var t = new TestApp();
@@ -619,6 +811,13 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
             Assert.Equal(name, IconMenu.Find(app, call!)?.Name);
         }
 
+        var cats = t.Network.Find("#cats")!;
+        var old = entries.Single(e => e.Title.StartsWith("#cats,", StringComparison.Ordinal)).Arguments;
+        var pets = app.AddWindow("pets", Levels.None)!;
+        Assert.True(app.Hold(pets, cats));
+        Assert.Same(pets, IconMenu.Find(app, old[old.IndexOf(IconMenu.GoTo, StringComparison.Ordinal)..]));
+        Assert.DoesNotContain(IconMenu.Entries(app, "", isPortable: false), e => e.Title.StartsWith("#cats,", StringComparison.Ordinal));
+
         Assert.Equal(IconMenu.Quiet, Program.Read([IconMenu.Quiet]).Link);
         Assert.Null(IconMenu.Find(app, "--go nothing/here"));
         Assert.False(IconMenu.IsCall("irc://irc.example.org/cats"));
@@ -626,10 +825,117 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
         // A portable copy may be on someone else's computer, where Windows keeps that menu.
         Assert.False(Assert.Single(IconMenu.Entries(app, _folder, isPortable: true)).IsBuffer);
         Assert.Null(IconMenu.InPortable.Write(app.Preferences, "on"));
-        Assert.Equal(entries, IconMenu.Entries(app, _folder, isPortable: true));
+        Assert.Equal(IconMenu.Entries(app, _folder, isPortable: false), IconMenu.Entries(app, _folder, isPortable: true));
         app.Preferences.IconMenuBuffers = 0;
         Assert.False(Assert.Single(IconMenu.Entries(app, "", isPortable: false)).IsBuffer);
     });
+
+    [Theory]
+    [InlineData("empty", true)]
+    [InlineData("irc", false)]
+    [InlineData("ircs", false)]
+    [InlineData("chosen", false)]
+    [InlineData("latest", false)]
+    [InlineData("all users", false)]
+    public void Setup_offers_links_only_when_no_other_program_has_them(string previous, bool expected)
+    {
+        var name = @"Software\AppleCat tests " + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(name);
+            using var classes = key.CreateSubKey("Classes for all users");
+            const string Choices = @"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\irc\";
+            const string Command = @"\shell\open\command";
+            if (previous == "all users")
+            {
+                using var other = classes.CreateSubKey("ircs" + Command);
+                other.SetValue("", "other.exe %1");
+            }
+            else if (previous is "chosen" or "latest")
+            {
+                using var other = key.CreateSubKey(Choices + (previous == "chosen" ? "UserChoice" : @"UserChoiceLatest\ProgId"));
+                other.SetValue("ProgId", "Other.irc");
+            }
+            else if (previous != "empty")
+            {
+                using var other = key.CreateSubKey(@"Software\Classes\" + previous + Command);
+                other.SetValue("", "other.exe %1");
+            }
+
+            var ours = new Registration(key, @"C:\Our cat\AppleCat.exe", classes);
+            ours.OpenLinksIfFree();
+            using var irc = key.OpenSubKey(@"Software\Classes\irc" + Command);
+            using var ircs = key.OpenSubKey(@"Software\Classes\ircs" + Command);
+            if (expected)
+            {
+                Assert.True(ours.OpensLinks);
+            }
+            else
+            {
+                Assert.Equal(previous == "irc" ? "other.exe %1" : null, irc?.GetValue(""));
+                Assert.Equal(previous == "ircs" ? "other.exe %1" : null, ircs?.GetValue(""));
+            }
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Giving_the_links_back_restores_the_whole_registration(bool hasCommand)
+    {
+        var name = @"Software\AppleCat tests " + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(name);
+            const string Root = @"Software\Classes\irc";
+            const string Icon = @"%SystemRoot%\old.exe,1";
+            using (var original = key.CreateSubKey(Root))
+            {
+                original.SetValue("", "Original");
+                original.SetValue("Flags", 42);
+                original.SetValue("Names", new[] { "light", "dark" });
+                using var icon = original.CreateSubKey("DefaultIcon");
+                icon.SetValue("", Icon, Microsoft.Win32.RegistryValueKind.ExpandString);
+                using var extra = original.CreateSubKey(@"shell\join\command");
+                extra.SetValue("", "other.exe --join %1");
+                if (hasCommand)
+                {
+                    using var command = original.CreateSubKey(@"shell\open\command");
+                    command.SetValue("", "other.exe %1");
+                }
+            }
+
+            var ours = new Registration(key, @"C:\Our cat\AppleCat.exe");
+            var another = new Registration(key, @"D:\Copy\AppleCat.exe");
+            ours.OpenLinks(true);
+            another.OpenLinks(true);
+            ours.OpenLinks(false);
+            Assert.True(another.OpensLinks);
+            another.OpenLinks(false);
+            using var restored = key.OpenSubKey(Root);
+            Assert.NotNull(restored);
+            Assert.Equal("Original", restored.GetValue(""));
+            Assert.Null(restored.GetValue("URL Protocol"));
+            Assert.Equal(42, restored.GetValue("Flags"));
+            Assert.Equal(["light", "dark"], Assert.IsType<string[]>(restored.GetValue("Names")));
+            using var otherIcon = restored.OpenSubKey("DefaultIcon");
+            Assert.NotNull(otherIcon);
+            Assert.Equal(Microsoft.Win32.RegistryValueKind.ExpandString, otherIcon.GetValueKind(""));
+            Assert.Equal(Icon, otherIcon.GetValue("", null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames));
+            using var join = restored.OpenSubKey(@"shell\join\command");
+            Assert.Equal("other.exe --join %1", join?.GetValue(""));
+            using var first = restored.OpenSubKey(@"shell\open\command");
+            Assert.Equal(hasCommand ? "other.exe %1" : null, first?.GetValue(""));
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
+        }
+    }
 
     [Fact]
     public void Windows_can_open_links_with_AppleCat_and_start_it()
@@ -675,6 +981,12 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
             other.OpenLinks(true);
             other.OpenLinks(false);
             Assert.Equal(("other.exe %1", null), (Command("irc"), Command("ircs")));
+
+            // A copy made by an older AppleCat has just the command.
+            ours.OpenLinks(true);
+            Set(@"Software\AppleCat\Before", "ircs", "previous.exe %1");
+            ours.OpenLinks(false);
+            Assert.Equal("previous.exe %1", Command("ircs"));
 
             Assert.False(ours.OpensPackages);
             ours.OpenPackages(true);
@@ -804,6 +1116,21 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     [InlineData(UpdateCheck.AtStart, UpdateCheck.AtStart, " (now AppleCat at each start, scripts and plugins at each start)")]
     public void Setup_tells_schedules_that_its_check_box_does_not_have(UpdateCheck program, UpdateCheck extensions, string told) =>
         Assert.Equal(told, SetupWindow.Schedules(new Preferences { UpdateCheck = program, ExtensionCheck = extensions }));
+
+    [Fact]
+    public void Resetting_shortcuts_leaves_the_terminal_side_alone()
+    {
+        var p = new Preferences();
+        p.CommandKeys["terminal/F9"] = "/status";
+        p.Keys["terminal/find"] = "F8";
+        p.Keys["find"] = "F7";
+        var keys = new ShortcutEdits([new("find", "Search", "Ctrl+F", () => { })], p);
+        keys.ResetAll();
+        Assert.Equal("F8", keys.OfActions["terminal/find"]);
+        Assert.False(keys.OfActions.ContainsKey("find"));
+        Assert.Empty(keys.OfCommands);
+        Assert.Equal("Ctrl+F", Assert.Single(keys.All).Keys);
+    }
 
     [Fact]
     public void Shortcuts_are_added_changed_and_reset()

@@ -43,7 +43,7 @@ internal sealed class SoundPlayer : IDisposable
     private const int Latency = 60;
 
     private readonly BlockingCollection<(string? Own, string Usual, float Volume)> _waiting = new(16);
-    private readonly Dictionary<string, (DateTime Written, float[] Samples)> _loaded = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SoundCache _loaded = new();
     private readonly Thread _thread;
     private MixingSampleProvider? _mixer;
     private WasapiPlayer? _output;
@@ -167,7 +167,8 @@ internal sealed class SoundPlayer : IDisposable
                     _mixer = new MixingSampleProvider(Format) { ReadFully = true };
                     _device = wanted;
                     var builder = new WasapiPlayerBuilder().WithSharedMode().WithLatency(Latency);
-                    _output = (Find(wanted) is { } device ? builder.WithDevice(device) : builder).Build();
+                    _output = Find(wanted) is { } device ? builder.WithDevice(device).Build()
+                        : builder.WithDefaultDeviceStreamRouting().BuildAsync().GetAwaiter().GetResult();
                     _output.Init(_mixer.ToWaveProvider());
                     _output.Play();
                 }
@@ -208,13 +209,7 @@ internal sealed class SoundPlayer : IDisposable
                 return null;
             }
 
-            var written = File.GetLastWriteTimeUtc(path);
-            if (!_loaded.TryGetValue(path, out var known) || known.Written != written)
-            {
-                _loaded[path] = known = (written, Read(path));
-            }
-
-            return known.Samples;
+            return _loaded.Load(path, File.GetLastWriteTimeUtc(path), Read);
         }
 #pragma warning disable CA1031 // The user's file can be anything at all.
         catch (Exception e)
@@ -260,5 +255,49 @@ internal sealed class SoundPlayer : IDisposable
             _at += count;
             return count;
         }
+    }
+}
+
+internal sealed class SoundCache
+{
+    private const int MostBytes = 50_000_000;
+    private readonly Dictionary<string, (DateTime Written, float[] Samples, long Last)> _loaded = new(StringComparer.OrdinalIgnoreCase);
+    private long _times;
+
+    public long Bytes { get; private set; }
+
+    public float[] Load(string path, DateTime written, Func<string, float[]> read)
+    {
+        if (_loaded.TryGetValue(path, out var known))
+        {
+            if (known.Written == written)
+            {
+                _loaded[path] = (written, known.Samples, ++_times);
+                return known.Samples;
+            }
+
+            Forget(path);
+        }
+
+        var samples = read(path);
+        var size = samples.LongLength * sizeof(float);
+        while (Bytes + size > MostBytes && _loaded.Count > 0)
+        {
+            Forget(_loaded.MinBy(pair => pair.Value.Last).Key);
+        }
+
+        if (size is > 0 and <= MostBytes)
+        {
+            _loaded[path] = (written, samples, ++_times);
+            Bytes += size;
+        }
+
+        return samples;
+    }
+
+    private void Forget(string path)
+    {
+        Bytes -= _loaded[path].Samples.LongLength * sizeof(float);
+        _loaded.Remove(path);
     }
 }

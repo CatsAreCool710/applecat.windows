@@ -34,7 +34,7 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
         ("+", Key.OemPlus), ("=", Key.OemPlus), ("-", Key.OemMinus), (",", Key.OemComma), (".", Key.OemPeriod), (";", Key.OemSemicolon),
         ("/", Key.OemQuestion), ("\\", Key.OemPipe), ("'", Key.OemQuotes), ("`", Key.OemTilde), ("[", Key.OemOpenBrackets), ("]", Key.OemCloseBrackets),
         ("Page up", Key.PageUp), ("Page down", Key.PageDown), ("PageUp", Key.PageUp), ("PageDown", Key.PageDown), ("Escape", Key.Escape), ("Enter", Key.Enter),
-        ("Backspace", Key.Back), ("Numpad plus", Key.Add), ("Numpad minus", Key.Subtract), ("Numpad +", Key.Add), ("Numpad -", Key.Subtract),
+        ("Backspace", Key.Back), ("NumPad0", Key.NumPad0), ("Numpad 0", Key.NumPad0), ("Numpad plus", Key.Add), ("Numpad minus", Key.Subtract), ("Numpad +", Key.Add), ("Numpad -", Key.Subtract),
     ];
 
     /// <summary>What was pressed, or null for a key that only goes with others.</summary>
@@ -46,10 +46,21 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
             Key.ImeProcessed or Key.DeadCharProcessed => Key.None,
             _ => e.Key,
         };
-        return key is Key.None or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
-            or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin or Key.CapsLock or Key.NumLock or Key.Insert
-            ? null : new KeyChord(key, e.KeyboardDevice.Modifiers);
+        return IsAlone(key) ? new KeyChord(key, e.KeyboardDevice.Modifiers) : null;
     }
+
+    private static bool IsAlone(Key key) => key is not (Key.None or Key.System or Key.ImeProcessed or Key.DeadCharProcessed or Key.LeftCtrl or Key.RightCtrl
+        or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin or Key.CapsLock or Key.NumLock or Key.Insert);
+
+    /// <summary>What Windows or a screen reader takes, even in the middle of a shortcut.</summary>
+    public string? WhyNot => Key switch
+    {
+        Key.Insert => "Insert is a key of screen readers",
+        Key.CapsLock => "Caps Lock is a key of screen readers",
+        _ when !IsAlone(Key) => $"{Key} can't be a shortcut",
+        Key.Escape when Modifiers is ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift) => $"Windows keeps {this}",
+        _ => null,
+    };
 
     /// <summary>
     /// True for one that can stand for something without getting in the way: not a letter by
@@ -57,7 +68,7 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
     /// and Alt together, which screen readers and many keyboards use.
     /// </summary>
     public bool IsUsable =>
-        !Modifiers.HasFlag(ModifierKeys.Windows)
+        WhyNot is null && !Modifiers.HasFlag(ModifierKeys.Windows)
         && !Modifiers.HasFlag(ModifierKeys.Control | ModifierKeys.Alt)
         && (Modifiers.HasFlag(ModifierKeys.Control) || Modifiers.HasFlag(ModifierKeys.Alt) || Key is >= Key.F1 and <= Key.F24)
         && !IsReserved(this);
@@ -68,20 +79,22 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
             or { Modifiers: ModifierKeys.Alt, Key: Key.F4 or Key.Tab or Key.Space or Key.Escape };
 
     /// <summary>What the keys do by number, as long as the user has nothing else on them, or null.</summary>
-    public string? ByNumber => WindowNumber > 0 ? $"going to window {WindowNumber}" : MessageNumber > 0 ? $"message {MessageNumber} from the end" : null;
+    public string? ByNumber => WindowNumber > 0 ? $"going to buffer {WindowNumber}" : MessageNumber > 0 ? $"message {MessageNumber} from the end" : null;
 
     /// <summary>1 to 10 for the keys, usually Ctrl+1 to Ctrl+0, which read the newest messages, and 0 for other keys.</summary>
-    public int MessageNumber => WindowNumber == 0 && (Modifiers == Of(ForMessages) || IsOther) ? Array.IndexOf(WindowKeys, Key, 0, 10) + 1 : 0;
+    public int MessageNumber => WindowNumber == 0 && (Modifiers == Of(ForMessages) || IsOther) ? Array.IndexOf(WindowKeys, Key) + 1 : 0;
 
     /// <summary>The number is with the other keys, usually Ctrl+Shift, which do more with those messages.</summary>
     public bool IsOther => Modifiers == Of(ForOther) && Modifiers != Of(ForMessages);
 
-    /// <summary>The window that a key goes to, usually Alt with the digits, then the two rows of letters under them.</summary>
-    public int WindowNumber => Modifiers == Of(ForWindows)
-        ? Array.IndexOf(WindowKeys, Key, 0, ForWindows == NumberKeys.Alt ? WindowKeys.Length : 10) + 1 : 0;
+    /// <summary>Windows gives the top row the same codes even where Shift produces other characters.</summary>
+    public int WindowNumber => Array.IndexOf(WindowKeys, Key) is >= 0 and var place
+        ? Modifiers == Of(ForWindows) ? place + 1 : Modifiers == Of(ForMoreWindows) ? place + 11 : 0
+        : 0;
 
-    /// <summary>What the user holds with a number for each. With other keys than Alt, the letters are free for shortcuts.</summary>
     public static NumberKeys ForWindows { get; set; } = NumberKeys.Alt;
+
+    public static NumberKeys ForMoreWindows { get; set; } = NumberKeys.AltShift;
 
     public static NumberKeys ForMessages { get; set; } = NumberKeys.Ctrl;
 
@@ -103,8 +116,6 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
     private static readonly Key[] WindowKeys =
     [
         Key.D1, Key.D2, Key.D3, Key.D4, Key.D5, Key.D6, Key.D7, Key.D8, Key.D9, Key.D0,
-        Key.Q, Key.W, Key.E, Key.R, Key.T, Key.Y, Key.U, Key.I, Key.O, Key.P,
-        Key.A, Key.S, Key.D, Key.F, Key.G, Key.H, Key.J, Key.K, Key.L, Key.OemSemicolon,
     ];
 
     public static KeyChord? Parse(string text)
@@ -154,6 +165,11 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
         get
         {
             var key = Key;
+            if (key == Key.NumPad0)
+            {
+                return Held() + "Numpad 0";
+            }
+
             var sign = key is < Key.Oem1 or > Key.OemBackslash ? '\0'
                 : char.ToUpper((char)(MapVirtualKey((uint)KeyInterop.VirtualKeyFromKey(key), 2) & 0x7FFF), CultureInfo.CurrentCulture);
             if (sign <= ' ')
@@ -239,6 +255,14 @@ internal static class KeyText
             return $"{text} isn't a shortcut. Type it as in Ctrl+Shift+A, F9 or F8, C";
         }
 
+        foreach (var key in all)
+        {
+            if (key.WhyNot is { } problem)
+            {
+                return problem;
+            }
+        }
+
         if (KeyChord.IsReserved(all[0]))
         {
             return $"{all[0]} is reserved";
@@ -252,6 +276,27 @@ internal static class KeyText
         return all.Count > MostKeys ? $"A shortcut can have {MostKeys} keys after each other"
             : all.Skip(1).FirstOrDefault(k => k.Key == Key.Escape || k.Modifiers.HasFlag(ModifierKeys.Windows) || k.Modifiers.HasFlag(ModifierKeys.Control | ModifierKeys.Alt)
                 || k is { Modifiers: ModifierKeys.Alt, Key: Key.F4 or Key.Tab or Key.Space }) is { Key: not Key.None } bad ? $"{bad} can't come after other keys" : null;
+    }
+
+    /// <summary>Keys for Windows menus and for editing that people may still want as shortcuts.</summary>
+    public static string? UsualUse(string text)
+    {
+        if (Parse(text) is not [var first, ..])
+        {
+            return null;
+        }
+
+        var use = first switch
+        {
+            { Key: Key.F10, Modifiers: ModifierKeys.None } => "opens the menu bar",
+            { Key: Key.F10, Modifiers: ModifierKeys.Shift } => "opens the menu for the item in focus",
+            { Key: Key.Left or Key.Right, Modifiers: ModifierKeys.Control } => "moves by a word in text",
+            { Key: Key.Back or Key.Delete, Modifiers: ModifierKeys.Control } => "deletes a word in text",
+            { Key: Key.Home, Modifiers: ModifierKeys.Control } => "goes to the start of the text",
+            { Key: Key.End, Modifiers: ModifierKeys.Control } => "goes to the end of the text",
+            _ => null,
+        };
+        return use is null ? null : $"{first.Shown} usually {use}";
     }
 
     /// <summary>What the first of these keys does by number, or null.</summary>
@@ -296,6 +341,31 @@ internal sealed record AppAction(string Id, string Title, string UsualKeys, Acti
 internal sealed class KeyMap(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed, IEnumerable<string>? commands = null)
 {
     private readonly Dictionary<string, AppAction> _byKeys = Build(actions, changed, [.. commands ?? []]);
+    private readonly Dictionary<string, AppAction> _pad = OnPad(actions, changed, [.. commands ?? []]);
+
+    /// <summary>Extra zoom keys, after the user's own choices, without displacing those in the menu.</summary>
+    public AppAction? PadZoom(string keys) =>
+        _pad.TryGetValue(keys, out var action) && !_byKeys.ContainsKey(keys) && !_byKeys.Keys.Any(k => Shortcuts.IsStart(keys, k)) ? action : null;
+
+    private static Dictionary<string, AppAction> OnPad(IReadOnlyList<AppAction> actions, Dictionary<string, string> changed, List<string> commands)
+    {
+        var map = new Dictionary<string, AppAction>();
+        foreach (var action in actions)
+        {
+            var key = action.Id switch
+            {
+                "zoom_in" => "Ctrl+Numpad plus",
+                "zoom_out" => "Ctrl+Numpad minus",
+                _ => null,
+            };
+            if (key is not null && !changed.ContainsKey(action.Id) && !commands.Exists(k => k == key || Shortcuts.IsStart(key, k)))
+            {
+                map[key] = action;
+            }
+        }
+
+        return map;
+    }
 
     /// <summary>All shortcuts that do something.</summary>
     public IEnumerable<string> All => _byKeys.Keys;

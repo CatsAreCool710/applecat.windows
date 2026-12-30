@@ -54,6 +54,7 @@ internal sealed class ChannelWindow : Dialog
     private readonly TextBox _topic;
     private string _knownTopic;
     private readonly List<Button> _onUsers = [];
+    private Button _invite = null!;
 
     /// <summary>What only operators can use.</summary>
     private readonly List<UIElement> _forOperators = [];
@@ -186,7 +187,7 @@ internal sealed class ChannelWindow : Dialog
         foreach (var control in _forOperators)
         {
             // Focus would be gone from one that is turned off, so that waits until the user leaves it.
-            control.IsEnabled = isOperator || control.IsKeyboardFocusWithin;
+            control.IsEnabled = isOperator || (control == _invite && !_channel.HasMode('i')) || control.IsKeyboardFocusWithin;
         }
     }
 
@@ -209,7 +210,7 @@ internal sealed class ChannelWindow : Dialog
         var nick = f.AddText("_Nick or mask", who ?? "");
         var reason = f.AddText("_Reason (blank for default)", "");
         var app = _channel.Network.App;
-        var by = f.AddChoice("Ban b_y", BanKinds, (int)app.Preferences.BanType);
+        var by = f.AddChoice("Ban b_y", BanKinds, (int)_channel.Network.Preferences.BanType);
         var time = f.AddText("T_ime, such as 30 for minutes, 2h or 1d (blank for good)", "");
         string[] kinds = ["-host", "-nick", "-user", "-domain", "-account", "-normal", "-custom"];
         void Do(string command, bool hasOptions, bool hasReason, bool canBeMask = false)
@@ -228,7 +229,7 @@ internal sealed class ChannelWindow : Dialog
             }
 
             var options = hasOptions ? $"{kinds[Math.Max(0, by.SelectedIndex)]} {(time.Text.Trim() is { Length: > 0 } t ? $"-time {t} " : "")}" : "";
-            _ = Commands.TypedAsync(app, _channel, $"/{command} {options}{name}{(hasReason ? " " + reason.Text.Trim() : "")}".TrimEnd());
+            _ = Commands.RunOwnAsync(app, _channel, command, $"{options}{name}{(hasReason ? " " + reason.Text.Trim() : "")}".TrimEnd());
         }
 
         _onUsers.AddRange(
@@ -238,7 +239,7 @@ internal sealed class ChannelWindow : Dialog
             MakeButton("_Unban", () => Do("unban", false, false, canBeMask: true)), MakeButton("Unmut_e", () => Do("unmute", false, false, canBeMask: true)),
             MakeButton("_Op", () => Do("op", false, false)), MakeButton("_Deop", () => Do("deop", false, false)),
             MakeButton("_Voice", () => Do("voice", false, false)), MakeButton("Devoi_ce", () => Do("devoice", false, false)),
-            MakeButton("Invi_te", () => Do("invite", false, false)),
+            _invite = MakeButton("Invi_te", () => Do("invite", false, false)),
         ]);
         f.Children.Add(Row([.. _onUsers]));
         return f;
@@ -254,6 +255,7 @@ internal sealed class ChannelWindow : Dialog
 
     private void Refresh()
     {
+        Allow();
         foreach (var (mode, box) in _switches)
         {
             var now = _channel.HasMode(mode);
@@ -310,7 +312,7 @@ internal sealed class ChannelWindow : Dialog
         {
             if (Kind is var kind and ('e' or 'I'))
             {
-                await Commands.TypedAsync(_channel.Network.App, _channel, $"/{(kind == 'e' ? "exceptions" : "invites")} add {_channel.Name} {mask}");
+                await AddExceptionAsync(kind, mask);
                 await _channel.Network.AskListAsync(_channel, kind);
                 return;
             }
@@ -318,6 +320,9 @@ internal sealed class ChannelWindow : Dialog
             _ = _channel.Network.ChangeListAsync(_channel, Kind, mask.IndexOfAny(['!', '@', '*', '$', '~', ':']) < 0 ? mask + "!*@*" : mask, isAdded: true);
         }
     }
+
+    internal Task<bool> AddExceptionAsync(char kind, string mask) =>
+        Commands.RunOwnAsync(_channel.Network.App, _channel, kind == 'e' ? "exceptions" : "invites", $"add {_channel.Name} {mask}");
 
     private void Remove()
     {

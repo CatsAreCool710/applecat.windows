@@ -34,49 +34,42 @@ namespace AppleCat;
 internal sealed class Speech : ISpeaker, IDisposable
 {
     private readonly Dispatcher _window = Dispatcher.CurrentDispatcher;
-    private readonly ReaderThread _reader;
-    private WindowsVoice? _voice;
-    private bool _hasNarrator;
-    private long? _lookedAt;
+    private readonly ScreenReaders _readers = new();
+    private readonly ReaderThread _thread;
 
-    public Speech() => _reader = new ReaderThread(new Tolk(), (text, interrupts) => _window.BeginInvoke(() => SayOtherwise(text, interrupts)));
+    public Speech() => _thread = new ReaderThread(_readers, (text, interrupts, isCurrent) => _window.BeginInvoke(() =>
+    {
+        if (isCurrent())
+        {
+            Notify(text, interrupts);
+        }
+    }));
 
     /// <summary>The window that notifications come from.</summary>
     public UIElement? Source { get; set; }
 
-    public bool IsHeard => _reader.IsRunning || (IsNarratorRunning() ? AutomationPeer.ListenerExists(AutomationEvents.Notification) : _voice is not null);
+    public bool IsHeard => _thread.IsRunning || (_readers.HasNarrator && AutomationPeer.ListenerExists(AutomationEvents.Notification));
 
     /// <summary>Lets Windows' own voice speak while no screen reader is running, if the user wants that.</summary>
     public void UseWindowsVoice(Preferences preferences)
     {
-        if (!preferences.UsesWindowsVoice)
-        {
-            _voice?.Silence();
-            _voice?.Dispose();
-            _voice = null;
-            return;
-        }
-
-        _voice ??= WindowsVoice.Make();
-        _voice?.Use(preferences.Voice, preferences.VoiceSpeed, preferences.VoiceVolume, preferences.VoicePitch);
+        // The preferences can change before the thread comes to it.
+        var (isUsed, name, speed, volume, pitch) = (preferences.UsesWindowsVoice, preferences.Voice, preferences.VoiceSpeed, preferences.VoiceVolume, preferences.VoicePitch);
+        _thread.Prepare(() => _readers.UseVoice(isUsed, name, speed, volume, pitch));
     }
 
     public void Say(string text, bool interrupts)
     {
         if (!string.IsNullOrWhiteSpace(text))
         {
-            _reader.Say(text, interrupts);
+            _thread.Say(text, interrupts);
         }
     }
 
-    /// <summary>No screen reader took it that Tolk knows.</summary>
-    private void SayOtherwise(string text, bool interrupts)
-    {
-        if (_voice is not null && !_reader.IsRunning && !IsNarratorRunning() && _voice.Say(text, interrupts))
-        {
-            return;
-        }
+    public void Silence() => _thread.Silence();
 
+    private void Notify(string text, bool interrupts)
+    {
         if (Source is { } source && AutomationPeer.ListenerExists(AutomationEvents.Notification))
         {
             UIElementAutomationPeer.CreatePeerForElement(source)?.RaiseNotificationEvent(
@@ -87,13 +80,55 @@ internal sealed class Speech : ISpeaker, IDisposable
         }
     }
 
+    public void Dispose() => _thread.Dispose();
+}
+
+/// <summary>The screen reader that is running, or else Windows' own voice.</summary>
+internal sealed class ScreenReaders : IReader
+{
+    private readonly Tolk _tolk = new();
+    private WindowsVoice? _voice;
+    private volatile bool _hasNarrator;
+    private long? _lookedAt;
+
+    /// <summary>It was running when it was last looked for. It is told in another way.</summary>
+    public bool HasNarrator => _hasNarrator;
+
+    public void Start() => _tolk.Start();
+
+    public bool IsRunning()
+    {
+        LookForNarrator();
+        return _tolk.IsRunning() || (_voice is not null && !_hasNarrator);
+    }
+
+    public bool Say(string text, bool interrupts) => _tolk.IsRunning() ? _tolk.Say(text, interrupts) : _voice?.Say(text, interrupts) == true;
+
     public void Silence()
     {
-        _reader.Silence();
+        if (_tolk.IsRunning())
+        {
+            _tolk.Silence();
+        }
+
         _voice?.Silence();
     }
 
-    private bool IsNarratorRunning()
+    public void UseVoice(bool isUsed, string name, int speed, int volume, int pitch)
+    {
+        if (!isUsed)
+        {
+            _voice?.Silence();
+            _voice?.Dispose();
+            _voice = null;
+            return;
+        }
+
+        _voice ??= WindowsVoice.Make();
+        _voice?.Use(name, speed, volume, pitch);
+    }
+
+    private void LookForNarrator()
     {
         // Looking through all programs takes a moment, too long for each of many lines.
         if (_lookedAt is null || Stopwatch.GetElapsedTime(_lookedAt.Value) > TimeSpan.FromSeconds(3))
@@ -103,14 +138,12 @@ internal sealed class Speech : ISpeaker, IDisposable
             _lookedAt = Stopwatch.GetTimestamp();
             Array.ForEach(found, p => p.Dispose());
         }
-
-        return _hasNarrator;
     }
 
-    public void Dispose()
+    public void Stop()
     {
-        _reader.Dispose();
         _voice?.Dispose();
+        _tolk.Stop();
     }
 }
 

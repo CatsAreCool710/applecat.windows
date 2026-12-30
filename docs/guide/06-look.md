@@ -86,7 +86,7 @@ These are off at first, under Appearance, Window in Settings. None of them does 
 
 ## Buffer tabs
 
-The open buffers can be tabs above or below the messages, besides the list at the side or in its place. Choose where under Appearance, Window in Settings, or with `/set conversation_tabs top`, `bottom` or `none`. A click or Enter opens a buffer, and the middle button and the menu work as in the list. A tab shows how many messages are unread.
+The open buffers can be tabs above or below the messages, besides the list at the side or in its place. Choose where under Appearance, Arrangement in Settings, or with `/set conversation_tabs top`, `bottom` or `none`. A click or Enter opens a buffer, and the middle button and the menu work as in the list. A tab shows how many messages are unread.
 
 ## People
 
@@ -112,7 +112,11 @@ The open buffers can be tabs above or below the messages, besides the list at th
 
 What these clicks do is under General, Scrolling and mouse in Settings. Page up and Page down scroll the messages while you are in the message box too. You can turn that off there, or have them go half a page.
 
-The taskbar button shows how many mentions and private messages wait. Always on top is in the View menu.
+The taskbar button shows how many mentions and private messages wait. Open its menu with the right mouse button. Choose a buffer under Recent buffers to go to it, or choose Do not disturb, on or off.
+
+Under Appearance, Arrangement in Settings, choose how many recent buffers to show, up to 20. Windows can remember their names. Choose 0 to leave them out, or type `/set icon_menu_buffers 0`.
+
+Always on top is in the View menu.
 
 ## Accessibility
 
@@ -157,9 +161,9 @@ Any channel or private chat can take others into its buffer. Change buffer, in t
 
 New buffer, in the Buffer menu, makes a buffer of your own. It can be empty, show several channels and private chats together, collect lines of some kinds from elsewhere, such as notices, or do all of that.
 
-- **Channels and chats in it:** choose them in a list, where Space puts one in or takes it out. You can also use Put in buffer in the menu of a channel or chat, or type `/buffer new pets #cats #dogs`, and later `/buffer add #birds` and `/buffer remove #birds`.
+- **Channels and chats in it:** choose them in a list, where Space puts one in or takes it out. You can also use Put in buffer in the menu of a channel or chat, or type `/buffer new pets #cats #dogs`, and later `/buffer add #birds` and `/buffer remove #birds`. If several networks have a #birds, `/buffer add -network Example #birds` chooses the one on Example. Put quotes around a network name with spaces. Without `-network`, AppleCat looks first for a channel outside this buffer. It tries the network you type to, then the one you were on before.
 - **Reading:** their messages are in one list, by time, and each says which channel it is from.
-- **Writing:** what you type goes to one of them at a time. Ctrl+Shift+K goes to the next, says which it is, and keeps what you have written so far. The name of the message box and the title of the window have it too. The nick list, the topic and commands are about that one.
+- **Writing:** what you type goes to one of them at a time. Ctrl+Shift+K goes to the next, says which it is, and keeps what you have written so far. When two names are the same, you hear the network too. The name of the message box and the title of the window have it too. The nick list, the topic and commands are about that one.
 - **In the list,** the buffer is there once, in place of its channels, with what is unread in all of them. Its menu has Type to, for going to one of them right away, and Change buffer, for everything above. The Buffer menu has both too while it is open, with Change buffer under Order and view.
 - **Closing it** with Ctrl+W doesn't leave any channel. They go back to their own places in the list.
 - **When it is empty,** it stays, unless you turn on closing it with the last channel in it, in Settings under Messages, Reading and copying.

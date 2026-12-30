@@ -22,6 +22,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -32,7 +33,7 @@ namespace AppleCat;
 
 /// <summary>
 /// One row of a <see cref="RowList"/>. What it shows is drawn by the kind of row; what it is
-/// called is always the item's own text, so that speech, braille and first-letter search agree.
+/// called is the item's text, apart from any state that a screen reader reads separately.
 /// </summary>
 internal abstract class Row : ListBoxItem
 {
@@ -91,7 +92,7 @@ internal abstract class Row : ListBoxItem
         if (Item is not null)
         {
             var text = Item.ToString() ?? "";
-            AutomationProperties.SetName(this, text);
+            AutomationProperties.SetName(this, ItemsControl.ItemsControlFromItemContainer(this) is RowList list ? list.SwitchName(Item) ?? text : text);
             try
             {
                 Content = Draw(Item);
@@ -352,6 +353,8 @@ internal class RowList : ListBox
 
         public object Key { get; } = key;
 
+        public WeakReference<ItemPeer>? Switch { get; set; }
+
         public object Value
         {
             get;
@@ -359,8 +362,13 @@ internal class RowList : ListBox
             {
                 if (!field.Equals(value))
                 {
+                    var previous = field;
                     field = value;
                     PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
+                    if (Switch?.TryGetTarget(out var peer) == true)
+                    {
+                        peer.Changed(previous, value);
+                    }
                 }
             }
         }
@@ -461,8 +469,20 @@ internal class RowList : ListBox
     /// <summary>Enter was pressed on a row, or it was double-clicked.</summary>
     public event Action<object>? Chosen;
 
-    /// <summary>Space was pressed on a row, as on a check box.</summary>
-    public event Action<object>? Toggled;
+    private Func<object, (string Name, bool IsOn)>? _switch;
+    private Action? _turn;
+
+    /// <summary>Space and a screen reader's Toggle both turn the selected item on or off.</summary>
+    public void Switches<T>(Func<T, (string Name, bool IsOn)> read, Action turn)
+    {
+        _switch = item => read((T)item);
+        _turn = turn;
+    }
+
+    internal string? SwitchName(object item) => _switch?.Invoke(ValueOf(item)!).Name;
+
+    internal Action<AutomationPeer, ToggleState, ToggleState> ReportSwitch { get; set; } =
+        static (peer, before, after) => peer.RaisePropertyChangedEvent(TogglePatternIdentifiers.ToggleStateProperty, before, after);
 
     /// <summary>The row to go to when focus comes from outside.</summary>
     protected virtual object? RowToFocus => SelectedItem ?? (Items.Count > 0 ? Items[0] : null);
@@ -570,10 +590,10 @@ internal class RowList : ListBox
             return;
         }
 
-        if (e.Key == Key.Space && e.KeyboardDevice.Modifiers == ModifierKeys.None && Toggled is { } toggled && SelectedItem is { } row)
+        if (e.Key == Key.Space && e.KeyboardDevice.Modifiers == ModifierKeys.None && _turn is not null && SelectedItem is not null)
         {
             e.Handled = true;
-            toggled(row);
+            _turn();
             return;
         }
 
@@ -715,15 +735,60 @@ internal class RowList : ListBox
     {
         protected override string GetAccessKeyCore() => Fields.Keys(base.GetAccessKeyCore());
 
-        protected override ItemAutomationPeer CreateItemAutomationPeer(object item) => new ItemPeer(item, this, owner);
+        protected override ItemAutomationPeer CreateItemAutomationPeer(object item)
+        {
+            var peer = new ItemPeer(item, this, owner);
+            if (owner._switch is not null && item is Holder held)
+            {
+                held.Switch = new WeakReference<ItemPeer>(peer);
+            }
+
+            return peer;
+        }
     }
 
     /// <summary>
     /// What a row is to a screen reader: an item, or what divides them. The arrow keys go to both,
     /// but only items count when it says which one of how many it is.
     /// </summary>
-    private sealed class ItemPeer(object item, Peer peer, RowList owner) : ListBoxItemAutomationPeer(item, peer)
+    private sealed class ItemPeer(object item, Peer peer, RowList owner) : ListBoxItemAutomationPeer(item, peer), IToggleProvider
     {
+        public override object? GetPattern(PatternInterface patternInterface) =>
+            patternInterface == PatternInterface.Toggle && owner._switch is not null ? this : base.GetPattern(patternInterface);
+
+        protected override string GetNameCore() => owner.SwitchName(Item) ?? base.GetNameCore();
+
+        private ToggleState State(object value) => owner._switch!(value).IsOn ? ToggleState.On : ToggleState.Off;
+
+        ToggleState IToggleProvider.ToggleState => State(ValueOf(Item) ?? throw new ElementNotAvailableException());
+
+        void IToggleProvider.Toggle()
+        {
+            if (!owner.IsEnabled)
+            {
+                throw new ElementNotEnabledException();
+            }
+
+            var at = owner.Items.IndexOf(Item);
+            if (at < 0 || owner._turn is null)
+            {
+                throw new ElementNotAvailableException();
+            }
+
+            owner.SelectedIndex = at;
+            owner._turn();
+        }
+
+        public void Changed(object previous, object current)
+        {
+            var before = State(previous);
+            var after = State(current);
+            if (before != after)
+            {
+                owner.ReportSwitch(this, before, after);
+            }
+        }
+
         protected override AutomationControlType GetAutomationControlTypeCore() =>
             owner.IsSeparator(Item) ? AutomationControlType.Separator : base.GetAutomationControlTypeCore();
 

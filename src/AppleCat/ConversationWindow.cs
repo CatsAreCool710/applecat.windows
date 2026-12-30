@@ -198,7 +198,7 @@ internal sealed class ConversationWindow : Dialog
                 c.Network.App.SetNumber(c, chosen);
             }
         });
-        f.AddNote("Alt+1 to Alt+0 go to 1 to 10, Alt+Q to Alt+P to 11 to 20, and Alt+A to Alt+Semicolon to 21 to 30, unless you chose other keys.");
+        f.AddNote("Alt+1 to Alt+0 go to buffers 1 to 10 and Alt+Shift+1 to Alt+Shift+0 to 11 to 20, unless you chose other keys. For any buffer, type its number after a slash, such as /21.");
         void Field(string label, Levels levels, Action<Levels> keep)
         {
             // The check boxes of the other page change some of them too.
@@ -267,7 +267,7 @@ internal sealed class ConversationWindow : Dialog
     {
         var kind = form.AddChoice("_Background picture", ["As in Settings", "None", "Its own"], !c.HasOwnBackground ? 0 : c.BackgroundPicture.Length == 0 ? 1 : 2);
         var before = c.HasOwnBackground ? c.BackgroundPicture : "";
-        var file = form.AddText("Picture fi_le", before);
+        var file = form.AddText("Pi_cture file", before);
         SettingsWindow.AddPictureButton(this, form, file);
         var browse = form.Children[^1];
         void Show()

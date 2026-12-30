@@ -6,12 +6,15 @@
     release.py next 0.3.0     Starts the section for the version after it, and commits that.
     release.py notes          The newest section's text, for the page of a release.
     release.py dev-notes REV  What the newest section has gained since REV, and all of it, for a development build.
+    release.py old-builds V   Names old development builds and drafts in the release list on standard input.
 
 The notes are what people see on the page of a release, in AppleCat before it updates, and
 under What's new after it. So a version without notes, or with an odd section, is refused.
 """
 
 import datetime
+import json
+import os
 import pathlib
 import re
 import subprocess
@@ -112,7 +115,8 @@ def release(version):
     set_version(version)
     check()
     commit(f"Release {version}")
-    print("Merge dev into main and push main. GitHub then builds and publishes it.")
+    print("git switch main && git merge --no-ff dev && git switch dev && git merge --ff-only main && git push origin main")
+    print("GitHub then builds and publishes it.")
 
 
 def start_next(version):
@@ -128,6 +132,18 @@ def start_next(version):
     commit(f"Start {version}")
 
 
+def print_notes(body):
+    version = os.environ.get("VERSION")
+    if version:
+        project = os.environ.get("GITHUB_REPOSITORY", "CatsAreCool710/applecat.windows")
+        base = f"https://github.com/{project}/releases/download/v{version}"
+        print("### Downloads\n")
+        print(f"- [Installer for Windows]({base}/AppleCat-{version}-setup.exe)")
+        print(f"- [Portable copy for Windows, with settings in its own folder]({base}/AppleCat-{version}-portable.zip)")
+        print("\n---\n")
+    print(body)
+
+
 def dev_notes(since):
     _, date, body = check()
     parts = []
@@ -141,7 +157,31 @@ def dev_notes(since):
         parts.append("### Since the last development build\n\n" + ("\n\n".join(gained) or "Nothing that you would notice."))
     if date == "Unreleased" and body:
         parts.append("### Everything new in the next version\n\n" + re.sub(r"^### ", "#### ", body, flags=re.M))
-    print("\n\n".join(parts) or "Nothing that you would notice.")
+    print_notes("\n\n".join(parts) or "Nothing that you would notice.")
+
+
+def old_builds(version):
+    def number_of(value):
+        match = re.fullmatch(r"v(\d+)[.](\d+)[.](\d+)-dev[.](\d+)", value)
+        return tuple(map(int, match.groups())) if match else None
+
+    current = number_of("v" + version)
+    if not current:
+        fail("expected a development build")
+    builds = []
+    for release in json.load(sys.stdin):
+        tag = release["tagName"]
+        build = number_of(tag)
+        if not build or not release["isPrerelease"]:
+            continue
+        if release["isDraft"]:
+            if build < current:
+                print(tag)
+        else:
+            builds.append((build, tag))
+    for build, tag in sorted(builds, reverse=True)[3:]:
+        if build < current:
+            print(tag)
 
 
 def main(words):
@@ -149,8 +189,10 @@ def main(words):
     match words:
         case ["check"]:
             print("The changelog is in order, at " + check()[0])
+        case ["old-builds", version]:
+            old_builds(version)
         case ["notes"]:
-            print(check()[2])
+            print_notes(check()[2])
         case ["dev-notes", *rest] if len(rest) < 2:
             dev_notes(rest[0] if rest else "")
         case ["next", version] if VERSION.fullmatch(version):

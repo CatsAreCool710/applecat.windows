@@ -55,6 +55,18 @@ internal static class Portable
     public static string? DataBeside(string programFolder) =>
         Path.Combine(programFolder, DataName) is var data && Directory.Exists(data) ? data : null;
 
+    public static Task<string?> WhyNotAsync(string programFolder, string dataFolder, string to) => Task.Run(() =>
+    {
+        try
+        {
+            return WhyNot(programFolder, dataFolder, to);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return "The folder couldn't be checked: " + e.Message;
+        }
+    });
+
     /// <summary>Why a copy can't go into a folder, or null when it can.</summary>
     public static string? WhyNot(string programFolder, string dataFolder, string to)
     {
@@ -86,7 +98,10 @@ internal static class Portable
     /// in it. A portable copy that is there already gets the new program and keeps its own data.
     /// What <paramref name="profile"/> has never goes along with the program, wherever it is.
     /// </summary>
-    public static async Task MakeAsync(string programFolder, string to, string? dataFolder, string profile, HistoryStore history)
+    public static Task MakeAsync(string programFolder, string to, string? dataFolder, string profile, HistoryStore history, Action<string>? removeOld = null) =>
+        Task.Run(() => MakeOnDiskAsync(programFolder, to, dataFolder, profile, history, removeOld));
+
+    private static async Task MakeOnDiskAsync(string programFolder, string to, string? dataFolder, string profile, HistoryStore history, Action<string>? removeOld)
     {
         // All of it is written beside what is there, and changes places with it when it is complete.
         // Until then the names are ones that nobody else has, so that nothing of theirs is in the way.
@@ -94,7 +109,7 @@ internal static class Portable
         var finished = Path.Combine(to, DataName);
         var (data, fresh, before) = ($"{finished}.{mark}", Path.Combine(to, $"new.{mark}"), Path.Combine(to, $"old.{mark}"));
         var isNew = !Directory.Exists(finished) || !Directory.EnumerateFileSystemEntries(finished).Any();
-        var files = await Task.Run(() => ProgramFiles(programFolder, profile));
+        var files = ProgramFiles(programFolder, profile);
         if (files.Select(f => LinkOn(programFolder, f) ?? LinkOn(to, f)).FirstOrDefault(l => l is not null) is { } link)
         {
             throw new IOException($"{link} is a link to another folder.");
@@ -104,13 +119,13 @@ internal static class Portable
         List<(string From, string To)> moved = [];
         try
         {
-            await Task.Run(Prepare);
+            Prepare();
             if (isNew && dataFolder is not null)
             {
                 await history.CopyToAsync(Path.Combine(data, "history.db"));
             }
 
-            await Task.Run(Switch);
+            Switch();
         }
         catch
         {
@@ -129,7 +144,8 @@ internal static class Portable
         }
 
         // What the older program had and this one doesn't is in there too.
-        Try(() => Directory.Delete(before, recursive: true));
+        removeOld ??= path => Directory.Delete(path, recursive: true);
+        Try(() => removeOld(before));
         Try(() => Directory.Delete(fresh, recursive: true));
         RemoveFolders(to, older);
 

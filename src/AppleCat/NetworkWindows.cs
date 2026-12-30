@@ -18,6 +18,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using AppleCat.Core;
 using AppleCat.Irc.Net;
 using AppleCat.Irc.Protocol;
@@ -131,7 +132,12 @@ internal sealed class NetworksWindow : Dialog
     private ChatNetwork? Selected => (_list.SelectedItem as Entry)?.Network;
 
     /// <summary>Makes sure there is a nick to connect with. False when the user gave none.</summary>
-    public static bool HasNick(Window owner, ChatApp app, ChatNetwork network)
+    public static bool HasNick(Window owner, ChatApp app, ChatNetwork network) =>
+        HasNick(app, network, nick => AskWindow.For(owner, "Your nick", "_Nick", nick),
+            question => ChoiceWindow.Agrees(owner, question, "Your nick", "_Use this nick"),
+            problem => MessageBox.Show(owner, problem, "Your nick", MessageBoxButton.OK, MessageBoxImage.Warning));
+
+    internal static bool HasNick(ChatApp app, ChatNetwork network, Func<string, string?> ask, Func<string, bool> agrees, Action<string> refuse)
     {
         if (network.Config.Nick.Length > 0)
         {
@@ -147,19 +153,22 @@ internal sealed class NetworksWindow : Dialog
         var nick = "";
         while (true)
         {
-            if (AskWindow.For(owner, "Your nick", "_Nick", nick) is not { } typed)
+            if (ask(nick) is not { } typed)
             {
                 return false;
             }
 
             nick = typed.Trim();
-            if (nick.Length > 0 && !nick.Any(char.IsWhiteSpace))
+            var (problem, question) = Nicks.WhyDoubtful(nick);
+            if (problem is not null)
+            {
+                refuse(problem + ".");
+            }
+            else if (question is null || agrees(question))
             {
                 app.UseNick(nick);
                 return true;
             }
-
-            MessageBox.Show(owner, "Type a nick, without spaces.", "Your nick", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -302,10 +311,10 @@ internal sealed class NetworksWindow : Dialog
         new("Server _address") { WhyNot = Field.Word },
         new("_Port", "6697") { WhyNot = BouncerWindow.Port },
         new("_Encrypt connection (TLS)", "on", FieldKind.Check),
-        new("_Username") { WhyNot = Field.Word },
+        new("_Username") { WhyNot = Field.Word, Purpose = InputScopeNameValue.LogOnName },
         new("Pass_word", Kind: FieldKind.Password) { WhyNot = Field.Needed },
         new("Client _ID, a name for this computer (optional)", new NetworkConfig().Device) { WhyNot = d => d.Length == 0 ? null : Field.Word(d) },
-        new("_Nick", app.UsualNick ?? "") { WhyNot = Field.Word },
+        new("_Nick", app.UsualNick ?? "") { WhyNot = Field.Word, Purpose = InputScopeNameValue.LogOnName },
     ];
 
     private void Edit() => With(network =>
@@ -325,7 +334,7 @@ internal sealed class NetworksWindow : Dialog
         network.PropertyChanged -= OnNetworkChanged;
         var all = _app.ListedNetworks.ToList();
         var next = all.ElementAtOrDefault(_list.SelectedIndex + 1) ?? all.ElementAtOrDefault(_list.SelectedIndex - 1);
-        var removing = _app.RemoveNetworkAsync(network, forgetsHistory);
+        var removing = RemoveWindow.RemoveAsync(_app, network, forgetsHistory);
         Refill(next);
         _list.FocusRow();
         await removing;
@@ -354,13 +363,19 @@ internal sealed class RemoveWindow : Dialog
         Loaded += (_, _) => note.Focus();
     }
 
+    internal static async Task RemoveAsync(ChatApp app, ChatNetwork network, bool forgetsHistory)
+    {
+        var problem = await app.RemoveNetworkAsync(network, forgetsHistory);
+        app.Announcer.Answer(problem ?? $"Removed {network.Title}");
+    }
+
     /// <summary>Whether to delete the history too, or null when it was cancelled.</summary>
     public static async Task<bool?> ForAsync(Window owner, ChatApp app, ChatNetwork network)
     {
         var (question, hasHistory) = await app.AskBeforeRemovingAsync(network);
         if (!hasHistory)
         {
-            return MessageBox.Show(owner, question, "Remove network", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes ? false : null;
+            return ChoiceWindow.Agrees(owner, question, "Remove network", "_Remove network") ? false : null;
         }
 
         var window = new RemoveWindow(owner, network.Title, question);
@@ -397,6 +412,8 @@ internal sealed class NetworkEditor : Dialog
     private readonly CheckBox _sharesPins;
     private readonly RowList _others = new("Other servers") { MinHeight = 60, MaxHeight = 140 };
     private string _firstOptions;
+    private readonly ComboBox _firstKind;
+    private readonly TextBox _firstLocal;
     private readonly TextBox _delay;
     private readonly TextBox _account;
     private readonly PasswordBox _password;
@@ -451,6 +468,10 @@ internal sealed class NetworkEditor : Dialog
         _trustedBefore = string.Join(' ', config.AcceptedCertificates);
         _trusted = server.AddText("_Trust the certificate with this fingerprint (blank to need a valid one)", _trustedBefore);
         _connects = server.AddCheck("Auto-_connect at startup", config.ConnectAtStart);
+        _firstKind = server.AddChoice("IP ver_sion for this server", ["As for the network", "IPv4 only", "IPv6 only"], 0);
+        _firstLocal = server.AddText("Local address (_blank for that of the network)", "");
+        ShowFirstOptions();
+        _checks.Add((_firstLocal, LocalProblem));
         server.Add("_Other servers, tried in turn when that one can't be reached", _others);
         ShowServers([.. config.Servers.Skip(config.Host.Trim().Length > 0 ? 1 : 0).Select(s => new ServerRow(s, Secret(NetworkEdits.PasswordName(config, s)) ?? "", config.UseTls))]);
         var servers = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
@@ -498,16 +519,16 @@ internal sealed class NetworkEditor : Dialog
         _pages.Add("Connection", ("Server", server), ("Reconnecting", again), ("Proxy", proxy), ("Advanced", advanced), ("Server features", Capabilities()));
 
         var identity = new Form();
-        _nick = identity.AddText("Ni_ck", config.Nick.Length > 0 ? config.Nick : app.UsualNick);
+        _nick = identity.AddText("Ni_ck", config.Nick.Length > 0 ? config.Nick : app.UsualNick, purpose: InputScopeNameValue.LogOnName);
         _otherNicks = identity.AddText("_Alternate nicks, separated by spaces", string.Join(' ', config.OtherNicks));
-        _realName = identity.AddText("_Real name", config.RealName);
-        _userName = identity.AddText("_Username (ident)", config.UserName);
+        _realName = identity.AddText("_Real name", config.RealName, purpose: InputScopeNameValue.PersonalFullName);
+        _userName = identity.AddText("_Username (ident)", config.UserName, purpose: InputScopeNameValue.LogOnName);
         _userModes = identity.AddText("Your _modes, such as +ix", config.UserModes);
 
         var login = new Form();
         _byBouncer = login.AddNote("Your bouncer logs in to this network. How to log in to the bouncer is on the Bouncer tab.");
         _login = login.AddChoice("_Login method", ["None", "SASL password", "SASL EXTERNAL (certificate)", "NickServ password", "SASL ECDSA (certificate's key)"], (int)config.Login);
-        _account = login.AddText("Account na_me (blank for your nick)", config.Account);
+        _account = login.AddText("Account na_me (blank for your nick)", config.Account, purpose: InputScopeNameValue.LogOnName);
         _password = login.AddPassword("Pass_word", Secret(Secrets.Account(config.Id)));
         _method = login.AddChoice("SASL mec_hanism", ["Automatic", "SCRAM-SHA-512", "SCRAM-SHA-256", "PLAIN"], (int)config.SaslMethod);
         _optional = login.AddCheck("_Stay connected if login fails (others may see your address)", config.ConnectsWithoutLogin);
@@ -520,7 +541,7 @@ internal sealed class NetworkEditor : Dialog
 
         var bouncer = new Form();
         _bouncer = bouncer.AddChoice("_Bouncer", ["None", "ZNC", "soju"], (int)config.Bouncer);
-        _bouncerUser = bouncer.AddText("_Username", config.BouncerUser);
+        _bouncerUser = bouncer.AddText("_Username", config.BouncerUser, purpose: InputScopeNameValue.LogOnName);
         _bouncerPassword = bouncer.AddPassword("Pass_word", Secret(Secrets.Bouncer(config.Id)));
         _bouncerNetwork = bouncer.AddText("_Network on the bouncer", config.BouncerNetwork);
         _device = bouncer.AddText("Client _ID", config.Device);
@@ -627,8 +648,9 @@ internal sealed class NetworkEditor : Dialog
         }
         else
         {
-            var box = form.AddChoice(label, choices, option.Choices.IndexOf(value));
-            read = () => option.Choices[Math.Max(0, box.SelectedIndex)];
+            var at = option.Choices.IndexOf(value.Split(' ', 2)[0]);
+            var box = form.AddChoice(label, choices, at);
+            read = () => box.SelectedIndex < 0 || box.SelectedIndex == at ? value : option.Choices[box.SelectedIndex];
         }
 
         _apply.Add(() =>
@@ -769,6 +791,20 @@ internal sealed class NetworkEditor : Dialog
         var (f, c) = (new Form(), _config);
         var formats = c.SpeechFormats;
         Check(f, "_Speech", c.Spoken.IsOn ?? true, v => c.Spoken.IsOn = v ? null : false);
+        var usual = _app.Preferences.SpokenLevels;
+        var spoken = LevelsWindow.AddField(this, f, "Spoken _levels", (usual | c.AlsoSpoken) & ~c.Unspoken);
+        var before = spoken.Text;
+        _checks.Add((spoken, LevelsWindow.WhyNot));
+        _apply.Add(() =>
+        {
+            var chosen = Levels.None;
+            if (spoken.Text != before && LevelText.Change(spoken.Text, ref chosen) is null)
+            {
+                var general = _app.Preferences.SpokenLevels;
+                c.AlsoSpoken = chosen & ~general;
+                c.Unspoken = general & ~chosen;
+            }
+        });
         Own(f, "Messages in the _current buffer", "speech_open");
         Maybe(f, "Messages in _other channels", c.Spoken.WhenNotOpen, _app.Preferences.SpeaksOtherChannels, v => c.Spoken.WhenNotOpen = v);
         Own(f, "What ser_vers say while another buffer is open", "speech_servers");
@@ -882,19 +918,23 @@ internal sealed class NetworkEditor : Dialog
     /// <param name="typed">Passwords that were given with them.</param>
     public static void Edit(Window owner, ChatApp app, ChatNetwork network, NetworkConfig? start = null, IReadOnlyDictionary<string, string>? typed = null)
     {
-        var config = start ?? network.Config.Copy();
+        var before = network.Config.Copy();
+        var config = start ?? before.Copy();
         var window = new NetworkEditor(owner, app, config, isNew: false, typed);
         if (window.ShowDialog() != true)
         {
             return;
         }
 
-        if (NetworkEdits.Change(network, config, window.SecretsTyped(), window._trusted.Text.Trim() != window._trustedBefore ? config.AcceptedCertificates : null) && MessageBox.Show(
-            owner, "Reconnect now to use the changes?", network.Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        if (window.SaveChanges(network, before) && ChoiceWindow.Agrees(
+            owner, "Reconnect now to use the changes?", network.Title, "_Reconnect", accepts: true))
         {
             _ = Reconnect(network);
         }
     }
+
+    internal bool SaveChanges(ChatNetwork network, NetworkConfig before) =>
+        NetworkEdits.Change(network, before, _config, SecretsTyped(), _trusted.Text.Trim() != _trustedBefore ? _config.AcceptedCertificates : null);
 
     private static async Task Reconnect(ChatNetwork network)
     {
@@ -1026,7 +1066,7 @@ internal sealed class NetworkEditor : Dialog
             new("_Encrypt connection (TLS)", its?.IsEncrypted(isEncrypted) == false ? "off" : "on", FieldKind.Check),
             new("Pass_word (if required)", old?.Password ?? "", FieldKind.Password),
             new("_IP version", $"{(int)(its?.AddressKind ?? AddressKind.Any)}", FieldKind.Choice) { Choices = ["As for the network", "IPv4 only", "IPv6 only"] },
-            new("_Local address (blank for that of the network)", its?.LocalAddress ?? "") { WhyNot = static t => t.Length > 0 && !System.Net.IPAddress.TryParse(t, out _) ? "Type one of this computer's addresses, such as 192.168.1.20" : null }) is not [var host, var port, var tls, var password, var kind, var local])
+            new("_Local address (blank for that of the network)", its?.LocalAddress ?? "") { WhyNot = LocalProblem }) is not [var host, var port, var tls, var password, var kind, var local])
         {
             return;
         }
@@ -1087,12 +1127,39 @@ internal sealed class NetworkEditor : Dialog
         }
     }
 
+    private static string? LocalProblem(string text) => text.Length > 0 && !System.Net.IPAddress.TryParse(text, out _)
+        ? "Type one of this computer's addresses, such as 192.168.1.20" : null;
+
+    private void ShowFirstOptions()
+    {
+        var first = ServerEntry.Read($"x {_firstOptions}");
+        _firstKind.SelectedIndex = (int)(first?.AddressKind ?? AddressKind.Any);
+        _firstLocal.Text = first?.LocalAddress ?? "";
+    }
+
     /// <summary>Puts the chosen server in the fields above, and what was there into the list.</summary>
-    private void MakeFirst()
+    private void MakeFirst() => MakeFirst(Refuse);
+
+    internal void MakeFirst(Action<string, Control> refuse)
     {
         if (_others.SelectedItem is not ServerRow chosen)
         {
             return;
+        }
+
+        if (_host.Text.Trim().Length > 0)
+        {
+            if (!ushort.TryParse(_port.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port == 0)
+            {
+                refuse("The port is a number from 1 to 65535, usually 6697.", _port);
+                return;
+            }
+
+            if (LocalProblem(_firstLocal.Text.Trim()) is { } problem)
+            {
+                refuse(problem + ".", _firstLocal);
+                return;
+            }
         }
 
         var rows = _others.Rows<ServerRow>().ToList();
@@ -1109,6 +1176,7 @@ internal sealed class NetworkEditor : Dialog
 
         (_host.Text, _port.Text, _serverPassword.Password) = (chosen.Server.Host, chosen.Server.PortIn(isEncrypted).ToString(CultureInfo.InvariantCulture), chosen.Password);
         (_usesTls.IsChecked, _firstOptions) = (chosen.Server.IsEncrypted(isEncrypted), chosen.Server.Options);
+        ShowFirstOptions();
         ShowServers(rows);
         _host.Focus();
         _app.Announcer.Answer($"{chosen.Server.Host} is the first server");
@@ -1117,6 +1185,11 @@ internal sealed class NetworkEditor : Dialog
     /// <summary>The server in the fields, or null while there is none.</summary>
     private ServerRow? First()
     {
+        _firstOptions = new ServerEntry(_host.Text)
+        {
+            AddressKind = _firstKind.SelectedIndex > 0 ? (AddressKind)_firstKind.SelectedIndex : null,
+            LocalAddress = _firstLocal.Text.Trim(),
+        }.Options;
         var isEncrypted = _usesTls.IsChecked == true;
         return _host.Text.Trim() is not { Length: > 0 } host || TypedServer.ReadPort(_port.Text.Trim()) is not { } port ? null
             : new((ServerEntry.Read($"x {_firstOptions}") ?? new ServerEntry("x")) with { Host = host, Port = port.Number, UsesTls = isEncrypted }, _serverPassword.Password, isEncrypted);
@@ -1252,9 +1325,11 @@ internal sealed class NetworkEditor : Dialog
         joined.ForEach(e => NetworkEdits.SetJoinsOnConnect(c, e.Name, e.IsJoined));
         c.Channels = [.. joined.Select(e => new ChannelConfig { Name = e.Name, HasKey = e.HasKey, Bots = e.Bots }),
             .. c.Channels.Where(o => o.IsLeft && !joined.Exists(e => e.Name.Equals(o.Name, StringComparison.OrdinalIgnoreCase)))];
-        _apply.ForEach(a => a());
+        ApplySettings();
         DialogResult = true;
     }
+
+    internal void ApplySettings() => _apply.ForEach(a => a());
 
     /// <summary>Every secret as it is in the window, by the name it is kept under.</summary>
     private Dictionary<string, string> SecretsTyped()

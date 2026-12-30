@@ -36,7 +36,7 @@ How a message is read in the list is separate from how it looks. You can have th
 
 ## Sounds
 
-More than 60 events have a sound. Each can be turned off or have a file of your own, and [a sound theme](sound-themes) has files for many at once.
+More than 70 events have a sound. Each can be turned off or have a file of your own, and [a sound theme](sound-themes) has files for many at once.
 
 Some are off at first. Under Buffers and commands there are sounds for going to a private chat, to a channel, and back to where you were with Ctrl+Q or Ctrl+Shift+Q. "You go to another buffer" is for all others, and plays for those three as well when you turn only that one on.
 
@@ -66,7 +66,11 @@ They come from Windows, for mentions, private messages and more, each of which y
 
 `/notifications status` tells what you are notified of, what holds notifications back, whether Windows shows them, and what became of the last one. `/notifications test` sends one after five seconds, so that you can go to another program first. The Notifications page of Settings has a button for that too.
 
+Right-click the icon in the notification area to open AppleCat or Settings, switch Do not disturb on or off, or exit. On the General page of Settings, turn off Show an icon in the notification area to remove it, or type `/set tray_icon off`. Keep running when closed needs the icon. If Windows won't show it, closing minimizes the window instead.
+
 ## Quiet
+
+On versions of Windows 11 that report Do not disturb, AppleCat holds back message sounds while it is on, including during a Focus session. It also does this during a presentation or while a program uses the full screen. You can change that and choose separately whether to hold back speech. Answers to what you do still come through. In Settings, choose Notifications, Do not disturb, or use `/set dnd_system_sounds off` and `/set dnd_system_speech on`.
 
 - **Do not disturb** holds back speech, sounds and notifications, for a time, every day in hours that you choose, or until you turn it off. People you choose still get through.
 - **Mute everything here,** under Mute in the Buffer menu, is for one buffer. Mute everything for, beside it, has a choice of times, from 30 minutes to a week.

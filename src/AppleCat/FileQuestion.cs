@@ -30,8 +30,7 @@ internal static class FileQuestion
     /// <summary>The question says that the file isn't encrypted where the messages are. Enter says no to it then.</summary>
     internal static bool IsWarning(string question) => question.Contains(Uploads.NotEncrypted, StringComparison.Ordinal);
 
-    public static bool Ask(Window owner, string question) =>
-        MessageBox.Show(owner, question, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, IsWarning(question) ? MessageBoxResult.No : MessageBoxResult.Yes) == MessageBoxResult.Yes;
+    public static bool Ask(Window owner, string question) => ChoiceWindow.Agrees(owner, question, "AppleCat", "_Send", accepts: !IsWarning(question));
 
     /// <summary>What to call these files in the question.</summary>
     public static string NameOf(IReadOnlyList<string> files) => files.Count == 1 ? System.IO.Path.GetFileName(files[0]) : $"{files.Count} files";

@@ -27,49 +27,87 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private const uint Add = 0, Modify = 1, Remove = 2, TakeFocus = 3, UseVersion = 4;
 
     private readonly string _name;
-    private readonly (string Title, Action Run)[] _menu;
-    private readonly HwndSource _window;
-    private readonly uint _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
+    private readonly Command[] _menu;
+    private readonly HwndSource? _window;
+    private readonly uint _taskbarCreated;
+    private readonly Func<bool>? _add;
     private bool _isVisible;
 
     /// <param name="menu">What the menu has. A click or Enter on the icon does the first.</param>
-    public TrayIcon(string name, params (string Title, Action Run)[] menu)
+    public TrayIcon(string name, params Command[] menu)
     {
         (_name, _menu) = (name, menu);
+        _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
 
         // Never shown, but a real window: only those are told when the taskbar starts anew.
         _window = new HwndSource(new HwndSourceParameters(name) { WindowStyle = 0, Width = 0, Height = 0 });
         _window.AddHook(OnMessage);
+        _retry.Tick += (_, _) => Retry();
+    }
+
+    internal TrayIcon(Func<bool> add) => (_name, _menu, _add) = ("", [], add);
+
+    private readonly System.Windows.Threading.DispatcherTimer _retry = new() { Interval = TimeSpan.FromSeconds(2) };
+    private bool _wanted;
+    private int _attempts;
+
+    internal void Retry()
+    {
+        _retry.Stop();
+        if (_wanted && !_isVisible)
+        {
+            _isVisible = Send(Add);
+            if (!_isVisible && ++_attempts < 5)
+            {
+                _retry.Start();
+            }
+        }
+    }
+
+    internal sealed record Command(string Title, Action Run, Func<bool>? Checked = null)
+    {
+        public bool IsChecked => Checked?.Invoke() == true;
     }
 
     /// <summary>The text shown last was chosen.</summary>
     public event Action? TextChosen;
+
+    public event Action? Lost;
 
     public bool IsVisible
     {
         get => _isVisible;
         set
         {
-            if (value != _isVisible)
+            _wanted = value;
+            _attempts = 0;
+            if (!value && _isVisible)
             {
-                _isVisible = value;
-                Send(value ? Add : Remove);
+                _isVisible = false;
+                Send(Remove);
             }
+
+            Retry();
         }
     }
 
     /// <summary>A notification of the old kind.</summary>
-    public void ShowText(string title, string text) => Send(Modify, title, text);
+    public bool ShowText(string title, string text) => _isVisible && Send(Modify, title, text);
 
     public void Dispose()
     {
         IsVisible = false;
-        _window.Dispose();
+        _window?.Dispose();
     }
 
-    private void Send(uint what, string title = "", string text = "")
+    private bool Send(uint what, string title = "", string text = "")
     {
-        var data = new Data { Size = (uint)sizeof(Data), Window = _window.Handle, Id = 1 };
+        if (_add is not null)
+        {
+            return what == Add && _add();
+        }
+
+        var data = new Data { Size = (uint)sizeof(Data), Window = _window!.Handle, Id = 1 };
         if (what is Add or Modify)
         {
             // From the program's own file, in the size that the notification area has.
@@ -85,12 +123,22 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             }
         }
 
-        _ = NotifyIcon(what, ref data);
+        if (NotifyIcon(what, ref data) == 0)
+        {
+            return false;
+        }
+
         if (what == Add)
         {
             data.Version = 4;
-            _ = NotifyIcon(UseVersion, ref data);
+            if (NotifyIcon(UseVersion, ref data) == 0)
+            {
+                _ = NotifyIcon(Remove, ref data);
+                return false;
+            }
         }
+
+        return true;
     }
 
     private static void Put(string text, char* to, int size)
@@ -102,9 +150,14 @@ internal sealed unsafe partial class TrayIcon : IDisposable
 
     private IntPtr OnMessage(IntPtr window, int message, IntPtr first, IntPtr second, ref bool isHandled)
     {
-        if (message == (int)_taskbarCreated && _isVisible)
+        if (message == (int)_taskbarCreated && _wanted)
         {
-            Send(Add);
+            _isVisible = false;
+            IsVisible = true;
+            if (!_isVisible)
+            {
+                Lost?.Invoke();
+            }
         }
         else if (message == Callback)
         {
@@ -132,11 +185,13 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         var menu = CreatePopupMenu();
         for (var i = 0; i < _menu.Length; i++)
         {
-            _ = AppendMenu(menu, 0, i + 1, _menu[i].Title);
+            _ = AppendMenu(menu, _menu[i].IsChecked ? 8u : 0u, i + 1, _menu[i].Title);
         }
 
+        _ = SetMenuDefaultItem(menu, 1, 0);
+
         // Without this, the menu wouldn't close when the user goes elsewhere.
-        _ = SetForegroundWindow(_window.Handle);
+        _ = SetForegroundWindow(_window!.Handle);
         var chosen = TrackPopupMenu(menu, 0x182, x, y, _window.Handle, IntPtr.Zero);
         _ = DestroyMenu(menu);
         if (chosen > 0)
@@ -186,6 +241,9 @@ internal sealed unsafe partial class TrayIcon : IDisposable
 
     [LibraryImport("user32.dll")]
     private static partial IntPtr CreatePopupMenu();
+
+    [LibraryImport("user32.dll")]
+    private static partial int SetMenuDefaultItem(IntPtr menu, uint item, uint byPosition);
 
     [LibraryImport("user32.dll", EntryPoint = "AppendMenuW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int AppendMenu(IntPtr menu, uint flags, IntPtr id, string text);

@@ -29,14 +29,15 @@ Each message is one item, read in one go: who, what, and whatever else you chose
 - Typing goes on in the message box, so you can start to answer from the list.
 - Enter opens a link in the message, or lets you choose when there are several. On a message without one, it opens the menu.
 - When new messages come while you read older ones, you stay where you are.
-- F4 opens the message as text, to go through by word and letter.
+- F4 opens the message as text, to go through by word and letter. Ctrl+Shift+Y does this for the whole buffer. Ask your screen reader about the formatting of a word to hear, for instance, that it is struck out.
+- While writing, choose Edit, Format, Say formatting at the caret to hear how the next letter will look. You can give it a shortcut in Settings.
 
 ## Without leaving the message box
 
 - **Ctrl+1 to Ctrl+0** read the last ten messages, the newest first. Press twice to copy one, and three times to copy its link.
 - **F12** says the last thing again. **Shift+F12** goes back: each press says what came before that.
 - **Ctrl+I** says where you are, how you are connected and what is unread.
-- **Alt+1 to Alt+0** open the first ten buffers. Alt+Q to Alt+P open the next ten, and the row of letters below that the ten after those.
+- **Alt+1 to Alt+0** open the first ten buffers. Alt+Shift+1 to Alt+Shift+0 open buffers 11 to 20. From 21 on, use Go to buffer or type `/21` and so on.
 
 ## Braille
 

@@ -185,6 +185,8 @@ internal static class SoundPicker
         return dialog.Ask(owner) && Plays(owner, dialog.FileName) ? dialog.FileName : null;
     }
 
+    internal static string Reason(string message) => message.TrimEnd('.') + ".";
+
     /// <summary>Copies what the user chooses to AppleCat's folder, several at once if they like.</summary>
     public static IReadOnlyList<OwnSound> Import(Window owner, string folder)
     {
@@ -206,7 +208,7 @@ internal static class SoundPicker
             }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
             {
-                MessageBox.Show(owner, $"{Path.GetFileName(file)} wasn't imported: {e.Message}.", "Import sounds", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(owner, $"{Path.GetFileName(file)} wasn't imported: {Reason(e.Message)}", "Import sounds", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

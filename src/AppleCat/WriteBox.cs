@@ -212,10 +212,22 @@ internal sealed class WriteBox : FieldText
         Insert(text);
     }
 
+    /// <summary>How the next letter would appear, even just after an opening or closing code.</summary>
+    internal void SayFormatting()
+    {
+        const char Letter = '\ufffc';
+        var said = Wording.DescribeFormatting(Text[..CaretIndex] + Letter);
+        var style = said[(said.LastIndexOf(Letter) + 1)..].Trim();
+        _app.Announcer.Answer(style.Length == 0 ? "Plain text" : style);
+    }
+
     /// <summary>Puts a formatting code at the caret, or around what is selected.</summary>
     public void Format(char code, string name, string value = "")
     {
         var (start, selected) = (SelectionStart, SelectedText);
+
+        // Two bold codes leave the style alone and keep a number or comma out of the color code.
+        string Apart(ReadOnlySpan<char> next) => value.Length > 0 && !next.IsEmpty && (char.IsAsciiHexDigit(next[0]) || next[0] == ',') ? "\u0002\u0002" : "";
 
         // The same code again ends it, unless the one for plain text did that before. A color is chosen anew each time.
         var before = Text[..start];
@@ -230,13 +242,15 @@ internal sealed class WriteBox : FieldText
         else if (selected.Length > 0)
         {
             // A color ends with its code alone, and the others with the same code again.
-            SelectedText = code + value + selected + code;
-            CaretIndex = start + selected.Length + value.Length + 2;
+            var wrapped = code + value + Apart(selected) + selected + code + Apart(Text.AsSpan(start + selected.Length));
+            SelectedText = wrapped;
+            CaretIndex = start + wrapped.Length;
         }
         else
         {
-            SelectedText = code + value;
-            CaretIndex = start + 1 + value.Length;
+            var opening = code + value + Apart(Text.AsSpan(start));
+            SelectedText = opening;
+            CaretIndex = start + opening.Length;
         }
 
         Focus();
@@ -276,6 +290,18 @@ internal sealed class WriteBox : FieldText
         {
             ErrorLog.Write(e);
         }
+    }
+
+    internal void AddWord(string word)
+    {
+        var words = _app.Preferences.SpellingWords;
+        if (!words.Contains(word, StringComparer.OrdinalIgnoreCase))
+        {
+            words.Add(word);
+            _app.ApplyPreferences();
+        }
+
+        _app.Announcer.Answer($"Added {word} to the dictionary");
     }
 
     private string _words = "";
@@ -509,7 +535,16 @@ internal sealed class WriteBox : FieldText
         _suggestions.Hide();
     }
 
-    private bool Send()
+    internal Func<string, int?>? AskBeforeSending { get; set; }
+
+    protected override void FillMenu(ContextMenu menu)
+    {
+        base.FillMenu(menu);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(ChatWindow.Item("Send _message", () => Send()));
+    }
+
+    internal bool Send()
     {
         if (_conversation is not { } conversation)
         {
@@ -532,7 +567,7 @@ internal sealed class WriteBox : FieldText
 
         if (IsPasted && _app.Preferences.AsksAboutPastedCommands)
         {
-            switch (ChoiceWindow.For(Window.GetWindow(this)!, "Pasted command", "You pasted this _command", Wording.Shorten(text, 300), "_Run it", "_Send it as a message"))
+            switch (AskBeforeSending is { } ask ? ask("Pasted command") : ChoiceWindow.For(Window.GetWindow(this)!, "Pasted command", "You pasted this _command", Wording.Shorten(text, 300), "_Run it", "_Send it as a message"))
             {
                 case 0:
                     break;
@@ -549,7 +584,9 @@ internal sealed class WriteBox : FieldText
             if (PasteGuard.Usual(conversation, text) is not { } choice)
             {
                 var choices = PasteGuard.Choices(conversation, text);
-                if (PickWindow.For(Window.GetWindow(this)!, PasteGuard.Question(conversation, text, count), "_How", [.. choices.Select(c => c.Text)]) is not { } picked)
+                var question = PasteGuard.Question(conversation, text, count);
+                var answer = AskBeforeSending is { } ask ? ask(question) : PickWindow.For(Window.GetWindow(this)!, question, "_How", [.. choices.Select(c => c.Text)]);
+                if (answer is not { } picked)
                 {
                     return true;
                 }

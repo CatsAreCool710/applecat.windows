@@ -17,6 +17,7 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using AppleCat.Core;
 
 namespace AppleCat;
@@ -28,6 +29,7 @@ internal sealed class SetupWindow : Dialog
 
     private readonly ChatApp _app;
     private readonly TextBox _nick;
+    private readonly string _previous;
     private readonly List<Action> _apply = [];
 
     public SetupWindow(Window owner, ChatApp app)
@@ -36,15 +38,16 @@ internal sealed class SetupWindow : Dialog
         _app = app;
         var p = app.Preferences;
         var f = new Form();
-        _nick = f.AddText("_Nick", app.UsualNick);
+        _previous = app.UsualNick;
+        _nick = f.AddText("_Nick", _previous, purpose: InputScopeNameValue.LogOnName);
         Choice(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)p.Theme, v => p.Theme = (ThemeChoice)v);
-        var size = Array.FindIndex(Sizes, s => s >= p.TextScale);
-        Choice(f, "Text si_ze", Sizes.Select(s => s.ToString("P0", System.Globalization.CultureInfo.CurrentCulture)), size < 0 ? Sizes.Length - 1 : size, v =>
+        var sizes = Sizes.Contains(p.TextScale) ? Sizes : Sizes.Append(p.TextScale).Order().ToArray();
+        var size = Array.IndexOf(sizes, p.TextScale);
+        Choice(f, "Text si_ze", sizes.Select(s => s.ToString("P0", System.Globalization.CultureInfo.CurrentCulture)), size, v =>
         {
-            // Left alone, one that isn't in the list stays.
             if (v != size)
             {
-                p.TextScale = Sizes[v];
+                p.TextScale = sizes[v];
             }
         });
         Choice(f, "_Message layout", ["Nick and message in one line", "Nicks in a column", "Nick above the messages", "Custom"], (int)p.Layout, v => p.Layout = (MessageLayout)v);
@@ -131,19 +134,42 @@ internal sealed class SetupWindow : Dialog
 
     private void Accept()
     {
+        if (ApplyNick(question => ChoiceWindow.Agrees(this, question, Title, "_Use this nick"),
+            text => Refuse(text, _nick)))
+        {
+            _apply.ForEach(a => a());
+            DialogResult = true;
+        }
+    }
+
+    internal bool ApplyNick(Func<string, bool> agrees, Action<string> refuse)
+    {
         var nick = _nick.Text.Trim();
-        if (nick.Length > 0 && (nick.Any(char.IsWhiteSpace) || char.IsAsciiDigit(nick[0]) || nick[0] is '#' or '&' or ':' or '@' or '+'))
+        if (nick.Length == 0)
         {
-            Refuse("A nick is one word that starts with a letter, such as ann or ann_away.", _nick);
-            return;
+            return true;
         }
 
-        if (nick.Length > 0)
+        if (nick != _previous)
         {
-            _app.UseNick(nick);
+            var (problem, question) = Nicks.WhyDoubtful(nick);
+            if (problem is not null)
+            {
+                refuse(problem + ".");
+                return false;
+            }
+
+            if (question is not null && !agrees(question))
+            {
+                _nick.Focus();
+                return false;
+            }
+
+            _app.ChangeUsualNick(_previous, nick);
         }
 
-        _apply.ForEach(a => a());
-        DialogResult = true;
+        _app.UseNick(nick);
+
+        return true;
     }
 }

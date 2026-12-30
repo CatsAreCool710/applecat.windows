@@ -38,12 +38,13 @@ internal sealed class NickColorWindow : Dialog
         (_network, Nick) = (network, nick);
         var form = new Form();
         _who = nick.Length == 0 ? form.AddText("_Nick", "") : null;
-        _color = form.AddText("Color name or n_umber, such as purple or #8000FF (blank for automatic)", network.ColorNameOf(nick) ?? "");
-        form.Children.Add(ColorFields.Buttons(this, _color, network.App.Announcer.Answer, "C_hoose…", MakeButton("_Automatic", () =>
+        var blank = _who is null ? " (blank for automatic)" : "";
+        _color = form.AddText("Color name or n_umber, such as purple or #8000FF" + blank, network.ColorNameOf(nick) ?? "");
+        form.Children.Add(ColorFields.Buttons(this, _color, network.App.Announcer.Answer, "C_hoose…", _who is not null ? [] : [MakeButton("_Automatic", () =>
         {
             _color.Text = "";
             network.App.Announcer.Answer("Automatic color");
-        })));
+        })]));
         form.Children.Add(_sample);
         form.AddNote($"This is for {network.Title}. It is made lighter or darker when it couldn't be read.");
         _color.TextChanged += (_, _) => ShowSample();
@@ -66,9 +67,8 @@ internal sealed class NickColorWindow : Dialog
     {
         var preferences = _network.App.Preferences;
         var nick = _who?.Text.Trim() ?? Nick;
-        var (back, contrast) = Theme.FitOf(preferences);
         var brush = Theme.IsContrast ? null
-            : !NickColors.IsNone(_color.Text) && ChatColors.Parse(_color.Text) is { } own ? ConversationColors.Brush(ReadableColors.On(new(back.R, back.G, back.B), own, contrast))
+            : !NickColors.IsNone(_color.Text) && ChatColors.Parse(_color.Text) is { } own ? ConversationColors.Brush(Theme.ForText(preferences, own))
             : ConversationColors.OfNick(null, nick, _network.Names.Equals(nick, _network.Nick), preferences);
         if (brush is null)
         {

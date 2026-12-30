@@ -56,8 +56,8 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 `CHANGELOG.md` is where every version's notes come from: the page of the release, what AppleCat shows before it updates, and What's new. `scripts/release.py check` says whether it is in order.
 
 1. On `dev`: `python scripts/release.py X.Y.Z` dates the newest section and commits it.
-2. `git switch main && git merge --no-ff dev && git push`. GitHub builds the installer and the portable copy, and publishes them as `vX.Y.Z`. For 0.1.0, also set the plugins and scripts in the site workflow of [applecat-site](https://github.com/CatsAreCool710/applecat-site) to `main`.
-3. `git switch dev && git merge main`, then `python scripts/release.py next X.Y.Z` with the version after it.
+2. `git switch main && git merge --no-ff dev && git switch dev && git merge --ff-only main && git push origin main`. The hook checks that `dev` has the merge before `main` goes up. GitHub builds the installer and the portable copy, and publishes them as `vX.Y.Z`. For 0.1.0, also set the plugins and scripts in the site workflow of [applecat-site](https://github.com/CatsAreCool710/applecat-site) to `main`.
+3. On `dev`, run `python scripts/release.py next X.Y.Z` with the version after it.
 
 To build the files of a release again and compare them with what people download, get that commit with its submodules and the version of the .NET SDK that its build on GitHub used, and run `APPLECAT_VERSION=X.Y.Z scripts/pack.sh`. `AppleCat.dll`, `AppleCat.Core.dll` and `AppleCat.Irc.dll` are the same, whatever the folder is. The installer and the zip have times in them, so compare what is in them.
 

@@ -664,9 +664,9 @@ internal sealed class MessageRow(MessageList list) : Row
             return;
         }
 
-        var (behind, contrast) = Theme.FitOf(preferences);
         if (back is { } b)
         {
+            var (behind, contrast) = Theme.FitOf(preferences);
             var background = Readable.From(ChatColors.Of(preferences, b));
             run.Background = Brush(background);
             run.Foreground = Brush(front is not { } f ? Readable.On(background, behind, contrast)
@@ -674,7 +674,7 @@ internal sealed class MessageRow(MessageList list) : Row
         }
         else if (front is { } f)
         {
-            run.Foreground = Brush(Readable.On(behind, Readable.From(ChatColors.Of(preferences, f)), contrast));
+            run.Foreground = Brush(Readable.From(Theme.ForText(preferences, ChatColors.Of(preferences, f))));
         }
     }
 

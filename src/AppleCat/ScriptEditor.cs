@@ -55,8 +55,8 @@ internal sealed class ScriptEditor : Dialog
     private string _sought = "";
     private bool _isDone;
 
-    /// <summary>There is a draft that couldn't be read, so nobody has seen what is in it.</summary>
-    private bool _isDraftUnread;
+    private ScriptDraft _draft = null!;
+    private bool _unreadable;
 
     /// <summary>What Problems says about a draft that couldn't be written, until one can be.</summary>
     private string? _told;
@@ -64,15 +64,21 @@ internal sealed class ScriptEditor : Dialog
     /// <summary>The text that the user lets go of when AppleCat closes.</summary>
     private string? _givenUp;
 
-    /// <summary>Runs out two seconds after the last key, and then what isn't saved is kept beside the script.</summary>
-    private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromSeconds(2) };
+    /// <summary>Keep the changes after a pause, or while typing goes on, at least every ten seconds.</summary>
+    private readonly DispatcherTimer _pause = new();
+    private long? _began;
 
-    public ScriptEditor(Window? owner, ChatApp app, string name)
+    private readonly Func<MessageBoxResult>? _answerBeforeClosing;
+
+    internal Action<string>? WriteDraft { get; set; }
+
+    public ScriptEditor(Window? owner, ChatApp app, string name, Func<MessageBoxResult>? answerBeforeClosing = null, Func<string, bool>? openDraft = null)
         : base(owner, $"Edit {name}", canResize: true)
     {
         Size(820, 640);
+        _answerBeforeClosing = answerBeforeClosing;
         (_app, _name, _path) = (app, name, app.Extensions.ScriptPath(name));
-        Read();
+        var notes = Read(owner, openDraft);
         var state = new Form();
         _state = state.AddText("_Problems", "None", hasLines: true);
         _state.IsReadOnly = true;
@@ -93,17 +99,27 @@ internal sealed class ScriptEditor : Dialog
         _pause.Tick += (_, _) => KeepWhileTyping();
         _text.TextChanged += (_, _) =>
         {
+            _began ??= _app.Clock.GetTimestamp();
+            var left = TimeSpan.FromSeconds(10) - _app.Clock.GetElapsedTime(_began.Value);
+            if (left <= TimeSpan.Zero)
+            {
+                KeepWhileTyping();
+                return;
+            }
+
             _pause.Stop();
+            _pause.Interval = left < TimeSpan.FromSeconds(2) ? left : TimeSpan.FromSeconds(2);
             _pause.Start();
         };
         ShowPlace();
-        if (File.Exists(Draft))
+        if (app.Catalog.Find(name, isPlugin: false) is not null)
         {
-            _state.Text = "This has the changes from last time, which weren't saved";
+            notes.Add("There is a script of this name on AppleCat's site. Updates leave your changes alone unless you say so, and then your files are kept");
         }
-        else if (app.Catalog.Find(name, isPlugin: false) is not null)
+
+        if (notes.Count > 0)
         {
-            _state.Text = "There is a script of this name on AppleCat's site. Updates leave your changes alone unless you say so, and then your files are kept";
+            _state.Text = string.Join(Environment.NewLine, notes);
         }
 
         _open.Add(this);
@@ -115,19 +131,19 @@ internal sealed class ScriptEditor : Dialog
         Loaded += (_, _) => _text.Focus();
     }
 
-    /// <summary>Changes that weren't saved when AppleCat closed are kept beside the script.</summary>
-    private string Draft => _path + ".unsaved";
-
     private bool IsChanged => _text.Text.ReplaceLineEndings("\n") != _saved;
 
     internal TextBox Text => _text;
 
     internal string State => _state.Text;
 
+    public static ScriptEditor? Editing(ChatApp app, string name) =>
+        _open.Find(e => e._app == app && e._name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Opens a script, or brings its window up when it is open already.</summary>
     public static void Open(Window owner, ChatApp app, string name)
     {
-        if (_open.Find(e => e._name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { } open)
+        if (Editing(app, name) is { } open)
         {
             BringUp(open);
             return;
@@ -180,14 +196,72 @@ internal sealed class ScriptEditor : Dialog
         }
     }
 
-    /// <summary>AppleCat closes: what isn't saved is there again the next time, and nothing is asked.</summary>
-    public static void KeepAll()
+    /// <summary>What couldn't be kept. When signing out we have one more place to try.</summary>
+    public static List<string> KeepAll(bool signingOut = false, string? temporary = null)
     {
+        List<string> failed = [];
         foreach (var editor in _open)
         {
-            editor.Keep();
-            editor._isDone = true;
+            if (!editor._isDone && editor.Keep() is not null && !(signingOut && editor.KeepElsewhere(temporary)))
+            {
+                failed.Add(editor._name);
+            }
         }
+
+        // On an ordinary exit the user has already answered what to do with changes that can't be kept.
+        // On signing out they may stay, in which case every editor must still ask before closing.
+        if (!signingOut || failed.Count == 0)
+        {
+            foreach (var editor in _open)
+            {
+                editor._isDone = true;
+            }
+        }
+
+        return failed;
+    }
+
+    // A different place for each data folder, as for the name of the running copy of AppleCat.
+    private static string OtherFolder(ChatApp app, string? temporary)
+    {
+        var name = Path.TrimEndingDirectorySeparator(Path.GetFullPath(app.DataFolder)).ToUpperInvariant();
+        var id = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name));
+        return Path.Combine(temporary ?? Path.GetTempPath(), "AppleCat-scripts-" + Convert.ToHexString(id, 0, 8));
+    }
+
+    private bool KeepElsewhere(string? temporary)
+    {
+        try
+        {
+            var folder = Directory.CreateDirectory(OtherFolder(_app, temporary));
+            var file = Path.Combine(folder.FullName, $"{_name}-{Guid.NewGuid():N}.txt");
+            File.WriteAllText(file + ".new", WithEndings());
+            File.Move(file + ".new", file);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e.ToString());
+            return false;
+        }
+    }
+
+    public static string? KeptAtSignOut(ChatApp app, string? temporary = null)
+    {
+        try
+        {
+            var folder = OtherFolder(app, temporary);
+            if (Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.txt").Any())
+            {
+                return $"When you signed out, AppleCat couldn't keep your changes beside the scripts. Move the copies you want to keep out of this temporary folder before Windows clears it:\n\n{folder}";
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e.ToString());
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -197,19 +271,16 @@ internal sealed class ScriptEditor : Dialog
     internal string? Keep()
     {
         _pause.Stop();
+        _began = null;
         if (!IsChanged)
         {
-            ForgetUnlessUnread();
+            Forget();
             return null;
         }
 
         try
         {
-            // Written whole before it takes the place of the last one, which stays when this fails.
-            var half = Draft + ".new";
-            File.WriteAllText(half, WithEndings());
-            File.Move(half, Draft, overwrite: true);
-            _isDraftUnread = false;
+            (WriteDraft ?? _draft.Keep)(WithEndings());
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -244,27 +315,60 @@ internal sealed class ScriptEditor : Dialog
 
     private string WithEndings() => _text.Text.ReplaceLineEndings(_ending);
 
-    private void Read()
+    private List<string> Read(Window? owner, Func<string, bool>? openDraft)
     {
-        _isDraftUnread = File.Exists(Draft);
+        List<string> notes = [];
+        string script;
         try
         {
-            var text = File.ReadAllText(_path);
-            _ending = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-            _saved = text.ReplaceLineEndings("\n");
+            script = File.ReadAllText(_path);
             _writtenAt = File.GetLastWriteTimeUtc(_path);
-            _text.Text = _isDraftUnread ? File.ReadAllText(Draft) : text;
-            _isDraftUnread = false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            ErrorLog.Write(e.ToString());
-            _text.Text = _saved;
+            script = "";
+            _unreadable = true;
+            notes.Add($"The script couldn't be read: {e.Message}");
         }
+
+        _draft = new ScriptDraft(_path, script);
+        if (_draft.State == DraftState.Unreadable)
+        {
+            notes.Add($"The changes from last time couldn't be read: {_draft.Problem.TrimEnd('.')}. They are still in {_draft.FileName}");
+        }
+        else if (_draft.State == DraftState.ScriptChanged && !_unreadable)
+        {
+            var question = $"{_name} changed since you wrote this. Open what you wrote, or the newer script?";
+            if (!(openDraft?.Invoke(question) ?? new DraftChoiceWindow(owner, question).ShowDialog() == true))
+            {
+                _draft.StartFromCurrent();
+            }
+        }
+
+        if (_draft.Text is { } previous)
+        {
+            notes.Add("This has the changes from last time, which weren't saved");
+            if (_unreadable)
+            {
+                // Without the script to compare it to, keep this copy even on closing without changes.
+                script = previous;
+                _draft.StartFromCurrent();
+            }
+
+            _text.Text = previous;
+        }
+        else
+        {
+            _text.Text = script;
+        }
+
+        _ending = script.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        _saved = script.ReplaceLineEndings("\n");
 
         // Undo would go back to an empty text.
         (_text.IsUndoEnabled, _text.CaretIndex) = (false, 0);
         _text.IsUndoEnabled = true;
+        return notes;
     }
 
     // ---- Saving.
@@ -272,10 +376,13 @@ internal sealed class ScriptEditor : Dialog
     /// <summary>Saves it, and says what is wrong with it. It is saved all the same, to go on with later.</summary>
     internal bool Save(bool isQuiet = false)
     {
-        if (File.Exists(_path) && File.GetLastWriteTimeUtc(_path) != _writtenAt
-            && MessageBox.Show(this, $"Another program changed {_name} since you opened it. Replace it with what you have here?", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (_unreadable || (File.Exists(_path) && File.GetLastWriteTimeUtc(_path) != _writtenAt))
         {
-            return false;
+            var why = _unreadable ? $"AppleCat couldn't read {_name} when you opened it." : $"Another program changed {_name} since you opened it.";
+            if (!ChoiceWindow.Agrees(this, $"{why} Replace it with what you have here?", Title, "_Replace"))
+            {
+                return false;
+            }
         }
 
         var text = WithEndings();
@@ -287,7 +394,13 @@ internal sealed class ScriptEditor : Dialog
         }
 
         (_saved, _writtenAt, _told) = (text.ReplaceLineEndings("\n"), File.GetLastWriteTimeUtc(_path), null);
+        _pause.Stop();
+        _began = null;
+        _unreadable = false;
         Forget();
+        _draft = new ScriptDraft(_path, text);
+        // A copy that was unreadable before the save may be readable now. It isn't this editor's.
+        _draft.StartFromCurrent();
         if (ExtensionList.FindMistake(_saved) is { } mistake)
         {
             _state.Text = $"Line {mistake.Line}, column {mistake.Column}: {mistake.What}";
@@ -323,20 +436,11 @@ internal sealed class ScriptEditor : Dialog
         }
     }
 
-    private void ForgetUnlessUnread()
-    {
-        if (!_isDraftUnread)
-        {
-            Forget();
-        }
-    }
-
     private void Forget()
     {
         try
         {
-            File.Delete(Draft);
-            File.Delete(Draft + ".new");
+            _draft.Forget();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -355,11 +459,11 @@ internal sealed class ScriptEditor : Dialog
         if (!IsChanged)
         {
             // Changes that were undone since the last pause are in the draft still.
-            ForgetUnlessUnread();
+            Forget();
             return;
         }
 
-        switch (MessageBox.Show(this, $"Save the changes to {_name}?", Title, MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
+        switch (_answerBeforeClosing?.Invoke() ?? ChoiceWindow.Ask(this, $"Save the changes to {_name}?", Title, "_Save", "_Discard"))
         {
             case MessageBoxResult.Yes:
                 // With a mistake in it, it is saved and closes. Only when it couldn't be saved it stays.
@@ -499,6 +603,21 @@ internal sealed class ScriptEditor : Dialog
         _text.Select(at, _sought.Length);
         var line = Place().Line;
         _app.Announcer.Answer($"Line {line}: {text.Split('\n')[line - 1].Trim()}");
+    }
+}
+
+/// <summary>The script on disk is the first choice. Both copies stay until the user saves.</summary>
+internal sealed class DraftChoiceWindow : Dialog
+{
+    internal DraftChoiceWindow(Window? owner, string question) : base(owner, "Open script")
+    {
+        var form = new Form();
+        form.AddNote(question);
+        var newer = MakeButton("_Newer script", () => DialogResult = false, isDefault: true);
+        AutomationProperties.SetHelpText(newer, question);
+        Fill(form, newer, MakeButton("_What I wrote", () => DialogResult = true));
+        FocusManager.SetFocusedElement(this, newer);
+        Loaded += (_, _) => newer.Focus();
     }
 }
 
