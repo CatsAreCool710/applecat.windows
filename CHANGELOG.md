@@ -324,6 +324,8 @@ The first version.
 
 ### Fixed
 
+- `/plugin update` and `/script update` take in what you installed before the last version, unless its files look changed. A copy of the old one is kept
+- With `autofocus_query` on, `/msg` goes to the new chat even when the message takes a moment to go out
 - The script editor leaves unreadable changes alone and asks which copy to open when the saved script has changed
 - AppleCat keeps unsaved changes to scripts at least every ten seconds even while you type
 - If AppleCat cannot keep your script changes anywhere, signing out of Windows waits for you to save them
