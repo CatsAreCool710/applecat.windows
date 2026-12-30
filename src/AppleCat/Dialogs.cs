@@ -78,6 +78,8 @@ internal class Dialog : Window
 
     internal Func<string, bool> AgreesToRemove { get; set; }
 
+    protected virtual string RemoveButton => "_Remove";
+
     internal void AnswerHere(string text) => _answer.Tell(text);
 
     internal void Hint(Announcer announcer, string message)
@@ -92,7 +94,7 @@ internal class Dialog : Window
     public Dialog(Window? owner, string title, bool canResize = false)
     {
         Title = title;
-        AgreesToRemove = question => MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+        AgreesToRemove = question => ChoiceWindow.Agrees(this, question, Title, RemoveButton);
 
         _answer = new AnswerLine(this) { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 4, 8, 0) };
 
@@ -981,15 +983,44 @@ internal sealed class ChoiceWindow : Dialog
 {
     private int? _chosen;
 
-    internal ChoiceWindow(Window owner, string title, string label, string text, params string[] answers)
+    internal static ChoiceWindow Question(Window? owner, string title, string text, string action, string? other, bool accepts) =>
+        new(owner, title, "_Question", text, other is null ? [action] : [action, other], accepts);
+
+    public static bool Agrees(Window? owner, string text, string title, string action, bool accepts = false) =>
+        Question(owner, title, text, action, null, accepts).ShowDialog() == true;
+
+    public static MessageBoxResult Ask(Window? owner, string text, string title, string action, string other)
+    {
+        var window = Question(owner, title, text, action, other, accepts: true);
+        return window.ShowDialog() != true ? MessageBoxResult.Cancel : window._chosen == 0 ? MessageBoxResult.Yes : MessageBoxResult.No;
+    }
+
+    internal ChoiceWindow(Window? owner, string title, string label, string text, params string[] answers)
+        : this(owner, title, label, text, answers, null)
+    {
+    }
+
+    private ChoiceWindow(Window? owner, string title, string label, string text, string[] answers, bool? accepts)
         : base(owner, title)
     {
         var form = new Form();
         var box = form.AddText(label, text, hasLines: true);
         box.IsReadOnly = true;
         box.TextWrapping = TextWrapping.Wrap;
-        Fill(form, [.. answers.Select((a, i) => MakeButton(a, () => Choose(i))), MakeButton("Cancel", () => { }, isCancel: true)]);
-        Loaded += (_, _) => box.Focus();
+        var buttons = answers.Select((a, i) => MakeButton(a, () => Choose(i))).ToList();
+        buttons.Add(MakeButton("Cancel", () => { }, isCancel: true));
+        Fill(form, [.. buttons]);
+        if (accepts is { } first)
+        {
+            var usual = first ? buttons[0] : buttons[^1];
+            usual.IsDefault = true;
+            AutomationProperties.SetHelpText(usual, text);
+            Loaded += (_, _) => usual.Focus();
+        }
+        else
+        {
+            Loaded += (_, _) => box.Focus();
+        }
     }
 
     private void Choose(int answer)

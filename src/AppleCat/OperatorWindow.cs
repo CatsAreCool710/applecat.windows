@@ -50,7 +50,7 @@ internal sealed class OperatorWindow : Dialog
     private void Ask(params string[] words)
     {
         var shown = string.Join(' ', words);
-        if (MessageBox.Show(this, $"Send this to the server?\n\n{shown}", "IRCop tools", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (ChoiceWindow.Agrees(this, $"Send this to the server?\n\n{shown}", "IRCop tools", "_Send"))
         {
             _ = SendAsync(words);
         }

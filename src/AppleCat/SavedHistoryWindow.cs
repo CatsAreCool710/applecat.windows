@@ -153,7 +153,7 @@ internal sealed class SavedHistoryWindow : Dialog
     /// <summary>Deletes a buffer's history once the user is sure.</summary>
     public static Task<bool> DeleteAsync(Window owner, ChatApp app, string networkId, string key, string name) =>
         DeleteAsync(app, networkId, key, name,
-            text => MessageBox.Show(owner, text, "Delete history", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes,
+            text => ChoiceWindow.Agrees(owner, text, "Delete history", "_Delete history"),
             text => MessageBox.Show(owner, text, "Delete history", MessageBoxButton.OK, MessageBoxImage.Warning));
 
     internal static async Task<bool> DeleteAsync(ChatApp app, string networkId, string key, string name, Func<string, bool> asks, Action<string> problem)

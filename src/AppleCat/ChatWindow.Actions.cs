@@ -691,8 +691,7 @@ internal sealed partial class ChatWindow : IClientActions
     private void AskWindowsForLinks(bool wanted)
     {
         if (wanted && Registration.Own.IsOtherChosen
-            && MessageBox.Show(this, "Another program is chosen for irc: links in Windows. Open Windows settings to choose AppleCat?", "irc: links",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            && ChoiceWindow.Agrees(this, "Another program is chosen for irc: links in Windows. Open Windows settings to choose AppleCat?", "irc: links", "_Open Windows settings", accepts: true))
         {
             Outside.OpenLinkSettings(_app);
         }
@@ -794,10 +793,10 @@ internal sealed partial class ChatWindow : IClientActions
             return;
         }
 
-        var takesData = MessageBox.Show(
+        var takesData = ChoiceWindow.Ask(
             this,
             "Copy your settings, history and saved passwords too?\n\nSaved passwords only work for your Windows user on this computer. Anywhere else, AppleCat asks you to type them again. A portable copy that is already there keeps its own.",
-            "Create portable copy", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            "Create portable copy", "Copy _with data", "Copy _program only");
         if (takesData == MessageBoxResult.Cancel)
         {
             return;
@@ -1915,9 +1914,8 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void Delete(ChatLine line)
     {
-        if (_shown is { } shown && MessageBox.Show(
-            this, $"Ask the server to delete this message for everyone?\n\n{Wording.Shorten(line.PlainText, 200)}", "Delete message",
-            MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (_shown is { } shown && ChoiceWindow.Agrees(
+            this, $"Ask the server to delete this message for everyone?\n\n{Wording.Shorten(line.PlainText, 200)}", "Delete message", "_Delete for everyone"))
         {
             _ = shown.Network.DeleteAsync(shown, line);
         }
@@ -2193,7 +2191,7 @@ internal sealed partial class ChatWindow : IClientActions
     }
 
     private bool Replace(string question) =>
-        MessageBox.Show(this, question, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+        ChoiceWindow.Agrees(this, question, "AppleCat", "_Replace");
 
     private void ChangeNick()
     {
@@ -2281,7 +2279,7 @@ internal sealed partial class ChatWindow : IClientActions
 
         if (!network.IsConnected)
         {
-            if (MessageBox.Show(this, $"{network.Title} is {network.StateText}. Do you want to connect?", "Bouncer", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            if (ChoiceWindow.Agrees(this, $"{network.Title} is {network.StateText}. Do you want to connect?", "Bouncer", "_Connect", accepts: true))
             {
                 OpenWhenConnected(network, isAskedFor: true);
                 _ = network.ConnectAsync();
@@ -2293,8 +2291,7 @@ internal sealed partial class ChatWindow : IClientActions
         if (network.Config.Bouncer == BouncerKind.None)
         {
             var name = ChatNetwork.NameOf(network.FoundBouncer);
-            if (MessageBox.Show(this, $"{network.Title} is {name}, a bouncer, but isn't set up as one. Set it up as {name}? Your login stays the same.", "Bouncer",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            if (!ChoiceWindow.Agrees(this, $"{network.Title} is {name}, a bouncer, but isn't set up as one. Set it up as {name}? Your login stays the same.", "Bouncer", "_Set up", accepts: true))
             {
                 return;
             }

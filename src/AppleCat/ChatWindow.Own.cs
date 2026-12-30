@@ -443,7 +443,7 @@ internal sealed partial class ChatWindow
         try
         {
             if (ask?.Invoke() ?? (!_app.Preferences.AsksBeforeExit || !_app.Networks.Any(n => n.IsConnected)
-                || MessageBox.Show(this, "You are still connected. Exit AppleCat?", "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes))
+                || ChoiceWindow.Agrees(this, "You are still connected. Exit AppleCat?", "AppleCat", "_Exit", accepts: true)))
             {
                 await ExitAsync();
             }

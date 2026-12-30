@@ -423,7 +423,7 @@ internal sealed class WriteBox : FieldText
             return window.ShowDialog() == true ? window.Description : null;
         }
 
-        return MessageBox.Show(owner, question, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes ? "" : null;
+        return ChoiceWindow.Agrees(owner, question, "AppleCat", "_Send", accepts: true) ? "" : null;
     }
 
     private string? MaySend(Conversation conversation, string what, bool picture, Func<string, string?, string?> ask)

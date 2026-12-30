@@ -260,7 +260,7 @@ internal sealed class ShortcutWindow : Dialog
         }
 
         return keys == own || Question(all, keys, what) is not { } question
-            || MessageBox.Show(owner, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+            || ChoiceWindow.Agrees(owner, question, Title, "_Use shortcut", accepts: true);
     }
 
     /// <summary>What to ask before something loses its keys, or null when nothing has them. No password in a command is in it.</summary>

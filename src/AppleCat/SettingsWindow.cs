@@ -144,8 +144,7 @@ internal sealed partial class SettingsWindow : Dialog
         }
 
         if (PickWindow.For(this, "Reset settings", "_Sections with changes", [.. changed.Select(NameOf)]) is { } picked
-            && MessageBox.Show(this, $"Put back everything in \"{NameOf(changed[picked])}\"? What you changed in other sections is saved.", "Reset settings",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+            && ChoiceWindow.Agrees(this, $"Put back everything in \"{NameOf(changed[picked])}\"? What you changed in other sections is saved.", "Reset settings", "_Reset section"))
         {
             Save(changed[picked]);
         }
@@ -2020,7 +2019,7 @@ internal sealed partial class SettingsWindow : Dialog
             return;
         }
 
-        if (MessageBox.Show(this, $"Remove {theme.Title}?", "Sound theme", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+        if (!ChoiceWindow.Agrees(this, $"Remove {theme.Title}?", "Sound theme", "_Remove theme"))
         {
             return;
         }
@@ -2551,8 +2550,7 @@ internal sealed partial class SettingsWindow : Dialog
 
     private void ResetShortcuts()
     {
-        if (MessageBox.Show(this, "Give every action its usual shortcut again, or none if it has none? Shortcuts for commands stay as they are.", "Keyboard shortcuts",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (ChoiceWindow.Agrees(this, "Give every action its usual shortcut again, or none if it has none? Shortcuts for commands stay as they are.", "Keyboard shortcuts", "_Reset shortcuts"))
         {
             _keys.ResetAll();
             FillKeys(_keys.All is [var first, ..] ? first.Keys : null);
@@ -2562,7 +2560,7 @@ internal sealed partial class SettingsWindow : Dialog
     private async void Save(string? reset)
     {
         if (await AcceptAsync(reset,
-            question => MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes,
+            question => ChoiceWindow.Agrees(this, question, Title, "_Delete old history"),
             problem => MessageBox.Show(this, problem, Title, MessageBoxButton.OK, MessageBoxImage.Warning)) && IsLoaded)
         {
             DialogResult = true;

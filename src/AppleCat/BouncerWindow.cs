@@ -201,7 +201,7 @@ internal sealed class BouncerWindow : Dialog
             if (FieldsWindow.For(this, $"Commands of {name}", "These replace the commands the bouncer has for this network.",
                 new Field("_Commands, one per line", Kind: FieldKind.Lines)) is [var lines])
             {
-                Do(ChangeCommandsAsync(name, lines, text => MessageBox.Show(this, text, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes));
+                Do(ChangeCommandsAsync(name, lines, text => ChoiceWindow.Agrees(this, text, Title, "_Replace")));
             }
         });
         if (!_isZnc)
@@ -360,7 +360,7 @@ internal sealed class BouncerWindow : Dialog
     }
 
     private void RemoveNetwork() => _ = RemoveAfterAnswerAsync(
-        question => MessageBox.Show(this, question, "Remove network", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes,
+        question => ChoiceWindow.Agrees(this, question, "Remove network", "_Remove network"),
         name => Commands.RemoveFromBouncerAsync(_app, _network, name));
 
     internal async Task RemoveAfterAnswerAsync(Func<string, bool> agrees, Func<string, Task<bool>> remove)
@@ -550,7 +550,7 @@ internal sealed class BouncerWindow : Dialog
             MakeButton("_Remove user…", () =>
             {
                 if (FieldsWindow.For(this, "Remove user", "The user's networks and settings on the bouncer are deleted too. This can't be undone.", new Field("_Name") { WhyNot = Field.Word }) is [var name]
-                    && MessageBox.Show(this, $"Delete the user {name}?", "Remove user", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
+                    && ChoiceWindow.Agrees(this, $"Delete the user {name}?", "Remove user", "_Delete user"))
                 {
                     Run("user remove -yes " + name);
                 }

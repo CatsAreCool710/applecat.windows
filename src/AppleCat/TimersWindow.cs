@@ -32,6 +32,8 @@ internal sealed class TimersWindow : Dialog
     private readonly RowList _list = new("Timers") { Height = 220 };
     private readonly Button _stop;
 
+    protected override string RemoveButton => "_Stop";
+
     public TimersWindow(Window? owner, ChatApp app, Conversation where)
         : base(owner, "Timers")
     {

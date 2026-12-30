@@ -134,7 +134,7 @@ internal sealed class NetworksWindow : Dialog
     /// <summary>Makes sure there is a nick to connect with. False when the user gave none.</summary>
     public static bool HasNick(Window owner, ChatApp app, ChatNetwork network) =>
         HasNick(app, network, nick => AskWindow.For(owner, "Your nick", "_Nick", nick),
-            question => MessageBox.Show(owner, question, "Your nick", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
+            question => ChoiceWindow.Agrees(owner, question, "Your nick", "_Use this nick"),
             problem => MessageBox.Show(owner, problem, "Your nick", MessageBoxButton.OK, MessageBoxImage.Warning));
 
     internal static bool HasNick(ChatApp app, ChatNetwork network, Func<string, string?> ask, Func<string, bool> agrees, Action<string> refuse)
@@ -375,7 +375,7 @@ internal sealed class RemoveWindow : Dialog
         var (question, hasHistory) = await app.AskBeforeRemovingAsync(network);
         if (!hasHistory)
         {
-            return MessageBox.Show(owner, question, "Remove network", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes ? false : null;
+            return ChoiceWindow.Agrees(owner, question, "Remove network", "_Remove network") ? false : null;
         }
 
         var window = new RemoveWindow(owner, network.Title, question);
@@ -925,8 +925,8 @@ internal sealed class NetworkEditor : Dialog
             return;
         }
 
-        if (window.SaveChanges(network, before) && MessageBox.Show(
-            owner, "Reconnect now to use the changes?", network.Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        if (window.SaveChanges(network, before) && ChoiceWindow.Agrees(
+            owner, "Reconnect now to use the changes?", network.Title, "_Reconnect", accepts: true))
         {
             _ = Reconnect(network);
         }

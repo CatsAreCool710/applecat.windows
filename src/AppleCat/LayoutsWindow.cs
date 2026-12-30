@@ -86,7 +86,7 @@ internal sealed class LayoutsWindow : Dialog
     {
         if (AskWindow.For(this, "Save layout", "_Name", _list.SelectedItem as string ?? "", t => t.Length == 0 ? "Type a name" : null)?.Trim() is { Length: > 0 } name
             && (!_layouts.Has(name)
-                || MessageBox.Show(this, $"There is a layout {name} already. Replace it?", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes))
+                || ChoiceWindow.Agrees(this, $"There is a layout {name} already. Replace it?", Title, "_Replace")))
         {
             _layouts.Save(name);
             Refresh();

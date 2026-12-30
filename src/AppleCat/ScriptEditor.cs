@@ -379,7 +379,7 @@ internal sealed class ScriptEditor : Dialog
         if (_unreadable || (File.Exists(_path) && File.GetLastWriteTimeUtc(_path) != _writtenAt))
         {
             var why = _unreadable ? $"AppleCat couldn't read {_name} when you opened it." : $"Another program changed {_name} since you opened it.";
-            if (MessageBox.Show(this, $"{why} Replace it with what you have here?", Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (!ChoiceWindow.Agrees(this, $"{why} Replace it with what you have here?", Title, "_Replace"))
             {
                 return false;
             }
@@ -463,7 +463,7 @@ internal sealed class ScriptEditor : Dialog
             return;
         }
 
-        switch (_answerBeforeClosing?.Invoke() ?? MessageBox.Show(this, $"Save the changes to {_name}?", Title, MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
+        switch (_answerBeforeClosing?.Invoke() ?? ChoiceWindow.Ask(this, $"Save the changes to {_name}?", Title, "_Save", "_Discard"))
         {
             case MessageBoxResult.Yes:
                 // With a mistake in it, it is saved and closes. Only when it couldn't be saved it stays.

@@ -1503,7 +1503,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     }
 
     internal static bool MayLeave(Window owner, ChatApp app) => MayLeave(app,
-        text => MessageBox.Show(owner, text, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        text => ChoiceWindow.Agrees(owner, text, "AppleCat", "_Exit anyway"))
         && ScriptEditor.MayClose();
 
     /// <summary>Exits unless the user stays for an upload or changes to a script.</summary>

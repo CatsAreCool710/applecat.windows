@@ -134,7 +134,7 @@ internal sealed class SetupWindow : Dialog
 
     private void Accept()
     {
-        if (ApplyNick(question => MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
+        if (ApplyNick(question => ChoiceWindow.Agrees(this, question, Title, "_Use this nick"),
             text => Refuse(text, _nick)))
         {
             _apply.ForEach(a => a());
