@@ -52,7 +52,14 @@ internal sealed class OperatorWindow : Dialog
         var shown = string.Join(' ', words);
         if (MessageBox.Show(this, $"Send this to the server?\n\n{shown}", "IRCop tools", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes)
         {
-            _ = _network.SendAsync(words[0], words[1..]);
+            _ = SendAsync(words);
+        }
+    }
+
+    internal async Task SendAsync(string[] words)
+    {
+        if (await _network.SendAsync(words[0], words[1..]))
+        {
             _app.Announcer.Answer("Sent");
         }
     }

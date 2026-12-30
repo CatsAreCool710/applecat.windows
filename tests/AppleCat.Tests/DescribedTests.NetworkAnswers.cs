@@ -219,4 +219,21 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Fact]
+    public Task A_disconnected_operator_does_not_hear_sent() => windows.Run(async () =>
+    {
+        var t = WindowThread.Make(TwoServers());
+        var window = new OperatorWindow(null!, t.App, t.Network.Server);
+        try
+        {
+            await window.SendAsync(["STATS", "u"]);
+            Assert.Contains("Not connected", t.App.Announcer.Last, StringComparison.Ordinal);
+            Assert.DoesNotContain("Sent", t.App.Announcer.Last, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }
