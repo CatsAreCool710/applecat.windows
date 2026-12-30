@@ -2286,12 +2286,17 @@ internal sealed partial class SettingsWindow : Dialog
             example.Text = LogStyle.WhyNotName(Name()) ?? new LogStyle("", Name()).PathOf("Libera", "#cats", DateTimeOffset.Now);
         }
 
+        var previous = way?.Split ?? LogSplit.Conversation;
         split.SelectionChanged += (_, _) =>
         {
             // One's own starts from what was chosen before it.
-            if (IsOwn() && LogStyle.WayOf(name.Text.Trim()) is not null && period.SelectedIndex > 0)
+            if (!IsOwn())
             {
-                name.Text = LogStyle.NameFor(LogSplit.Conversation, (LogPeriod)period.SelectedIndex, (LogFolders)folders.SelectedIndex);
+                previous = (LogSplit)split.SelectedIndex;
+            }
+            else if (LogStyle.WayOf(name.Text.Trim()) is not null)
+            {
+                name.Text = LogStyle.NameFor(previous, (LogPeriod)period.SelectedIndex, (LogFolders)folders.SelectedIndex);
             }
 
             Changed();

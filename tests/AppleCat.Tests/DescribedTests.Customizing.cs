@@ -118,4 +118,30 @@ public partial class DescribedTests
             settings.Close();
         }
     });
+
+    [Fact]
+    public Task A_custom_log_name_starts_with_the_chosen_way_of_splitting() => windows.Run(() =>
+    {
+        var settings = SettingsFor(WindowThread.Make().App);
+        try
+        {
+            var split = Setting<ComboBox>(settings, "Separate log files");
+            var period = Setting<ComboBox>(settings, "Start a new file");
+            foreach (var way in Enum.GetValues<LogSplit>())
+            {
+                foreach (var every in Enum.GetValues<LogPeriod>())
+                {
+                    split.SelectedIndex = (int)way;
+                    period.SelectedIndex = (int)every;
+                    split.SelectedIndex = 3;
+                    var name = Setting<TextBox>(settings, "File name pattern");
+                    Assert.Equal(LogStyle.NameFor(way, every, LogFolders.Network), name.Text);
+                }
+            }
+        }
+        finally
+        {
+            settings.Close();
+        }
+    });
 }
