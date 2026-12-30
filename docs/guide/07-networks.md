@@ -30,6 +30,8 @@ Under On connect in the network's settings is the list of channels. For each you
 
 ## Importing your networks
 
+Look for the file with the list of servers. In the file window, type `%APPDATA%` and look for a folder with the program's name. If the file you choose has no networks, AppleCat can point out a list of servers in the same folder. Highlights, aliases and ignored people stay behind.
+
 Import, in Networks (Ctrl+N), reads the settings files of common IRC programs and a phone's backup. Choose the file, then turn the networks that you want on or off with Space. Those you changed something in are on already. Connect now is for which of them to connect to right after that: those that connected by themselves in the other program, all, or none.
 
 Nicks, logins, channels and passwords come along if the file has them. Networks that connected by themselves there do it in AppleCat too. In the chat, `/import FILE` adds those you changed something in, and `/import -all FILE` the others too. `/import -list FILE` shows what is in it, and `/import -network Example FILE` adds only one. To connect to none of them yet, use `/import -noconnect FILE`, and `-connect` for all.
