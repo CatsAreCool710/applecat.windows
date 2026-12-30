@@ -85,7 +85,7 @@ internal sealed partial class ChatWindow : IClientActions
     private readonly List<(string Title, string[] Ids)> _menus =
     [
         ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "close_window", "exit"]),
-        ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "send_message", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
+        ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "send_message", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain", "say_formatting"]),
         ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "split_wider", "split_narrower", "split_higher", "split_lower", "split_equal", "close_split", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "menu_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         (BufferMenu, ["new_window", "join", "chat", "channels", "look_up", "", .. ConnectionIds, "capabilities", "", .. TalkIds, "",
             "mark_read", "mark_all_read", "history", "clear", "", .. HereIds, "pinned", "move_up", "move_down", "layouts", "",
@@ -514,6 +514,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("timers", "_Timers…", "", () => new TimersWindow(this, _app, _shown!).ShowDialog(), HasShown);
         Add("scheduled", "Sched_uled messages…", "", () => new LaterWindow(this, _app).ShowDialog());
         Add("operator", "_IRCop tools…", "", () => new OperatorWindow(this, _app, _shown!).ShowDialog(), () => _shown?.Network.IsConnected == true);
+        Add("say_formatting", "Say formatting at the _caret", "", () => _box.SayFormatting(), HasShown, group: FormatMenu);
         Add("bold", "_Bold", "Ctrl+B", () => _box.Format('\u0002', "Bold"), HasShown, group: FormatMenu);
         Add("italic", "_Italic", "Ctrl+Shift+I", () => _box.Format('\u001d', "Italic"), HasShown, group: FormatMenu);
         Add("underline", "Underli_ne", "Ctrl+U", () => _box.Format('\u001f', "Underline"), HasShown, group: FormatMenu);
@@ -1948,10 +1949,9 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void ReadAsText()
     {
-        var shown = _shown!;
-        ShowText(shown.Title,
-            string.Join(Environment.NewLine, shown.Lines.Select(l =>
-                _app.Wording.Line(l, TimePlace.Before))), startsAtEnd: true);
+        var text = TextWindow.ForBuffer(this, _shown!.Buffer);
+        text.ShowActivated = IsActive;
+        text.Separate(this).Show();
     }
 
     // ---- The user's profile.

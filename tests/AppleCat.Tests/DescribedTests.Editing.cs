@@ -221,4 +221,85 @@ public partial class DescribedTests
         EntryOf(box.EditMenu().Items, "Add to dictionary").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert.Contains("helllo", t.App.Preferences.SpellingWords);
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Reading_text_exposes_the_marks_of_each_word(bool one) => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var room = t.App.Current = t.Network.Open("#cats", ConversationKind.Channel);
+        var line = new ChatLine(t.App.Wording)
+        {
+            Kind = LineKind.Message,
+            Time = t.App.Clock.GetUtcNow(),
+            Sender = "ann",
+            Text = "Meet at \u001efive\u001e \u0002six\u0002 \u001dsharp\u001d in \u000304red\u0003",
+        };
+        room.Add(line);
+        var owner = WindowOf(t.App);
+        var view = one ? TextWindow.ForMessage(owner, line, () => { }, null) : TextWindow.ForBuffer(owner, room);
+        try
+        {
+            var box = Assert.Single(LogicalTree(view).OfType<RichTextBox>());
+            Assert.True(box.IsReadOnly);
+            Assert.True(box.IsReadOnlyCaretVisible);
+            var content = (FrameworkElement)view.Content!;
+            view.Content = null;
+            using var source = Unseen(content, 640, 360);
+            var text = (ITextProvider)UIElementAutomationPeer.CreatePeerForElement(box).GetPattern(PatternInterface.Text)!;
+            var all = text.DocumentRange;
+            Assert.Contains("Meet at five six sharp in red", all.GetText(-1), StringComparison.Ordinal);
+            object Attribute(string word, AutomationTextAttribute which) => all.FindText(word, false, false).GetAttributeValue(which.Id);
+            Assert.NotEqual(Attribute("six", TextPatternIdentifiers.StrikethroughStyleAttribute), Attribute("five", TextPatternIdentifiers.StrikethroughStyleAttribute));
+            Assert.True(Assert.IsType<int>(Attribute("six", TextPatternIdentifiers.FontWeightAttribute)) >= 700);
+            Assert.True(Assert.IsType<bool>(Attribute("sharp", TextPatternIdentifiers.IsItalicAttribute)));
+            if (!Theme.IsContrast)
+            {
+                Assert.NotEqual(Attribute("five", TextPatternIdentifiers.ForegroundColorAttribute), Attribute("red", TextPatternIdentifiers.ForegroundColorAttribute));
+            }
+        }
+        finally
+        {
+            view.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(SpeechFormatting.None, "five six sharp")]
+    [InlineData(SpeechFormatting.StruckOut, "five struck out six sharp")]
+    [InlineData(SpeechFormatting.All, "five struck out six bold sharp italic")]
+    public Task The_spoken_line_describes_only_the_marks_that_were_chosen(SpeechFormatting how, string spoken) => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        t.App.Preferences.SpokenFormatting = how;
+        var line = new ChatLine(t.App.Wording)
+        {
+            Kind = LineKind.Message,
+            Time = t.App.Clock.GetUtcNow(),
+            Sender = "ann",
+            Text = "\u001efive\u001e \u0002six\u0002 \u001dsharp\u001d",
+        };
+        Assert.Contains(spoken, t.App.Wording.Line(line), StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task Formatting_can_be_checked_at_the_caret() => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        t.App.Current = t.Network.Server;
+        var window = WindowOf(t.App);
+        var box = window.Writing.Box;
+        box.Text = "one \u0002two\u0002";
+        box.CaretIndex = 6;
+        var mark = Assert.Single(((IClientActions)window).Actions, action => action.Name == "say_formatting");
+        t.Listener.Take();
+        Assert.True(mark.Run());
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Assert.Contains("bold", t.App.Announcer.Last, StringComparison.OrdinalIgnoreCase);
+        box.CaretIndex = box.Text.Length;
+        Assert.True(mark.Run());
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Assert.Contains("plain", t.App.Announcer.Last, StringComparison.OrdinalIgnoreCase);
+    });
 }

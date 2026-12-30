@@ -15,11 +15,15 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Collections.Immutable;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using AppleCat.Core;
+using AppleCat.Irc.Text;
 
 namespace AppleCat;
 
@@ -1025,14 +1029,14 @@ internal sealed class TextWindow : Dialog
     /// <param name="openLink">Opens its link, or asks which one. Null when it has none.</param>
     public static TextWindow ForMessage(Window owner, ChatLine line, Action copy, Action? openLink)
     {
-        var (title, text) = Wording.Viewed(line);
+        var (title, _) = Wording.Viewed(line, out var parts);
         List<Button> buttons = [MakeButton("_Copy message", copy)];
         if (openLink is not null)
         {
             buttons.Add(MakeButton("Open _link", openLink));
         }
 
-        var window = new TextWindow(owner, title, text, false, [.. buttons]);
+        var window = new TextWindow(owner, title, Marked([parts]), false, buttons);
         window.Size(640, 360);
 
         // The title has said who it is from.
@@ -1040,13 +1044,41 @@ internal sealed class TextWindow : Dialog
         return window;
     }
 
-    private readonly TextBox _text;
+    internal static TextWindow ForBuffer(Window owner, Conversation room)
+    {
+        var wording = room.Network.App.Wording;
+        return new(owner, room.Title, Marked(room.Lines.Select(l => wording.MarkedLine(l, TimePlace.Before))), true, []);
+    }
+
+    // With a run per style a screen reader can ask about just the word under the caret.
+    private static RichTextBox Marked(IEnumerable<ImmutableArray<TextSpan>> lines)
+    {
+        var document = new FlowDocument { PagePadding = new Thickness(0) };
+        foreach (var line in lines)
+        {
+            var paragraph = new Paragraph { Margin = new Thickness(0), FlowDirection = Fields.DirectionOf(string.Concat(line.Select(p => p.Text))) };
+            foreach (var span in line)
+            {
+                var run = new Run(span.Text);
+                MessageRow.Dress(run, span.Style, Theme.Preferences);
+                paragraph.Inlines.Add(run);
+            }
+
+            document.Blocks.Add(paragraph);
+        }
+
+        return new RichTextBox(document)
+        {
+            IsReadOnly = true,
+            IsReadOnlyCaretVisible = true,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+    }
+
+    private readonly TextBoxBase _text;
 
     public TextWindow(Window owner, string title, string text, bool startsAtEnd = false, params Button[] buttons)
-        : base(owner, title, canResize: true)
-    {
-        Size(760, 560);
-        var box = new FieldText
+        : this(owner, title, new FieldText
         {
             Text = text,
             IsReadOnly = true,
@@ -1054,13 +1086,28 @@ internal sealed class TextWindow : Dialog
             TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             FlowDirection = Fields.DirectionOf(text),
-        };
+        }, startsAtEnd, buttons)
+    {
+    }
+
+    private TextWindow(Window owner, string title, TextBoxBase box, bool startsAtEnd, IReadOnlyList<Button> buttons)
+        : base(owner, title, canResize: true)
+    {
+        Size(760, 560);
         _text = box;
         AutomationProperties.SetName(box, title);
         Fill(box, [.. buttons, MakeButton("Close", Close, isCancel: true)]);
         Loaded += (_, _) =>
         {
-            box.CaretIndex = startsAtEnd ? box.Text.LastIndexOf('\n') + 1 : 0;
+            if (box is TextBox plain)
+            {
+                plain.CaretIndex = startsAtEnd ? plain.Text.LastIndexOf('\n') + 1 : 0;
+            }
+            else if (box is RichTextBox rich && startsAtEnd && rich.Document.Blocks.LastBlock is { } last)
+            {
+                rich.CaretPosition = last.ContentStart;
+            }
+
             box.Focus();
             if (startsAtEnd)
             {

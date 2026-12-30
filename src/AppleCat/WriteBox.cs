@@ -212,6 +212,15 @@ internal sealed class WriteBox : FieldText
         Insert(text);
     }
 
+    /// <summary>How the next letter would appear, even just after an opening or closing code.</summary>
+    internal void SayFormatting()
+    {
+        const char Letter = '\ufffc';
+        var said = Wording.DescribeFormatting(Text[..CaretIndex] + Letter);
+        var style = said[(said.LastIndexOf(Letter) + 1)..].Trim();
+        _app.Announcer.Answer(style.Length == 0 ? "Plain text" : style);
+    }
+
     /// <summary>Puts a formatting code at the caret, or around what is selected.</summary>
     public void Format(char code, string name, string value = "")
     {
