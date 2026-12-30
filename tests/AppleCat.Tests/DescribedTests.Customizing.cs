@@ -144,4 +144,24 @@ public partial class DescribedTests
             settings.Close();
         }
     });
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ann")]
+    public Task Automatic_is_for_a_nick_whose_color_can_be_removed(string nick) => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var color = new NickColorWindow(null, t.Network, nick);
+        try
+        {
+            var all = LogicalTree(color).ToList();
+            var name = Assert.Single(all.OfType<TextBox>().Select(AutomationProperties.GetName), s => s.StartsWith("Color name", StringComparison.Ordinal));
+            Assert.Equal(nick.Length > 0, name.Contains("blank for automatic", StringComparison.Ordinal));
+            Assert.Equal(nick.Length > 0, all.OfType<Button>().Any(b => Equals(b.Content, "_Automatic")));
+        }
+        finally
+        {
+            color.Close();
+        }
+    });
 }

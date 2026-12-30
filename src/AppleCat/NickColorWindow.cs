@@ -38,12 +38,13 @@ internal sealed class NickColorWindow : Dialog
         (_network, Nick) = (network, nick);
         var form = new Form();
         _who = nick.Length == 0 ? form.AddText("_Nick", "") : null;
-        _color = form.AddText("Color name or n_umber, such as purple or #8000FF (blank for automatic)", network.ColorNameOf(nick) ?? "");
-        form.Children.Add(ColorFields.Buttons(this, _color, network.App.Announcer.Answer, "C_hoose…", MakeButton("_Automatic", () =>
+        var blank = _who is null ? " (blank for automatic)" : "";
+        _color = form.AddText("Color name or n_umber, such as purple or #8000FF" + blank, network.ColorNameOf(nick) ?? "");
+        form.Children.Add(ColorFields.Buttons(this, _color, network.App.Announcer.Answer, "C_hoose…", _who is not null ? [] : [MakeButton("_Automatic", () =>
         {
             _color.Text = "";
             network.App.Announcer.Answer("Automatic color");
-        })));
+        })]));
         form.Children.Add(_sample);
         form.AddNote($"This is for {network.Title}. It is made lighter or darker when it couldn't be read.");
         _color.TextChanged += (_, _) => ShowSample();
