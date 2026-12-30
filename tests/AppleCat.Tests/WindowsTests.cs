@@ -512,6 +512,28 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     }
 
     [Fact]
+    public void A_second_background_start_leaves_the_first_alone()
+    {
+        Assert.Equal("", Program.RestartArguments("", false));
+        Assert.Equal("--background", Program.RestartArguments("", true));
+        var folder = Path.Combine(_folder, "with a space");
+        Assert.Equal($"--background --data \"{folder}\"", Program.RestartArguments(folder, true));
+        Assert.Equal($"--data \"{folder}\"", Program.RestartArguments(folder, false));
+        var called = 0;
+        bool Call(string text)
+        {
+            called++;
+            return true;
+        }
+
+        Assert.True(SingleInstance.HandOver("", true, Call));
+        Assert.Equal(0, called);
+        Assert.True(SingleInstance.HandOver("", false, Call));
+        Assert.True(SingleInstance.HandOver(IconMenu.Quiet, true, Call));
+        Assert.Equal(2, called);
+    }
+
+    [Fact]
     public void The_menu_of_the_icon_leads_back_to_its_buffers() => OneThread.Run(async () =>
     {
         await using var t = new TestApp();

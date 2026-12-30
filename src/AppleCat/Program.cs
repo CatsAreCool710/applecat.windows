@@ -62,7 +62,7 @@ internal static partial class Program
                 ErrorLog.Write(e.Exception);
                 Application.Current?.Dispatcher.BeginInvoke(() => Tell(e.Exception.GetBaseException()));
             };
-            using var instance = SingleInstance.Start(folder, link ?? "");
+            using var instance = SingleInstance.Start(folder, link ?? "", isQuiet: isQuiet);
             if (instance is null)
             {
                 return 0;
@@ -101,6 +101,12 @@ internal static partial class Program
 
     /// <summary>A folder as Windows' programs read it back: a \\ before the last quote would make that a part of the name.</summary>
     internal static string Quoted(string folder) => folder.EndsWith('\\') ? $"\"{folder}\\\"" : $"\"{folder}\"";
+
+    internal static string RestartArguments(string folder, bool background)
+    {
+        var data = folder.Length == 0 ? "" : $"--data {Quoted(folder)}";
+        return background ? data.Length == 0 ? Registration.Quietly : $"{Registration.Quietly} {data}" : data;
+    }
 
     /// <summary>Set to start again after ending.</summary>
     public static bool StartsAgain { get; set; }
@@ -206,7 +212,9 @@ internal static partial class Program
 
         // Windows starts it again after a crash, or after a restart for updates. The link that it was
         // opened with this time isn't opened once more then.
-        _ = Native.RegisterApplicationRestart(folder == Read([]).Folder ? "" : $"--data {Quoted(folder)}", 0);
+        var ownFolder = folder == Read([]).Folder ? "" : folder;
+        void Restart(bool background) => _ = Native.RegisterApplicationRestart(RestartArguments(ownFolder, background), 0);
+        Restart(isQuiet);
         FilesWindow.Prepare(chat.Files);
         chat.PreferencesChanged += () => speech.UseWindowsVoice(settings.Preferences);
         speech.UseWindowsVoice(settings.Preferences);
@@ -248,6 +256,9 @@ internal static partial class Program
         };
         window.Exiting += instance.StopListening;
         _ = instance.ListenAsync(text => window.Called(text));
+        void Changed() => Restart(!window.IsVisible || window.WindowState == WindowState.Minimized);
+        window.StateChanged += (_, _) => Changed();
+        window.IsVisibleChanged += (_, _) => Changed();
         window.ShowFirst(isQuiet);
         window.Begin(store.Problem, store.IsOlder, problem, link);
         _iconMenu = new IconMenu(chat, folder == Read([]).Folder ? "" : folder);

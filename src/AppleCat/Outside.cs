@@ -354,11 +354,13 @@ internal sealed partial class SingleInstance : IDisposable
 
     public bool IsFirst { get; }
 
+    internal static bool HandOver(string text, bool isQuiet, Func<string, bool> call) => (isQuiet && text.Length == 0) || call(text);
+
     /// <summary>
     /// Starts, or gives null after handing over to the one that is running. One that is just
     /// ending doesn't answer, so that is waited for: two at once would spoil each other's files.
     /// </summary>
-    public static SingleInstance? Start(string folder, string text, Action? waits = null)
+    public static SingleInstance? Start(string folder, string text, Action? waits = null, bool isQuiet = false)
     {
         var started = Stopwatch.GetTimestamp();
         while (true)
@@ -376,7 +378,7 @@ internal sealed partial class SingleInstance : IDisposable
                     throw new IOException("AppleCat can't have its data folder for itself. " + problem.Message, problem);
                 }
 
-                if (instance.Call(text))
+                if (HandOver(text, isQuiet, instance.Call))
                 {
                     return null;
                 }
