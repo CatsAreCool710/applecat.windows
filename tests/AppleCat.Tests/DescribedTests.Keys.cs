@@ -76,4 +76,31 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Fact]
+    public Task Terminal_keys_stay_out_of_the_window_and_keep_their_commands() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var p = app.Preferences;
+        p.CommandKeys["F9"] = "/say window";
+        Shortcuts.SetCommands(p, ClientKind.Cli, new Dictionary<string, string> { ["F9"] = "/say terminal" });
+        var window = SettingsFor(app);
+        try
+        {
+            var list = Setting<RowList>(window, "Keyboard shortcuts");
+            Assert.Equal("F9", Assert.Single(list.Rows<Shortcut>()).Keys);
+            Assert.DoesNotContain(WindowOf(app).KeysByMenu().SelectMany(g => g.Entries), entry => entry.Name.StartsWith("terminal/", StringComparison.Ordinal));
+            using var source = Unseen(new Border(), 50, 50);
+            WaitForKeys();
+            list.RaiseEvent(new KeyEventArgs(new Held(), source, 0, Key.Delete) { RoutedEvent = Keyboard.KeyDownEvent });
+            Assert.Empty(list.Rows<Shortcut>());
+            Assert.True(await window.AcceptAsync(null, _ => false, problem => Assert.Fail(problem)));
+            Assert.Empty(Shortcuts.CommandsFor(p, ClientKind.Gui));
+            Assert.Equal("/say terminal", Shortcuts.CommandsFor(p, ClientKind.Cli)["F9"]);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }

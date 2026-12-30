@@ -107,7 +107,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         if (isUnseen)
         {
             // Those who only look at it want to know the keys too.
-            _keys = new KeyMap(_actions, app.Preferences.Keys, app.Preferences.CommandKeys.Keys);
+            _keys = new KeyMap(_actions, app.Preferences.Keys, CommandKeys);
             NameFormatBar();
             if (main is not null)
             {
@@ -763,7 +763,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         NumberKeyUses.CheckMore(p);
         KeyChord.ForMoreWindows = p.MoreConversationKeys;
         (KeyChord.ForWindows, KeyChord.ForMessages, KeyChord.ForOther) = (p.ConversationKeys, p.MessageKeys, p.OtherMessageKeys);
-        _keys = new KeyMap(_actions, p.Keys, p.CommandKeys.Keys);
+        _keys = new KeyMap(_actions, p.Keys, CommandKeys);
         BuildMenus();
         if (_main is null)
         {
@@ -1194,7 +1194,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>The first keys of a shortcut of several, such as Ctrl+K of Ctrl+K, C, or empty.</summary>
     private string _begun = "";
 
-    private bool IsStart(string keys) => _keys.All.Concat(_app.Preferences.CommandKeys.Keys).Any(k => Shortcuts.IsStart(keys, k));
+    private bool IsStart(string keys) => _keys.All.Concat(CommandKeys).Any(k => Shortcuts.IsStart(keys, k));
 
     private void Begin(string keys)
     {

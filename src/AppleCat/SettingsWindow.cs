@@ -2481,7 +2481,7 @@ internal sealed partial class SettingsWindow : Dialog
 
             if (!commands.SequenceEqual(_keys.OfCommands))
             {
-                _p.CommandKeys = _keys.OfCommands;
+                Shortcuts.SetCommands(_p, ClientKind.Gui, _keys.OfCommands);
             }
         });
         return f;

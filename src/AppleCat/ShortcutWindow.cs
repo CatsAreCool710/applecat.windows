@@ -37,7 +37,7 @@ internal sealed class ShortcutEdits(IReadOnlyList<AppAction> actions, Preference
     public Dictionary<string, string> OfActions { get; } = new(preferences.Keys);
 
     /// <summary>Commands by their keys.</summary>
-    public Dictionary<string, string> OfCommands { get; } = new(preferences.CommandKeys);
+    public Dictionary<string, string> OfCommands { get; } = Shortcuts.CommandsFor(preferences, ClientKind.Gui);
 
     public KeyMap Map => new(actions, OfActions, OfCommands.Keys);
 
@@ -121,7 +121,15 @@ internal sealed class ShortcutEdits(IReadOnlyList<AppAction> actions, Preference
     public static bool CanReset(Shortcut its) => its.Action is { } action && KeyText.Canon(action.UsualKeys) is { } usual && usual != its.Keys;
 
     /// <summary>Gives every action its usual keys, unless a command has them.</summary>
-    public void ResetAll() => Shortcuts.ResetAll(OfActions, OfCommands.Keys, keys => Map.Find(keys)?.Id);
+    public void ResetAll()
+    {
+        var terminal = OfActions.Where(a => a.Key.StartsWith(Shortcuts.TerminalPrefix, StringComparison.Ordinal)).ToList();
+        Shortcuts.ResetAll(OfActions, OfCommands.Keys, keys => Map.Find(keys)?.Id);
+        foreach (var (name, keys) in terminal)
+        {
+            OfActions[name] = keys;
+        }
+    }
 }
 
 /// <summary>Something that a shortcut can be for. Its text is what goes into the field.</summary>

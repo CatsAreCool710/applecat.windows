@@ -81,6 +81,7 @@ internal sealed partial class ChatWindow : IClientActions
     private const string ExtrasMenu = "E_xtras";
 
     private readonly List<AppAction> _actions = [];
+    private IEnumerable<string> CommandKeys => _app.Preferences.CommandKeys.Keys.Where(k => !k.StartsWith(Shortcuts.TerminalPrefix, StringComparison.Ordinal));
     private readonly List<(string Title, string[] Ids)> _menus =
     [
         ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "close_window", "exit"]),
@@ -141,7 +142,7 @@ internal sealed partial class ChatWindow : IClientActions
         {
             changed[action] = "";
         }
-        else if (WhyNotKeys(keys, _keys.All.Where(k => _keys.Find(k)!.Id != action).Concat(_app.Preferences.CommandKeys.Keys)) is { } problem)
+        else if (WhyNotKeys(keys, _keys.All.Where(k => _keys.Find(k)!.Id != action).Concat(CommandKeys)) is { } problem)
         {
             return problem;
         }
@@ -262,7 +263,7 @@ internal sealed partial class ChatWindow : IClientActions
         {
             _app.Preferences.CommandKeys.Remove(KeyText.Canon(keys) ?? keys);
         }
-        else if (WhyNotKeys(keys, _keys.All.Concat(_app.Preferences.CommandKeys.Keys)) is { } problem)
+        else if (WhyNotKeys(keys, _keys.All.Concat(CommandKeys)) is { } problem)
         {
             return problem;
         }
@@ -773,7 +774,7 @@ internal sealed partial class ChatWindow : IClientActions
             });
         }
 
-        _keys = new KeyMap(_actions, _app.Preferences.Keys, _app.Preferences.CommandKeys.Keys);
+        _keys = new KeyMap(_actions, _app.Preferences.Keys, CommandKeys);
         BuildMenus();
     }
 
@@ -2299,7 +2300,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     /// <summary>What every key does, by the menu that it is in.</summary>
     internal IEnumerable<(string Category, IEnumerable<(string Name, string About)> Entries)> KeysByMenu() =>
-        KeyHelp.ByMenu(_actions, _menus, _keys, _app.Preferences.CommandKeys.Select(k => (k.Key, k.Value)), _app.Preferences);
+        KeyHelp.ByMenu(_actions, _menus, _keys, Shortcuts.CommandsFor(_app.Preferences, ClientKind.Gui).Select(k => (k.Key, k.Value)), _app.Preferences);
 
     /// <summary>The Buffer menu as it is for something that is open, for the tests.</summary>
     internal ItemCollection BufferMenuFor(Conversation where)

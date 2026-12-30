@@ -994,6 +994,21 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
         Assert.Equal(told, SetupWindow.Schedules(new Preferences { UpdateCheck = program, ExtensionCheck = extensions }));
 
     [Fact]
+    public void Resetting_shortcuts_leaves_the_terminal_side_alone()
+    {
+        var p = new Preferences();
+        p.CommandKeys["terminal/F9"] = "/status";
+        p.Keys["terminal/find"] = "F8";
+        p.Keys["find"] = "F7";
+        var keys = new ShortcutEdits([new("find", "Search", "Ctrl+F", () => { })], p);
+        keys.ResetAll();
+        Assert.Equal("F8", keys.OfActions["terminal/find"]);
+        Assert.False(keys.OfActions.ContainsKey("find"));
+        Assert.Empty(keys.OfCommands);
+        Assert.Equal("Ctrl+F", Assert.Single(keys.All).Keys);
+    }
+
+    [Fact]
     public void Shortcuts_are_added_changed_and_reset()
     {
         AppAction Of(string id, string keys) => new(id, id.ToUpperInvariant(), keys, () => { });
