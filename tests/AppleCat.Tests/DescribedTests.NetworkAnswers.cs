@@ -69,4 +69,154 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Theory]
+    [InlineData("", true, "6697")]
+    [InlineData("", false, "6667")]
+    [InlineData("7000", false, "7000")]
+    public void Editing_a_nick_on_soju_keeps_the_port(string port, bool encrypted, string expected)
+    {
+        var initial = BouncerWindow.FirstPort(port, encrypted);
+        Assert.Equal(expected, initial);
+        Assert.Null(BouncerWindow.PortChange(port, encrypted, initial));
+        Assert.Equal((ushort)7123, BouncerWindow.PortChange(port, encrypted, "7123"));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public Task Removing_a_network_here_waits_for_the_bouncer(bool removed, bool closed) => windows.Run(async () =>
+    {
+        var config = TwoServers();
+        config.Bouncer = BouncerKind.Soju;
+        var t = WindowThread.Make(config);
+        var here = t.App.AddNetwork(new NetworkConfig { Name = "Other", Nick = "me", Host = "other.test", ConnectAtStart = false });
+        var window = new BouncerWindow(null!, t.App, t.Network);
+        try
+        {
+            var response = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var questions = 0;
+            var removing = window.RemoveHereAsync(here, response.Task, () =>
+            {
+                questions++;
+                return Task.FromResult<bool?>(null);
+            });
+            var alreadyAsked = questions;
+            if (closed)
+            {
+                window.Close();
+            }
+
+            response.SetResult(removed);
+            await removing;
+            Assert.Equal(0, alreadyAsked);
+            Assert.Equal(removed && !closed ? 1 : 0, questions);
+            Assert.Contains(here, t.App.Networks);
+        }
+        finally
+        {
+            if (!closed)
+            {
+                window.Close();
+            }
+        }
+    });
+
+    [Theory]
+    [InlineData("renamed")]
+    [InlineData("replaced")]
+    [InlineData("other bouncer")]
+    public Task A_question_about_removal_only_counts_for_the_same_network(string change) => windows.Run(async () =>
+    {
+        var config = TwoServers();
+        config.Bouncer = BouncerKind.Soju;
+        var t = WindowThread.Make(config);
+        static BouncerNetwork Entry(string id, string name) => new(id, ImmutableSortedDictionary<string, string>.Empty.Add("name", name));
+        var known = t.Network.BouncerNetworks;
+        known["7"] = Entry("7", "cats");
+        var window = new BouncerWindow(null!, t.App, t.Network);
+        try
+        {
+            var asked = false;
+            var sent = false;
+            await window.RemoveAfterAnswerAsync(text =>
+            {
+                Assert.Contains("cats", text, StringComparison.Ordinal);
+                asked = true;
+                if (change == "other bouncer")
+                {
+                    t.App.ChangeNetwork(t.Network, config.Copy());
+                }
+                else
+                {
+                    known["7"] = Entry("7", "dogs");
+                    if (change == "replaced")
+                    {
+                        known["8"] = Entry("8", "cats");
+                    }
+                }
+
+                return true;
+            }, _ =>
+            {
+                sent = true;
+                return Task.FromResult(false);
+            });
+            Assert.True(asked);
+            Assert.False(sent);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task A_command_on_one_line_is_sent_as_one_line() => windows.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        var config = server.Config();
+        await using var t = new TestApp(config) { Server = server };
+        var connecting = t.Network.ConnectAsync();
+        await server.Accept("batch labeled-response soju.im/bouncer-networks soju.im/bouncer-networks-notify");
+        await connecting;
+        await t.Until(() => t.Network.IsConnected, "connected");
+        (config.Bouncer, config.BouncerNetwork) = (BouncerKind.Soju, "libera");
+        t.Network.Handle(new BouncerNetworkEvent(new BouncerNetwork("7",
+            ImmutableSortedDictionary<string, string>.Empty.Add("name", "libera").Add("state", "connected")), IsRemoved: false));
+        var window = new BouncerWindow(null!, t.App, t.Network);
+        try
+        {
+            var changing = window.ChangeCommandsAsync("libera", "/msg bot hello; there", _ => true);
+            var sent = await server.Expect("PRIVMSG BouncerServ :network update ");
+            await server.Expect("PING applecat-networks");
+            await server.Send(":s PONG s applecat-networks");
+            Assert.True(await changing.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+            Assert.Equal("PRIVMSG BouncerServ :network update \"libera\" -connect-command \"PRIVMSG bot :hello; there\"", sent);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task Clearing_the_commands_of_a_bouncer_asks_first() => windows.Run(async () =>
+    {
+        var config = TwoServers();
+        config.Bouncer = BouncerKind.Soju;
+        var t = WindowThread.Make(config);
+        var window = new BouncerWindow(null!, t.App, t.Network);
+        try
+        {
+            List<string> questions = [];
+            Assert.False(await window.ChangeCommandsAsync("libera", " ", text => { questions.Add(text); return false; }));
+            Assert.Contains("libera", Assert.Single(questions), StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }
