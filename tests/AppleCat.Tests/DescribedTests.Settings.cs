@@ -219,4 +219,30 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_number_turned_off_does_not_stop_other_settings(bool hidden) => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var window = SettingsFor(app);
+        try
+        {
+            var on = Setting<CheckBox>(window, hidden ? "Use a proxy" : "Show Windows notifications");
+            on.IsChecked = true;
+            var number = Setting<TextBox>(window, hidden ? "Proxy port" : "On servers that");
+            var old = number.Text;
+            number.Text = "";
+            on.IsChecked = false;
+            Setting<TextBox>(window, "Your usual nick").Text = "newnick";
+            Assert.True(await window.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
+            Assert.Equal("newnick", app.Preferences.UsualNick);
+            Assert.Equal(old, (hidden ? app.Preferences.ProxyPort : app.Preferences.FriendCheckMinutes).ToString(System.Globalization.CultureInfo.CurrentCulture));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }

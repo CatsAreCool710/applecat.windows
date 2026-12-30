@@ -2476,6 +2476,12 @@ internal sealed partial class SettingsWindow : Dialog
 
         foreach (var (text, name, least, most, keep) in _numbers)
         {
+            // IsVisible is also false on a page that hasn't been visited yet.
+            if (!text.IsEnabled || text.Visibility != Visibility.Visible || text.Tag is UIElement { Visibility: not Visibility.Visible })
+            {
+                continue;
+            }
+
             if (!int.TryParse(text.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var number) || number < least || number > most)
             {
                 _pages.GoTo(text);
