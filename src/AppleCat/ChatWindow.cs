@@ -59,9 +59,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     /// <summary>What plugins and scripts have in the status bar. All of it is in the tooltip when it is too long.</summary>
     private readonly TextBlock _added = new() { TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 500 };
-    private readonly TextBlock _answer = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly AnswerLine _answer;
     private readonly TextBlock _caption = new();
-    private long _answerAt;
     private readonly StatusBar _bar = new();
     private long _captionAt;
 
@@ -93,6 +92,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences, () => _shown)) { SelectionMode = SelectionMode.Extended };
         _panes = [_active = new ChatPane(app)];
         _area = new SplitArea(() => _app.Splits);
+        _answer = new AnswerLine(this, ShowBar) { TextTrimming = TextTrimming.CharacterEllipsis };
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat;component/AppleCat.ico"));
         UseLayoutRounding = true;
         SetResourceReference(BackgroundProperty, Theme.Back);
@@ -154,18 +154,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 ShowWaiting();
             }
 
-            if (_caption.Text.Length > 0 && Environment.TickCount64 - _captionAt > 5000)
-            {
-                _caption.Text = "";
-                ShowBar();
-            }
-
-            if (_answer.Text.Length > 0 && Environment.TickCount64 - _answerAt > 10_000)
-            {
-                _answer.Text = "";
-                _answer.ToolTip = null;
-                ShowBar();
-            }
+            CheckCaption(Environment.TickCount64);
         };
 
         ListenToWindow(conversation);
@@ -461,7 +450,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     /// <summary>
     /// What a screen reader is told is seen too, or a command that can't be done would seem to do
-    /// nothing. Without a status bar, only what answers a command brings it out for a moment.
+    /// nothing. Without a status bar, only an answer to a command brings it out.
     /// </summary>
     internal void ShowAnswer(string text, Dialog? active)
     {
@@ -472,7 +461,16 @@ internal sealed partial class ChatWindow : Window, IDisposable
         else if (_app.Preferences.ShowsStatusBar || _box.WasCommanded)
         {
             _answer.ToolTip = text;
-            (_answer.Text, _answerAt) = (Wording.Shorten(text.ReplaceLineEndings(" "), 300), Environment.TickCount64);
+            _answer.Tell(Wording.Shorten(text.ReplaceLineEndings(" "), 300));
+            ShowBar();
+        }
+    }
+
+    internal void CheckCaption(long now)
+    {
+        if (_caption.Text.Length > 0 && now - _captionAt > 5000)
+        {
+            _caption.Text = "";
             ShowBar();
         }
     }

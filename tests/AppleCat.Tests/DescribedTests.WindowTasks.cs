@@ -17,6 +17,7 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using AppleCat.Core;
 
@@ -74,6 +75,62 @@ public partial class DescribedTests
         var origin = caption.TransformToAncestor(content).Transform(new Point());
         Assert.InRange(origin.X, 0, width - caption.ActualWidth + 1);
         Assert.Equal(text, answer.ToolTip);
+    });
+
+    [Fact]
+    public Task The_name_of_the_sound_expires_but_the_answer_waits() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        app.Preferences.ShowsStatusBar = true;
+        var main = WindowOf(app);
+        var (answer, caption) = main.Feedback;
+        main.ShowAnswer("Already open", null);
+        caption.Text = "Channel message";
+        main.CheckCaption(Environment.TickCount64 + 60_000);
+        Assert.Empty(caption.Text);
+        Assert.Equal("Already open", answer.Text);
+        Assert.Equal("Already open", answer.ToolTip);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Only_a_key_that_did_something_takes_away_the_previous_answer(bool inDialog) => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        app.Preferences.ShowsStatusBar = true;
+        var main = WindowOf(app);
+        var dialog = inDialog ? new TextWindow(main, "Sound", "Choose a sound") : null;
+        Window window = dialog is null ? main : dialog;
+        using var source = Unseen(new Border(), 40, 40);
+        void Answer() => main.ShowAnswer("Already open", dialog);
+        Answer();
+        var line = inDialog ? Assert.Single(LogicalTree(window).OfType<TextBlock>(), one => one.Text == "Already open") : main.Feedback.Answer;
+        void Press(Key key)
+        {
+            var args = new KeyEventArgs(new Held(), source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            window.RaiseEvent(args);
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+
+        window.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F18)
+            {
+                Answer();
+            }
+
+            e.Handled = e.Key is Key.F18 or Key.F19;
+        };
+
+        Press(Key.F17);
+        Assert.Equal("Already open", line.Text);
+        Press(Key.F18);
+        Assert.Equal("Already open", line.Text);
+        Press(Key.F19);
+        Assert.Empty(line.Text);
+        Assert.Null(line.ToolTip);
+        dialog?.Close();
     });
 
     [Theory]

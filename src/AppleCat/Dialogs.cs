@@ -23,19 +23,56 @@ using AppleCat.Core;
 
 namespace AppleCat;
 
+/// <summary>An answer waits for the next one or a key that the window uses.</summary>
+internal sealed class AnswerLine : TextBlock
+{
+    private int _number;
+
+    public AnswerLine(Window window, Action? cleared = null)
+    {
+        // An action can handle the preview or the ordinary event. A key that answers again,
+        // even with the same words, must leave its own answer in view.
+        var beforeKey = 0;
+        var beforeText = 0;
+        window.PreviewKeyDown += (_, e) => After(e, beforeKey = _number);
+        window.AddHandler(KeyDownEvent, new KeyEventHandler((_, e) => After(e, beforeKey)), true);
+        window.PreviewTextInput += (_, e) => After(e, beforeText = _number);
+        window.AddHandler(TextInputEvent, new TextCompositionEventHandler((_, e) => After(e, beforeText)), true);
+
+        void After(RoutedEventArgs e, int before)
+        {
+            if (Text.Length > 0 && _number == before)
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (e.Handled && _number == before && Text.Length > 0)
+                    {
+                        Text = "";
+                        ToolTip = null;
+                        Visibility = Visibility.Collapsed;
+                        cleared?.Invoke();
+                    }
+                });
+            }
+        }
+    }
+
+    public void Tell(string text)
+    {
+        _number++;
+        Text = text;
+        Visibility = Visibility.Visible;
+    }
+}
+
 /// <summary>A window with fields and buttons, all named, sized and coloured the same way.</summary>
 internal class Dialog : Window
 {
     private readonly Border _whole = new() { Margin = new Thickness(12) };
     private readonly Size _room;
+    private readonly AnswerLine _answer;
 
-    private readonly TextBlock _answer = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 4, 8, 0) };
-
-    internal void AnswerHere(string text)
-    {
-        _answer.Text = text;
-        _answer.Visibility = Visibility.Visible;
-    }
+    internal void AnswerHere(string text) => _answer.Tell(text);
 
     internal void Hint(Announcer announcer, string message)
     {
@@ -49,6 +86,8 @@ internal class Dialog : Window
     public Dialog(Window? owner, string title, bool canResize = false)
     {
         Title = title;
+
+        _answer = new AnswerLine(this) { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 4, 8, 0) };
 
         // Of a window that says it is a dialog, screen readers read every label at once when it opens.
         // This way they read its title and what has focus.
