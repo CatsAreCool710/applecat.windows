@@ -53,4 +53,50 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Theory]
+    [InlineData("Settings", false)]
+    [InlineData("Networks", false)]
+    [InlineData("Links", false)]
+    [InlineData("File transfers and direct chats", false)]
+    [InlineData("Join channel", true)]
+    [InlineData("Private chat", true)]
+    public Task Dots_in_the_menu_mean_there_is_more_to_choose(string label, bool asks) => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var room = t.Network.Open("#cats", ConversationKind.Channel);
+        var line = new ChatLine(t.App.Wording) { Kind = LineKind.Message, Text = "cat", Time = t.App.Clock.GetUtcNow() };
+        var window = WindowOf(t.App);
+        var names = TitlesIn(window.MenusFor(room, line, "ann").First().Items).Concat(TitlesIn(window.BufferMenuFor(room))).ToList();
+        var exact = asks ? label + "…" : label;
+        Assert.Contains(exact, names);
+        Assert.DoesNotContain(asks ? label : label + "…", names);
+    });
+
+    private static IEnumerable<string> TitlesIn(ItemCollection items)
+    {
+        foreach (var item in items.OfType<MenuItem>())
+        {
+            yield return LabelOf(item);
+            foreach (var name in TitlesIn(item.Items))
+            {
+                yield return name;
+            }
+        }
+    }
+
+    [Fact]
+    public Task Upload_file_still_asks_for_a_file() => windows.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config()) { Server = server };
+        t.App.Preferences.UploadSite = "https://files.example/upload";
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await t.Until(() => t.Network.ConnectedFor is not null, "connected");
+        var room = t.App.Current = t.Network.OpenChat("ann");
+        var names = TitlesIn(WindowOf(t.App).BufferMenuFor(room)).ToList();
+        Assert.Contains("Upload file…", names);
+        Assert.DoesNotContain("Upload file", names);
+    });
 }

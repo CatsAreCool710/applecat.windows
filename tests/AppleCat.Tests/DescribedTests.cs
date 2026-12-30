@@ -372,12 +372,12 @@ public partial class DescribedTests(WindowThread windows)
             var own = app.AddWindow("pets", default)!;
             (string Name, Conversation Where, string[] Has, string[] Lacks)[] all =
             [
-                ("server", network.Server, ["New buffer…", "Join channel…", "Connection", "Server features", "Server settings…", "Network settings…"],
-                    ["Say topic", "Channel tools…", "Whois", "Encryption…", "Pinned", "Close", "Leave and close", "Change buffer…"]),
-                ("channel", channel, ["Join channel…", "Encryption…", "Pinned", "Mute", "Window order", "Channel settings…", "Close"],
-                    ["Connection", "Server features", "Network settings…", "Whois", "Change buffer…", "Type to"]),
-                ("chat", network.Open("bob", ConversationKind.Chat), ["Encryption…", "Chat settings…", "Close"], ["Connection", "Say topic", "Channel tools…", "Leave but keep open", "Change buffer…"]),
-                ("own buffer", own, ["New buffer…", "Change buffer…", "Buffer settings…", "Close"], ["Connection", "Say topic", "Encryption…", "Whois", "Channel settings…"]),
+                ("server", network.Server, ["New buffer…", "Join channel…", "Connection", "Server features", "Server settings", "Network settings"],
+                    ["Say topic", "Channel tools", "Whois", "Encryption…", "Pinned", "Close", "Leave and close", "Change buffer…"]),
+                ("channel", channel, ["Join channel…", "Encryption…", "Pinned", "Mute", "Window order", "Channel settings", "Close"],
+                    ["Connection", "Server features", "Network settings", "Whois", "Change buffer…", "Type to"]),
+                ("chat", network.Open("bob", ConversationKind.Chat), ["Encryption…", "Chat settings", "Close"], ["Connection", "Say topic", "Channel tools", "Leave but keep open", "Change buffer…"]),
+                ("own buffer", own, ["New buffer…", "Change buffer…", "Buffer settings", "Close"], ["Connection", "Say topic", "Encryption…", "Whois", "Channel settings"]),
             ];
             foreach (var (name, where, has, lacks) in all)
             {
