@@ -117,9 +117,12 @@ internal sealed partial class ChatWindow
 
     private async Task PrepareRestoreAsync(string path, string password)
     {
-        await Backup.PrepareAsync(path, _folder, password, f => new WindowsSecretStore(f));
+        await PrepareBackupAsync(_app, _folder, path, password);
         Program.StartsAgain = true;
     }
+
+    internal static Task PrepareBackupAsync(ChatApp app, string folder, string path, string password) =>
+        Backup.PrepareAsync(path, folder, password, f => new WindowsSecretStore(f), app.Settings.AgreedLimits);
 
     private TaskCompletionSource? _copying;
 

@@ -28,6 +28,24 @@ namespace AppleCat.Tests;
 
 public partial class DescribedTests
 {
+    [Fact]
+    public Task A_restore_without_history_keeps_the_limits_agreed_here() => windows.Run(async () =>
+    {
+        var source = WindowThread.Make();
+        Directory.CreateDirectory(source.App.DataFolder);
+        var path = Path.Combine(source.App.DataFolder, "old.zip");
+        source.App.Preferences.HistoryDays = 7;
+        await Backup.CreateAsync(source.App, path, false, null);
+        var app = WindowThread.Make().App;
+        var limits = new HistoryLimits(90, 14, 250, 60);
+        app.Settings.AgreedLimits = limits;
+        await ChatWindow.PrepareBackupAsync(app, app.DataFolder, path, "");
+        Backup.Finish(app.DataFolder);
+        var restored = new SettingsStore(app.DataFolder).Load();
+        Assert.Equal(7, restored.Preferences.HistoryDays);
+        Assert.Equal(limits, restored.AgreedLimits);
+    });
+
     private static void TurnBox(CheckBox box) =>
         Assert.IsAssignableFrom<IToggleProvider>(UIElementAutomationPeer.CreatePeerForElement(box).GetPattern(PatternInterface.Toggle)).Toggle();
 
