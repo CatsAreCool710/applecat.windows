@@ -280,6 +280,7 @@ The first version.
 
 ### Changed
 
+- A script that you remove goes to the Recycle Bin, so you can get it back. AppleCat says so. From a USB stick it is still deleted at once
 - What's new, and what an update tells you, are by development build with its number and date, and then by kind of change. After an update you only see the builds that you haven't had
 - Setup offers a choice about opening IRC links and leaves it off when another program opens them
 - Each release page starts with links to the downloads

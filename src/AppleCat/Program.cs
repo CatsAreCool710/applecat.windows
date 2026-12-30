@@ -209,6 +209,7 @@ internal static partial class Program
             Pause = static async () => await Dispatcher.Yield(DispatcherPriority.Background),
         };
         WindowsQuiet.Install(chat);
+        chat.Extensions.Trash = new(RecycleBin.Name, RecycleBin.Take);
         chat.Failed += ErrorLog.Write;
         _chat = chat;
 

@@ -4,8 +4,6 @@
 
 AppleCat needs 64-bit Windows 10, version 1809 or later, or Windows 11. On the [releases page](https://github.com/CatsAreCool710/applecat.windows/releases), look under **Assets** for `setup.exe` at the end of the name, or `portable.zip` to run without installing.
 
-Windows may say "Windows protected your PC" or stop Setup from running. The [download instructions](https://github.com/CatsAreCool710/applecat.windows#running-it) explain how to check the file before you decide whether to continue.
-
 There are two ways to have it:
 
 - **The installer** is for you alone and needs no administrator rights. It opens `.applecat` packages with AppleCat and asks whether to open `irc:` and `ircs:` links and start with Windows. Opening links is checked at first only if no other program opens them. It goes into a folder of its own, so choose a new or an empty one.
