@@ -29,7 +29,7 @@ namespace AppleCat;
 /// </summary>
 /// <param name="user">The user's part of the registry.</param>
 /// <param name="program">The path of the program.</param>
-internal sealed partial class Registration(RegistryKey user, string program)
+internal sealed partial class Registration(RegistryKey user, string program, RegistryKey? classes = null)
 {
     /// <summary>Given to a start by Windows: AppleCat then stays out of the way.</summary>
     public const string Quietly = "--background";
@@ -51,7 +51,7 @@ internal sealed partial class Registration(RegistryKey user, string program)
     private readonly string _opens = $"\"{program}\" \"%1\"";
     private readonly string _starts = $"\"{program}\" {Quietly}";
 
-    public static Registration Own { get; } = new(Registry.CurrentUser, Environment.ProcessPath ?? "");
+    public static Registration Own { get; } = new(Registry.CurrentUser, Environment.ProcessPath ?? "", Registry.ClassesRoot);
 
     /// <summary>Whether links come to this copy: another program can be the user's choice in Windows' settings.</summary>
     public bool OpensLinks => IsRegistered && !IsOtherChosen;
@@ -64,6 +64,21 @@ internal sealed partial class Registration(RegistryKey user, string program)
     /// <summary>Whether Windows starts this copy. Task Manager can switch that off without taking it away.</summary>
     public bool StartsWithWindows =>
         Text(Run, Name) == _starts && !(Value(RunSwitches, Name) is byte[] { Length: > 0 } state && (state[0] & 1) == 1);
+
+    /// <summary>In silent Setup there is nobody to ask. Check the current choice again.</summary>
+    public void OpenLinksIfFree()
+    {
+        if (!IsOtherChosen && !_schemes.Any(HasHandler))
+        {
+            OpenLinks(true);
+        }
+    }
+
+    private bool HasHandler(string scheme)
+    {
+        using var system = classes?.OpenSubKey(scheme + @"\shell\open\command");
+        return CommandOf(scheme) is { Length: > 0 } || system?.GetValue("") is string { Length: > 0 };
+    }
 
     public void OpenLinks(bool opens)
     {

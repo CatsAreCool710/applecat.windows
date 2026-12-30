@@ -732,16 +732,49 @@ Section "${APP} (required)" SecMain
   ; An update leaves all of this as it is, also when it was turned off or removed.
   ${If} $Installed == ""
     CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\${EXE}"
-    ; Packages, and irc: and ircs: links. A program that was chosen for links in
-    ; Windows' settings keeps them.
     ExecWait '"$INSTDIR\${EXE}" --open-packages' $0
-    ExecWait '"$INSTDIR\${EXE}" --open-links' $1
     ${If} $0 != 0
-    ${OrIf} $1 != 0
-      DetailPrint "Links or packages couldn't be set up. The General page of ${APP}'s settings has them too."
+      DetailPrint "Packages couldn't be set up. The General page of ${APP}'s settings has them too."
     ${EndIf}
   ${EndIf}
 SectionEnd
+
+Section /o "Open irc: and ircs: links with ${APP}" SecLinks
+  ${If} $Installed == ""
+  ${AndIf} $Updating != 1
+  ${AndIf} $Portable != 1
+    ${If} ${Silent}
+      ExecWait '"$INSTDIR\${EXE}" --open-links-if-free' $0
+    ${Else}
+      ExecWait '"$INSTDIR\${EXE}" --open-links' $0
+    ${EndIf}
+    ${If} $0 != 0
+      DetailPrint "Links couldn't be set up. The General page of ${APP}'s settings has them too."
+    ${EndIf}
+  ${EndIf}
+SectionEnd
+
+; Leave the box unchecked if either scheme already has a program. Windows' choice always wins.
+!macro CheckLinks scheme
+  ReadRegStr $0 HKCR "${scheme}\shell\open\command" ""
+  ${If} $0 != ""
+    Return
+  ${EndIf}
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\Shell\Associations\UrlAssociations\${scheme}\UserChoiceLatest\ProgId" "ProgId"
+  ${If} $0 == ""
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\Shell\Associations\UrlAssociations\${scheme}\UserChoice" "ProgId"
+  ${EndIf}
+  ${If} $0 != ""
+  ${AndIf} $0 != "AppleCat.irc"
+    Return
+  ${EndIf}
+!macroend
+
+Function OfferLinks
+  !insertmacro CheckLinks irc
+  !insertmacro CheckLinks ircs
+  !insertmacro SelectSection ${SecLinks}
+FunctionEnd
 
 Section /o "Desktop shortcut" SecDesktop
   ${If} $Installed == ""
@@ -805,6 +838,7 @@ Function .onInit
   ${EndIf}
 
   ${If} $Installed == ""
+    Call OfferLinks
     StrCpy $WelcomeTitle "Install ${APP} ${VERSION}"
     StrCpy $WelcomeText "${APP} is installed for you only, and needs no administrator rights."
     Return

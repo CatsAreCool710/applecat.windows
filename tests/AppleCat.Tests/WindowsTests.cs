@@ -547,6 +547,58 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     });
 
     [Theory]
+    [InlineData("empty", true)]
+    [InlineData("irc", false)]
+    [InlineData("ircs", false)]
+    [InlineData("chosen", false)]
+    [InlineData("latest", false)]
+    [InlineData("all users", false)]
+    public void Setup_offers_links_only_when_no_other_program_has_them(string previous, bool expected)
+    {
+        var name = @"Software\AppleCat tests " + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(name);
+            using var classes = key.CreateSubKey("Classes for all users");
+            const string Choices = @"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\irc\";
+            const string Command = @"\shell\open\command";
+            if (previous == "all users")
+            {
+                using var other = classes.CreateSubKey("ircs" + Command);
+                other.SetValue("", "other.exe %1");
+            }
+            else if (previous is "chosen" or "latest")
+            {
+                using var other = key.CreateSubKey(Choices + (previous == "chosen" ? "UserChoice" : @"UserChoiceLatest\ProgId"));
+                other.SetValue("ProgId", "Other.irc");
+            }
+            else if (previous != "empty")
+            {
+                using var other = key.CreateSubKey(@"Software\Classes\" + previous + Command);
+                other.SetValue("", "other.exe %1");
+            }
+
+            var ours = new Registration(key, @"C:\Our cat\AppleCat.exe", classes);
+            ours.OpenLinksIfFree();
+            using var irc = key.OpenSubKey(@"Software\Classes\irc" + Command);
+            using var ircs = key.OpenSubKey(@"Software\Classes\ircs" + Command);
+            if (expected)
+            {
+                Assert.True(ours.OpensLinks);
+            }
+            else
+            {
+                Assert.Equal(previous == "irc" ? "other.exe %1" : null, irc?.GetValue(""));
+                Assert.Equal(previous == "ircs" ? "other.exe %1" : null, ircs?.GetValue(""));
+            }
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Giving_the_links_back_restores_the_whole_registration(bool hasCommand)

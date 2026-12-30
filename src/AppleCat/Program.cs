@@ -116,6 +116,8 @@ internal static partial class Program
             case SingleInstance.QuitText:
                 SingleInstance.Quit(Read([]).Folder);
                 return 0;
+            case "--open-links-if-free":
+                return Registration.Try(Registration.Own.OpenLinksIfFree) is null ? 0 : 1;
             case "--open-links":
                 return Registration.Try(() => Registration.Own.OpenLinks(true)) is null ? 0 : 1;
             case "--open-packages":
