@@ -66,6 +66,8 @@ They come from Windows, for mentions, private messages and more, each of which y
 
 `/notifications status` tells what you are notified of, what holds notifications back, whether Windows shows them, and what became of the last one. `/notifications test` sends one after five seconds, so that you can go to another program first. The Notifications page of Settings has a button for that too.
 
+Right-click the icon in the notification area to open AppleCat or Settings, switch Do not disturb on or off, or exit. On the General page of Settings, turn off Show an icon in the notification area to remove it, or type `/set tray_icon off`. Keep running when closed needs the icon. If Windows won't show it, closing minimizes the window instead.
+
 ## Quiet
 
 On versions of Windows 11 that report Do not disturb, AppleCat holds back message sounds while it is on, including during a Focus session. It also does this during a presentation or while a program uses the full screen. You can change that and choose separately whether to hold back speech. Answers to what you do still come through. In Settings, choose Notifications, Do not disturb, or use `/set dnd_system_sounds off` and `/set dnd_system_speech on`.

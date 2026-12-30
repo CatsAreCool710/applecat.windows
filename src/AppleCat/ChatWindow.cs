@@ -129,7 +129,14 @@ internal sealed partial class ChatWindow : Window, IDisposable
                     ShowUpdate(_updater.Found!);
                 }
             };
-            _outside = new Outside(app, this, () => Front.ComeBack(), () => _ = AskToExitAsync());
+            _outside = new Outside(app, this, () => Front.ComeBack(), () =>
+            {
+                Front.ComeBack();
+                if (!_app.HasDialog && Blocking is null && !_isAskingToExit && !_isExiting)
+                {
+                    Front.ChangeSettings();
+                }
+            }, () => _ = AskToExitAsync());
             ListenToApp();
         }
         else

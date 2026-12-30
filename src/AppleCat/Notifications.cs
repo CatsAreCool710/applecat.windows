@@ -86,6 +86,24 @@ internal sealed class Notifications
         }
     }
 
+    private bool _stillRunning;
+
+    /// <summary>Unlike a message this just opens AppleCat.</summary>
+    public bool StillRunning(string text)
+    {
+        try
+        {
+            new ToastContentBuilder().AddArgument("instance", Instance).AddText(text).AddAudio(new ToastAudio { Silent = true }).Show();
+            _stillRunning = true;
+            return true;
+        }
+        catch (Exception e) when (IsOfWindows(e))
+        {
+            Failed(e);
+            return false;
+        }
+    }
+
     /// <summary>What Windows says about showing ours, or null when it can't be asked.</summary>
     public static NotificationSetting? Allowed()
     {
@@ -137,7 +155,7 @@ internal sealed class Notifications
     /// <summary>Takes all away. A portable copy leaves nothing in the registry either.</summary>
     public void End(bool isPortable)
     {
-        if (_shown.Count > 0)
+        if (_stillRunning || _shown.Count > 0)
         {
             _shown.Clear();
             Try(ToastNotificationManagerCompat.History.Clear);

@@ -593,7 +593,33 @@ internal sealed partial class SettingsWindow : Dialog
         Text(f, "Your _usual nick, for new networks", _p.UsualNick, v => _p.UsualNick = v, static t => t.Length > 0 && Field.Word(t) is { } wrong ? wrong : null);
         Text(f, "Alternat_e nicks for when it is taken, separated by spaces", _p.AlternateNicks, v => _p.AlternateNicks = string.Join(' ', v.Split((char[])[' ', ','], StringSplitOptions.RemoveEmptyEntries)));
         f.AddNote("They are for networks that have none of their own.");
-        Check(f, "_Keep running in the notification area when closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
+        var keep = Check(f, "_Keep running in the notification area when closed", _p.KeepsRunning, v => _p.KeepsRunning = v);
+        var wanted = WindowsQuiet.WantsIcon(_p);
+        var icon = Check(f, "Show an icon in the _notification area", wanted, v =>
+        {
+            if (!_p.KeepsRunning)
+            {
+                _ = WindowsQuiet.Tray.Write(_p, v ? "on" : "off");
+            }
+        });
+        keep.Checked += (_, _) =>
+        {
+            wanted = icon.IsChecked == true;
+            icon.IsChecked = true;
+            icon.IsEnabled = false;
+        };
+        keep.Unchecked += (_, _) =>
+        {
+            icon.IsChecked = wanted;
+            icon.IsEnabled = true;
+        };
+        if (_p.KeepsRunning)
+        {
+            icon.IsChecked = true;
+            icon.IsEnabled = false;
+        }
+
+        f.AddNote(WindowsQuiet.NeedsIcon + ".");
         Check(f, "_Ask before exiting while connected", _p.AsksBeforeExit, v => _p.AsksBeforeExit = v);
         Check(f, "Keep the co_mputer awake while connected", _p.KeepsAwake, v => _p.KeepsAwake = v);
         InWindows(f, "Start with W_indows", Registration.Own.StartsWithWindows, Registration.Own.StartWithWindows);

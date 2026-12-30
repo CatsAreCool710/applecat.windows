@@ -60,7 +60,7 @@ internal sealed partial class Outside : IDisposable
         public uint Time;
     }
 
-    public Outside(ChatApp app, Window window, Action open, Action exit)
+    public Outside(ChatApp app, Window window, Action open, Action settings, Action exit)
     {
         _app = app;
         _window = window;
@@ -72,8 +72,9 @@ internal sealed partial class Outside : IDisposable
             new TextWindow(_window, title, text).ShowDialog();
         };
         _quiet = new WindowsQuiet(app);
-        _icon = new TrayIcon("AppleCat", ("Open AppleCat", open), ("Exit", exit));
+        _icon = new TrayIcon("AppleCat", TrayCommands(app, open, settings, exit));
         _icon.TextChosen += () => Open(_notifiedAbout);
+        _icon.Lost += OnLost;
         app.Alerted += OnAlert;
         app.Sounded += OnSound;
         app.SoundTried += OnSoundTried;
@@ -84,6 +85,18 @@ internal sealed partial class Outside : IDisposable
         ChooseDevice();
         ShowIcon();
     }
+
+    internal static TrayIcon.Command[] TrayCommands(ChatApp app, Action open, Action settings, Action exit) =>
+        [
+            new("Open AppleCat", open),
+            new("Do not disturb", () =>
+            {
+                app.Quiet.Toggle();
+                app.Announcer.Answer(app.Quiet.Text);
+            }, () => app.Quiet.IsOn),
+            new("Settings", settings),
+            new("Exit", exit),
+        ];
 
     private void ChooseDevice() => _player.Device = _app.Preferences.SoundDevice;
 
@@ -144,13 +157,44 @@ internal sealed partial class Outside : IDisposable
         _app.Sounded -= OnSound;
         _app.SoundTried -= OnSoundTried;
         _app.FileSounded -= OnFileSound;
+        _app.PreferencesChanged -= ShowIcon;
+        _app.PreferencesChanged -= ForgetSounds;
+        _app.PreferencesChanged -= ChooseDevice;
         _quiet.Dispose();
         _icon.Dispose();
         _notifications.End(Portable.DataBeside(Portable.ProgramFolder) is not null);
         _player.Dispose();
     }
 
-    private void ShowIcon() => _icon.IsVisible = _app.Preferences.ShowsNotifications || _app.Preferences.KeepsRunning;
+    public bool HasIcon => _icon.IsVisible;
+
+    private void OnLost()
+    {
+        if (!_window.IsVisible && _window.IsLoaded)
+        {
+            _window.ShowActivated = false;
+            _window.WindowState = WindowState.Minimized;
+            _window.Show();
+        }
+    }
+
+    public void StillRunning(string text)
+    {
+        if (!_notifications.StillRunning(text))
+        {
+            _notifiedAbout = null;
+            _icon.ShowText("AppleCat", text);
+        }
+    }
+
+    private void ShowIcon()
+    {
+        _icon.IsVisible = WindowsQuiet.Tray.Read(_app.Preferences) == "on";
+        if (!_icon.IsVisible)
+        {
+            OnLost();
+        }
+    }
 
     private void OnAlert(Alert alert)
     {
@@ -171,16 +215,16 @@ internal sealed partial class Outside : IDisposable
         }
 
         var isTaken = _notifications.Show(alert, _app.Networks.Count(n => n.IsConnected) > 1, p.PopsUpSpoken || !alert.IsSpoken);
-        if (!isTaken && _icon.IsVisible)
+        var atIcon = !isTaken && _icon.ShowText(alert.Title, alert.Text);
+        if (atIcon)
         {
             // The old kind, for a Windows that has the others turned off or broken.
             _notifiedAbout = About(alert);
-            _icon.ShowText(alert.Title, alert.Text);
         }
 
         var at = _app.Wording.Time(_app.Clock.GetUtcNow());
         _last = isTaken ? $"Windows took the last one at {at}"
-            : _icon.IsVisible ? $"Windows refused the last one at {at}, so the icon in the notification area showed it" : $"Windows refused the last one at {at}";
+            : atIcon ? $"Windows refused the last one at {at}, so the icon in the notification area showed it" : $"Windows refused the last one at {at}";
     }
 
     private string _last = "None came since AppleCat started";

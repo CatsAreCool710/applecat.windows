@@ -321,7 +321,7 @@ internal sealed partial class ChatWindow
 
         (ShowActivated, WindowState) = (false, WindowState.Minimized);
         Show();
-        if (_app.Preferences.KeepsRunning)
+        if (_app.Preferences.KeepsRunning && _outside?.HasIcon == true)
         {
             Hide();
         }
@@ -505,6 +505,27 @@ internal sealed partial class ChatWindow
         }
     }
 
+    private const string StillRunning = "AppleCat is still running, in the notification area";
+    private bool _toldWhere;
+
+    internal bool MayHide(bool hasIcon, Action<string> notify)
+    {
+        if (!hasIcon)
+        {
+            WindowState = WindowState.Minimized;
+            Announce("AppleCat minimized because Windows couldn't show the icon in the notification area");
+            return false;
+        }
+
+        if (!_toldWhere)
+        {
+            _toldWhere = true;
+            notify(StillRunning);
+        }
+
+        return true;
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
@@ -526,10 +547,14 @@ internal sealed partial class ChatWindow
             Dispatcher.BeginInvoke(() =>
             {
                 CloseWindows();
+                if (_outside is null || !MayHide(_outside.HasIcon, _outside.StillRunning))
+                {
+                    return;
+                }
 
                 Hide();
                 _app.IsActive &= _own.Any(w => w.IsActive);
-                Announce(_own.Count > 0 ? "Main window closed" : "AppleCat is still running, in the notification area");
+                Announce(_own.Count > 0 ? "Main window closed" : StillRunning);
             });
         }
         else

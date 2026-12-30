@@ -534,6 +534,44 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     }
 
     [Fact]
+    public Task The_icon_is_tried_again_and_only_then_can_the_window_hide() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var window = ChatWindow.Unseen(app);
+        var tries = 0;
+        using var icon = new TrayIcon(() => ++tries >= 3);
+        icon.IsVisible = true;
+        var told = new List<string>();
+        Assert.False(icon.IsVisible);
+        Assert.False(window.MayHide(icon.IsVisible, told.Add));
+        Assert.Equal(System.Windows.WindowState.Minimized, window.WindowState);
+        Assert.False(icon.ShowText("test", "nothing"));
+        icon.Retry();
+        Assert.False(icon.IsVisible);
+        icon.Retry();
+        Assert.True(icon.IsVisible);
+        Assert.True(window.MayHide(icon.IsVisible, told.Add));
+        Assert.True(window.MayHide(icon.IsVisible, told.Add));
+        Assert.Equal("AppleCat is still running, in the notification area", Assert.Single(told));
+        icon.IsVisible = false;
+        icon.Retry();
+        Assert.False(icon.IsVisible);
+        Assert.Equal(3, tries);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task The_first_time_a_window_is_hidden_it_also_says_where_it_went() => windows.Run(() =>
+    {
+        var window = ChatWindow.Unseen(WindowThread.Make().App);
+        var told = new List<string>();
+        Assert.True(window.MayHide(true, told.Add));
+        Assert.True(window.MayHide(true, told.Add));
+        Assert.Equal("AppleCat is still running, in the notification area", Assert.Single(told));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task Exit_asks_only_once_at_a_time() => windows.Run(async () =>
     {
         var window = ChatWindow.Unseen(WindowThread.Make().App);
@@ -581,6 +619,46 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
             Assert.False(app.Quiet.SystemMutesSpeech);
             Assert.False(app.Quiet.SystemMutesSounds);
         }
+    });
+
+    [Fact]
+    public Task The_icon_is_needed_while_AppleCat_can_stay_running() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make(new NetworkConfig { Name = "Test", ConnectAtStart = false }).App;
+        var server = app.Networks[0].Server;
+        WindowsQuiet.Install(app);
+        var p = app.Preferences;
+        var tray = Assert.Single(app.SystemSettings, option => option.Name == "tray_icon");
+        Assert.Equal("on", tray.Read(p));
+        Assert.True(await Commands.TypedAsync(app, server, "/set tray_icon off"));
+        Assert.Equal("off", tray.Read(p));
+        Assert.True(p.ShowsNotifications);
+        Assert.True(await Commands.TypedAsync(app, server, "/set keep_running on"));
+        Assert.Equal("on", tray.Read(p));
+        Assert.False(await Commands.TypedAsync(app, server, "/set tray_icon off"));
+        Assert.Contains("keep", app.Announcer.Last, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("on", tray.Read(p));
+        Assert.True(await Commands.TypedAsync(app, server, "/set keep_running off"));
+        Assert.Equal("off", tray.Read(p));
+    });
+
+    [Fact]
+    public Task The_icon_menu_follows_do_not_disturb() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var actions = new List<string>();
+        var menu = Outside.TrayCommands(app, () => actions.Add("open"), () => actions.Add("settings"), () => actions.Add("exit"));
+        Assert.Equal(["Open AppleCat", "Do not disturb", "Settings", "Exit"], menu.Select(item => item.Title));
+        Assert.False(menu[1].IsChecked);
+        menu[0].Run();
+        menu[1].Run();
+        Assert.True(app.Quiet.IsOn);
+        Assert.True(menu[1].IsChecked);
+        app.Quiet.Toggle();
+        Assert.False(menu[1].IsChecked);
+        menu[2].Run();
+        menu[3].Run();
+        Assert.Equal(["open", "settings", "exit"], actions);
     });
 
     [Fact]

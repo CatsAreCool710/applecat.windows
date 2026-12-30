@@ -27,12 +27,32 @@ namespace AppleCat;
 /// <summary>Windows can ask for quiet independently of AppleCat's own Do not disturb.</summary>
 internal sealed partial class WindowsQuiet : IDisposable
 {
+    internal const string NeedsIcon = "Keep running when closed needs an icon in the notification area";
+    private static readonly NamedSetting<Preferences> Icon = Options.OfSystem("window", "tray_icon",
+        "Shows an icon in the notification area. " + NeedsIcon, "on", "off");
     internal static readonly NamedSetting<Preferences> Sounds = Options.OfSystem("do_not_disturb", "dnd_system_sounds",
         "Mutes sounds during Do not disturb in Windows, presentations and full-screen programs", "on", "off");
     internal static readonly NamedSetting<Preferences> Speech = Options.OfSystem("do_not_disturb", "dnd_system_speech",
         "Mutes speech except answers during Do not disturb in Windows, presentations and full-screen programs", "off", "on");
 
-    internal static void Install(ChatApp app) => app.SystemSettings = [.. app.SystemSettings, Sounds, Speech];
+    internal static readonly NamedSetting<Preferences> Tray = Icon with
+    {
+        Read = p => p.KeepsRunning ? "on" : Icon.Read(p),
+        Write = (p, value) =>
+        {
+            if (!p.KeepsRunning)
+            {
+                return Icon.Write(p, value);
+            }
+
+            var check = new Preferences();
+            return Icon.Write(check, value) ?? (Icon.Read(check) == "off" ? NeedsIcon : Icon.Write(p, "on"));
+        },
+    };
+
+    internal static bool WantsIcon(Preferences p) => Icon.Read(p) == "on";
+
+    internal static void Install(ChatApp app) => app.SystemSettings = [.. app.SystemSettings, Sounds, Speech, Tray];
 
     internal static void Apply(ChatApp app, int mode, int state)
     {
