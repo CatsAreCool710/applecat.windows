@@ -83,7 +83,7 @@ internal sealed class IconMenu
 
     /// <summary>The buffer that a call wants, or null when it isn't there any more.</summary>
     public static Conversation? Find(ChatApp app, string call) =>
-        call.StartsWith(GoTo + " ", StringComparison.Ordinal) ? app.Conversations.FirstOrDefault(c => PlaceOf(c) == call[(GoTo.Length + 1)..]) : null;
+        call.StartsWith(GoTo + " ", StringComparison.Ordinal) ? app.AllConversations.FirstOrDefault(c => PlaceOf(c) == call[(GoTo.Length + 1)..])?.Buffer : null;
 
     private void Show()
     {

@@ -539,6 +539,13 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
             Assert.Equal(name, IconMenu.Find(app, call!)?.Name);
         }
 
+        var cats = t.Network.Find("#cats")!;
+        var old = entries.Single(e => e.Title.StartsWith("#cats,", StringComparison.Ordinal)).Arguments;
+        var pets = app.AddWindow("pets", Levels.None)!;
+        Assert.True(app.Hold(pets, cats));
+        Assert.Same(pets, IconMenu.Find(app, old[old.IndexOf(IconMenu.GoTo, StringComparison.Ordinal)..]));
+        Assert.DoesNotContain(IconMenu.Entries(app, ""), e => e.Title.StartsWith("#cats,", StringComparison.Ordinal));
+
         Assert.Equal(IconMenu.Quiet, Program.Read([IconMenu.Quiet]).Link);
         Assert.Null(IconMenu.Find(app, "--go nothing/here"));
         Assert.False(IconMenu.IsCall("irc://irc.example.org/cats"));
