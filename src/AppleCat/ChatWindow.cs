@@ -175,7 +175,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         PreviewKeyDown += (_, e) =>
         {
-            if (!e.Handled && e.Key == Key.Escape && _panes.Any(p => p.Marks.CloseTip()))
+            if (!e.Handled && !IsDraggingBuffer && e.Key == Key.Escape && _panes.Any(p => p.Marks.CloseTip()))
             {
                 e.Handled = true;
             }
@@ -1066,9 +1066,11 @@ internal sealed partial class ChatWindow : Window, IDisposable
         areas[at < 0 ? areas.FindIndex(a => a.Area == _box) : (at + step + areas.Count) % areas.Count].Focus();
     }
 
+    internal bool IsDraggingBuffer { get; set; }
+
     internal void OnKeys(KeyEventArgs e, bool hasAlt)
     {
-        if (e.Handled || KeyChord.From(e) is not { } keys || keys.Modifiers.HasFlag(ModifierKeys.Alt) != hasAlt || _menu.IsKeyboardFocusWithin)
+        if (e.Handled || (IsDraggingBuffer && e.Key == Key.Escape) || KeyChord.From(e) is not { } keys || keys.Modifiers.HasFlag(ModifierKeys.Alt) != hasAlt || _menu.IsKeyboardFocusWithin)
         {
             return;
         }

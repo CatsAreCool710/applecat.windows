@@ -129,4 +129,40 @@ public partial class DescribedTests
         Assert.Equal(network.Server.Spoken, NameOf(open));
         tabs.Release();
     });
+
+    [Fact]
+    public Task Escape_during_a_drag_keeps_the_search_marks() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var cats = app.Networks[0].Open("#cats", ConversationKind.Channel);
+        app.Current = cats;
+        var window = WindowOf(app);
+        var tree = window.Around.Tree!;
+        Finding.Start(cats, "needle");
+        Assert.NotNull(cats.Found);
+        using var source = Unseen(new Border(), 50, 50);
+        window.PreviewKeyDown += (_, e) => window.OnKeys(e, hasAlt: false);
+        var drag = new ConversationDrag<ConversationTree>(tree, app, isAcross: false);
+        try
+        {
+            drag.Press(cats, new Point(10, 10));
+            Assert.True(drag.MoveTo(new Point(20, 80)));
+            void Escape()
+            {
+                var key = new KeyEventArgs(new Held(), source, 0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+                window.RaiseEvent(key);
+                Assert.True(key.Handled);
+            }
+
+            Escape();
+            Assert.False(drag.IsDragging);
+            Assert.NotNull(cats.Found);
+            Escape();
+            Assert.Null(cats.Found);
+        }
+        finally
+        {
+            drag.Cancel();
+        }
+    });
 }
