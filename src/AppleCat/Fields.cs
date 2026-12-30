@@ -124,7 +124,11 @@ internal sealed class FieldCheckBox : CheckBox
         var text = new FrameworkElementFactory(typeof(AccessText));
         text.SetBinding(AccessText.TextProperty, new System.Windows.Data.Binding());
         text.SetValue(AccessText.TextWrappingProperty, TextWrapping.Wrap);
-        return new DataTemplate { VisualTree = text };
+        var label = new DataTemplate { VisualTree = text };
+
+        // Otherwise it belongs to the thread that made the first check box.
+        label.Seal();
+        return label;
     }
 
     private sealed class Peer(CheckBox owner) : CheckBoxAutomationPeer(owner)
