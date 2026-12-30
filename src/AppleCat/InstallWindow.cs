@@ -28,7 +28,7 @@ internal sealed class InstallWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly ExtensionPackage _package;
-    private bool _isBusy;
+    private readonly ExtensionWork _work;
     private readonly CheckBox? _loads;
 
     public InstallWindow(Window? owner, ChatApp app, ExtensionPackage package)
@@ -36,6 +36,10 @@ internal sealed class InstallWindow : Dialog
     {
         _app = app;
         _package = package;
+        _work = new ExtensionWork(this, app);
+
+        // Cancel, Escape and the cross all mean that it isn't wanted.
+        Closed += (_, _) => _work.Stop();
         var form = new Form();
         var note = form.AddNote(TextOf(app.Extensions, package));
         System.Windows.Automation.AutomationProperties.SetName(note, "Details");
@@ -59,13 +63,25 @@ internal sealed class InstallWindow : Dialog
     /// <summary>Opens a package and asks about it. Says so when it can't be read.</summary>
     public static void Open(Window owner, ChatApp app, string path)
     {
+        var (window, problem) = Read(owner, app, path);
+        if (problem is not null)
+        {
+            MessageBox.Show(owner, problem, Path.GetFileName(path), MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        window?.ShowDialog();
+    }
+
+    /// <summary>The window for a package, or why that can't be read.</summary>
+    internal static (InstallWindow? Window, string? Problem) Read(Window? owner, ChatApp app, string path)
+    {
         try
         {
-            new InstallWindow(owner, app, ExtensionPackage.Open(path)).ShowDialog();
+            return (new InstallWindow(owner, app, ExtensionPackage.Open(path)), null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            MessageBox.Show(owner, e.Message, Path.GetFileName(path), MessageBoxButton.OK, MessageBoxImage.Warning);
+            return (null, e.Message);
         }
     }
 
@@ -86,7 +102,7 @@ internal sealed class InstallWindow : Dialog
             lines.Add("Website: " + info.Website);
         }
 
-        lines.Add("Uses: " + (info.IsPlugin ? "anything, as every plugin can" : package.Uses.Count == 0 ? "nothing outside AppleCat" : string.Join(", ", package.Uses)));
+        lines.Add("Uses: " + (info.IsPlugin ? "anything, as every plugin can" : ExtensionPackage.UsesInWords(package.Uses)));
         if (info.Places.Length > 0)
         {
             lines.Add(info.Places);
@@ -119,30 +135,34 @@ internal sealed class InstallWindow : Dialog
         return string.Join('\n', lines);
     }
 
-    private async Task InstallAsync()
+    internal ExtensionWork Work => _work;
+
+    /// <summary>Installs it. Libraries that it needs may have to be fetched first, and until they are here, Cancel stops it.</summary>
+    internal async Task InstallAsync()
     {
-        // Libraries that it needs may have to be fetched, and pressing it again meanwhile does nothing.
-        if (_isBusy)
-        {
-            return;
-        }
-
-        _isBusy = true;
-        var problem = await _app.Catalog.InstallAsync(_package, _loads?.IsChecked == true);
-        _isBusy = false;
-        if (!IsLoaded)
-        {
-            return;
-        }
-
-        if (problem is not null)
-        {
-            MessageBox.Show(this, problem, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
         var name = _package.Info.Name;
-        Close();
-        _app.Announcer.Answer(_app.Extensions.Find(name) is null ? $"{name} installed" : $"{name} installed and loaded");
+        var why = _app.Catalog.WhyAsk(_package);
+        if (!_work.IsBusy && why is not null && !_work.Asks(name, why))
+        {
+            return;
+        }
+
+        await _work.RunAsync(async stop =>
+        {
+            var missing = _package.Info.Libraries.Where(l => _app.Extensions.WhyNoLibrary(l) is not null).Select(l => l.Name).ToList();
+            if (missing.Count > 0)
+            {
+                _app.Announcer.Answer($"Getting {Phrases.Join(missing)}");
+            }
+
+            if (await _app.Catalog.InstallAsync(_package, _loads?.IsChecked == true, replaces: why is not null, stop) is { } problem)
+            {
+                return problem;
+            }
+
+            Close();
+            _app.Announcer.Answer(ExtensionWork.Installed(_app, name));
+            return null;
+        });
     }
 }

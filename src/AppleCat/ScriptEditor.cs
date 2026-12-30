@@ -103,7 +103,7 @@ internal sealed class ScriptEditor : Dialog
         }
         else if (app.Catalog.Find(name, isPlugin: false) is not null)
         {
-            _state.Text = "This script is from AppleCat's site, and an update to it replaces your changes. To keep them, copy it into a new script";
+            _state.Text = "There is a script of this name on AppleCat's site. Updates leave your changes alone unless you say so, and then your files are kept";
         }
 
         _open.Add(this);

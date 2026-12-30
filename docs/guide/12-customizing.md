@@ -62,6 +62,8 @@ Some scripts use a library, which is a script with functions for others. It is i
 
 That window has a tab for plugins and one for scripts. Each tab tells how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Their settings are in Settings, on a page for each. What one has for a single channel or private chat, such as announcing new tracks there, is on its page in Buffer settings, which Alt+Enter opens.
 
+Updates leave alone what you made or changed. The list marks those, and Update all leaves them out and says so. When you update such a one by itself, AppleCat asks first. Your own files are then kept in `before-update`, in the folder that Open folder shows. While something is on its way, Cancel stops it, and nothing is installed.
+
 `/help plugin` and the name of a plugin tells how to use it, and `/help script` does that for a script. All of it can be set by typing:
 
 - `/help plugin NowPlaying`: its commands, settings, texts and variables, with examples

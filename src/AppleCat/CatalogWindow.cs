@@ -36,12 +36,14 @@ internal sealed class CatalogWindow : Dialog
     private readonly Button _updateAll;
     private readonly Button _page;
     private string _state = "Getting the list…";
-    private bool _isBusy;
+    private readonly Button _cancel;
+    private readonly ExtensionWork _work;
 
     public CatalogWindow(Window? owner, ChatApp app, bool isAtScripts = false)
         : base(owner, "Get scripts and plugins")
     {
         _app = app;
+        _work = new ExtensionWork(this, app);
         var top = new Form();
         _search = top.AddText("_Find", "");
         _category = top.AddChoice("_Category", ["All", .. Categories.All], 0);
@@ -50,7 +52,7 @@ internal sealed class CatalogWindow : Dialog
         {
             _tabs.Items.Add(new TabItem { Header = new GroupTitle(), Content = list });
             list.SelectionChanged += (_, _) => ShowSelected();
-            list.Chosen += _ => _ = InstallAsync();
+            list.Chosen += _ => Install();
             list.ContextMenu = ChatWindow.MakeContextMenu(list, FillMenu);
         }
 
@@ -68,10 +70,12 @@ internal sealed class CatalogWindow : Dialog
         _about.AcceptsReturn = false;
         _about.TextWrapping = TextWrapping.Wrap;
         _about.MaxWidth = 520;
-        _install = MakeButton("_Install", () => _ = InstallAsync());
-        _updateAll = MakeButton("Update _all", () => _ = UpdateAllAsync());
+        _install = MakeButton("_Install", Install);
+        _updateAll = MakeButton("Update _all", () => _ = _work.UpdateAllAsync());
+        _cancel = MakeButton("Cancel", _work.Stop);
         _page = MakeButton("Open _web page", () => UpdateWindow.Browse(Catalog.PageOf(Selected!.Item.Info)));
-        Fill(new StackPanel { Children = { top, _tabs, form } }, _install, _updateAll, _page, MakeButton("Close", Close, isCancel: true));
+        Fill(new StackPanel { Children = { top, _tabs, form } }, _install, _updateAll, _page, _cancel, MakeButton("Close", Close, isCancel: true));
+        _work.Changed += OnWork;
         _search.TextChanged += (_, _) => Refresh();
         _category.SelectionChanged += (_, _) =>
         {
@@ -87,13 +91,15 @@ internal sealed class CatalogWindow : Dialog
         };
     }
 
+    internal ExtensionWork Work => _work;
+
     private RowList List => _lists[Math.Max(0, _tabs.SelectedIndex)];
 
     private Row? Selected => List.SelectedItem as Row;
 
     private async Task LoadAsync()
     {
-        var problem = await _app.Catalog.RefreshAsync();
+        var problem = await _app.Catalog.RefreshAsync(_work.WhileOpen);
         if (!IsLoaded)
         {
             return;
@@ -101,7 +107,7 @@ internal sealed class CatalogWindow : Dialog
 
         _state = problem ?? "";
         Refresh();
-        _app.Announcer.Answer(problem ?? (_app.Catalog.Updates.Count is > 0 and var updates
+        _app.Announcer.Answer(problem ?? (_app.Catalog.Updates.Count + _app.Catalog.UpdatesToAsk.Count is > 0 and var updates
             ? $"{Wording.Count(_app.Catalog.Items.Length, "script or plugin", "scripts and plugins")}, {Wording.Count(updates, "update", "updates")}"
             : Wording.Count(_app.Catalog.Items.Length, "script or plugin", "scripts and plugins")));
     }
@@ -111,8 +117,9 @@ internal sealed class CatalogWindow : Dialog
     {
         var text = _search.Text.Trim();
         var category = _category.SelectedIndex > 0 ? Categories.All[_category.SelectedIndex - 1] : null;
+        var theirs = _app.Catalog.UpdatesToAsk;
         var rows = _app.Catalog.Items.Where(i => Categories.IsListed(i.Info, category, text, _app.Catalog.IsUpdate(i)))
-            .Select(i => new Row(i, _app.Catalog.VersionHere(i), _app.Catalog.IsUpdate(i))).OrderByDescending(r => r.IsUpdate).ToList();
+            .Select(i => new Row(i, _app.Catalog.VersionHere(i), _app.Catalog.IsUpdate(i), theirs.Contains(i))).OrderByDescending(r => r.IsUpdate).ToList();
         for (var i = 0; i < _lists.Length; i++)
         {
             List<Row> own = [.. rows.Where(r => r.Item.Info.IsPlugin == (i == 0))];
@@ -150,6 +157,7 @@ internal sealed class CatalogWindow : Dialog
         _install.IsEnabled = row is not null;
         _updateAll.IsEnabled = _app.Catalog.Updates.Count > 0;
         _page.IsEnabled = row is not null;
+        _cancel.Visibility = _work.IsBusy ? Visibility.Visible : Visibility.Collapsed;
         _about.Text = row is null ? _state.Length > 0 ? _state : "Nothing found" : TextOf(row);
     }
 
@@ -161,9 +169,9 @@ internal sealed class CatalogWindow : Dialog
             return;
         }
 
-        if (!_isBusy)
+        if (!_work.IsBusy)
         {
-            menu.Items.Add(ChatWindow.Item((string)_install.Content, () => _ = InstallAsync()));
+            menu.Items.Add(ChatWindow.Item((string)_install.Content, Install));
         }
 
         menu.Items.Add(ChatWindow.Item("Open _web page", () => UpdateWindow.Browse(Catalog.PageOf(row.Item.Info))));
@@ -176,8 +184,13 @@ internal sealed class CatalogWindow : Dialog
         [
             info.About, "", $"Version: {info.Version}{(row.Here is { Length: > 0 } here && here != info.Version ? $" (you have {here})" : "")}",
             "Category: " + (info.Group.Length > 0 ? info.Group : "none"), "Author: " + info.Author, "License: " + info.License,
-            "Uses: " + (info.IsPlugin ? "anything, as every plugin can" : row.Item.Uses.IsEmpty ? "nothing outside AppleCat" : string.Join(", ", row.Item.Uses)),
+            "Uses: " + (info.IsPlugin ? "anything, as every plugin can" : ExtensionPackage.UsesInWords(row.Item.Uses)),
         ];
+        if (row.Here is not null && _app.Catalog.WhyAsk(row.Item) is { } why)
+        {
+            lines.Insert(0, why);
+        }
+
         if (info.Needs.Length > 0)
         {
             lines.Add($"Needs: AppleCat {info.NeedsInWords}");
@@ -206,79 +219,35 @@ internal sealed class CatalogWindow : Dialog
         return string.Join('\n', lines);
     }
 
-    private Task InstallAsync() => Selected is not { } row ? Task.CompletedTask : WorkAsync(async () =>
+    private void Install()
     {
-        var name = row.Item.Info.Name;
-        _app.Announcer.Answer($"Getting {name}");
-        if (await _app.Catalog.InstallAsync(row.Item, loads: row.Here is null) is { } problem)
+        if (Selected is { } row)
         {
-            return problem;
-        }
-
-        _app.Announcer.Answer(row.IsUpdate ? $"{name} updated to {row.Item.Info.Version}" : _app.Extensions.Find(name) is null ? $"{name} installed" : $"{name} installed and loaded");
-        return null;
-    });
-
-    private Task UpdateAllAsync() => WorkAsync(async () =>
-    {
-        List<string> problems = [];
-        var updates = _app.Catalog.Updates;
-        _app.Announcer.Answer("Updating");
-        foreach (var item in updates)
-        {
-            if (await _app.Catalog.InstallAsync(item, loads: false) is { } problem)
-            {
-                problems.Add(problem);
-            }
-        }
-
-        _app.Announcer.Answer(Wording.Count(updates.Count - problems.Count, "update installed", "updates installed"));
-        return problems.Count > 0 ? string.Join('\n', problems) : null;
-    });
-
-    /// <summary>
-    /// One at a time. The buttons stay on meanwhile: one that goes off loses focus, and the user
-    /// may have gone somewhere else by the time that it would be given back.
-    /// </summary>
-    private async Task WorkAsync(Func<Task<string?>> work)
-    {
-        if (_isBusy)
-        {
-            _app.Announcer.Answer("Still busy with the last one");
-            return;
-        }
-
-        _isBusy = true;
-        string? problem;
-        try
-        {
-            problem = await work();
-        }
-        finally
-        {
-            _isBusy = false;
-        }
-
-        if (!IsLoaded)
-        {
-            return;
-        }
-
-        var focused = System.Windows.Input.Keyboard.FocusedElement as Button;
-        Refresh();
-        if (focused is { IsEnabled: false } && GetWindow(focused) == this)
-        {
-            List.FocusRow();
-        }
-
-        if (problem is not null)
-        {
-            MessageBox.Show(this, problem, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            _ = _work.GetAsync(row.Item);
         }
     }
 
-    private sealed record Row(CatalogItem Item, string? Here, bool IsUpdate)
+    /// <summary>
+    /// The other buttons stay on meanwhile: one that goes off loses focus, and the user may have gone somewhere else by the
+    /// time that it would be given back.
+    /// </summary>
+    private void OnWork()
     {
-        public override string ToString() => $"{Item.Info.Name} {Item.Info.Version}{(IsUpdate ? $", update{(Here is { Length: > 0 } ? $", you have {Here}" : "")}" : Here is not null ? ", installed" : "")}";
+        if (_work.WhileOpen.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var hadFocus = new[] { _install, _updateAll, _page, _cancel }.Any(b => b.IsKeyboardFocused);
+        Refresh();
+        if (hadFocus && System.Windows.Input.Keyboard.FocusedElement is not Button { IsEnabled: true, Visibility: Visibility.Visible })
+        {
+            List.FocusRow();
+        }
+    }
+
+    private sealed record Row(CatalogItem Item, string? Here, bool IsUpdate, bool IsOwn)
+    {
+        public override string ToString() => $"{Item.Info.Name} {Item.Info.Version}{(IsUpdate ? $", update{(Here is { Length: > 0 } ? $", you have {Here}" : "")}{(IsOwn ? ", made or changed by you" : "")}" : Here is not null ? ", installed" : "")}";
     }
 }

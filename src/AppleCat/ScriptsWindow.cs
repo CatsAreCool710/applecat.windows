@@ -25,12 +25,15 @@ using AppleCat.Core.Extensions;
 
 namespace AppleCat;
 
-/// <summary>The scripts and plugins in their folders, on a tab each: which are loaded, what they do and use, and which have updates.</summary>
+/// <summary>
+/// The scripts and plugins in their folders, on a tab each: which are loaded, what they do and use, and which have updates.
+/// </summary>
 internal sealed class ScriptsWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly Tabs _tabs = new() { Margin = new Thickness(8, 8, 8, 0) };
     private readonly RowList[] _lists = [new("Plugins") { Height = 220 }, new("Scripts") { Height = 220 }];
+    private readonly ExtensionWork _work;
     private readonly TextBox _about;
     private readonly Button _load;
     private readonly Button _reload;
@@ -42,13 +45,14 @@ internal sealed class ScriptsWindow : Dialog
     private readonly Button _remove;
     private readonly Button _edit;
     private readonly Button _new;
-    private bool _isBusy;
+    private readonly Button _cancel;
 
     /// <param name="openSettings">Opens the settings at a page.</param>
     public ScriptsWindow(Window owner, ChatApp app, Action<string, Window>? openSettings = null)
         : base(owner, "Scripts and plugins")
     {
         (_app, _openSettings) = (app, openSettings);
+        _work = new ExtensionWork(this, app);
         AutomationProperties.SetName(_tabs, "Scripts and plugins");
         foreach (var list in _lists)
         {
@@ -73,9 +77,11 @@ internal sealed class ScriptsWindow : Dialog
         _edit = MakeButton("_Edit…", Edit);
         _new = MakeButton("Ne_w script…", Make);
         form.Children.Add(new WrapPanel { Children = { _load, _reload, _how, _update, _news, _edit, _remove, _new } });
-        _updateAll = MakeButton("Update _all", () => _ = UpdateAsync(_app.Catalog.Updates));
+        _updateAll = MakeButton("Update _all", () => _ = _work.UpdateAllAsync());
+        _cancel = MakeButton("Cancel", _work.Stop);
         var whole = new StackPanel { Children = { _tabs, form } };
-        Fill(whole, _updateAll, MakeButton("_Get more…", GetMore), MakeButton("_Install from file…", Install), MakeButton("Open _folder", OpenFolder), MakeButton("Close", Close, isCancel: true));
+        Fill(whole, _updateAll, MakeButton("_Get more…", GetMore), MakeButton("_Install from file…", Install), MakeButton("Open _folder", OpenFolder), _cancel, MakeButton("Close", Close, isCancel: true));
+        _work.Changed += ShowSelected;
         _tabs.SelectionChanged += (_, e) =>
         {
             if (e.OriginalSource == _tabs)
@@ -104,6 +110,8 @@ internal sealed class ScriptsWindow : Dialog
         };
     }
 
+    internal ExtensionWork Work => _work;
+
     private RowList List => _lists[Math.Max(0, _tabs.SelectedIndex)];
 
     private Row? Selected => List.SelectedItem as Row;
@@ -116,7 +124,7 @@ internal sealed class ScriptsWindow : Dialog
             return;
         }
 
-        var problem = await _app.Catalog.RefreshAsync();
+        var problem = await _app.Catalog.RefreshAsync(_work.WhileOpen);
         if (!IsLoaded)
         {
             return;
@@ -127,20 +135,33 @@ internal sealed class ScriptsWindow : Dialog
         {
             _app.Announcer.Hint("Couldn't look for updates. " + problem);
         }
-        else if (_app.Catalog.Updates is { Count: > 0 } updates)
+        else if (Found() is { Length: > 0 } found)
         {
-            _app.Announcer.Hint($"{Wording.Count(updates.Count, "update", "updates")}: {string.Join(", ", updates.Select(u => $"{u.Info.Name} {u.Info.Version}"))}");
+            _app.Announcer.Hint(found);
         }
+    }
+
+    /// <summary>Which have updates, apart from each other those that Update all leaves alone.</summary>
+    private string Found()
+    {
+        static string Names(IReadOnlyList<CatalogItem> all) => string.Join(", ", all.Select(u => $"{u.Info.Name} {u.Info.Version}"));
+        var (updates, own) = (_app.Catalog.Updates, _app.Catalog.UpdatesToAsk);
+        return string.Join(". ", new[]
+        {
+            updates.Count == 0 ? "" : $"{Wording.Count(updates.Count, "update", "updates")}: {Names(updates)}",
+            own.Count == 0 ? "" : $"{Wording.Count(own.Count, "update", "updates")} for what you made or changed: {Names(own)}",
+        }.Where(t => t.Length > 0));
     }
 
     private void Refresh()
     {
+        var own = _app.Catalog.UpdatesToAsk;
         for (var i = 0; i < _lists.Length; i++)
         {
             var (list, isPlugin) = (_lists[i], i == 0);
             List<Row> rows = [.. _app.Extensions.Available(isPlugin).Select(n => new Row(n, isPlugin, _app.Extensions.InfoOf(n, isPlugin).Version,
                 _app.Extensions.Find(n) is { } found && found.IsPlugin == isPlugin,
-                _app.Catalog.Find(n, isPlugin) is { } item && _app.Catalog.IsUpdate(item) ? item.Info.Version : null))];
+                _app.Catalog.Find(n, isPlugin) is { } item && _app.Catalog.IsUpdate(item) ? item.Info.Version : null, own.Any(u => u.Info.IsPlugin == isPlugin && u.Info.Name.Equals(n, StringComparison.OrdinalIgnoreCase))))];
             var updates = rows.Count(r => r.Update is not null);
             var title = (isPlugin ? "Plugins" : "Scripts") + (updates > 0 ? $" ({Wording.Count(updates, "update", "updates")})" : "");
             var tab = (TabItem)_tabs.Items[i];
@@ -160,7 +181,8 @@ internal sealed class ScriptsWindow : Dialog
     private void ShowSelected()
     {
         var row = Selected;
-        var (hadFocus, isLoaded) = (new[] { _load, _reload, _how, _update, _news, _updateAll, _remove, _edit }.Any(b => b.IsKeyboardFocused), row?.IsLoaded == true);
+        var (hadFocus, isLoaded) = (new[] { _load, _reload, _how, _update, _news, _updateAll, _remove, _edit, _cancel }.Any(b => b.IsKeyboardFocused), row?.IsLoaded == true);
+        _cancel.Visibility = _work.IsBusy ? Visibility.Visible : Visibility.Collapsed;
         _load.IsEnabled = row is not null;
         _load.Content = isLoaded ? "Un_load" : "_Load";
         _reload.IsEnabled = isLoaded;
@@ -171,14 +193,14 @@ internal sealed class ScriptsWindow : Dialog
         _remove.IsEnabled = row is not null;
         _edit.IsEnabled = row is { IsPlugin: false };
         _edit.Visibility = _new.Visibility = _tabs.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
-        if (hadFocus && Keyboard.FocusedElement is not Button { IsEnabled: true })
+        if (hadFocus && Keyboard.FocusedElement is not Button { IsEnabled: true, Visibility: Visibility.Visible })
         {
             // Focus would be nowhere once the button is off.
             List.FocusRow();
         }
 
         _about.Text = row is null ? $"No {(_tabs.SelectedIndex == 1 ? "scripts" : "plugins")} yet. Get more has those on AppleCat's site"
-            : (row.Update is { } update ? $"Update to {update} available\n{Changes(row)}\n" : "") + _app.Extensions.Describe(row.Name, row.IsPlugin);
+            : (row.Update is { } update ? $"Update to {update} available{(row.IsOwn ? ". It takes the place of what you made or changed" : "")}\n{Changes(row)}\n" : "") + _app.Extensions.Describe(row.Name, row.IsPlugin);
     }
 
     private CatalogItem ItemOf(Row row) => _app.Catalog.Find(row.Name, row.IsPlugin)!;
@@ -189,7 +211,7 @@ internal sealed class ScriptsWindow : Dialog
     {
         if (Selected is { Update: not null } row)
         {
-            _ = UpdateAsync([ItemOf(row)]);
+            _ = _work.GetAsync(ItemOf(row));
         }
     }
 
@@ -351,50 +373,6 @@ internal sealed class ScriptsWindow : Dialog
         Edit();
     }
 
-    private async Task UpdateAsync(IReadOnlyList<CatalogItem> items)
-    {
-        // The buttons stay on meanwhile, as one that goes off loses focus.
-        if (_isBusy)
-        {
-            _app.Announcer.Answer("Still busy with the last one");
-            return;
-        }
-
-        _isBusy = true;
-        List<string> problems = [];
-        try
-        {
-            ShowSelected();
-            _app.Announcer.Answer("Updating");
-            foreach (var item in items)
-            {
-                if (await _app.Catalog.InstallAsync(item, loads: false) is { } problem)
-                {
-                    problems.Add(problem);
-                }
-            }
-        }
-        finally
-        {
-            _isBusy = false;
-        }
-
-        if (!IsLoaded)
-        {
-            return;
-        }
-
-        Refresh();
-        if (problems.Count > 0)
-        {
-            MessageBox.Show(this, string.Join('\n', problems), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        else
-        {
-            _app.Announcer.Answer(items.Count == 1 ? $"{items[0].Info.Name} updated to {items[0].Info.Version}" : $"{items.Count} updates installed");
-        }
-    }
-
     private void OpenFolder() => Open(_tabs.SelectedIndex == 1 ? _app.Extensions.ScriptFolder : _app.Extensions.PluginFolder);
 
     private void Toggle()
@@ -468,8 +446,8 @@ internal sealed class ScriptsWindow : Dialog
         }
     }
 
-    private sealed record Row(string Name, bool IsPlugin, string Version, bool IsLoaded, string? Update)
+    private sealed record Row(string Name, bool IsPlugin, string Version, bool IsLoaded, string? Update, bool IsOwn)
     {
-        public override string ToString() => $"{Name}{(Version.Length > 0 ? " " + Version : "")}, {(IsLoaded ? "loaded" : "not loaded")}{(Update is null ? "" : $", update to {Update} available")}";
+        public override string ToString() => $"{Name}{(Version.Length > 0 ? " " + Version : "")}, {(IsLoaded ? "loaded" : "not loaded")}{(Update is null ? "" : $", update to {Update} available{(IsOwn ? ", made or changed by you" : "")}")}";
     }
 }
