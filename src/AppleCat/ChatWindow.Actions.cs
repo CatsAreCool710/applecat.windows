@@ -2092,10 +2092,37 @@ internal sealed partial class ChatWindow : IClientActions
         }
     }
 
+    internal static bool MayReplace(string what, string original, string text, Func<string> latest, Func<string, bool> ask)
+    {
+        if (text == original)
+        {
+            return false;
+        }
+
+        var now = latest();
+        while (now != original && now != text)
+        {
+            if (!ask($"The {what} was changed meanwhile to {now}. Replace it with yours?"))
+            {
+                return false;
+            }
+
+            original = now;
+            now = latest();
+        }
+
+        return text != now;
+    }
+
+    private bool Replace(string question) =>
+        MessageBox.Show(this, question, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+
     private void ChangeNick()
     {
         var network = _shown!.Network;
-        if (AskWindow.For(this, $"Nick on {network.Title}", "_Nick", network.Nick)?.Trim() is { Length: > 0 } nick && nick != network.Nick)
+        var original = network.Nick;
+        if (AskWindow.For(this, $"Nick on {network.Title}", "_Nick", original)?.Trim() is { Length: > 0 } nick
+            && MayReplace("nick", original, nick, () => network.Nick, Replace))
         {
             _ = Commands.TypedAsync(_app, network.Server, "/nick " + nick);
         }
@@ -2104,7 +2131,9 @@ internal sealed partial class ChatWindow : IClientActions
     private void ChangeTopic()
     {
         var shown = _shown!;
-        if (AskWindow.For(this, $"Topic of {shown.Name}", "_Topic", shown.FormattedTopic) is { } topic && topic != shown.FormattedTopic)
+        var original = shown.FormattedTopic;
+        if (AskWindow.For(this, $"Topic of {shown.Name}", "_Topic", original) is { } topic
+            && MayReplace("topic", original, topic, () => shown.FormattedTopic, Replace))
         {
             _ = shown.Network.SetTopicAsync(shown.Name, topic.Trim());
         }

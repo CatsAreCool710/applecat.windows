@@ -117,4 +117,28 @@ public partial class DescribedTests
         choose();
         Assert.Same(t.Network, picked);
     });
+
+    [Theory]
+    [InlineData("topic", "one", true, false, false)]
+    [InlineData("topic", "three", false, true, false)]
+    [InlineData("topic", "three", true, true, true)]
+    [InlineData("nick", "one", true, false, false)]
+    [InlineData("nick", "three", false, true, false)]
+    [InlineData("nick", "three", true, true, true)]
+    public Task An_unchanged_nick_or_topic_never_puts_the_old_one_back(string what, string text, bool yes, bool asks, bool sends) => windows.Run(() =>
+    {
+        string? question = null;
+        var answer = ChatWindow.MayReplace(what, "one", text, () => "two", ask =>
+        {
+            question = ask;
+            return yes;
+        });
+        Assert.Equal(sends, answer);
+        Assert.Equal(asks, question is not null);
+        if (asks)
+        {
+            Assert.Contains(what, question, StringComparison.Ordinal);
+            Assert.Contains("two", question, StringComparison.Ordinal);
+        }
+    });
 }
