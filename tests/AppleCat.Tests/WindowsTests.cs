@@ -546,6 +546,61 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
         Assert.False(Assert.Single(IconMenu.Entries(app, "")).IsBuffer);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Giving_the_links_back_restores_the_whole_registration(bool hasCommand)
+    {
+        var name = @"Software\AppleCat tests " + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(name);
+            const string Root = @"Software\Classes\irc";
+            const string Icon = @"%SystemRoot%\old.exe,1";
+            using (var original = key.CreateSubKey(Root))
+            {
+                original.SetValue("", "Original");
+                original.SetValue("Flags", 42);
+                original.SetValue("Names", new[] { "light", "dark" });
+                using var icon = original.CreateSubKey("DefaultIcon");
+                icon.SetValue("", Icon, Microsoft.Win32.RegistryValueKind.ExpandString);
+                using var extra = original.CreateSubKey(@"shell\join\command");
+                extra.SetValue("", "other.exe --join %1");
+                if (hasCommand)
+                {
+                    using var command = original.CreateSubKey(@"shell\open\command");
+                    command.SetValue("", "other.exe %1");
+                }
+            }
+
+            var ours = new Registration(key, @"C:\Our cat\AppleCat.exe");
+            var another = new Registration(key, @"D:\Copy\AppleCat.exe");
+            ours.OpenLinks(true);
+            another.OpenLinks(true);
+            ours.OpenLinks(false);
+            Assert.True(another.OpensLinks);
+            another.OpenLinks(false);
+            using var restored = key.OpenSubKey(Root);
+            Assert.NotNull(restored);
+            Assert.Equal("Original", restored.GetValue(""));
+            Assert.Null(restored.GetValue("URL Protocol"));
+            Assert.Equal(42, restored.GetValue("Flags"));
+            Assert.Equal(["light", "dark"], Assert.IsType<string[]>(restored.GetValue("Names")));
+            using var otherIcon = restored.OpenSubKey("DefaultIcon");
+            Assert.NotNull(otherIcon);
+            Assert.Equal(Microsoft.Win32.RegistryValueKind.ExpandString, otherIcon.GetValueKind(""));
+            Assert.Equal(Icon, otherIcon.GetValue("", null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames));
+            using var join = restored.OpenSubKey(@"shell\join\command");
+            Assert.Equal("other.exe --join %1", join?.GetValue(""));
+            using var first = restored.OpenSubKey(@"shell\open\command");
+            Assert.Equal(hasCommand ? "other.exe %1" : null, first?.GetValue(""));
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(name, throwOnMissingSubKey: false);
+        }
+    }
+
     [Fact]
     public void Windows_can_open_links_with_AppleCat_and_start_it()
     {
@@ -590,6 +645,12 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
             other.OpenLinks(true);
             other.OpenLinks(false);
             Assert.Equal(("other.exe %1", null), (Command("irc"), Command("ircs")));
+
+            // A copy made by an older AppleCat has just the command.
+            ours.OpenLinks(true);
+            Set(@"Software\AppleCat\Before", "ircs", "previous.exe %1");
+            ours.OpenLinks(false);
+            Assert.Equal("previous.exe %1", Command("ircs"));
 
             Assert.False(ours.OpensPackages);
             ours.OpenPackages(true);

@@ -73,8 +73,15 @@ internal sealed partial class Registration(RegistryKey user, string program)
             foreach (var name in _schemes.Append(LinkClass).Where(n => CommandOf(n) == _opens))
             {
                 user.DeleteSubKeyTree(Classes + name, throwOnMissingSubKey: false);
-                if (Text(Before, name) is { } command)
+                using var was = user.OpenSubKey(Before + @"\" + name);
+                if (was is not null)
                 {
+                    using var back = user.CreateSubKey(Classes + name);
+                    Copy(was, back);
+                }
+                else if (Text(Before, name) is { } command)
+                {
+                    // Older versions remembered the command alone.
                     Set(Classes + name, "", "URL:IRC link");
                     Set(Classes + name, "URL Protocol", "");
                     Set(Classes + name + @"\shell\open\command", "", command);
@@ -92,10 +99,21 @@ internal sealed partial class Registration(RegistryKey user, string program)
         {
             foreach (var scheme in _schemes)
             {
-                // Another copy of AppleCat isn't another program.
-                if (CommandOf(scheme) is { Length: > 0 } command && !command.Contains(@"\AppleCat.exe", StringComparison.OrdinalIgnoreCase))
+                // Another copy of AppleCat shares the first copy's record of what was there.
+                if (CommandOf(scheme) is { } command && command.Contains(@"\AppleCat.exe", StringComparison.OrdinalIgnoreCase))
                 {
-                    Set(Before, scheme, command);
+                    continue;
+                }
+
+                var place = Before + @"\" + scheme;
+                user.DeleteSubKeyTree(place, throwOnMissingSubKey: false);
+                using var before = user.OpenSubKey(Before, writable: true);
+                before?.DeleteValue(scheme, throwOnMissingValue: false);
+                using var previous = user.OpenSubKey(Classes + scheme);
+                if (previous is not null)
+                {
+                    using var remember = user.CreateSubKey(place);
+                    Copy(previous, remember);
                 }
             }
 
@@ -117,7 +135,27 @@ internal sealed partial class Registration(RegistryKey user, string program)
             Set(Programs, Name, Capabilities);
         }
 
-        SHChangeNotify(AssociationsChanged, 0, 0, 0);
+        if (ReferenceEquals(this, Own))
+        {
+            SHChangeNotify(AssociationsChanged, 0, 0, 0);
+        }
+    }
+
+    private static void Copy(RegistryKey source, RegistryKey target)
+    {
+        foreach (var name in source.GetValueNames())
+        {
+            var value = source.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames)
+                ?? throw new IOException("The settings for links changed while they were being copied");
+            target.SetValue(name, value, source.GetValueKind(name));
+        }
+
+        foreach (var name in source.GetSubKeyNames())
+        {
+            using var child = source.OpenSubKey(name) ?? throw new IOException("The settings for links changed while they were being copied");
+            using var copy = target.CreateSubKey(name);
+            Copy(child, copy);
+        }
     }
 
     /// <summary>Whether Enter on a package in File Explorer opens it in this copy.</summary>
@@ -141,7 +179,10 @@ internal sealed partial class Registration(RegistryKey user, string program)
             }
         }
 
-        SHChangeNotify(AssociationsChanged, 0, 0, 0);
+        if (ReferenceEquals(this, Own))
+        {
+            SHChangeNotify(AssociationsChanged, 0, 0, 0);
+        }
     }
 
     public void StartWithWindows(bool starts)
