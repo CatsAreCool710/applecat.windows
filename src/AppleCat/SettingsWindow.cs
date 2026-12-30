@@ -1840,7 +1840,7 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         var limits = Check(f, "_Flood protection", _p.LimitsSounds, v => _p.LimitsSounds = v);
-        Number(f, "Shortest time _between sounds (milliseconds)", _p.SoundGap, 0, 5000, v => _p.SoundGap = v);
+        Number(f, "Shortest time _between two of the same sound (milliseconds)", _p.SoundGap, 0, 5000, v => _p.SoundGap = v);
         Number(f, "Shortest time between sounds of _mentions and private messages (milliseconds)", _p.AlertGap, 0, 5000, v => _p.AlertGap = v);
         Check(f, "_Always play important sounds", _p.AlwaysPlaysImportant, v => _p.AlwaysPlaysImportant = v);
         Check(f, "Mute mentions and private messages _during a flood of them", _p.QuietsFloods, v => _p.QuietsFloods = v);

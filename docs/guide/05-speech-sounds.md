@@ -58,7 +58,7 @@ Manage people sounds on that tab is where you import sounds of your own for them
 
 A sound theme says what the sounds sound like, and goes with any profile. Sounds can play on a device of their own, such as a headset.
 
-When a lot happens at once, sounds are held back. The Flood protection tab has the numbers for that: the time between two sounds, and how many mentions in how many seconds are too many. On the When playing tab, you choose one sound, every sound or none for the mentions and private messages you missed.
+When a lot happens at once, sounds are held back. Different ones can play together, up to four at once. The Flood protection tab has the numbers: the time between two of the same sound, and how many mentions in how many seconds are too many. On the When playing tab, you choose one sound, every sound or none for the mentions and private messages you missed.
 
 ## Notifications
 
