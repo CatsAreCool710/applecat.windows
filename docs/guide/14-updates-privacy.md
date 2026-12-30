@@ -42,7 +42,7 @@ Windows remembers what is in the menu of a program's taskbar button. So in a por
 
 Settings and history are in `%APPDATA%\AppleCat`, or in the `Data` folder of a portable copy. Passwords and keys are encrypted by Windows, for you on that computer.
 
-In a portable copy, you can choose how its saved passwords are protected. It is on the Encryption tab under Privacy and security in Settings, and `/set password_storage`:
+In a portable copy, you can choose how its saved passwords are protected. It is on the Encryption tab under Privacy and security in Settings, and `/set secret_storage`:
 
 - **In AppleCat's folder** (`folder`): they work wherever the copy goes, for anyone who has it. A portable copy starts with this.
 - **Locked with a password** (`password`): they work wherever the copy goes, and AppleCat asks for a password of your own at each start. If you forget it, the saved passwords are lost. This is the safest for a USB stick, which can get lost.

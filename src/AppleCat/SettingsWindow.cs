@@ -2281,7 +2281,7 @@ internal sealed partial class SettingsWindow : Dialog
         if (_app?.PasswordChoice is { } secrets)
         {
             // This isn't among the settings, and a new password for it is asked for when this window has closed.
-            Choice(f, "_Key to your saved passwords", [.. secrets.Choices.Select(c => c.Label)], (int)secrets.Storage, v => _ = _app.ChoosePasswordsAsync(v));
+            Choice(f, "Secret _storage", [.. secrets.Choices.Select(c => c.Label)], (int)secrets.Storage, v => _ = _app.ChoosePasswordsAsync(v));
         }
 
         return f;
