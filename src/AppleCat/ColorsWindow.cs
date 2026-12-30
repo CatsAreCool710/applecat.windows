@@ -61,7 +61,15 @@ internal sealed class ColorsWindow : Dialog
         buttons.Children.Add(MakeButton("_Darker", () => Mix(Rgb.Black)));
         buttons.Children.Add(MakeButton("_Reset to default", () =>
         {
-            _text.Text = "";
+            if (_text.Text.Length == 0)
+            {
+                TakeColor();
+            }
+            else
+            {
+                _text.Text = "";
+            }
+
             _say?.Invoke(Selected?.ToString() ?? "");
         }));
         buttons.Children.Add(MakeButton("Reset _all", () =>
@@ -93,7 +101,8 @@ internal sealed class ColorsWindow : Dialog
             Fill();
             ShowNow();
         };
-        _text.TextChanged += (_, _) =>
+        _text.TextChanged += (_, _) => TakeColor();
+        void TakeColor()
         {
             if (!_isFilling && Selected is { } entry)
             {
@@ -111,7 +120,8 @@ internal sealed class ColorsWindow : Dialog
                 _list.Redraw();
                 ShowNow();
             }
-        };
+        }
+
         Fill(form, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
         Loaded += (_, _) => _list.FocusRow();
         Fill();

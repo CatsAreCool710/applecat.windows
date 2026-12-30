@@ -245,4 +245,45 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Fact]
+    public Task The_accent_color_is_checked_only_for_another_color() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var window = SettingsFor(app);
+        try
+        {
+            var accent = Setting<ComboBox>(window, "Accent color");
+            accent.SelectedIndex = accent.Items.Count - 1;
+            Setting<TextBox>(window, "Accent color name").Text = "orangge";
+            List<string> problems = [];
+            Assert.False(await window.AcceptAsync(null, _ => false, problems.Add));
+            Assert.Contains(Accents.Set(new Preferences(), "orangge")!, Assert.Single(problems), StringComparison.Ordinal);
+            accent.SelectedIndex = 1;
+            Assert.True(await window.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
+            Assert.True(app.Preferences.FollowsSystemAccent);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task Reset_of_the_accent_color_stops_following_Windows() => windows.Run(() =>
+    {
+        var colors = new ColorsWindow(null, new() { FollowsSystemAccent = true });
+        try
+        {
+            var list = LogicalTree(colors).OfType<RowList>().First(l => l is not MessageList);
+            list.SelectedIndex = ChatColors.Every.ToList().FindIndex(c => c.Name == "accent");
+            Assert.True(list.SelectedIndex >= 0);
+            ButtonOf(colors, "Reset to default").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.False(colors.FollowsSystemAccent);
+        }
+        finally
+        {
+            colors.Close();
+        }
+    });
 }

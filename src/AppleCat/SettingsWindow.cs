@@ -1110,6 +1110,7 @@ internal sealed partial class SettingsWindow : Dialog
         string[] values = [Accents.OfTheme, Accents.OfSystem, .. Accents.All.Select(a => a.Name)];
         var accent = f.AddChoice("_Accent color", accents, 0);
         var typed = f.AddText("Accent color name _or number, such as orange or #FF8800", "");
+        _checks.Add((typed, t => accent.SelectedIndex == values.Length ? Accents.Set(new Preferences(), t) : null));
         void FillAccent()
         {
             var now = Accents.Read(new Preferences { Colors = new(colors), FollowsSystemAccent = followsSystem });
