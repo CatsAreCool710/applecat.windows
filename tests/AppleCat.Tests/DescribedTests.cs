@@ -577,8 +577,7 @@ public partial class DescribedTests(WindowThread windows)
         editor.Keep();
         var one = File.ReadAllText(draft);
 
-        // Nothing can be written where a folder is.
-        var inTheWay = Directory.CreateDirectory(draft + ".new");
+        editor.WriteDraft = _ => throw new IOException("No room left");
         editor.Text.Text = saved + "\n// two";
         List<string> asked = [];
         Func<ScriptEditor, string, string, UnkeptAnswer> Answering(params UnkeptAnswer[] answers) => (_, name, _) =>
@@ -623,7 +622,7 @@ public partial class DescribedTests(WindowThread windows)
             yield return "Changes since the last question are lost without one";
         }
 
-        inTheWay.Delete();
+        editor.WriteDraft = null;
         editor.KeepWhileTyping();
         if (editor.State != "None" || !ScriptEditor.MayClose(Answering()) || !File.ReadAllText(draft).EndsWith("// two!", StringComparison.Ordinal))
         {
