@@ -63,6 +63,9 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     /// <summary>Whether this copy came from the installer or is a portable one. Others, such as those built from source, can't be replaced.</summary>
     public static bool CanInstall => Portable.IsPortable || File.Exists(Path.Combine(Portable.ProgramFolder, Portable.Uninstaller));
 
+    /// <summary>Looks at an installer that has arrived. Tests have files that aren't one.</summary>
+    internal Func<string, string, string?> WhyNotSetup { get; init; } = WhyNot;
+
     /// <summary>Where it keeps an installer until the next start: a folder of its own with the user's data, as other copies have theirs.</summary>
     private readonly string _place = Path.Combine(app.DataFolder, FolderName);
 
@@ -97,16 +100,16 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     internal static Release? Newest(IReadOnlyList<GitHubRelease> all, string version, bool takesDev)
     {
         Release? newest = null;
-        foreach (var release in all.Where(r => !r.IsDraft && (takesDev || !r.IsPrerelease)))
+        foreach (var release in all.Where(r => !r.IsDraft && (takesDev || !(r.IsPrerelease || IsDev(r.Tag)))))
         {
             // The digest is how GitHub says what the file should be. Without it, it isn't taken.
             var its = release.Tag.TrimStart('v');
             if (ProgramVersion.IsNewer(its, newest?.Version ?? version)
                 && release.Assets.FirstOrDefault(a => a.Name.EndsWith("-setup.exe", StringComparison.Ordinal)) is { Digest: { } digest, Size: > 0 } setup
                 && digest.StartsWith("sha256:", StringComparison.Ordinal)
-                && release.Page.Scheme == Uri.UriSchemeHttps && setup.Address.Scheme == Uri.UriSchemeHttps)
+                && IsOnGitHub(release.Page) && IsOnGitHub(setup.Address))
             {
-                newest = new(its, release.IsPrerelease, release.Notes ?? "", release.Page, setup.Address, setup.Size, digest["sha256:".Length..]);
+                newest = new(its, release.IsPrerelease || IsDev(its), release.Notes ?? "", release.Page, setup.Address, setup.Size, digest["sha256:".Length..]);
             }
         }
 
@@ -121,15 +124,28 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
         };
     }
 
+    /// <summary>A version with something after its three numbers isn't a stable one, whatever its page says.</summary>
+    private static bool IsDev(string version) => version.Contains('-', StringComparison.Ordinal);
+
+    private static bool IsOnGitHub(Uri address) => address is { IsAbsoluteUri: true, IsDefaultPort: true, UserInfo: "" } && address.Scheme == Uri.UriSchemeHttps && address.Host == "github.com";
+
+    /// <summary>Why a file isn't the installer of a version, or null when it says that it is. One of an older version, put there by mistake or on purpose, would take fixes away.</summary>
+    internal static string? WhyNot(string setup, string version) =>
+        FileVersionInfo.GetVersionInfo(setup).ProductVersion?.Trim() is not { Length: > 0 } its ? "the download doesn't say which version it is"
+            : its != version ? $"the download is version {its} and not {version}" : null;
+
     /// <summary>Gets the installer of a version. Returns where it is.</summary>
     public async Task<string> GetAsync(Release release, IProgress<int> progress, CancellationToken stop)
     {
         var path = Path.Combine(Directory.CreateDirectory(_place).FullName, SetupName);
         try
         {
-            await using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
-            await Download.ToAsync(_web, release.Setup, file, release.Size, release.Sha256, progress, stop);
-            return path;
+            await using (var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                await Download.ToAsync(_web, release.Setup, file, release.Size, release.Sha256, progress, stop);
+            }
+
+            return WhyNotSetup(path, release.Version) is { } problem ? throw new InvalidDataException(problem) : path;
         }
         catch
         {

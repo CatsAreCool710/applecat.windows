@@ -72,7 +72,32 @@ public sealed class UpdaterTests
         Assert.Null(Newest("0.1.0", true, Json("v0.2.0", digest: "\"md5:00\"")));
         Assert.Null(Newest("0.1.0", true, Json("v0.2.0", file: "other.exe")));
         Assert.Null(Newest("0.1.0", true, Json("v0.2.0", address: "http://github.com/x/setup.exe")));
+        Assert.Null(Newest("0.1.0", true, Json("v0.2.0", address: "https://github.com.cats.test/x/setup.exe")));
+        Assert.Null(Newest("0.1.0", true, Json("v0.2.0", address: "https://github.com@cats.test/x/setup.exe")));
+        Assert.Null(Newest("0.1.0", true, Json("v0.2.0", address: "https://github.com:8443/x/setup.exe")));
         Assert.Null(Newest("0.1.0", true, Json("latest")));
+
+        // A development build is one by its version, also when its page doesn't say so.
+        Assert.Null(Newest("0.1.0", false, Json("v0.2.0-dev.3")));
+        Assert.True(Newest("0.1.0", true, Json("v0.2.0-dev.3"))?.IsDev);
+    }
+
+    [Fact]
+    public void An_installer_of_another_version_is_not_taken()
+    {
+        var program = typeof(Updater).Assembly.Location;
+        var its = System.Diagnostics.FileVersionInfo.GetVersionInfo(program).ProductVersion!;
+        Assert.Null(Updater.WhyNot(program, its));
+        Assert.Equal($"the download is version {its} and not 9.0.0", Updater.WhyNot(program, "9.0.0"));
+        var other = Path.GetTempFileName();
+        try
+        {
+            Assert.Equal("the download doesn't say which version it is", Updater.WhyNot(other, "9.0.0"));
+        }
+        finally
+        {
+            File.Delete(other);
+        }
     }
 
     [Theory]
@@ -115,7 +140,7 @@ public sealed class UpdaterTests
             await using var t = new TestApp(folder: place);
             var (folder, setup) = (Path.Combine(place, "update"), Path.Combine(place, "update", "AppleCat-setup.exe"));
             var content = new Answers("other");
-            using var updater = new Updater(t.App, "0.1.0", content);
+            using var updater = new Updater(t.App, "0.1.0", content) { WhyNotSetup = (_, version) => version == "0.3.0" ? "the download is version 0.2.0 and not 0.3.0" : null };
             var release = new Release("0.2.0", false, "", new("https://github.com/x"), new("https://github.com/x/setup.exe"), 5, new string('0', 64));
 
             // What arrives isn't what GitHub said, so it goes at once.
@@ -127,6 +152,11 @@ public sealed class UpdaterTests
             var good = release with { Sha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData("other"u8)).ToLowerInvariant() };
             Assert.Equal(setup, await updater.GetAsync(good, new Progress<int>(), TestContext.Current.CancellationToken));
             Assert.Equal("other", await File.ReadAllTextAsync(setup, TestContext.Current.CancellationToken));
+
+            // One of another version goes at once too.
+            Assert.Equal("the download is version 0.2.0 and not 0.3.0", (await Assert.ThrowsAsync<InvalidDataException>(() => updater.GetAsync(good with { Version = "0.3.0" }, new Progress<int>(), TestContext.Current.CancellationToken))).Message);
+            Assert.False(Directory.Exists(folder));
+            await updater.GetAsync(good, new Progress<int>(), TestContext.Current.CancellationToken);
 
             // One that isn't used after all goes, but nothing else with it.
             var mine = Path.Combine(folder, "mine.txt");
