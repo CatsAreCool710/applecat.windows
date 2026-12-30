@@ -306,6 +306,7 @@ The first version.
 
 ### Fixed
 
+- /script test keeps what it found when the computer is too busy to finish, and says that not everything was tried
 - Lines that were there before a channel was put into a buffer with others name their channel too, with the network when there are several
 - An answer stays in view until another answer or a key that does something
 - Help, the raw log and other windows with taskbar buttons can go behind the chat or stay open when you minimize it
