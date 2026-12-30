@@ -167,7 +167,7 @@ internal sealed class IgnoredWindow : Dialog
             }
 
             var until = Times[int.Parse(time, CultureInfo.InvariantCulture)].Time;
-            if (await Commands.TypedAsync(_network.App, _network.Server, $"/ignore {(isEverywhere == "on" ? "-all " : "")}{(until.Length > 0 ? $"-time {until} " : "")}{mask} {levels}"))
+            if (await Commands.RunOwnAsync(_network.App, _network.Server, "ignore", $"{(isEverywhere == "on" ? "-all " : "")}{(until.Length > 0 ? $"-time {until} " : "")}{mask} {levels}"))
             {
                 Refresh(mask);
             }

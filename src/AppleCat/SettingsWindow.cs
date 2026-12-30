@@ -1598,7 +1598,7 @@ internal sealed partial class SettingsWindow : Dialog
         Rest(f, shows);
         if (_app is { Networks.Count: > 0 } app)
         {
-            var test = MakeButton("Sen_d a test notification", () => _ = Commands.TypedAsync(app, app.Current ?? app.Networks[0].Server, "/notifications test"));
+            var test = MakeButton("Sen_d a test notification", () => _ = Commands.RunOwnAsync(app, app.Current ?? app.Networks[0].Server, "notifications", "test"));
             test.HorizontalAlignment = HorizontalAlignment.Left;
             test.Margin = new Thickness(0, 0, 0, 8);
             f.Children.Add(test);

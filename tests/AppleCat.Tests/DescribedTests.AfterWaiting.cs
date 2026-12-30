@@ -50,4 +50,21 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Fact]
+    public Task Clear_in_the_menu_is_still_clear_with_an_alias() => windows.Run(async () =>
+    {
+        var t = WindowThread.Make(new NetworkConfig { Name = "Net", ConnectAtStart = false });
+        var app = t.App;
+        app.Current = t.Network.Server;
+        var window = ChatWindow.Unseen(app);
+        app.Client = window;
+        window.ShowSplits();
+        app.Settings.Aliases["clear"] = "/alias";
+        Assert.True(await Commands.TypedAsync(app, t.Network.Server, "/clear"));
+        Assert.NotEmpty(t.Network.Server.Lines);
+        Assert.True(Assert.Single(((IClientActions)window).Actions, a => a.Name == "clear").Run());
+        await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+        Assert.Empty(t.Network.Server.Lines);
+    });
 }
