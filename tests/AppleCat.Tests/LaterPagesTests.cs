@@ -17,12 +17,13 @@
 
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using AppleCat.Core;
 
 namespace AppleCat.Tests;
 
-/// <summary>A window with many pages is there at once, and makes the others while nothing else is to do.</summary>
+/// <summary>A window with many pages is there at once, and makes each page and tab when it is shown.</summary>
 [Collection(nameof(WindowThread))]
 public sealed class LaterPagesTests(WindowThread ui)
 {
@@ -40,46 +41,89 @@ public sealed class LaterPagesTests(WindowThread ui)
         pages.AddLater("First", ("One", Of("one")), ("Two", Of("two")));
         pages.AddLater("Second", ("", Of("three")));
         pages.AddLater("Third", ("Four", Of("four")), ("Five", Of("five")));
-        pages.Finished = () => made.Add("finished");
         return (pages, made);
     }
 
     [Fact]
-    public Task The_first_page_is_there_at_once_and_the_others_follow_in_order() => ui.Run(async () =>
+    public Task Each_tab_is_made_when_it_is_shown_and_only_once() => ui.Run(async () =>
     {
         var (pages, made) = Make();
-        Assert.Equal(["one", "two"], made);
+        Assert.Equal(["one"], made);
         Assert.Equal(["First", "One", "Two", "Second", "Third", "Four", "Five"], pages.Names);
         Assert.Equal(5, pages.Count);
 
-        pages.FinishWhenIdle(() => false);
-        Assert.Equal(["one", "two"], made);
+        // Nothing goes on by itself, which would keep a screen reader waiting.
         await Dispatcher.Yield(DispatcherPriority.SystemIdle);
-        Assert.Equal(["one", "two", "three", "four", "five", "finished"], made);
-        pages.Finish();
-        Assert.Equal(6, made.Count);
+        Assert.Equal(["one"], made);
+
+        pages.Open("Third");
+        Assert.Equal("Third", pages.Title);
+        Assert.Equal(["one", "four"], made);
+        Assert.Equal("Third, Five", pages.Select(4));
+        Assert.Equal(["one", "four", "five"], made);
+        pages.Open("First");
+        pages.Open("Third");
+        Assert.Equal(["one", "four", "five"], made);
+        Assert.Equal(2, pages.Unmade);
     });
 
     [Fact]
-    public Task Whoever_goes_on_or_searches_gets_everything() => ui.Run(() =>
+    public Task Going_straight_to_a_tab_leaves_the_first_one_alone() => ui.Run(() =>
+    {
+        var (pages, made) = Make();
+        Assert.Equal("Third, Five", pages.Select(4));
+        Assert.Equal(["one", "five"], made);
+    });
+
+    [Fact]
+    public Task A_form_that_another_one_needs_is_made_without_being_shown() => ui.Run(() =>
+    {
+        var (pages, made) = Make();
+        pages.Need("Third", "Five");
+        pages.Need("Third", "Five");
+        Assert.Equal(["one", "five"], made);
+        Assert.Equal("First", pages.Title);
+    });
+
+    [Fact]
+    public Task Whoever_searches_gets_everything_in_its_order() => ui.Run(() =>
     {
         var (pages, made) = Make();
         pages.Open("Third");
-        Assert.Equal(["one", "two", "three", "four", "five", "finished"], made);
-        Assert.Equal("Third", pages.Title);
-
-        (pages, made) = Make();
         Assert.Equal(["one", "two", "three", "four", "five"], pages.Fields().Select(f => f.Name));
-        Assert.Equal("finished", made[^1]);
+        Assert.Equal(["one", "four", "two", "three", "five"], made);
+        Assert.Equal(0, pages.Unmade);
     });
 
     [Fact]
-    public Task A_closed_window_makes_no_more_pages() => ui.Run(async () =>
+    public Task Finding_a_setting_opens_before_all_pages_are_there() => ui.Run(() =>
     {
         var (pages, made) = Make();
-        pages.FinishWhenIdle(() => true);
-        await Dispatcher.Yield(DispatcherPriority.SystemIdle);
-        Assert.Equal(["one", "two"], made);
+        var window = new FindSettingWindow(null, pages.MakeNext, () => [.. pages.Fields()], null);
+        Assert.Equal(["one"], made);
+        Assert.False(window.IsComplete);
+        window.Complete();
+        window.Complete();
+        Assert.Equal(["one", "two", "three", "four", "five"], made);
+        Assert.True(window.IsComplete);
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_choice_on_a_page_makes_no_tab() => ui.Run(() =>
+    {
+        var pages = new Pages("Categories");
+        ComboBox? choice = null;
+        Form One()
+        {
+            var form = new Form();
+            choice = form.AddChoice("Which", ["a", "b"], 0);
+            return form;
+        }
+
+        pages.AddLater("First", ("One", One), ("Two", static () => new Form()));
+        choice!.SelectedIndex = 1;
+        Assert.Equal(1, pages.Unmade);
     });
 
     [Theory]
@@ -118,35 +162,77 @@ public sealed class LaterPagesTests(WindowThread ui)
         window.Close();
     });
 
+    private static async Task Keep(SettingsWindow window) => Assert.True(await window.AcceptAsync(null, _ => true, w => Assert.Fail(w)));
+
+    private static T Field<T>(SettingsWindow window, string name) where T : Control => (T)window.Fields.First(f => f.Name == name && f.Field is T).Field;
+
     [Fact]
-    public Task Settings_can_be_kept_before_all_pages_were_there() => ui.Run(async () =>
+    public Task What_nobody_looked_at_stays_as_it_is() => ui.Run(async () =>
     {
         var app = WindowThread.Make().App;
-        app.Preferences.SoundVolume = 40;
-        app.Preferences.NickListRoles = RoleStyle.Words;
-        var window = new SettingsWindow(null!, app.Preferences, [], (_, _, _) => { }, app: app);
-        Assert.True(await window.AcceptAsync(null, _ => true, w => Assert.Fail(w)));
-        Assert.Equal(40, app.Preferences.SoundVolume);
-        Assert.Equal(RoleStyle.Words, app.Preferences.NickListRoles);
+        var p = app.Preferences;
+        (p.SoundVolume, p.NickListRoles, p.HistoryDays, p.EventDays, p.HistoryMegabytes, p.LogDays) = (40, RoleStyle.Words, 30, 9, 77, 5);
+
+        // Not one that Settings would take, and nobody was there to change it.
+        p.MissedMinutes = 5000;
+        var window = new SettingsWindow(null!, p, [], (_, _, _) => { }, app: app);
+        window.Show("Writing");
+        await Keep(window);
+        Assert.Equal((40, RoleStyle.Words, 30, 9, 77, 5), (p.SoundVolume, p.NickListRoles, p.HistoryDays, p.EventDays, p.HistoryMegabytes, p.LogDays));
+        Assert.Equal(5000, p.MissedMinutes);
         window.Close();
     });
 
     [Fact]
-    public Task Settings_shows_before_its_other_pages_are_made() => ui.Run(() =>
+    public Task Settings_makes_only_what_is_shown() => ui.Run(() =>
     {
         var window = new SettingsWindow(null!, WindowThread.Make().App.Preferences, [], (_, _, _) => { });
         var content = (UIElement)window.Content;
         content.Measure(new Size(800, 600));
         content.Arrange(new Rect(0, 0, 800, 600));
-        Assert.False(window.HasAllPages);
-
-        // Each one fits a narrow window when it comes, as the first does.
+        var unmade = window.Unmade;
+        Assert.True(unmade > 40, $"{unmade} are left");
         window.Show("Aliases");
-        Assert.True(window.HasAllPages);
+        Assert.Equal(unmade - 1, window.Unmade);
+
+        // It fits a narrow window when it comes, as the first does.
         content.Measure(new Size(400, 600));
         content.Arrange(new Rect(0, 0, 400, 600));
         var list = window.Fields.Select(f => f.Field).OfType<RowList>().First(l => l.IsVisible || l.ActualWidth > 0);
         Assert.InRange(list.ActualWidth, 1, 400);
+        Assert.Equal(0, window.Unmade);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData("Window", "Message list")]
+    [InlineData("Message list", "Window")]
+    public Task One_choice_for_the_space_follows_the_others_whichever_came_first(string first, string second) => ui.Run(async () =>
+    {
+        var p = WindowThread.Make().App.Preferences;
+        var window = new SettingsWindow(null!, p, [], (_, _, _) => { });
+        window.Need("Appearance", first);
+        window.Need("Appearance", second);
+        var (space, lines) = (Field<ComboBox>(window, "Space"), Field<ComboBox>(window, "Line height"));
+        lines.SelectedIndex = lines.Items.Count - 1;
+        Assert.Equal("Custom", space.SelectedItem);
+        space.SelectedItem = "Compact";
+        await Keep(window);
+        Assert.Equal(Density.Compact, Densities.Of(p));
+        window.Close();
+    });
+
+    [Fact]
+    public Task A_sound_profile_is_kept_when_only_its_tab_was_opened() => ui.Run(async () =>
+    {
+        var p = WindowThread.Make().App.Preferences;
+        var window = new SettingsWindow(null!, p, [], (_, _, _) => { });
+        window.Need("Sounds", "Profiles");
+        var profiles = Field<RowList>(window, "Sound profile");
+        var other = profiles.Rows<SoundProfile>().First(r => r.Name != SoundProfiles.Current(new SoundChoice(p)).Name);
+        profiles.SelectedItem = other;
+        await Keep(window);
+        Assert.Equal(other.Name, SoundProfiles.Current(new SoundChoice(p)).Name);
         window.Close();
     });
 }

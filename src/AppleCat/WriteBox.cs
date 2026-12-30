@@ -737,7 +737,7 @@ internal sealed class WriteBox : FieldText
         shown.Choose(index);
         SetText(shown.Text);
         CaretIndex = shown.Caret;
-        _completion = shown;
+        (_completion, _noMatchAt) = (shown, null);
         _app.Announcer.Answer(shown.Chosen);
         return true;
     }
@@ -790,7 +790,7 @@ internal sealed class WriteBox : FieldText
         known.Move(step);
         SetText(known.Text);
         CaretIndex = known.Caret;
-        _completion = known;
+        (_completion, _noMatchAt) = (known, null);
         _app.Announcer.Answer(known.Chosen);
         return true;
     }

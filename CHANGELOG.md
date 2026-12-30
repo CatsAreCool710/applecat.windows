@@ -276,7 +276,7 @@ The first version.
 ### Changed
 
 - Tab after a finished word says "No more matches" and stays in the message box, and only the next one leaves it
-- Settings opens faster: its first page is there at once, and the others follow while you are in it
+- Settings opens faster: each page and tab is made when you go to it for the first time. Ctrl+F there opens at once too
 - What servers write in is called the Status window everywhere in Settings and network settings
 - Pinned, Change buffer and Layouts are under Order and view in the Buffer menu
 - Upload file that was held back is there only in the buffer that the file was meant for

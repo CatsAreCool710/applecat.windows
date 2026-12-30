@@ -44,7 +44,8 @@ internal sealed partial class SettingsWindow
         Check(f, "Buttons on the message un_der the mouse", _p.HasMessageButtons, v => _p.HasMessageButtons = v);
     }
 
-    private TextBox _background = null!;
+    private TextBox? _background;
+    private string ChosenBackground => _background?.Text.Trim() ?? "";
     private string _firstBackground = "";
 
     private void AddEffects(Form f)

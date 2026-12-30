@@ -126,10 +126,15 @@ public partial class DescribedTests
             return [.. said.Select(l => l.TrimStart('!', ' '))];
         }
 
-        Assert.Equal(["highlight_word"], Tab("/beep hi"));
-        Assert.Equal("/beep highlight_word ", box.Text);
-        Assert.Equal(["No more matches"], Tab());
-        Assert.Equal("/beep highlight_word ", box.Text);
+        // The same once more says it once more.
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(["highlight_word"], Tab("/beep hi"));
+            Assert.Equal("/beep highlight_word ", box.Text);
+            Assert.Equal(["No more matches"], Tab());
+            Assert.Equal("/beep highlight_word ", box.Text);
+        }
+
         Assert.Empty(Tab());
 
         // What can follow comes first.

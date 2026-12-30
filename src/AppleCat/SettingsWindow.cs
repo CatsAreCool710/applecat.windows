@@ -36,11 +36,11 @@ internal sealed partial class SettingsWindow : Dialog
     private readonly HistoryLimits _keeping;
     private readonly Button _ok;
     private readonly Button _reset;
-    private ComboBox _history = null!;
+    private ComboBox? _history;
     private int[] _days = [];
-    private TextBox _eventDays = null!;
-    private TextBox _megabytes = null!;
-    private TextBox _logDays = null!;
+    private TextBox? _eventDays;
+    private TextBox? _megabytes;
+    private TextBox? _logDays;
     private bool _closed;
     private readonly IReadOnlyList<AppAction> _actions;
     private readonly IReadOnlyList<(string Title, string[] Ids)> _menus;
@@ -62,7 +62,9 @@ internal sealed partial class SettingsWindow : Dialog
     internal IEnumerable<FoundField> Fields => _pages.Fields();
 
     /// <summary>The pages after the first are there too.</summary>
-    internal bool HasAllPages => _pages.IsFinished;
+    internal int Unmade => _pages.Unmade;
+
+    internal void Need(string page, string tab) => _pages.Need(page, tab);
     private readonly Action<string> _say;
     private readonly ChatApp? _app;
     private readonly List<(TextBox Field, Func<string, string?> WhyNot)> _checks = [];
@@ -91,7 +93,7 @@ internal sealed partial class SettingsWindow : Dialog
         _pages.AddLater("General", ("Program", Program), ("Scrolling and mouse", Scrolling), ("Running programs", Programs), ("Updates", Updates));
         _pages.AddLater("Writing", ("Typing", Typing), ("Long pastes", Pastes), ("Spelling", Spelling));
         _pages.AddLater("Connection", ("Connecting", Connecting), ("Reconnecting", Reconnecting), ("Bouncers", Bouncers), ("Sending speed", Sending), ("Proxy", Proxy));
-        _pages.AddLater("Appearance", ("Window", Look), ("Arrangement", Arrangement), ("Colors", ColorsPage), ("Message list", List), ("Timestamps", Times), ("Nick list", NickList));
+        _pages.AddLater("Appearance", ("Window", Look), ("Arrangement", Arrangement), ("Colors", () => WithPreview(ColorsPage)), ("Message list", () => WithPreview(List)), ("Timestamps", Times), ("Nick list", NickList));
         _pages.AddLater("Accessibility", ("Vision", Vision), ("Hearing", Hearing), ("Fallback voice", Voice));
         _pages.AddLater("Messages", ("Highlights and filters", Filters), ("Private chats", Chats), ("Routing", Routes), ("Reading and copying", Copies));
         _pages.AddLater("Channels", ("Joining", Joining), ("What channels show", Places), ("For ops", Ops));
@@ -109,11 +111,6 @@ internal sealed partial class SettingsWindow : Dialog
             AddPage(extension);
         }
 
-        _pages.Finished = () =>
-        {
-            _followDensity!();
-            ShowPreview();
-        };
         var find = MakeButton("Find a setting…", FindSetting);
         AutomationProperties.SetAcceleratorKey(find, "Ctrl+F");
         find.ToolTip = "Ctrl+F";
@@ -129,11 +126,7 @@ internal sealed partial class SettingsWindow : Dialog
         _reset = MakeButton("Reset settings…", ResetSection);
         List<Button> buttons = _app is null ? [find] : [find, _reset];
         Fill(_pages, [.. buttons, _ok, MakeButton("Cancel", () => { }, isCancel: true)]);
-        Loaded += (_, _) =>
-        {
-            _pages.FocusName();
-            _pages.FinishWhenIdle(() => _closed);
-        };
+        Loaded += (_, _) => _pages.FocusName();
     }
 
     /// <summary>What the user wanted put back. The window is closed for it, as its fields have what was there before.</summary>
@@ -167,7 +160,7 @@ internal sealed partial class SettingsWindow : Dialog
 
     private void FindSetting()
     {
-        if (FindSettingWindow.For(this, [.. _pages.Fields()], _say) is { } found)
+        if (FindSettingWindow.For(this, _pages.MakeNext, () => [.. _pages.Fields()], _say) is { } found)
         {
             _pages.GoTo(found.Field);
             if (found.Field is RowList list)
@@ -359,14 +352,30 @@ internal sealed partial class SettingsWindow : Dialog
         return preferences;
     }
 
+    private Form WithPreview(Func<Form> make)
+    {
+        var form = make();
+        ShowPreview();
+        return form;
+    }
+
     private void ShowPreview()
     {
+        // Neither the message list nor the colors were looked at yet.
+        if (_preview.Parent is null && _shownWithPreview is null)
+        {
+            return;
+        }
+
         var preferences = ChosenLook();
-        _preview.Preferences = preferences;
-        Theme.PaintPreview(_preview.Resources, preferences);
-        _preview.ItemsSource = SampleLines.For(preferences);
-        Backdrops.Show(_preview);
         _shownWithPreview?.Invoke(preferences);
+        if (_preview.Parent is not null)
+        {
+            _preview.Preferences = preferences;
+            Theme.PaintPreview(_preview.Resources, preferences);
+            _preview.ItemsSource = SampleLines.For(preferences);
+            Backdrops.Show(_preview);
+        }
     }
 
     /// <summary>Shows the same on the page with the colors.</summary>
@@ -1003,6 +1012,7 @@ internal sealed partial class SettingsWindow : Dialog
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
         _spacing = Pick(f, "_Spacing", ["Tight", "Normal", "Relaxed"], (int)_p.Spacing, (p, v) => p.Spacing = (MessageSpacing)v);
         _lineHeight = Percent(f, "Line _height", LineHeights, _p.LineHeight, (p, v) => p.LineHeight = v);
+        _followDensity?.Invoke();
         Number(f, "Longest line of a message, in characters (0 for the width of the list)", _p.MessageWidth, 0, 500, v => _p.MessageWidth = v is > 0 and < 20 ? 20 : v);
         Tick(f, "_Dividers between messages", _p.HasDividers, (p, v) => p.HasDividers = v);
         Tick(f, "Shade e_very other message", _p.ShadesRows, (p, v) => p.ShadesRows = v);
@@ -1452,6 +1462,7 @@ internal sealed partial class SettingsWindow : Dialog
             var wanted = new Preferences();
             Densities.Apply(wanted, (Density)density.SelectedIndex);
             isApplying = true;
+            _pages.Need("Appearance", "Message list");
             _spacing!.SelectedIndex = (int)wanted.Spacing;
             _lineHeight!.SelectedIndex = Array.IndexOf(LineHeights, wanted.LineHeight);
             compact.IsChecked = wanted.IsCompact;
@@ -1464,22 +1475,28 @@ internal sealed partial class SettingsWindow : Dialog
                 isApplying = true;
                 density.SelectedIndex = (int)Densities.Of(new Preferences
                 {
-                    Spacing = (MessageSpacing)Math.Max(0, _spacing!.SelectedIndex),
-                    LineHeight = LineHeights[Math.Max(0, _lineHeight!.SelectedIndex)],
+                    Spacing = _spacing is null ? _p.Spacing : (MessageSpacing)Math.Max(0, _spacing.SelectedIndex),
+                    LineHeight = _lineHeight is null ? _p.LineHeight : LineHeights[Math.Max(0, _lineHeight.SelectedIndex)],
                     IsCompact = compact.IsChecked == true,
                 });
                 isApplying = false;
             }
         }
 
-        // The other fields are made after this one.
+        compact.Checked += (_, _) => Update();
+        compact.Unchecked += (_, _) => Update();
+
+        // The other fields are on a tab that can come later or have been there before.
         _followDensity = () =>
         {
             _spacing!.SelectionChanged += (_, _) => Update();
             _lineHeight!.SelectionChanged += (_, _) => Update();
-            compact.Checked += (_, _) => Update();
-            compact.Unchecked += (_, _) => Update();
+            Update();
         };
+        if (_spacing is not null)
+        {
+            _followDensity();
+        }
     }
 
     // ---- Accessibility.
@@ -1491,6 +1508,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
 
         // The same setting as under Appearance, where others look for it. One follows the other.
+        _pages.Need("Appearance", "Window");
         var zoom = f.AddChoice("_Zoom", _zoom!.Items.Cast<string>(), _zoom.SelectedIndex);
         zoom.SelectionChanged += (_, _) => _zoom.SelectedIndex = zoom.SelectedIndex;
         _zoom.SelectionChanged += (_, _) => zoom.SelectedIndex = _zoom.SelectedIndex;
@@ -1744,10 +1762,13 @@ internal sealed partial class SettingsWindow : Dialog
         }
     });
 
+    /// <summary>As loud as is chosen here, or as before when nobody looked at that.</summary>
+    private int Volume => _volume is null ? _p.SoundVolume : _volumes[Math.Max(0, _volume.SelectedIndex)];
+
     /// <summary>Plays one of AppleCat's sounds, or one of the user's, as loud as is chosen here.</summary>
     private void HearSound(string sound)
     {
-        var volume = _volumes[Math.Max(0, _volume!.SelectedIndex)];
+        var volume = Volume;
         if (Sounds.All.FirstOrDefault(s => s.File.Equals(sound, StringComparison.OrdinalIgnoreCase) || s.Name.Equals(sound, StringComparison.OrdinalIgnoreCase)) is { } known)
         {
             _play(known.Event, SoundThemes.FilesOf(_folder, _theme, _files), volume);
@@ -1801,6 +1822,8 @@ internal sealed partial class SettingsWindow : Dialog
     /// <summary>Which sounds are on. The one that is selected is in use after OK.</summary>
     private Form Profiles()
     {
+        // The events keep what is chosen here too, so they have to know what it was before.
+        _pages.Need("Sounds", "Events");
         var f = new Form();
         f.Add("Sound _profile", _profiles);
         FillProfiles();
@@ -1888,7 +1911,7 @@ internal sealed partial class SettingsWindow : Dialog
         var turn = MakeButton("_Turn on or off", TurnSound);
         turn.Margin = new Thickness(0);
         buttons.Children.Add(turn);
-        buttons.Children.Add(MakeButton("_Hear", () => WithSound(s => _play(s, SoundThemes.FilesOf(_folder, _theme, _files), _volumes[Math.Max(0, _volume!.SelectedIndex)]))));
+        buttons.Children.Add(MakeButton("_Hear", () => WithSound(s => _play(s, SoundThemes.FilesOf(_folder, _theme, _files), Volume))));
         buttons.Children.Add(MakeButton("_Choose file…", ChooseSound));
         buttons.Children.Add(MakeButton("Reset to _default", () => WithSound(s =>
         {
@@ -1987,7 +2010,7 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var files = (_themes.SelectedItem as ThemeEntry)?.Theme?.Files;
         var sound = files is null || files.ContainsKey(SoundEvent.Mention) ? SoundEvent.Mention : files.Keys.Min();
-        _play(sound, files ?? System.Collections.Immutable.ImmutableDictionary<SoundEvent, string>.Empty, _volumes[Math.Max(0, _volume!.SelectedIndex)]);
+        _play(sound, files ?? System.Collections.Immutable.ImmutableDictionary<SoundEvent, string>.Empty, Volume);
     }
 
     private void RemoveTheme()
@@ -2534,7 +2557,7 @@ internal sealed partial class SettingsWindow : Dialog
             return false;
         }
 
-        _pages.Finish();
+        // A page that nobody looked at has nothing to check or to keep.
         List<Action> values = [];
         foreach (var (text, before, keep) in _levels)
         {
@@ -2587,11 +2610,11 @@ internal sealed partial class SettingsWindow : Dialog
         Control? back = null;
         try
         {
-            var file = _background.Text.Trim();
+            var file = ChosenBackground;
             if (file.Length > 0 && file != _firstBackground)
             {
                 var why = await Backdrops.WhyNotAsync(file);
-                if (_closed || file != _background.Text.Trim())
+                if (_closed || file != ChosenBackground)
                 {
                     return false;
                 }
@@ -2608,7 +2631,7 @@ internal sealed partial class SettingsWindow : Dialog
             var wanted = Wanted(reset);
             if (wanted != current && _app is { } app)
             {
-                bool StillWanted() => !_closed && current == HistoryLimits.Of(_p) && wanted == Wanted(reset) && file == _background.Text.Trim();
+                bool StillWanted() => !_closed && current == HistoryLimits.Of(_p) && wanted == Wanted(reset) && file == ChosenBackground;
                 var change = await app.WouldForgetAsync(wanted);
                 if (!StillWanted() || (change.Question is { } question && (!agree(question + " Go on?") || !StillWanted())))
                 {
@@ -2660,16 +2683,17 @@ internal sealed partial class SettingsWindow : Dialog
     /// <summary>Use only the limits changed here. A reset keeps everything in that section.</summary>
     private HistoryLimits Wanted(string? reset)
     {
-        static int Read(TextBox field) => int.TryParse(field.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var value) ? value : -1;
+        static int Read(TextBox? field, int before) => field is null ? before
+            : int.TryParse(field.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var value) ? value : -1;
         static int Keep(int before, int field, int now) => field == before ? now : field;
         return new(
-            reset == "history" ? 0 : Keep(_keeping.Days, _days[Math.Max(0, _history.SelectedIndex)], _p.HistoryDays),
-            reset == "history" ? 0 : Keep(_keeping.EventDays, Read(_eventDays), _p.EventDays),
-            reset == "history" ? 0 : Keep(_keeping.Megabytes, Read(_megabytes), _p.HistoryMegabytes),
-            reset == "logs" ? 0 : Keep(_keeping.LogDays, Read(_logDays), _p.LogDays));
+            reset == "history" ? 0 : Keep(_keeping.Days, _history is null ? _keeping.Days : _days[Math.Max(0, _history.SelectedIndex)], _p.HistoryDays),
+            reset == "history" ? 0 : Keep(_keeping.EventDays, Read(_eventDays, _keeping.EventDays), _p.EventDays),
+            reset == "history" ? 0 : Keep(_keeping.Megabytes, Read(_megabytes, _keeping.Megabytes), _p.HistoryMegabytes),
+            reset == "logs" ? 0 : Keep(_keeping.LogDays, Read(_logDays, _keeping.LogDays), _p.LogDays));
     }
 
-    private Control ChangedField(HistoryLimits before, HistoryLimits after) =>
+    private Control? ChangedField(HistoryLimits before, HistoryLimits after) =>
         after.Days != before.Days ? _history : after.EventDays != before.EventDays ? _eventDays : after.Megabytes != before.Megabytes ? _megabytes : _logDays;
 
     /// <summary>Says what is wrong with a field, if anything is, and goes to it.</summary>

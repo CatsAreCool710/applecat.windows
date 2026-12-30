@@ -529,7 +529,7 @@ internal sealed class Pages : DockPanel
     private readonly RowList _names;
     private readonly TextBlock _title = new() { FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 8, 4) };
     private readonly ContentControl _page = new() { Focusable = false };
-    private readonly Queue<Action> _later = [];
+    private readonly Dictionary<ScrollViewer, Action> _later = [];
 
     public Pages(string name)
     {
@@ -563,8 +563,8 @@ internal sealed class Pages : DockPanel
 
     /// <summary>
     /// A page of which only the names are there at first, so that a window with many pages is there at
-    /// once. The first page is made now. The others are made in their order by <see cref="FinishWhenIdle"/>,
-    /// or as soon as anything asks for more than the first. One part without a title has no tab.
+    /// once. Each form is made when its page and tab are shown for the first time, and stays. One part
+    /// without a title has no tab.
     /// </summary>
     public void AddLater(string title, params (string Title, Func<Form> Make)[] parts)
     {
@@ -573,23 +573,30 @@ internal sealed class Pages : DockPanel
         for (var i = 0; i < parts.Length; i++)
         {
             var at = i;
-            _later.Enqueue(() =>
+            _later[places[at]] = () =>
             {
                 forms[at] = parts[at].Make();
                 Put(places[at], forms[at]);
                 _made?.Invoke(forms[at]);
-            });
+            };
         }
 
-        if (_all.Count == 0)
+        if (parts is [("", _)])
         {
-            while (_later.TryDequeue(out var make))
-            {
-                make();
-            }
+            Add(title, places[0], forms);
+            return;
         }
 
-        Add(title, parts is [("", _)] ? places[0] : Tabbing(title, parts.Select((p, i) => (p.Title, places[i]))), forms);
+        var tabs = Tabbing(title, parts.Select((p, i) => (p.Title, places[i])));
+        tabs.SelectionChanged += (_, e) =>
+        {
+            // A choice on the page tells its changes here too.
+            if (e.OriginalSource == tabs)
+            {
+                Make(tabs);
+            }
+        };
+        Add(title, tabs, forms);
     }
 
     private Action<Form>? _made;
@@ -601,44 +608,50 @@ internal sealed class Pages : DockPanel
         _made += act;
     }
 
-    /// <summary>All pages are made.</summary>
-    internal bool IsFinished => _later.Count == 0;
+    /// <summary>How many forms weren't needed yet.</summary>
+    internal int Unmade => _later.Count;
 
-    /// <summary>What to do when all pages are made.</summary>
-    public Action? Finished { get; set; }
-
-    /// <summary>Makes the pages that aren't there yet.</summary>
-    public void Finish()
+    /// <summary>Makes what a page shows now, if it isn't there yet.</summary>
+    private void Make(FrameworkElement body)
     {
-        while (MakeNext())
+        if ((body is TabControl tabs ? (tabs.SelectedItem as TabItem)?.Content : body) is ScrollViewer place && _later.Remove(place, out var make))
         {
+            make();
         }
     }
 
-    /// <summary>Makes them one by one, whenever there is nothing else to do.</summary>
-    public void FinishWhenIdle(Func<bool> isClosed) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+    /// <summary>Makes a form that another one needs, without showing it.</summary>
+    public void Need(string page, string tab)
     {
-        if (!isClosed() && MakeNext())
-        {
-            FinishWhenIdle(isClosed);
-        }
-    });
-
-    private bool MakeNext()
-    {
-        if (_later.TryDequeue(out var make))
+        var tabs = (TabControl)_all.First(p => p.Title == page).Body;
+        if (_later.Remove((ScrollViewer)tabs.Items.Cast<TabItem>().First(t => AutomationProperties.GetName(t) == tab).Content, out var make))
         {
             make();
-            if (_later.Count > 0)
+        }
+    }
+
+    /// <summary>Makes the next one that isn't there yet, for whoever needs all but can wait.</summary>
+    /// <returns>Whether there was one.</returns>
+    public bool MakeNext()
+    {
+        foreach (var place in _all.SelectMany(p => p.Body is TabControl tabs ? tabs.Items.Cast<TabItem>().Select(t => t.Content) : [p.Body]).OfType<ScrollViewer>())
+        {
+            if (_later.Remove(place, out var make))
             {
+                // One can need another, which is made with it.
+                make();
                 return true;
             }
         }
 
-        var finished = Finished;
-        Finished = null;
-        finished?.Invoke();
         return false;
+    }
+
+    private void Finish()
+    {
+        while (MakeNext())
+        {
+        }
     }
 
     private static Tabs Tabbing(string title, IEnumerable<(string Title, ScrollViewer Place)> parts)
@@ -698,7 +711,7 @@ internal sealed class Pages : DockPanel
 
     internal IEnumerable<Form> Forms => All.SelectMany(p => p.Forms);
 
-    /// <summary>The pages with everything on them.</summary>
+    /// <summary>The pages with everything on them, for whoever goes through all of it.</summary>
     private List<(string Title, FrameworkElement Body, Form[] Forms)> All
     {
         get
@@ -718,13 +731,15 @@ internal sealed class Pages : DockPanel
     public string Select(int form)
     {
         var page = _all.First(p => (form -= p.Forms.Length) < 0);
-        _names.SelectedIndex = _all.IndexOf(page);
         if (page.Body is not TabControl tabs)
         {
+            _names.SelectedIndex = _all.IndexOf(page);
             return page.Title;
         }
 
+        // The tab first, or the first one would be made only to be left.
         tabs.SelectedIndex = form + page.Forms.Length;
+        _names.SelectedIndex = _all.IndexOf(page);
         return $"{page.Title}, {AutomationProperties.GetName((TabItem)tabs.SelectedItem)}";
     }
 
@@ -781,8 +796,9 @@ internal sealed class Pages : DockPanel
             return false;
         }
 
-        var forms = All.SelectMany(p => p.Forms).ToList();
-        Select(Math.Max(0, forms.FindIndex(f => Has(f, field))));
+        // A field that exists is on a form that was made.
+        var forms = _all.SelectMany(p => p.Forms).ToList();
+        Select(Math.Max(0, forms.FindIndex(f => f is not null && Has(f, field))));
         UpdateLayout();
     }
 
@@ -790,11 +806,7 @@ internal sealed class Pages : DockPanel
     {
         if (_names.SelectedIndex is >= 0 and var at)
         {
-            if (at > 0)
-            {
-                Finish();
-            }
-
+            Make(_all[at].Body);
             _title.Text = _all[at].Title;
             _page.Content = _all[at].Body;
         }
