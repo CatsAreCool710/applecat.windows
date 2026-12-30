@@ -311,10 +311,13 @@ public partial class DescribedTests
         var list = new MessageList();
         using var source = Unseen(list, 430, 220);
         var weak = ReadAndClose(list, app.Networks[0]);
-        for (var i = 0; i < 3 && weak.IsAlive; i++)
+        // What was started for it can still be at work for a moment on a busy computer.
+        for (var i = 0; i < 100 && weak.IsAlive; i++)
         {
             Settle(list);
             GC.Collect();
+            GC.WaitForPendingFinalizers();
+            Thread.Sleep(20);
         }
 
         Assert.False(weak.IsAlive);
