@@ -100,6 +100,19 @@ public sealed class UpdaterTests
         }
     }
 
+    [Fact]
+    public void What_could_start_a_program_is_not_opened() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        foreach (var target in new[] { "file:///C:/Windows/notepad.exe", "javascript:alert(1)", "ms-settings:privacy", @"\\cats.test\share\a.exe", "search-ms:query=a", "calc.exe", "" })
+        {
+            // Looked at first, since one that is safe would really be opened.
+            Assert.False(Links.IsSafe(target), target);
+            Outside.Browse(t.App, target);
+            Assert.Equal(["! That link can't be opened"], t.Listener.Take());
+        }
+    });
+
     [Theory]
     [InlineData(false, true, @"/UPDATE /D=C:\My Programs\AppleCat")]
     [InlineData(true, true, @"/UPDATE /PORTABLE /D=C:\My Programs\AppleCat")]

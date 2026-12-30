@@ -262,8 +262,8 @@ internal sealed class ScriptsWindow : Dialog
         }
 
         var has = $"You have {(row.Version.Length > 0 ? row.Version : "a version without a number")}.";
-        var window = row.Update is { } update ? new NewsWindow(this, row.Name, $"{has} {update} is available.", _app.Catalog.News(ItemOf(row)), canUpdate: true)
-            : new NewsWindow(this, row.Name, has, ExtensionChange.For(_app.Extensions.InfoOf(row.Name, row.IsPlugin).Changes, _app.Kind), canUpdate: false);
+        var window = row.Update is { } update ? new NewsWindow(this, row.Name, $"{has} {update} is available.", _app.Catalog.News(ItemOf(row)), canUpdate: true, l => Outside.Browse(_app, l))
+            : new NewsWindow(this, row.Name, has, ExtensionChange.For(_app.Extensions.InfoOf(row.Name, row.IsPlugin).Changes, _app.Kind), canUpdate: false, l => Outside.Browse(_app, l));
         if (window.ShowDialog() == true)
         {
             UpdateSelected();
@@ -303,7 +303,7 @@ internal sealed class ScriptsWindow : Dialog
 
         if (_app.Catalog.Find(row.Name, row.IsPlugin) is { } item)
         {
-            Add("Open _web page", () => UpdateWindow.Browse(Catalog.PageOf(item.Info)));
+            Add("Open _web page", () => Outside.Browse(_app, Catalog.PageOf(item.Info).AbsoluteUri));
         }
 
         if (!row.IsPlugin)

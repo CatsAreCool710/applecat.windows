@@ -51,11 +51,11 @@ internal sealed class UpdateWindow : Dialog
             app.Announcer.Answer(updater.Skip(release));
             Close();
         });
-        Button[] buttons = [_update, skip, MakeButton("Open _web page", () => Browse(release.Page)), _later = MakeButton("Later", Close, isCancel: true)];
+        Button[] buttons = [_update, skip, MakeButton("Open _web page", () => Outside.Browse(app, release.Page.AbsoluteUri)), _later = MakeButton("Later", Close, isCancel: true)];
         var about = $"You have {updater.Version}." + (release.IsDev ? " This is a development build, which may have bugs." : "")
             + (!Updater.CanInstall ? " This copy wasn't installed and isn't a portable one, so it can't update itself."
                 : startsAgain ? "" : " AppleCat was started with a data folder of its own, so it exits to update and doesn't start again by itself. Start it with that folder again in a minute.");
-        var page = PageView.For(this, $"AppleCat {release.Version} is available", HelpPage.OfMarkdown($"{about}\n\n{release.Notes}"), l => Browse(new Uri(l)), buttons);
+        var page = PageView.For(this, $"AppleCat {release.Version} is available", HelpPage.OfMarkdown($"{about}\n\n{release.Notes}"), l => Outside.Browse(app, l), buttons);
         Fill(Stack(null, page, _progress), buttons);
         var source = new CancellationTokenSource();
         _stop = source.Token;
@@ -109,11 +109,5 @@ internal sealed class UpdateWindow : Dialog
             _update.Focus();
             MessageBox.Show(this, $"AppleCat couldn't be updated: {Download.WordsOf(e)}.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-    }
-
-    /// <summary>Opens a page in the browser.</summary>
-    internal static void Browse(Uri page)
-    {
-        using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true });
     }
 }

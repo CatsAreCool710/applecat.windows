@@ -27,7 +27,8 @@ internal sealed class NewsWindow : Dialog
 {
     /// <param name="about">Which version is here, and which can be had.</param>
     /// <param name="canUpdate">Offers the update. The dialog's result is true when the user wants it.</param>
-    public NewsWindow(Window? owner, string name, string about, IReadOnlyList<ExtensionChange> changes, bool canUpdate)
+    /// <param name="openLink">Opens a link in it.</param>
+    public NewsWindow(Window? owner, string name, string about, IReadOnlyList<ExtensionChange> changes, bool canUpdate, Action<string> openLink)
         : base(owner, $"What's new in {name}", canResize: true)
     {
         Size(720, 520);
@@ -38,6 +39,6 @@ internal sealed class NewsWindow : Dialog
         }
 
         var body = $"<p>{WebUtility.HtmlEncode(about)}</p>\n" + (changes.Count > 0 ? ExtensionChange.PageOf([(name, changes)]) : "<p>Its author hasn't written what is new.</p>");
-        Fill(PageView.For(this, Title, body, l => UpdateWindow.Browse(new Uri(l)), [.. buttons]), [.. buttons]);
+        Fill(PageView.For(this, Title, body, openLink, [.. buttons]), [.. buttons]);
     }
 }

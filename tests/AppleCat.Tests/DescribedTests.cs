@@ -760,7 +760,7 @@ public partial class DescribedTests
             ("Remove a script", Removing(app)),
             ("Edit script", Editor(app)),
             ("Changes that can't be kept", new UnkeptWindow(null, "hello", "There is not enough space on the disk.")),
-            ("What's new", new NewsWindow(null, "Example", "You have 1.0.0. 1.1.0 is available.", [new("1.1.0", ["Something new"])], canUpdate: true)),
+            ("What's new", new NewsWindow(null, "Example", "You have 1.0.0. 1.1.0 is available.", [new("1.1.0", ["Something new"])], canUpdate: true, _ => { })),
             ("Get scripts and plugins", new CatalogWindow(null, app)),
             ("List", new ListWindow(null, SampleList())),
             ("Screen", new ScreenWindow(null, SampleScreen())),
