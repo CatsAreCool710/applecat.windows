@@ -68,6 +68,8 @@ They come from Windows, for mentions, private messages and more, each of which y
 
 ## Quiet
 
+On versions of Windows 11 that report Do not disturb, AppleCat holds back message sounds while it is on, including during a Focus session. It also does this during a presentation or while a program uses the full screen. You can change that and choose separately whether to hold back speech. Answers to what you do still come through. In Settings, choose Notifications, Do not disturb, or use `/set dnd_system_sounds off` and `/set dnd_system_speech on`.
+
 - **Do not disturb** holds back speech, sounds and notifications, for a time, every day in hours that you choose, or until you turn it off. People you choose still get through.
 - **Mute everything here,** under Mute in the Buffer menu, is for one buffer. Mute everything for, beside it, has a choice of times, from 30 minutes to a week.
 - **Filters** hide messages with a text in them, everywhere or in one channel.

@@ -33,6 +33,7 @@ internal sealed partial class Outside : IDisposable
     private readonly Window _window;
     private readonly SoundPlayer _player = new();
     private readonly TrayIcon _icon;
+    private readonly WindowsQuiet _quiet;
     private readonly Notifications _notifications = new();
     private readonly Action _open;
     private Conversation? _notifiedAbout;
@@ -70,6 +71,7 @@ internal sealed partial class Outside : IDisposable
             _open();
             new TextWindow(_window, title, text).ShowDialog();
         };
+        _quiet = new WindowsQuiet(app);
         _icon = new TrayIcon("AppleCat", ("Open AppleCat", open), ("Exit", exit));
         _icon.TextChosen += () => Open(_notifiedAbout);
         app.Alerted += OnAlert;
@@ -142,6 +144,7 @@ internal sealed partial class Outside : IDisposable
         _app.Sounded -= OnSound;
         _app.SoundTried -= OnSoundTried;
         _app.FileSounded -= OnFileSound;
+        _quiet.Dispose();
         _icon.Dispose();
         _notifications.End(Portable.DataBeside(Portable.ProgramFolder) is not null);
         _player.Dispose();
@@ -192,6 +195,7 @@ internal sealed partial class Outside : IDisposable
     /// <summary>Takes away the notifications about what was read since.</summary>
     public void Clean()
     {
+        _quiet.Check();
         _notifications.Clean();
         if (_notifiedAbout?.IsClosed == true)
         {

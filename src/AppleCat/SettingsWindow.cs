@@ -1591,6 +1591,9 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Set me _away", _p.QuietIsAway, v => _p.QuietIsAway = v);
         Check(f, "_Block Windows notifications", _p.QuietStopsNotifications, v => _p.QuietStopsNotifications = v);
         Check(f, "Allow _private messages", _p.QuietAllowsPrivate, v => _p.QuietAllowsPrivate = v);
+        Check(f, "Mute _sounds when Windows is set to Do not disturb", WindowsQuiet.Sounds.Read(_p) == "on", v => WindowsQuiet.Sounds.Write(_p, v ? "on" : "off"));
+        Check(f, "Mute spee_ch when Windows is set to Do not disturb", WindowsQuiet.Speech.Read(_p) == "on", v => WindowsQuiet.Speech.Write(_p, v ? "on" : "off"));
+        f.AddNote("Both also apply to presentations and full-screen programs. Answers to what you do are still spoken.");
         var hours = Text(f, "Turn it on every day in these hou_rs, such as 22:00-07:00 (blank for never)", _p.QuietHours, v => _p.QuietHours = v, static t => t.Length > 0 ? DoNotDisturb.WhyNotHours(t) : null);
         var nicks = f.AddText("Allowed _nicks, one per line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
         IfChanged(() => nicks.Text, v => _p.QuietAllowed = Lines(v));

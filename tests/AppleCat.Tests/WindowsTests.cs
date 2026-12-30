@@ -557,6 +557,33 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     });
 
     [Fact]
+    public Task Windows_can_be_quiet_for_sounds_or_speech_or_both() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make(new NetworkConfig { Name = "Test", ConnectAtStart = false }).App;
+        var server = app.Networks[0].Server;
+        WindowsQuiet.Install(app);
+        foreach (var (mode, state) in new[] { (1, 5), (2, 5), (0, 2), (0, 3), (0, 4) })
+        {
+            WindowsQuiet.Apply(app, mode, state);
+            Assert.True(app.Quiet.SystemMutesSounds);
+            Assert.False(app.Quiet.SystemMutesSpeech);
+            Assert.False(app.Quiet.IsOn);
+        }
+
+        Assert.True(await Commands.TypedAsync(app, server, "/set dnd_system_speech on"));
+        Assert.True(await Commands.TypedAsync(app, server, "/set dnd_system_sounds off"));
+        WindowsQuiet.Apply(app, 1, 5);
+        Assert.True(app.Quiet.SystemMutesSpeech);
+        Assert.False(app.Quiet.SystemMutesSounds);
+        foreach (var state in new[] { 0, 1, 5, 7 })
+        {
+            WindowsQuiet.Apply(app, 0, state);
+            Assert.False(app.Quiet.SystemMutesSpeech);
+            Assert.False(app.Quiet.SystemMutesSounds);
+        }
+    });
+
+    [Fact]
     public void The_menu_of_the_icon_leads_back_to_its_buffers() => OneThread.Run(async () =>
     {
         await using var t = new TestApp();
