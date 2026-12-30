@@ -6,7 +6,15 @@ Status: the first version is written, and not released yet. Its logic is tested 
 
 ## Running it
 
-Installers and portable copies are on the [releases page](https://github.com/CatsAreCool710/applecat.windows/releases). GitHub signs for each download which commit and workflow made it: `gh attestation verify FILE --repo CatsAreCool710/applecat.windows`.
+Installers and portable copies are on the [releases page](https://github.com/CatsAreCool710/applecat.windows/releases). Windows may say "Windows protected your PC" when you start the installer, because it isn't signed with a certificate that Windows knows. Check first that the file is ours. If it is, choose More info and then Run anyway. Leave SmartScreen on: it is there for all your other downloads.
+
+GitHub signs which repository, workflow, and commit made each download. To check one, with the [GitHub CLI](https://cli.github.com):
+
+```powershell
+gh attestation verify FILE --repo CatsAreCool710/applecat.windows --signer-workflow CatsAreCool710/applecat.windows/.github/workflows/dev.yml --source-ref refs/heads/dev
+```
+
+That is for development builds. For a finished release, it is `release.yml` and `refs/heads/main`. `SHA256SUMS` beside the downloads only finds one that was damaged on its way, since whoever could change a file there could change that too.
 
 To build it yourself, you need 64-bit Windows 10 (version 1809 or later) or 11, and the .NET 11 SDK. Get it with its libraries, which are submodules:
 

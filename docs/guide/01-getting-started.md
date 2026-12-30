@@ -7,6 +7,8 @@ AppleCat needs 64-bit Windows 10, version 1809 or later, or Windows 11. There ar
 - **The installer** is for you alone and needs no administrator rights. It also opens `irc:` links and `.applecat` packages with AppleCat, and asks whether to start it with Windows. It goes into a folder of its own, so choose a new or an empty one.
 - **The portable copy** is a zip file. Unpack it anywhere, such as on a USB stick. It keeps everything in the `Data` folder beside it. Passwords only work on the computer where you typed them.
 
+When you start the installer, Windows may say "Windows protected your PC", with Don't run as the only button. That is because the installer isn't signed with a certificate that Windows knows, and it doesn't mean that something is wrong with the file. [Updates and privacy](updates-privacy) says how to check that a download is ours. If it is, choose More info and then Run anyway. Leave this protection of Windows on: it is there for all your other downloads.
+
 Create portable copy, in the Tools menu, makes one from the AppleCat that you use, and asks whether to copy your settings, history and saved passwords too. `/portable_copy -data E:\AppleCat` does so without a window.
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.

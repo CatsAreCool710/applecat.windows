@@ -16,6 +16,16 @@ When looking for updates hasn't worked for two weeks, AppleCat tells you once, w
 
 Setup in the Help menu has one check box for both, once a day or never. When you chose something else in Settings, the check box says what, and nothing changes unless you change it there.
 
+## Checking a download
+
+GitHub signs which repository, workflow and commit made each download. With the [GitHub CLI](https://cli.github.com) you can check that before you start one. Put the name of the file in place of FILE, and type this on one line:
+
+    gh attestation verify FILE --repo CatsAreCool710/applecat.windows --signer-workflow CatsAreCool710/applecat.windows/.github/workflows/dev.yml --source-ref refs/heads/dev
+
+That is for development builds. For a finished release, type `release.yml` in place of `dev.yml`, and `refs/heads/main` in place of `refs/heads/dev`.
+
+The file `SHA256SUMS` beside the downloads has their checksums. They only show whether a download was damaged on its way.
+
 ## What others can see
 
 - The network sees your address, and on many networks others do too. Some hide it once you are logged in.
