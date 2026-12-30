@@ -45,6 +45,8 @@ internal sealed class Suggestions
     {
         _app = app;
         AutomationProperties.SetName(_list, "Suggestions");
+        VirtualizingPanel.SetIsVirtualizing(_list, false);
+        _list.ItemContainerStyle = new Style(typeof(ListBoxItem)) { Setters = { new Setter(UIElement.FocusableProperty, false) } };
         _list.ItemTemplate = EmojiBlock.Template();
         _list.PreviewMouseLeftButtonUp += (_, e) =>
         {
@@ -89,23 +91,30 @@ internal sealed class Suggestions
     public void Show(Completion? found)
     {
         _pause.Stop();
-        Shown = found;
         if (found is null)
         {
+            Shown = null;
             _popup.IsOpen = false;
             return;
         }
 
-        Theme.Size(_inside, _app.Preferences.BoxSize);
-        _list.ItemsSource = Enumerable.Range(0, Math.Min(Most, found.Count)).Select(i =>
-            found.About(i) is { Length: > 0 } about ? $"{found.Choices[i]}   {Wording.Shorten(about, 80)}" : found.Choices[i]).ToList();
-        _list.SelectedIndex = -1;
-        ShowKeys();
+        Fill(found);
         _popup.IsOpen = true;
         if (_app.Preferences.SpeaksSuggestions)
         {
             _pause.Start();
         }
+    }
+
+    internal DockPanel Fill(Completion found)
+    {
+        Shown = found;
+        Theme.Size(_inside, _app.Preferences.BoxSize);
+        _list.ItemsSource = Enumerable.Range(0, Math.Min(Most, found.Count)).Select(i =>
+            found.About(i) is { Length: > 0 } about ? $"{found.Choices[i]}   {Wording.Shorten(about, 80)}" : found.Choices[i]).ToList();
+        _list.SelectedIndex = -1;
+        ShowKeys();
+        return _inside;
     }
 
     public bool Hide()

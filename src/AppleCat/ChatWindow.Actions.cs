@@ -319,8 +319,13 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void MakeActions()
     {
-        void Add(string id, string title, string keys, Action run, Func<bool>? canRun = null, Func<bool>? isOn = null, string group = "") =>
-            _actions.Add(new AppAction(id, title, keys, run) { CanRun = canRun ?? (() => true), IsOn = isOn, Group = group });
+        void Add([System.Diagnostics.CodeAnalysis.ConstantExpected] string id, string title, string keys, Action run, Func<bool>? canRun = null, Func<bool>? isOn = null, string group = "") =>
+            _actions.Add(new AppAction(id, title, keys, () =>
+            {
+                Program.Watch?.Doing(id, _shown?.Kind);
+                run();
+            })
+            { CanRun = canRun ?? (() => true), IsOn = isOn, Group = group });
         bool HasShown() => _shown is not null;
         bool IsChannel() => _shown?.Kind == ConversationKind.Channel;
         bool HasMessage() => Message is not null;
@@ -1799,6 +1804,7 @@ internal sealed partial class ChatWindow : IClientActions
         var pane = _pane;
         try
         {
+            var top = pane.Messages.RememberTop();
             var at = pane.Messages.Selected;
             var stays = shown.StayingAt(at ?? shown.Lines.FirstOrDefault());
             var before = shown.Lines.Count;
@@ -1806,7 +1812,7 @@ internal sealed partial class ChatWindow : IClientActions
             if (shown == pane.Shown)
             {
                 // Whoever moved on in the meantime stays where they are now.
-                pane.Messages.StayAt(pane.Messages.Selected is { } now && now != at ? now : stays, shown.Lines.Count - before);
+                pane.Messages.StayAt(pane.Messages.Selected is { } now && now != at ? now : stays, shown.Lines.Count - before, top);
             }
         }
         finally

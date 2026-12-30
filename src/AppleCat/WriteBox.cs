@@ -41,6 +41,8 @@ internal sealed class WriteBox : FieldText
     private TypingState _told = TypingState.Done;
     private readonly Suggestions _suggestions;
 
+    internal Suggestions Choices => _suggestions;
+
     public WriteBox(ChatApp app)
     {
         _app = app;
@@ -552,6 +554,14 @@ internal sealed class WriteBox : FieldText
         _told = TypingState.Done; // The message itself says so.
         _app.WasSent(conversation, text);
         _commandedAt = IsCommand(text) ? Environment.TickCount64 : null;
+        if (_commandedAt is null)
+        {
+            Program.Watch?.Doing("sending", conversation.Kind);
+        }
+        else
+        {
+            Program.Watch?.Doing("command", conversation.Kind);
+        }
 
         var isDone = false;
         Sending?.Invoke();

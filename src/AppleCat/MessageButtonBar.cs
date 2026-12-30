@@ -38,6 +38,7 @@ internal sealed class MessageButtonBar : Border
     private const double Space = 6;
 
     private readonly MessageList _list;
+    private UIElement? _beside;
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal };
     private Func<ChatLine, IReadOnlyList<MessageButton>>? _of;
     private Row? _row;
@@ -59,7 +60,8 @@ internal sealed class MessageButtonBar : Border
         MouseWheel += (_, e) =>
         {
             Hide();
-            _list.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+            _list.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = PreviewMouseWheelEvent });
+            e.Handled = true;
         };
         MouseRightButtonUp += (_, e) =>
         {
@@ -79,7 +81,8 @@ internal sealed class MessageButtonBar : Border
     public void Follow(Panel around, Func<ChatLine, IReadOnlyList<MessageButton>> of)
     {
         _of = of;
-        around.Children.Insert(around.Children.IndexOf(_list) + 1, this);
+        _beside = around.Children.OfType<UIElement>().First(c => c == _list || c.IsAncestorOf(_list));
+        around.Children.Insert(around.Children.IndexOf(_beside) + 1, this);
         around.MouseLeave += (_, _) => Hide();
         around.PreviewMouseMove += (_, e) =>
         {
@@ -242,7 +245,7 @@ internal sealed class MessageButtonBar : Border
         }
 
         Walk(row);
-        foreach (var other in parent.Children.OfType<UIElement>().Where(c => c != _list && c != this && c.IsVisible))
+        foreach (var other in parent.Children.OfType<UIElement>().Where(c => c != _beside && c != this && c.IsVisible))
         {
             Add(other, new Rect(other.RenderSize));
         }

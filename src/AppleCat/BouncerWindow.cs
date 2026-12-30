@@ -33,8 +33,7 @@ internal sealed class BouncerWindow : Dialog
     private readonly ChatNetwork _network;
     private readonly bool _isZnc;
     private readonly RowList _networks = new("Networks") { Height = 200 };
-    private readonly RowList _answers = new("Answers from the bouncer") { Height = 110 };
-    private readonly System.Collections.ObjectModel.ObservableCollection<RowText> _said = [];
+    private readonly RecentLines _answers = new("Answers from the bouncer", 500, selectsLast: true) { Height = 110 };
 
     /// <param name="goesTo">Opens what the bouncer itself said, which is hidden otherwise.</param>
     public BouncerWindow(Window owner, ChatApp app, ChatNetwork network, Action<Conversation>? goesTo = null)
@@ -55,7 +54,6 @@ internal sealed class BouncerWindow : Dialog
 
         var said = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         said.Children.Add(new FieldLabel { Content = "A_nswers:", Target = _answers, Padding = new Thickness(0, 0, 0, 2) });
-        _answers.ItemsSource = _said;
         said.Children.Add(_answers);
         Fill(Stack(null, pages, said),
             MakeButton("Messages from the _bouncer", () =>
@@ -110,21 +108,7 @@ internal sealed class BouncerWindow : Dialog
         _networks.Refill(rows, r => r.Network.Id);
     }
 
-    private void Hear(string who, string text)
-    {
-        _said.Add(new RowText(text));
-        if (_said.Count > 500 && _answers.SelectedIndex != 0)
-        {
-            _said.RemoveAt(0);
-        }
-
-        // Someone who reads them stays where they are.
-        if (!_answers.IsKeyboardFocusWithin)
-        {
-            _answers.SelectedIndex = _said.Count - 1;
-            _answers.ScrollIntoView(_said[^1]);
-        }
-    }
+    private void Hear(string who, string text) => _answers.Append(text);
 
     /// <summary>Does what /bouncer does with this, which says itself what came of it.</summary>
     private async void Run(string command)

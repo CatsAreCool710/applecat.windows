@@ -19,6 +19,7 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -98,6 +99,80 @@ public partial class DescribedTests
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         return wrong;
     }
+
+    [Fact]
+    public Task A_suggestion_does_not_take_the_keyboard_from_the_box() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var where = app.Networks[0].Open("#cats", ConversationKind.Channel);
+        where.SetPeople([new ChannelMember(new UserInfo("ann"), ""), new ChannelMember(new UserInfo("anna"), "")]);
+        var box = new WriteBox(app);
+        box.Show(where);
+        box.Text = "@an";
+        var found = Assert.IsType<Completion>(Completion.Suggest(where, box.Text, box.Text.Length));
+        var inside = box.Choices.Fill(found);
+        var list = inside.Children.OfType<ListBox>().Single();
+        var scope = new StackPanel { Children = { box } };
+        FocusManager.SetIsFocusScope(scope, true);
+        FocusManager.SetFocusedElement(scope, box);
+        using var source = Unseen(scope, 430, 230);
+        inside.Measure(new Size(360, 240));
+        inside.Arrange(new Rect(0, 0, 360, 240));
+        inside.UpdateLayout();
+        var row = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
+        Assert.False(row.Focusable);
+        Assert.True(!VirtualizingPanel.GetIsVirtualizing(list) || VirtualizingPanel.GetScrollUnit(list) == ScrollUnit.Pixel);
+        var down = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseDownEvent };
+        row.RaiseEvent(down);
+        var up = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseUpEvent };
+        row.RaiseEvent(up);
+        Assert.True(up.Handled);
+        Assert.Equal(found.Text, box.Text);
+        Assert.StartsWith("@ann", box.Text, StringComparison.Ordinal);
+        Assert.Same(box, FocusManager.GetFocusedElement(scope));
+    });
+
+    [Fact]
+    public Task A_mark_keeps_its_text_while_the_mouse_crosses_to_it() => windows.Run(() =>
+    {
+        var (_, cats) = ManyLines();
+        var app = cats.Network.App;
+        app.Current = cats;
+        var window = WindowOf(app);
+        var pane = window.Split.Active;
+        var list = pane.Messages;
+        var bar = pane.Marks;
+        var target = cats.Lines[12];
+        cats.CountUnread(target);
+        var text = "";
+        bar.Preview = s => text = s;
+        var whole = (FrameworkElement)window.Content!;
+        window.Content = null;
+        bar.Use(list.Preferences);
+        using var source = Unseen(whole, 1200, 600);
+        bar.Show(cats);
+        Settle(whole);
+        bar.Look();
+        var y = Enumerable.Range(0, (int)bar.ActualHeight).First(y => bar.At(y).Any(m => m.Line == target));
+        bar.Point(y);
+        Assert.NotEmpty(text);
+        bar.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseLeaveEvent });
+        Assert.NotEmpty(text);
+        bar.Tip.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = Mouse.MouseEnterEvent });
+        Assert.NotEmpty(text);
+        Assert.False(bar.Tip.StaysOpen);
+        Assert.Equal(System.Windows.Controls.Primitives.PlacementMode.Left, bar.Tip.Placement);
+        var escape = new KeyEventArgs(new Held(), source, 0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        window.RaiseEvent(escape);
+        Assert.True(escape.Handled);
+        Assert.Empty(text);
+        ChatLine? chosen = null;
+        bar.Wanted += line => chosen = line;
+        Assert.True(bar.Choose(y));
+        Assert.Same(target, chosen);
+        bar.Show(null);
+        list.Show(null);
+    });
 
     /// <summary>A field draws emoji in color over its own, and stays a field with the text that it has.</summary>
     private static List<string> LookAtField(string name)

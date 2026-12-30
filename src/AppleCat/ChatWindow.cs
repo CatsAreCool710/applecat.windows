@@ -167,6 +167,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>The buffer list, tabs, splits and drafts work the same in a window that is never shown.</summary>
     private void Listen()
     {
+        PreviewKeyDown += (_, e) =>
+        {
+            if (!e.Handled && e.Key == Key.Escape && _panes.Any(p => p.Marks.CloseTip()))
+            {
+                e.Handled = true;
+            }
+        };
         _app.PreferencesChanged += UsePreferences;
         _app.Extensions.Changed += UseExtensions;
         _app.Extensions.StatusChanged += ShowState;

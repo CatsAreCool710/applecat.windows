@@ -70,6 +70,7 @@ internal static partial class Program
 
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             app.DispatcherUnhandledException += OnMistake;
+            app.Exit += (_, _) => Problems.Flush(long.MaxValue);
             app.Startup += (_, _) =>
             {
                 try
@@ -214,6 +215,28 @@ internal static partial class Program
         speech.Source = window;
         window.CameForward += front => speech.Source = front;
         Application.Current.MainWindow = window;
+        var watch = new WindowWatch(folder, TimeProvider.System, answer => window.Dispatcher.InvokeAsync(answer), ErrorLog.Write,
+            id => ((IClientActions)window).Actions.Any(action => action.Name == id));
+        Watch = watch;
+        chat.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChatApp.Current))
+            {
+                watch.Doing("changing buffers", chat.Current?.Kind);
+            }
+        };
+        var timer = new System.Threading.Timer(_ =>
+        {
+            if (Native.QueryUnbiasedInterruptTime(out var awake))
+            {
+                watch.Check((long)(awake / 10000), System.Diagnostics.Debugger.IsAttached);
+            }
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        Application.Current.Exit += (_, _) =>
+        {
+            timer.Dispose();
+            Watch = null;
+        };
         Application.Current.Exit += (_, _) =>
         {
             speech.Dispose();
@@ -230,6 +253,8 @@ internal static partial class Program
         _iconMenu = new IconMenu(chat, folder == Read([]).Folder ? "" : folder);
         _ = Task.Run(() => Updater.CleanAsync(folder));
     }
+
+    internal static WindowWatch? Watch { get; private set; }
 
     private static ChatApp? _chat;
     private static IconMenu? _iconMenu;
@@ -262,6 +287,11 @@ internal static partial class Program
 
     private static partial class Native
     {
+        [LibraryImport("kernel32.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static partial bool QueryUnbiasedInterruptTime(out ulong time);
+
         [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         public static partial int RegisterApplicationRestart(string arguments, int flags);
@@ -272,14 +302,48 @@ internal static partial class Program
         public static partial bool SetDllDirectory(string folder);
     }
 
+    private static readonly WindowProblems Problems = new(ErrorLog.Write);
+    private static DispatcherTimer? _flush;
+
+    private static void Flush(object? sender, EventArgs e)
+    {
+        Problems.Flush(Environment.TickCount64);
+        if (!Problems.HasAny)
+        {
+            _flush?.Stop();
+        }
+    }
+
+    private static void StopAfterMistakes()
+    {
+        try
+        {
+            _chat?.Rescue(TimeSpan.FromSeconds(3));
+        }
+        catch (Exception e)
+        {
+            ErrorLog.Write(e);
+        }
+
+        MessageBox.Show(
+            "The same error has stopped the window from working. AppleCat has tried to save your messages and will close. More about it is in errors.log.",
+            "AppleCat", MessageBoxButton.OK, MessageBoxImage.Error);
+        Application.Current.Shutdown(1);
+    }
+
     private static void OnMistake(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         // Something small going wrong shouldn't cost the user their conversations.
-        ErrorLog.Write(e.Exception);
         e.Handled = true;
         if (Application.Current.MainWindow is ChatWindow { IsLoaded: true })
         {
-            Tell(e.Exception);
+            Problems.Add(e.Exception, Environment.TickCount64, StopAfterMistakes);
+            if (!Problems.Ending)
+            {
+                _flush ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, Flush, Application.Current.Dispatcher);
+                _flush.Start();
+                Tell(e.Exception);
+            }
         }
         else
         {

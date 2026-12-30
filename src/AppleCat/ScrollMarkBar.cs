@@ -40,11 +40,15 @@ internal sealed class ScrollMarkBar : FrameworkElement
 
     private readonly MessageList _messages;
     private readonly DispatcherTimer _pause = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(200) };
-    private readonly ToolTip _tip = new() { Placement = PlacementMode.Mouse };
+    private readonly ToolTip _tip = new() { Placement = PlacementMode.Left, StaysOpen = false };
+    private readonly DispatcherTimer _leaving = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private ScrollMarks? _marks;
     private ImmutableArray<ScrollMark> _shown = [];
     private Conversation? _where;
     private bool _isOn;
+
+    internal Action<string>? Preview { get; set; }
+    internal ToolTip Tip => _tip;
 
     public ScrollMarkBar(MessageList messages)
     {
@@ -53,6 +57,17 @@ internal sealed class ScrollMarkBar : FrameworkElement
         Focusable = false;
         Visibility = Visibility.Collapsed;
         _tip.PlacementTarget = this;
+        _tip.MouseEnter += (_, _) => _leaving.Stop();
+        _tip.MouseLeave += (_, _) => _leaving.Start();
+        _leaving.Tick += (_, _) =>
+        {
+            _leaving.Stop();
+            if (!IsMouseOver && !_tip.IsMouseOver)
+            {
+                CloseTip();
+            }
+        };
+        Unloaded += (_, _) => CloseTip();
         _pause.Tick += (_, _) => Look();
         messages.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, e) =>
         {
@@ -90,7 +105,7 @@ internal sealed class ScrollMarkBar : FrameworkElement
         _marks?.Dispose();
         _marks = null;
         _where = where;
-        _tip.IsOpen = false;
+        CloseTip();
         if (where is not null && _isOn)
         {
             _marks = new ScrollMarks(where);
@@ -209,38 +224,82 @@ internal sealed class ScrollMarkBar : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        Point(e.GetPosition(this).Y);
+    }
+
+    internal void Point(double y)
+    {
         const int most = 5;
-        var near = At(e.GetPosition(this).Y);
+        var near = At(y);
         Cursor = near.Count > 0 ? Cursors.Hand : null;
         var text = string.Join('\n', near.Take(most).Select(m => m.Text)) + (near.Count > most ? $"\nand {near.Count - most} more" : "");
-        if (near.Count > 0 && _tip.IsOpen && text.Equals(_tip.Content))
+        if (near.Count == 0)
+        {
+            CloseTip();
+            return;
+        }
+
+        _leaving.Stop();
+        if (text.Equals(_tip.Content) && (_tip.IsOpen || Preview is not null))
         {
             return;
         }
 
-        // It opens again beside the mouse for another mark.
         _tip.IsOpen = false;
+        _tip.PlacementRectangle = new Rect(0, y, ActualWidth, 1);
         _tip.Content = text;
-        _tip.IsOpen = near.Count > 0;
+        if (Preview is not null)
+        {
+            Preview(text);
+        }
+        else
+        {
+            _tip.IsOpen = true;
+        }
+    }
+
+    public bool CloseTip()
+    {
+        _leaving.Stop();
+        if (!_tip.IsOpen && (Preview is null || _tip.Content is null))
+        {
+            return false;
+        }
+
+        _tip.IsOpen = false;
+        _tip.Content = null;
+        Preview?.Invoke("");
+        return true;
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
-        _tip.IsOpen = false;
+        _leaving.Start();
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
-        if (!e.Handled && At(e.GetPosition(this).Y) is [var mark, ..])
+        if (!e.Handled)
         {
-            e.Handled = true;
-            _tip.IsOpen = false;
-            if (_where?.Lines.Contains(mark.Line) == true)
-            {
-                Wanted?.Invoke(mark.Line);
-            }
+            e.Handled = Choose(e.GetPosition(this).Y);
         }
+    }
+
+    internal bool Choose(double y)
+    {
+        if (At(y) is not [var mark, ..])
+        {
+            return false;
+        }
+
+        CloseTip();
+        if (_where?.Lines.Contains(mark.Line) == true)
+        {
+            Wanted?.Invoke(mark.Line);
+        }
+
+        return true;
     }
 }

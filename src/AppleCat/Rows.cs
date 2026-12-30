@@ -18,11 +18,13 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using AppleCat.Core;
 
@@ -81,13 +83,31 @@ internal abstract class Row : ListBoxItem
         Item = null;
     }
 
+    private static readonly ConditionalWeakTable<object, object> Reported = new();
+
     /// <summary>Draws the item again.</summary>
     public void Update()
     {
         if (Item is not null)
         {
-            AutomationProperties.SetName(this, Item.ToString() ?? "");
-            Content = Draw(Item);
+            var text = Item.ToString() ?? "";
+            AutomationProperties.SetName(this, text);
+            try
+            {
+                Content = Draw(Item);
+            }
+#pragma warning disable CA1031 // Otherwise WPF tries to lay out the same row forever.
+            catch (Exception error)
+#pragma warning restore CA1031
+            {
+                if (Reported.TryAdd(Item, new object()))
+                {
+                    ErrorLog.Write(error);
+                }
+
+                Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
+            }
+
             ShowSelection();
         }
     }
@@ -284,6 +304,7 @@ internal class RowList : ListBox
         AutomationProperties.SetName(this, name);
         SetResourceReference(StyleProperty, typeof(ListBox));
         VirtualizingPanel.SetIsVirtualizing(this, true);
+        VirtualizingPanel.SetScrollUnit(this, ScrollUnit.Pixel);
         VirtualizingPanel.SetVirtualizationMode(this, VirtualizationMode.Recycling);
         ScrollViewer.SetCanContentScroll(this, true);
         ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
@@ -292,6 +313,33 @@ internal class RowList : ListBox
         SetResourceReference(ForegroundProperty, Theme.Text);
         SetResourceReference(BorderBrushProperty, Theme.Line);
         PreviewGotKeyboardFocus += OnFocusComing;
+    }
+
+    protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnPreviewMouseWheel(e);
+        if (!e.Handled && ScrollViewer.GetCanContentScroll(this) && ChildOf<ScrollViewer>(this) is { ScrollableHeight: > 0 } scroll)
+        {
+            var lines = SystemParameters.WheelScrollLines;
+            var step = lines < 0 ? scroll.ViewportHeight : lines * FontSize * FontFamily.LineSpacing;
+            scroll.ScrollToVerticalOffset(scroll.VerticalOffset - (e.Delta / 120.0 * step));
+            e.Handled = true;
+        }
+    }
+
+    protected static T? ChildOf<T>(DependencyObject from)
+        where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++)
+        {
+            var child = VisualTreeHelper.GetChild(from, i);
+            if ((child as T ?? ChildOf<T>(child)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
