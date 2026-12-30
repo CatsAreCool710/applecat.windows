@@ -79,4 +79,35 @@ public partial class DescribedTests
         await t.Until(() => !cats.IsIn || cats.IsClosed, "left");
         Assert.Same(cats, t.Network.Find("#cats"));
     });
+
+    [Theory]
+    [InlineData("Message")]
+    [InlineData("Nick list")]
+    [InlineData("Buffer list")]
+    [InlineData("Buffer menu")]
+    public Task Scripts_can_leave_items_out_for_one_message_nick_or_buffer(string name) => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var a = t.App.Current = t.Network.Open("#cats", ConversationKind.Channel);
+        var b = t.Network.Open("#dogs", ConversationKind.Channel);
+        Directory.CreateDirectory(t.App.Extensions.ScriptFolder);
+        File.WriteAllText(Path.Combine(t.App.Extensions.ScriptFolder, "menu.js"), """
+            applecat.action("words", { title: "Keep words", menu: "message", isFor: ({message}) => message.text === "yes", run() {} });
+            applecat.action("people", { title: "Keep nick", menu: "nick", isFor: ({nick}) => nick === "ann", run() {} });
+            applecat.action("places", { title: "Keep room", menu: "conversation", isFor: ({conversation}) => conversation.name === "#cats", run() {} });
+            """);
+        Assert.Null(t.App.Extensions.Load("menu", isPlugin: false));
+        var window = WindowOf(t.App);
+        ItemCollection For(Conversation room, string who, string text)
+        {
+            var line = new ChatLine(t.App.Wording) { Kind = LineKind.Message, Sender = who, Text = text, Time = t.App.Clock.GetUtcNow() };
+            return name == "Buffer menu"
+                ? window.BufferMenuFor(room)
+                : window.MenusFor(room, line, who).Single(m => m.Name == name).Items;
+        }
+
+        var title = name switch { "Message" => "Keep words", "Nick list" => "Keep nick", _ => "Keep room" };
+        Assert.True(EntryOf(For(a, "ann", "yes"), title).IsEnabled);
+        Assert.DoesNotContain(For(b, "bob", "no").OfType<MenuItem>(), item => LabelOf(item) == title);
+    });
 }

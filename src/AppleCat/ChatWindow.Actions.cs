@@ -1051,7 +1051,7 @@ internal sealed partial class ChatWindow : IClientActions
         }
 
         Put(items, ["", "leave", "detach_channel", "close", "reopen"]);
-        Put(items, ["", .. _actions.Where(a => a.IsAdded && a.Place == ActionPlace.Conversation).Select(a => a.Id)]);
+        AddFromScripts(items, ActionPlace.Conversation, Here);
         if (items.OfType<MenuItem>().LastOrDefault(i => (i.Header as string) == "_Close") is { } close && own is null && LeavesAndCloses(shown))
         {
             close.Header = "Leave and _close";
@@ -1253,7 +1253,7 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>What scripts and plugins have for this menu.</summary>
     private void AddFromScripts(ItemCollection items, ActionPlace place, ActionTarget target)
     {
-        if (target.Conversation is not { } where || _app.Extensions.ActionsFor(place, where) is not { Count: > 0 } actions)
+        if (_app.Extensions.ActionsFor(place, target) is not { Count: > 0 } actions)
         {
             return;
         }
@@ -1261,7 +1261,13 @@ internal sealed partial class ChatWindow : IClientActions
         items.Add(new Separator());
         foreach (var action in actions)
         {
-            GroupIn(items, Plain(action.Group)).Add(Item(Plain(action.About), () => action.RunOn!(target), action.IsOn?.Invoke(target)));
+            var item = Item(Plain(action.About), () => action.RunOn!(target), action.IsOn?.Invoke(target));
+            if (_actions.Find(a => a.IsAdded && a.Id == action.Name) is { } added && _keys.KeysOf(added) is { } keys)
+            {
+                item.InputGestureText = KeyText.Shown(keys);
+            }
+
+            GroupIn(items, Plain(action.Group)).Add(item);
         }
     }
 
