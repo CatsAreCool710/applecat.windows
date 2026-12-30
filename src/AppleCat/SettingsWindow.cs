@@ -33,7 +33,15 @@ internal sealed partial class SettingsWindow : Dialog
     private readonly List<Action> _apply = [];
     private readonly List<Action> _applyLast = [];
     private readonly Preferences _p;
-    private readonly (int Days, int EventDays, int Megabytes) _keeping;
+    private readonly HistoryLimits _keeping;
+    private readonly Button _ok;
+    private readonly Button _reset;
+    private ComboBox _history = null!;
+    private int[] _days = [];
+    private TextBox _eventDays = null!;
+    private TextBox _megabytes = null!;
+    private TextBox _logDays = null!;
+    private bool _closed;
     private readonly IReadOnlyList<AppAction> _actions;
     private readonly IReadOnlyList<(string Title, string[] Ids)> _menus;
     private readonly ShortcutEdits _keys;
@@ -67,7 +75,8 @@ internal sealed partial class SettingsWindow : Dialog
         _sounds = new(preferences);
         _files = new(preferences.SoundFiles);
         _p = preferences;
-        _keeping = (preferences.HistoryDays, preferences.EventDays, preferences.HistoryMegabytes);
+        _keeping = HistoryLimits.Of(preferences);
+        Closed += (_, _) => _closed = true;
         _folder = dataFolder;
         _theme = preferences.SoundTheme;
         _actions = actions;
@@ -106,8 +115,10 @@ internal sealed partial class SettingsWindow : Dialog
                 FindSetting();
             }
         };
-        List<Button> buttons = _app is null ? [find] : [find, MakeButton("Reset settings…", ResetSection)];
-        Fill(_pages, [.. buttons, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true)]);
+        _ok = MakeButton("OK", () => Save(null), isDefault: true);
+        _reset = MakeButton("Reset settings…", ResetSection);
+        List<Button> buttons = _app is null ? [find] : [find, _reset];
+        Fill(_pages, [.. buttons, _ok, MakeButton("Cancel", () => { }, isCancel: true)]);
         Loaded += (_, _) => _pages.FocusName();
         ShowPreview();
     }
@@ -135,9 +146,7 @@ internal sealed partial class SettingsWindow : Dialog
             && MessageBox.Show(this, $"Put back everything in \"{NameOf(changed[picked])}\"? What you changed in other sections is saved.", "Reset settings",
                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
         {
-            SectionToReset = changed[picked];
-            Accept();
-            SectionToReset = DialogResult == true ? SectionToReset : null;
+            Save(changed[picked]);
         }
     }
 
@@ -2136,7 +2145,7 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "_Save message history", _p.KeepsHistory, v => _p.KeepsHistory = v);
-        Amount(f, "Keep _history for", [0, 7, 14, 30, 90, 365, 730], static d => d switch
+        _history = Amount(f, "Keep _history for", [0, 7, 14, 30, 90, 365, 730], static d => d switch
         {
             0 => "Forever",
             7 => "1 week",
@@ -2146,10 +2155,10 @@ internal sealed partial class SettingsWindow : Dialog
             365 => "1 year",
             730 => "2 years",
             _ => $"{d} days",
-        }, _p.HistoryDays, v => _p.HistoryDays = v, out _);
+        }, _p.HistoryDays, _ => { }, out _days);
         Check(f, "Save _joins, parts, quits and other events", _p.KeepsEvents, v => _p.KeepsEvents = v);
-        Number(f, "Keep those _events for (days, 0 for as long as messages)", _p.EventDays, 0, 36500, v => _p.EventDays = v);
-        Number(f, "Largest history (_megabytes, 0 for no limit)", _p.HistoryMegabytes, 0, 1000000, v => _p.HistoryMegabytes = v);
+        _eventDays = Number(f, "Keep those _events for (days, 0 for as long as messages)", _p.EventDays, 0, 36500, _ => { });
+        _megabytes = Number(f, "Largest history (_megabytes, 0 for no limit)", _p.HistoryMegabytes, 0, 1000000, _ => { });
         Choice(f, "_When a chat or channel is closed", ["Keep its history", "Delete its history", "Ask"], (int)_p.ClosedHistory, v => _p.ClosedHistory = (ClosedHistory)Math.Max(0, v));
         Check(f, "Load only messages when going bac_k, without joins, parts and quits", _p.LoadsOnlyMessages, v => _p.LoadsOnlyMessages = v);
         Number(f, "Messages to _get from the server after being away (for each buffer, 0 for none)", _p.HistoryFetch, 0, 10000, v => _p.HistoryFetch = v);
@@ -2164,7 +2173,7 @@ internal sealed partial class SettingsWindow : Dialog
         Folder(f, @"Log _folder (blank for Documents\AppleCat logs)", _p.LogFolder, v => _p.LogFolder = v);
         LogNames(f);
         Number(f, "Start a new file after (M_B, 0 for no limit)", _p.LogMegabytes, 0, 10000, v => _p.LogMegabytes = v);
-        Number(f, "Delete log files not written to for (d_ays, 0 for never)", _p.LogDays, 0, 36500, v => _p.LogDays = v);
+        _logDays = Number(f, "Delete log files not written to for (d_ays, 0 for never)", _p.LogDays, 0, 36500, _ => { });
         Text(f, "_Timestamp format (blank for none)", _p.LogTime, v => _p.LogTime = v, LogStyle.WhyNotTime);
         LevelsField(f, "Logged le_vels", _p.LogLevels, v => _p.LogLevels = v);
         Check(f, "Log se_rver messages", _p.LogsNetworks, v => _p.LogsNetworks = v);
@@ -2432,19 +2441,37 @@ internal sealed partial class SettingsWindow : Dialog
         }
     }
 
-    private void Accept()
+    private async void Save(string? reset)
     {
+        if (await AcceptAsync(reset,
+            question => MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes,
+            problem => MessageBox.Show(this, problem, Title, MessageBoxButton.OK, MessageBoxImage.Warning)) && IsLoaded)
+        {
+            DialogResult = true;
+        }
+    }
+
+    internal async Task<bool> AcceptAsync(string? reset, Func<string, bool> agree, Action<string> warn)
+    {
+        if (_closed || !_ok.IsEnabled)
+        {
+            return false;
+        }
+
+        List<Action> values = [];
         foreach (var (text, keep) in _levels)
         {
             var levels = Levels.None;
-            if (LevelText.Change(text.Text, ref levels) is not null)
+            if (LevelText.Change(text.Text, ref levels) is { } wrong)
             {
                 _pages.GoTo(text);
-                LevelsWindow.Check(this, text, out _);
-                return;
+                warn($"There is no level {wrong}.");
+                text.Focus();
+                text.SelectAll();
+                return false;
             }
 
-            _apply.Add(() => keep(levels));
+            values.Add(() => keep(levels));
         }
 
         foreach (var (text, name, least, most, keep) in _numbers)
@@ -2452,44 +2479,95 @@ internal sealed partial class SettingsWindow : Dialog
             if (!int.TryParse(text.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var number) || number < least || number > most)
             {
                 _pages.GoTo(text);
-                MessageBox.Show(this, $"{name}: a number from {least} to {most}.", "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+                warn($"{name}: a number from {least} to {most}.");
                 text.Focus();
                 text.SelectAll();
-                return;
+                return false;
             }
 
-            _apply.Add(() => keep(number));
+            values.Add(() => keep(number));
         }
 
-        if (!_checks.TrueForAll(c => IsGood(c.Field, c.WhyNot(c.Field.Text.Trim()))))
+        if (!_checks.TrueForAll(c => IsGood(c.Field, c.WhyNot(c.Field.Text.Trim()), warn)))
         {
-            return;
+            return false;
         }
 
-        _apply.ForEach(a => a());
-        _applyLast.ForEach(a => a());
-        if (_app is null || (_p.HistoryDays, _p.EventDays, _p.HistoryMegabytes) == _keeping)
+        // Leave Cancel available during the count. No other field can change after its check.
+        _ok.IsEnabled = _reset.IsEnabled = _pages.IsEnabled = false;
+        Control? back = null;
+        try
         {
-            DialogResult = true;
-            return;
-        }
+            var current = HistoryLimits.Of(_p);
+            var wanted = Wanted(reset);
+            if (wanted != current && _app is { } app)
+            {
+                bool StillWanted() => !_closed && current == HistoryLimits.Of(_p) && wanted == Wanted(reset);
+                var change = await app.WouldForgetAsync(wanted);
+                if (!StillWanted() || (change.Question is { } question && (!agree(question + " Go on?") || !StillWanted())))
+                {
+                    back = ChangedField(current, wanted);
+                    return false;
+                }
 
-        _ = KeepLessAsync(_app);
+                if ((change.Problem ?? await app.KeepLessAsync(change)) is { } problem)
+                {
+                    if (!_closed)
+                    {
+                        warn(problem);
+                        back = ChangedField(current, wanted);
+                    }
+
+                    return false;
+                }
+            }
+            else if (_app is null)
+            {
+                _p.HistoryDays = wanted.Days;
+                _p.EventDays = wanted.EventDays;
+                _p.HistoryMegabytes = wanted.Megabytes;
+                _p.LogDays = wanted.LogDays;
+            }
+
+            if (_closed)
+            {
+                return false;
+            }
+
+            _apply.ForEach(a => a());
+            values.ForEach(a => a());
+            _applyLast.ForEach(a => a());
+            SectionToReset = reset;
+            return true;
+        }
+        finally
+        {
+            _ok.IsEnabled = _reset.IsEnabled = _pages.IsEnabled = true;
+            if (!_closed && back is not null)
+            {
+                _pages.GoTo(back);
+                back.Focus();
+            }
+        }
     }
 
-    /// <summary>What becomes too old by this is deleted at once, so the user has to know before.</summary>
-    private async Task KeepLessAsync(ChatApp app)
+    /// <summary>Use only the limits changed here. A reset keeps everything in that section.</summary>
+    private HistoryLimits Wanted(string? reset)
     {
-        var count = await app.WouldForgetAsync(_p.HistoryDays, _p.EventDays, _p.HistoryMegabytes);
-        if (IsLoaded && (count == 0 || MessageBox.Show(this, $"With these settings, {Wording.Count(count, "older line", "older lines")} of your saved history will be deleted now. This can't be undone. Go on?",
-            Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes))
-        {
-            DialogResult = true;
-        }
+        static int Read(TextBox field) => int.TryParse(field.Text, NumberStyles.Integer, CultureInfo.CurrentCulture, out var value) ? value : -1;
+        static int Keep(int before, int field, int now) => field == before ? now : field;
+        return new(
+            reset == "history" ? 0 : Keep(_keeping.Days, _days[Math.Max(0, _history.SelectedIndex)], _p.HistoryDays),
+            reset == "history" ? 0 : Keep(_keeping.EventDays, Read(_eventDays), _p.EventDays),
+            reset == "history" ? 0 : Keep(_keeping.Megabytes, Read(_megabytes), _p.HistoryMegabytes),
+            reset == "logs" ? 0 : Keep(_keeping.LogDays, Read(_logDays), _p.LogDays));
     }
+
+    private Control ChangedField(HistoryLimits before, HistoryLimits after) =>
+        after.Days != before.Days ? _history : after.EventDays != before.EventDays ? _eventDays : after.Megabytes != before.Megabytes ? _megabytes : _logDays;
 
     /// <summary>Says what is wrong with a field, if anything is, and goes to it.</summary>
-    private bool IsGood(TextBox field, string? problem)
+    private bool IsGood(TextBox field, string? problem, Action<string> warn)
     {
         if (problem is null)
         {
@@ -2497,7 +2575,7 @@ internal sealed partial class SettingsWindow : Dialog
         }
 
         _pages.GoTo(field);
-        MessageBox.Show(this, problem + ".", "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+        warn(problem + ".");
         field.Focus();
         field.SelectAll();
         return false;
