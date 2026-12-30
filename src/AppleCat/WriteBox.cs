@@ -554,29 +554,45 @@ internal sealed class WriteBox : FieldText
         }
     }
 
-    /// <summary>The text stays where it is until it is at the server or the paste site.</summary>
-    private async Task UploadAsync(Conversation conversation, string text, PasteChoice where)
+    /// <summary>Uploads keeps the text until it arrives. Put it back on failure.</summary>
+    internal Task UploadAsync(Conversation conversation, string text, PasteChoice where) => UploadAsync(conversation, text,
+        () => where == PasteChoice.Site ? _app.Uploads.PasteAsync(conversation, text) : _app.Uploads.SendTextAsync(conversation, text));
+
+    internal async Task UploadAsync(Conversation conversation, string text, Func<Task<bool>> send)
     {
         if (_conversation == conversation)
         {
             SetText("");
         }
 
-        if (!await (where == PasteChoice.Site ? _app.Uploads.PasteAsync(conversation, text) : _app.Uploads.SendTextAsync(conversation, text)))
+        var sent = false;
+        try
         {
-            if (_conversation == conversation && Text.Length == 0)
+            sent = await send();
+        }
+        finally
+        {
+            if (!sent)
             {
-                SetText(text);
+                PutBack(conversation, text);
             }
-            else if (_conversation != conversation && conversation.Draft.Length == 0)
-            {
-                conversation.Draft = text;
-            }
-            else
-            {
-                // Something else was begun there meanwhile.
-                _app.KeepUnsent(conversation, text);
-            }
+        }
+    }
+
+    private void PutBack(Conversation conversation, string text)
+    {
+        if (_conversation == conversation && Text.Length == 0)
+        {
+            SetText(text);
+        }
+        else if (_conversation != conversation && !conversation.IsClosed && conversation.Draft.Length == 0)
+        {
+            conversation.Draft = text;
+        }
+        else
+        {
+            // Something else was begun there meanwhile.
+            _app.KeepUnsent(conversation, text);
         }
     }
 

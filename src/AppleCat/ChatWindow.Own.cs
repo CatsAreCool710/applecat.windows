@@ -448,7 +448,7 @@ internal sealed partial class ChatWindow
     }
 
     private void ShowUpdate(Release found) => new UpdateWindow(this, _app, Main._updater!, found,
-        Install, Main.ExitAsync, StartsAgain).ShowDialog();
+        Install, Main.LeaveOnceAsync, StartsAgain).ShowDialog();
 
     /// <summary>Whether the installer can start AppleCat again: it can't tell it to use another data folder.</summary>
     private bool StartsAgain => _folder == Program.Read([]).Folder;

@@ -27,7 +27,7 @@ internal sealed partial class ChatWindow
 {
     async Task<ClientAnswer> IClientActions.RestoreBackupAsync(string path, string password)
     {
-        if (!ScriptEditor.MayClose())
+        if (!MayLeave(this, _app))
         {
             return new(false, StaysOpen);
         }
@@ -78,7 +78,7 @@ internal sealed partial class ChatWindow
         try
         {
             setup = await updater.GetAsync(found, new Progress<int>(), CancellationToken.None);
-            if (!ScriptEditor.MayClose())
+            if (!MayLeave(this, _app))
             {
                 Updater.Discard(setup);
                 return new(false, StaysOpen);
@@ -110,10 +110,10 @@ internal sealed partial class ChatWindow
         return true;
     }
 
-    private const string StaysOpen = "AppleCat stays open for the changes in the script editor";
+    private const string StaysOpen = "AppleCat stays open";
 
     /// <summary>Exits once the command that wants it has answered.</summary>
-    private void ExitSoon() => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => _ = Main.ExitAsync());
+    private void ExitSoon() => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => _ = Main.LeaveOnceAsync());
 
     private async Task PrepareRestoreAsync(string path, string password)
     {

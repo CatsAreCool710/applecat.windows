@@ -699,14 +699,14 @@ internal sealed partial class ChatWindow : IClientActions
                     return;
                 }
 
-                if (!ScriptEditor.MayClose())
+                if (!MayLeave(this, _app))
                 {
                     return;
                 }
 
                 Announce("Restoring");
                 await PrepareRestoreAsync(picker.FileName, ask.Password);
-                await Main.ExitAsync();
+                await Main.LeaveOnceAsync();
                 return;
             }
             catch (WrongPasswordException)

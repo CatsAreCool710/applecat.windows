@@ -211,4 +211,139 @@ public partial class DescribedTests
         Assert.Equal("Message to #cats on Second", NameOf(box));
         Assert.EndsWith("To #cats on Second", ChatWindow.SpokenOf(other), StringComparison.Ordinal);
     });
+
+    [Fact]
+    public Task A_long_text_that_cannot_be_kept_needs_an_answer_before_exit() => windows.Run(async () =>
+    {
+        using var site = new UploadSite();
+        await using var t = new TestApp(web: site);
+        t.App.Preferences.PasteSite = "paste.rs";
+        var ann = t.Network.OpenChat("ann");
+        t.App.Current = ann;
+        var box = WindowOf(t.App).Split.Active.Box;
+        box.Text = "first";
+        var pending = box.UploadAsync(ann, box.Text, PasteChoice.Site);
+        try
+        {
+            Assert.Empty(box.Text);
+            Assert.Same(ann, Assert.Single(t.App.Uploads.UnsavedTexts).Where);
+            string? question = null;
+            Assert.False(ChatWindow.MayLeave(t.App, text =>
+            {
+                question = text;
+                return false;
+            }));
+            Assert.Contains("ann", question, StringComparison.Ordinal);
+            Assert.Contains("lost", question, StringComparison.Ordinal);
+            Assert.True(ChatWindow.MayLeave(t.App, _ => true));
+        }
+        finally
+        {
+            site.Ready.SetResult();
+            await pending;
+        }
+
+        Assert.True(ChatWindow.MayLeave(t.App, _ => throw new InvalidOperationException("The upload finished")));
+    });
+
+    [Fact]
+    public Task A_text_sent_as_a_file_before_closing_is_in_the_box_at_the_next_start() => windows.Run(async () =>
+    {
+        var t = WindowThread.Make();
+        using var server = new ScriptedServer();
+        using var site = new UploadSite();
+        var config = server.Config();
+        config.ConnectAtStart = false;
+        var store = new SettingsStore(t.App.DataFolder);
+        ChatApp Open(Settings settings) => new(settings, store, t.Secrets, new Irc.Net.MemorySecurePromiseStore(), new HistoryStore(null), t.Listener)
+        {
+            DataFolder = t.App.DataFolder,
+            UsualLogFolder = t.App.DataFolder,
+            MayCheckForUpdates = false,
+            IsActive = true,
+            WebHandler = site,
+            Pace = Irc.Net.SendPace.None,
+        };
+
+        Task? pending = null;
+        try
+        {
+            await using var app = Open(new Settings { Networks = [config] });
+            app.Preferences.UserModes = "+i";
+            app.Preferences.UploadSite = "https://files.example/upload";
+            var network = app.Networks[0];
+            try
+            {
+                await network.ConnectAsync();
+                await server.Accept();
+                await server.Expect("MODE me +i");
+                var ann = network.OpenChat("ann");
+                app.Current = ann;
+                var window = WindowOf(app);
+                var box = window.Split.Active.Box;
+                box.Text = "one\ntwo";
+                pending = box.UploadAsync(ann, box.Text, PasteChoice.Upload);
+                Assert.Empty(box.Text);
+                Assert.Single(app.Uploads.Running);
+                Assert.True(ChatWindow.MayLeave(app, _ => throw new InvalidOperationException("The draft can be kept")));
+                box.Text = "next";
+                window.KeepPlaces();
+            }
+            finally
+            {
+                server.Hang();
+            }
+        }
+        finally
+        {
+            site.Ready.SetResult();
+            if (pending is not null)
+            {
+                await pending;
+            }
+        }
+
+        await using var again = Open(store.Load());
+        again.Current = again.Networks[0].OpenChat("ann");
+        Assert.Equal("one\ntwo\nnext", WindowOf(again).Split.Active.Box.Text.ReplaceLineEndings("\n"));
+    });
+
+    [Fact]
+    public Task An_unexpected_failure_puts_the_text_back() => windows.Run(async () =>
+    {
+        var t = WindowThread.Make();
+        var ann = t.Network.OpenChat("ann");
+        t.App.Current = ann;
+        var box = WindowOf(t.App).Split.Active.Box;
+        box.Text = "one\ntwo";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => box.UploadAsync(ann, box.Text, () => throw new InvalidOperationException("not sent")));
+        Assert.Equal("one\ntwo", box.Text.ReplaceLineEndings("\n"));
+    });
+
+    [Fact]
+    public Task After_the_chat_was_closed_the_link_is_told_instead_of_the_box() => windows.Run(async () =>
+    {
+        using var site = new UploadSite();
+        await using var t = new TestApp(web: site);
+        t.App.Preferences.PasteSite = "paste.rs";
+        var ann = t.Network.OpenChat("ann");
+        t.App.Current = ann;
+        var box = WindowOf(t.App).Split.Active.Box;
+        box.Text = "one\ntwo";
+        var pending = box.UploadAsync(ann, box.Text, PasteChoice.Site);
+        try
+        {
+            Assert.Single(t.App.Uploads.Running);
+            await t.Network.CloseAsync(ann);
+        }
+        finally
+        {
+            site.Ready.SetResult();
+            await pending;
+        }
+
+        Assert.Contains("https://files.example/here", t.App.Announcer.Last, StringComparison.Ordinal);
+        Assert.DoesNotContain("message box", t.App.Announcer.Last, StringComparison.Ordinal);
+        Assert.Empty(ann.Waiting);
+    });
 }

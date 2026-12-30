@@ -1447,8 +1447,25 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private Task? _exit;
 
-    /// <summary>Exits, unless the user stays for changes to a script that can't be kept.</summary>
-    private Task ExitAsync() => _exit is not null || ScriptEditor.MayClose() ? LeaveOnceAsync() : Task.CompletedTask;
+    internal static bool MayLeave(ChatApp app, Func<string, bool> ask)
+    {
+        foreach (var upload in app.Uploads.UnsavedTexts)
+        {
+            if (app.Uploads.UnsavedTexts.Contains(upload) && !ask($"A long text for {upload.Where.TalkName} is still on its way. It is lost if AppleCat closes now. Close anyway?"))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    internal static bool MayLeave(Window owner, ChatApp app) => MayLeave(app,
+        text => MessageBox.Show(owner, text, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        && ScriptEditor.MayClose();
+
+    /// <summary>Exits unless the user stays for an upload or changes to a script.</summary>
+    private Task ExitAsync() => _exit is not null || MayLeave(this, _app) ? LeaveOnceAsync() : Task.CompletedTask;
 
     private Task LeaveOnceAsync() => _exit ??= LeaveAsync();
 
