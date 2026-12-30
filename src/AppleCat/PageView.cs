@@ -16,7 +16,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Globalization;
+using System.Net;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -31,7 +33,7 @@ namespace AppleCat;
 /// The one look of everything with headings: help, what's new and updates. Tab goes from the page to
 /// the buttons of its window and back, and Escape closes the window.
 /// </summary>
-internal static class PageView
+internal static partial class PageView
 {
     /// <summary>Makes the page. It is read as soon as the window is there, and has focus then.</summary>
     /// <param name="buttons">The window's buttons, in the order on screen.</param>
@@ -55,7 +57,7 @@ internal static class PageView
         void Read(object sender, RoutedEventArgs e)
         {
             page.Loaded -= Read;
-            page.NavigateToString(HelpPage.Document(title, body, Style()));
+            page.NavigateToString(HelpPage.Document(title, Known(body), Style()));
         }
 
         // Moving focus into a page whose window isn't active can end the program.
@@ -133,6 +135,21 @@ internal static class PageView
         };
         return page;
     }
+
+    /// <summary>
+    /// A page that has only what AppleCat's own pages are made of: headings, paragraphs, lists, code and links to websites
+    /// or within the page. Of anything else only the words are shown, since the page would get things from elsewhere by itself.
+    /// </summary>
+    internal static string Known(string body) =>
+        !KnownTag().Replace(body, "").Contains('<', StringComparison.Ordinal) ? body
+            : string.Concat(WebUtility.HtmlDecode(AnyTag().Replace(body, "")).Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => $"<p>{WebUtility.HtmlEncode(l)}</p>\n"));
+
+    [GeneratedRegex("""</?(?:a|h[1-6]|p|ul|ol|li|b|strong|em|code|pre|blockquote|br|hr|span)(?:\s+(?:id|class|title|start|type)="[^"<>]*"|\s+href="(?:https?://|\#)[^"<>]*")*\s*/?>""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex KnownTag();
+
+    [GeneratedRegex("<[^>]*>?")]
+    private static partial Regex AnyTag();
 
     /// <summary>There is no link after the one that has focus in the page, or going back, none before it.</summary>
     internal static bool IsLastStop(object? document, bool isBack)
