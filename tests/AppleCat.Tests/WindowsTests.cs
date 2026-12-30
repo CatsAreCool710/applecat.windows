@@ -509,19 +509,19 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
 
             foreach (var part in ChatColors.All)
             {
-                var color = Readable.From(ChatColors.Of(new(), part, isDark, new Rgb(p.Selected.R, p.Selected.G, p.Selected.B)));
+                var color = Readable.From(ChatColors.Of(new(), part, its));
                 Assert.True(Readable.Contrast(color, background) >= Readable.Enough, $"{part.Name} on {background}: {Readable.Contrast(color, background):F2}");
             }
 
-            // Nicks and coloured text are fitted to the selected background only.
+            var hardest = Readable.From(its.Hardest);
             foreach (var nick in new[] { "ann", "bob", "carol", "dave", "eve", "frank", "grace", "heidi", "ivan", "judy", "mallory", "niaj" })
             {
-                Assert.True(Readable.Contrast(Readable.ForNick(nick, p.Selected), background) >= Readable.Enough, $"{nick} on {background}");
+                Assert.True(Readable.Contrast(Readable.ForNick(nick, hardest), background) >= Readable.Enough, $"{nick} on {background}");
             }
 
             for (var i = 0; i < 99; i++)
             {
-                var color = Readable.On(p.Selected, Readable.From(Irc.Text.TextColor.Numbered(i)));
+                var color = Readable.On(hardest, Readable.From(Irc.Text.TextColor.Numbered(i)));
                 Assert.True(Readable.Contrast(color, background) >= Readable.Enough, $"Colour {i} on {background}");
             }
         }

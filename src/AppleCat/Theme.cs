@@ -74,17 +74,27 @@ internal static class Theme
     public static Color Background { get; private set; } = Readable.From(WindowColors.Light.Back);
 
     /// <summary>
-    /// The background that text is hardest to read on: that of a selected line. A colour that can
-    /// be read there can be read on the others too.
+    /// The background that text is hardest to read on, such as that of a mention or a selected row.
     /// </summary>
-    public static Color TextBackground { get; private set; } = Readable.From(WindowColors.Light.Selected);
+    public static Color TextBackground { get; private set; } = Readable.From(WindowColors.Light.Hardest);
 
     /// <summary>
     /// What text is fitted to with some preferences: the background it is hardest to read on, and the
     /// contrast it has there at least. The preview in the settings has others than those in use.
     /// </summary>
     public static (Color Background, double Contrast) FitOf(Preferences preferences) =>
-        (IsContrast || ReferenceEquals(preferences, _preferences) ? TextBackground : Readable.From(WindowColors.Of(preferences, IsWindowsDark()).Selected), ContrastOf(preferences));
+        (IsContrast || ReferenceEquals(preferences, _preferences) ? TextBackground : Readable.From(WindowColors.Of(preferences, IsWindowsDark()).Hardest), ContrastOf(preferences));
+
+    /// <summary>Both white and black can fit a gray selection. Keep the one that fits the other rows too.</summary>
+    public static Rgb ForText(Preferences preferences, Rgb wanted)
+    {
+        var colors = ColorsOf(preferences);
+        var contrast = ContrastOf(preferences);
+        var made = ReadableColors.On(colors.Hardest, wanted, contrast);
+        return ReadableColors.Contrast(made, colors.Back) >= contrast && ReadableColors.Contrast(made, colors.Selected) >= contrast
+            && ReadableColors.Contrast(made, colors.Mention) >= contrast && ReadableColors.Contrast(made, colors.Shade) >= contrast
+            ? made : colors.Text;
+    }
 
     /// <summary>The font for messages, or Windows' own when there is none of that name.</summary>
     public static FontFamily Family(string name) => OwnFonts.FilesOf(name) is { } files
@@ -203,7 +213,7 @@ internal static class Theme
         }
         else
         {
-            TextBackground = Readable.From(colors.Selected);
+            TextBackground = Readable.From(colors.Hardest);
             PaintWindow(resources, colors);
         }
 
@@ -267,7 +277,7 @@ internal static class Theme
         {
             var isDetail = color.Name is "time" or "event" or "bot";
             var its = isDetail && preferences.HasFullContrast && ChatColors.OwnOf(preferences, color.Name) is null ? ChatColors.All.First(c => c.Name == "text") : color;
-            Put(resources, Chat(color.Name), !IsContrast ? Readable.From(ChatColors.Of(preferences, its, colors.IsDark, colors.Selected))
+            Put(resources, Chat(color.Name), !IsContrast ? Readable.From(ChatColors.Of(preferences, its, colors))
                 : color.Name == "link" ? SystemColors.HotTrackColor : SystemColors.WindowTextColor);
         }
 

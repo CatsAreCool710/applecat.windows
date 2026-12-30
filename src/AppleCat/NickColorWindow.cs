@@ -67,9 +67,8 @@ internal sealed class NickColorWindow : Dialog
     {
         var preferences = _network.App.Preferences;
         var nick = _who?.Text.Trim() ?? Nick;
-        var (back, contrast) = Theme.FitOf(preferences);
         var brush = Theme.IsContrast ? null
-            : !NickColors.IsNone(_color.Text) && ChatColors.Parse(_color.Text) is { } own ? ConversationColors.Brush(ReadableColors.On(new(back.R, back.G, back.B), own, contrast))
+            : !NickColors.IsNone(_color.Text) && ChatColors.Parse(_color.Text) is { } own ? ConversationColors.Brush(Theme.ForText(preferences, own))
             : ConversationColors.OfNick(null, nick, _network.Names.Equals(nick, _network.Nick), preferences);
         if (brush is null)
         {

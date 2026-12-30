@@ -347,4 +347,75 @@ public partial class DescribedTests
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Assert.Same(first, Assert.Single(layer.GetAdorners(field)!));
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task All_the_themes_fit_their_mentions_as_well_as_the_selected_row(bool strong) => windows.Run(() =>
+    {
+        Assert.SkipWhen(Theme.IsContrast, Contrast);
+        foreach (var theme in ColorThemes.Own)
+        {
+            var p = new Preferences { ColorTheme = theme, HasHighContrast = strong };
+            Theme.Use(p);
+            var colors = WindowColors.Of(p, false);
+            var fit = Theme.FitOf(p);
+            foreach (var row in new[] { colors.Back, colors.Mention, colors.Selected, colors.Shade })
+            {
+                void Check(Color text) => Assert.True(Readable.Contrast(text, Readable.From(row)) >= fit.Contrast,
+                    $"{theme.Name}, {text} on {row}");
+
+                Check(Readable.From(colors.Text));
+                Check(Readable.From(colors.Dim));
+                Assert.True(Readable.Contrast(Readable.From(colors.Line), Readable.From(row)) >= 3, theme.Name);
+                foreach (var color in ChatColors.All)
+                {
+                    Check(((SolidColorBrush)Application.Current.Resources[Theme.Chat(color.Name)]).Color);
+                }
+
+                for (var i = 0; i < 99; i++)
+                {
+                    Check(Readable.ForNick("nick" + i, fit.Background, fit.Contrast));
+                    var text = new Run("cat");
+                    MessageRow.Dress(text, new TextStyle(Foreground: TextColor.Numbered(i)), p);
+                    Check(((SolidColorBrush)text.Foreground).Color);
+                }
+            }
+        }
+    });
+
+    [Theory]
+    [InlineData("message")]
+    [InlineData("nick")]
+    [InlineData("sample")]
+    public Task Text_that_fits_gray_keeps_showing_on_white_too(string what) => windows.Run(() =>
+    {
+        Assert.SkipWhen(Theme.IsContrast, Contrast);
+        var t = WindowThread.Make();
+        var p = t.App.Preferences;
+        p.Colors["background"] = "#FFFFFF";
+        p.Colors["window_text"] = "#000000";
+        p.Colors["selected"] = "#757575";
+        Assert.Null(t.Network.SetNickColor("ann", "#FFFFFF"));
+        Theme.Use(p);
+        var sample = new NickColorWindow(null, t.Network, "ann");
+        try
+        {
+            var text = new Run("cat");
+            MessageRow.Dress(text, new TextStyle(Foreground: TextColor.Numbered(0)), p);
+            var brush = what switch
+            {
+                "nick" => ConversationColors.OfNick(t.Network, "ann", false, p),
+                "sample" => Assert.Single(LogicalTree(sample).OfType<TextBlock>(), b => b.Text == "What it looks like").Foreground,
+                _ => text.Foreground,
+            };
+            var color = Assert.IsType<SolidColorBrush>(brush).Color;
+            Assert.True(Readable.Contrast(color, Readable.From(Theme.Colors.Selected)) >= Readable.Enough);
+            Assert.True(Readable.Contrast(color, Readable.From(Theme.Colors.Back)) >= Readable.Enough);
+        }
+        finally
+        {
+            sample.Close();
+        }
+    });
 }
