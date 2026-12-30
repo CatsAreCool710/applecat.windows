@@ -51,8 +51,10 @@ version=${APPLECAT_VERSION:-$(scripts/version.sh)}
 rm -rf artifacts
 mkdir -p artifacts/portable artifacts/release
 
+# The name of this folder isn't in them, so the same commit gives the same files wherever it is built.
 # shellcheck disable=SC2086 # Several options.
-dotnet publish src/AppleCat --configuration Release --self-contained --output artifacts/app "-p:Version=$version" -p:DebugType=none $quiet
+dotnet publish src/AppleCat --configuration Release --self-contained --output artifacts/app "-p:Version=$version" -p:DebugType=none \
+    -p:ContinuousIntegrationBuild=true "-p:PathMap=$(cygpath -w "$PWD")=/applecat" $quiet
 cp LICENSE README.md artifacts/app/
 
 # The help file. Its compiler answers 1 when all is well.

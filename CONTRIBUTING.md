@@ -59,6 +59,8 @@ A change that people would notice also gets a line in `CHANGELOG.md`, in the sam
 2. `git switch main && git merge --no-ff dev && git push`. GitHub builds the installer and the portable copy, and publishes them as `vX.Y.Z`. For 0.1.0, also set the plugins and scripts in the site workflow of [applecat-site](https://github.com/CatsAreCool710/applecat-site) to `main`.
 3. `git switch dev && git merge main`, then `python scripts/release.py next X.Y.Z` with the version after it.
 
+To build the files of a release again and compare them with what people download, get that commit with its submodules and the version of the .NET SDK that its build on GitHub used, and run `APPLECAT_VERSION=X.Y.Z scripts/pack.sh`. `AppleCat.dll`, `AppleCat.Core.dll` and `AppleCat.Irc.dll` are the same, whatever the folder is. The installer and the zip have times in them, so compare what is in them.
+
 Every push to `dev` that changes the program, and not only documents or tests, makes a development build, `X.Y.Z-dev.N`, for those who chose them. X.Y.Z is the version that is being worked on, and N the number of commits, so each number is one commit. `scripts/version.sh` tells it, and `scripts/pack.sh` uses the same one here.
 
 ## License
