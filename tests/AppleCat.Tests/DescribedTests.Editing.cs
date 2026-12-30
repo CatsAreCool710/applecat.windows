@@ -110,4 +110,24 @@ public partial class DescribedTests
         Assert.True(EntryOf(For(a, "ann", "yes"), title).IsEnabled);
         Assert.DoesNotContain(For(b, "bob", "no").OfType<MenuItem>(), item => LabelOf(item) == title);
     });
+
+    [Theory]
+    [InlineData("cat5", 3)]
+    [InlineData("5cats", 1)]
+    [InlineData("5cats", 0)]
+    [InlineData("cat,5", 3)]
+    public Task Choosing_a_color_leaves_the_digits_in_the_text(string text, int length) => windows.Run(() =>
+    {
+        var box = new WriteBox(WindowThread.Make().App) { Text = text };
+        box.Select(0, length);
+        box.Format('\u0003', "red", "4");
+        Assert.Equal(text, FormattedText.Strip(box.Text));
+        Assert.Equal(text[length..], box.Text[box.CaretIndex..]);
+        var spans = FormattedText.Parse(box.Text);
+        Assert.Equal(4, spans[0].Style.Foreground?.Value);
+        if (length > 0 && length < text.Length)
+        {
+            Assert.Null(spans[^1].Style.Foreground);
+        }
+    });
 }

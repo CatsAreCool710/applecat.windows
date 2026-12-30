@@ -217,6 +217,9 @@ internal sealed class WriteBox : FieldText
     {
         var (start, selected) = (SelectionStart, SelectedText);
 
+        // Two bold codes leave the style alone and keep a number or comma out of the color code.
+        string Apart(ReadOnlySpan<char> next) => value.Length > 0 && !next.IsEmpty && (char.IsAsciiHexDigit(next[0]) || next[0] == ',') ? "\u0002\u0002" : "";
+
         // The same code again ends it, unless the one for plain text did that before. A color is chosen anew each time.
         var before = Text[..start];
         var isEnd = value.Length == 0 && Toggles.Contains(code, StringComparison.Ordinal);
@@ -230,13 +233,15 @@ internal sealed class WriteBox : FieldText
         else if (selected.Length > 0)
         {
             // A color ends with its code alone, and the others with the same code again.
-            SelectedText = code + value + selected + code;
-            CaretIndex = start + selected.Length + value.Length + 2;
+            var wrapped = code + value + Apart(selected) + selected + code + Apart(Text.AsSpan(start + selected.Length));
+            SelectedText = wrapped;
+            CaretIndex = start + wrapped.Length;
         }
         else
         {
-            SelectedText = code + value;
-            CaretIndex = start + 1 + value.Length;
+            var opening = code + value + Apart(Text.AsSpan(start));
+            SelectedText = opening;
+            CaretIndex = start + opening.Length;
         }
 
         Focus();
