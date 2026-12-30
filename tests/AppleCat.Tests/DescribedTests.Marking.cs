@@ -19,6 +19,7 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -98,6 +99,38 @@ public partial class DescribedTests
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         return wrong;
     }
+
+    [Fact]
+    public Task A_suggestion_does_not_take_the_keyboard_from_the_box() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var where = app.Networks[0].Open("#cats", ConversationKind.Channel);
+        where.SetPeople([new ChannelMember(new UserInfo("ann"), ""), new ChannelMember(new UserInfo("anna"), "")]);
+        var box = new WriteBox(app);
+        box.Show(where);
+        box.Text = "@an";
+        var found = Assert.IsType<Completion>(Completion.Suggest(where, box.Text, box.Text.Length));
+        var inside = box.Choices.Fill(found);
+        var list = inside.Children.OfType<ListBox>().Single();
+        var scope = new StackPanel { Children = { box } };
+        FocusManager.SetIsFocusScope(scope, true);
+        FocusManager.SetFocusedElement(scope, box);
+        using var source = Unseen(scope, 430, 230);
+        inside.Measure(new Size(360, 240));
+        inside.Arrange(new Rect(0, 0, 360, 240));
+        inside.UpdateLayout();
+        var row = Assert.IsType<ListBoxItem>(list.ItemContainerGenerator.ContainerFromIndex(0));
+        Assert.False(row.Focusable);
+        Assert.True(!VirtualizingPanel.GetIsVirtualizing(list) || VirtualizingPanel.GetScrollUnit(list) == ScrollUnit.Pixel);
+        var down = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseDownEvent };
+        row.RaiseEvent(down);
+        var up = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseUpEvent };
+        row.RaiseEvent(up);
+        Assert.True(up.Handled);
+        Assert.Equal(found.Text, box.Text);
+        Assert.StartsWith("@ann", box.Text, StringComparison.Ordinal);
+        Assert.Same(box, FocusManager.GetFocusedElement(scope));
+    });
 
     /// <summary>A field draws emoji in color over its own, and stays a field with the text that it has.</summary>
     private static List<string> LookAtField(string name)

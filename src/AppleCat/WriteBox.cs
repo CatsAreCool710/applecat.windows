@@ -41,6 +41,8 @@ internal sealed class WriteBox : FieldText
     private TypingState _told = TypingState.Done;
     private readonly Suggestions _suggestions;
 
+    internal Suggestions Choices => _suggestions;
+
     public WriteBox(ChatApp app)
     {
         _app = app;
