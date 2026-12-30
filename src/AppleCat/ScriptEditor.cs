@@ -64,8 +64,9 @@ internal sealed class ScriptEditor : Dialog
     /// <summary>The text that the user lets go of when AppleCat closes.</summary>
     private string? _givenUp;
 
-    /// <summary>Runs out two seconds after the last key, and then what isn't saved is kept beside the script.</summary>
-    private readonly DispatcherTimer _pause = new() { Interval = TimeSpan.FromSeconds(2) };
+    /// <summary>Keep the changes after a pause, or while typing goes on, at least every ten seconds.</summary>
+    private readonly DispatcherTimer _pause = new();
+    private long? _began;
 
     private readonly Func<MessageBoxResult>? _answerBeforeClosing;
 
@@ -98,7 +99,16 @@ internal sealed class ScriptEditor : Dialog
         _pause.Tick += (_, _) => KeepWhileTyping();
         _text.TextChanged += (_, _) =>
         {
+            _began ??= _app.Clock.GetTimestamp();
+            var left = TimeSpan.FromSeconds(10) - _app.Clock.GetElapsedTime(_began.Value);
+            if (left <= TimeSpan.Zero)
+            {
+                KeepWhileTyping();
+                return;
+            }
+
             _pause.Stop();
+            _pause.Interval = left < TimeSpan.FromSeconds(2) ? left : TimeSpan.FromSeconds(2);
             _pause.Start();
         };
         ShowPlace();
@@ -200,6 +210,7 @@ internal sealed class ScriptEditor : Dialog
     internal string? Keep()
     {
         _pause.Stop();
+        _began = null;
         if (!IsChanged)
         {
             Forget();
@@ -322,6 +333,8 @@ internal sealed class ScriptEditor : Dialog
         }
 
         (_saved, _writtenAt, _told) = (text.ReplaceLineEndings("\n"), File.GetLastWriteTimeUtc(_path), null);
+        _pause.Stop();
+        _began = null;
         _unreadable = false;
         Forget();
         _draft = new ScriptDraft(_path, text);

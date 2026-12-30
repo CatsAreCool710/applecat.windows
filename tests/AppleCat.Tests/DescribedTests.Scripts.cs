@@ -19,6 +19,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using AppleCat.Core.Extensions;
+using AppleCat.Core.Tests;
+using Microsoft.Extensions.Time.Testing;
 
 namespace AppleCat.Tests;
 
@@ -163,5 +165,28 @@ public partial class DescribedTests
         Assert.True(first.IsDefault);
         Assert.Equal("Open the newer script?", System.Windows.Automation.AutomationProperties.GetHelpText(first));
         choice.Close();
+    });
+
+    [Fact]
+    public Task Keeping_while_typing_does_not_wait_more_than_ten_seconds() => windows.Run(async () =>
+    {
+        var clock = new FakeTimeProvider();
+        await using var t = new TestApp(clock: clock);
+        t.App.Extensions.Make("hello");
+        var editor = new ScriptEditor(null, t.App, "hello", () => MessageBoxResult.No);
+        try
+        {
+            for (var i = 0; i <= 10; i++)
+            {
+                editor.Text.Text = $"// {i}";
+                clock.Advance(TimeSpan.FromSeconds(1));
+            }
+
+            Assert.Equal("// 10", new ScriptDraft(t.App.Extensions.ScriptPath("hello")).Text);
+        }
+        finally
+        {
+            editor.Close();
+        }
     });
 }
