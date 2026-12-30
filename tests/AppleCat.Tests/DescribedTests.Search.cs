@@ -66,4 +66,40 @@ public partial class DescribedTests
             search.Close();
         }
     });
+
+    [Fact]
+    public Task Refreshing_the_list_of_channels_takes_the_old_choice_away() => windows.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config()) { Server = server };
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await t.Until(() => t.Network.ConnectedFor is not null, "connected");
+        var window = new ChannelListWindow(null!, t.App, t.Network);
+        try
+        {
+            var refresh = ButtonOf(window, "Refresh");
+            var list = Assert.Single(LogicalTree(window).OfType<RowList>());
+            refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await server.Expect("LIST");
+            await server.Send(":s 322 me #cats 8 :naps", ":s 323 me :Done");
+            await t.Until(() => list.Items.Count == 1, "first list");
+            list.SelectedIndex = 0;
+            refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await server.Expect("LIST");
+            var filter = LogicalTree(window).OfType<TextBox>().First();
+            filter.Text = "dogs";
+            ButtonOf(window, "Join").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.DoesNotContain(await server.Rest(t), line => line.StartsWith("JOIN ", StringComparison.Ordinal));
+            Assert.Empty(list.Items);
+            Assert.Equal("No channel selected", t.App.Announcer.Last);
+            await server.Send(":s 322 me #cats 8 :naps", ":s 322 me #dogs 4 :walks", ":s 323 me :Done");
+            await t.Until(() => list.Items.Count == 1, "new list");
+            Assert.Contains("#dogs", list.Items[0].ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }

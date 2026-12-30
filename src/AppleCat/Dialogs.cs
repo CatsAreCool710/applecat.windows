@@ -1335,6 +1335,7 @@ internal sealed class ChannelListWindow : Dialog
     private async void Ask()
     {
         _isWaiting = true;
+        _channels.ItemsSource = null;
         Say("Loading channels");
         if (!await _network.ListChannelsAsync())
         {
