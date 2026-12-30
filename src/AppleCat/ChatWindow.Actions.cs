@@ -2092,6 +2092,32 @@ internal sealed partial class ChatWindow : IClientActions
         }
     }
 
+    internal static LinkPlan? PlanForLink(ChatApp app, IrcLink link, Func<string, IReadOnlyList<string>, int?> choose)
+    {
+        var plan = LinkPlan.For(app, link);
+        if (plan.Choices.Count == 0)
+        {
+            return plan;
+        }
+
+        if (choose(plan.Question, [.. plan.Choices.Select(n => n.Title)]) is not { } picked || picked < 0 || picked >= plan.Choices.Count)
+        {
+            return null;
+        }
+
+        var network = plan.Choices[picked];
+        return StillMatches(network, link) ? LinkPlan.For(network, link) : null;
+    }
+
+    internal static bool ConfirmLink(ChatNetwork network, IrcLink link, Func<bool> agrees, Func<bool> hasNick) =>
+        agrees() && StillMatches(network, link) && hasNick() && StillMatches(network, link);
+
+    private static bool StillMatches(ChatNetwork network, IrcLink link)
+    {
+        var now = LinkPlan.For(network.App, link);
+        return now.Network == network || now.Choices.Contains(network);
+    }
+
     /// <summary>Opens an irc: link or a package. They can come from anywhere, so nothing is joined or installed unasked.</summary>
     private void OpenLink(string text)
     {
@@ -2124,7 +2150,12 @@ internal sealed partial class ChatWindow : IClientActions
             return;
         }
 
-        var plan = LinkPlan.For(_app, link);
+        var plan = PlanForLink(_app, link, (question, names) => PickWindow.For(this, question, "_Network", names));
+        if (plan is null)
+        {
+            return;
+        }
+
         if (plan.Place is { } place)
         {
             Go(place);
@@ -2137,9 +2168,9 @@ internal sealed partial class ChatWindow : IClientActions
                 Go(added.Server, focusesBox: true);
             }
         }
-        else if (plan.Network is { } network
-            && MessageBox.Show(this, plan.Question, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes
-            && NetworksWindow.HasNick(this, _app, network))
+        else if (plan.Network is { } network && ConfirmLink(network, link,
+            () => MessageBox.Show(this, plan.Question, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
+            () => NetworksWindow.HasNick(this, _app, network)))
         {
             var wasConnected = network.IsConnected;
             _ = plan.FollowAsync(link);

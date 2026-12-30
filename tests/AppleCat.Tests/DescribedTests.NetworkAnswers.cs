@@ -26,6 +26,77 @@ namespace AppleCat.Tests;
 public partial class DescribedTests
 {
     [Theory]
+    [InlineData("confirm")]
+    [InlineData("nick")]
+    [InlineData("same")]
+    public Task A_channel_link_still_has_to_match_after_each_question(string when) => windows.Run(() =>
+    {
+        var t = WindowThread.Make(TwoServers());
+        var link = new IrcLink("one.test", 6697, true, "#cats", null);
+        var plan = ChatWindow.PlanForLink(t.App, link, (_, _) => throw new InvalidOperationException());
+        Assert.Same(t.Network, plan?.Network);
+        List<string> asked = [];
+        bool Answer(string question)
+        {
+            asked.Add(question);
+            if (when == question)
+            {
+                var replacement = t.Network.Config.Copy();
+                replacement.Host = "changed.test";
+                t.App.ChangeNetwork(t.Network, replacement);
+            }
+
+            return true;
+        }
+
+        var agreed = ChatWindow.ConfirmLink(t.Network, link, () => Answer("confirm"), () => Answer("nick"));
+        Assert.Equal(when == "same", agreed);
+        Assert.Equal(when == "confirm" ? ["confirm"] : ["confirm", "nick"], asked);
+    });
+
+    [Theory]
+    [InlineData("first")]
+    [InlineData("second")]
+    [InlineData("cancel")]
+    [InlineData("changed")]
+    public Task A_link_asks_which_of_two_matching_networks_to_use(string choice) => windows.Run(() =>
+    {
+        var t = WindowThread.Make(TwoServers());
+        var other = TwoServers();
+        other.Name = "Other";
+        var second = t.App.AddNetwork(other);
+        var link = new IrcLink("one.test", 6697, true, "#cats", null);
+        var asked = false;
+        var plan = ChatWindow.PlanForLink(t.App, link, (question, names) =>
+        {
+            asked = true;
+            Assert.Contains("#cats", question, StringComparison.Ordinal);
+            Assert.Equal(["Net", "Other"], names);
+            if (choice == "changed")
+            {
+                var replacement = other.Copy();
+                replacement.Host = "changed.test";
+                t.App.ChangeNetwork(second, replacement);
+            }
+
+            return choice switch { "cancel" => null, "first" => 0, _ => 1 };
+        });
+        Assert.True(asked);
+        if (choice is "cancel" or "changed")
+        {
+            Assert.Null(plan);
+        }
+        else
+        {
+            Assert.Same(choice == "first" ? t.Network : second, plan?.Network);
+        }
+
+        var single = ChatWindow.PlanForLink(t.App, new IrcLink("new.test", 6697, true, null, null),
+            (_, _) => throw new InvalidOperationException());
+        Assert.NotNull(single?.ToAdd);
+    });
+
+    [Theory]
     [InlineData("bouncer", "ZNC *status ListNetworks")]
     [InlineData("admin", "ADMIN")]
     [InlineData("stats", "STATS k")]
