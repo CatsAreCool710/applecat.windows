@@ -117,7 +117,7 @@ internal sealed partial class ChatWindow
         sizer.MouseDoubleClick += (_, e) =>
         {
             e.Handled = true;
-            FitList(isTree);
+            FitLists(isTree, !isTree);
         };
         return sizer;
     }
@@ -217,46 +217,36 @@ internal sealed partial class ChatWindow
         ShowSides();
     }
 
-    private void SizeList(bool isTree, double width)
+    private void FitLists() => FitLists(WantsTree, WantsPeople);
+
+    /// <summary>As wide as the longest name, but never more than half of the window.</summary>
+    private void FitLists(bool tree, bool people)
     {
-        var wanted = (int)Math.Clamp(width, isTree ? LeastTreeWidth : LeastPeopleWidth, 1000);
-        if (isTree)
-        {
-            _app.Preferences.TreeWidth = wanted;
-        }
-        else
-        {
-            _app.Preferences.NickListWidth = wanted;
-        }
-
-        _app.SaveSoon();
-        ShowSides();
-        Announce((isTree ? _given.Tree : _given.People).ToString(CultureInfo.CurrentCulture));
-    }
-
-    /// <summary>As wide as its longest name, but never more than half of the window.</summary>
-    private void FitList(bool isTree)
-    {
-        var most = _room.ActualWidth > 0 ? _room.ActualWidth / 2 : 1000;
-        SizeList(isTree, Math.Min(Math.Ceiling(isTree ? _tree!.WidestName : WidestNick()), most));
-    }
-
-    private void FitLists()
-    {
-        if (WantsTree)
-        {
-            FitList(isTree: true);
-        }
-
-        if (WantsPeople)
-        {
-            FitList(isTree: false);
-        }
-
-        if (!WantsTree && !WantsPeople)
+        if (!tree && !people)
         {
             Announce("No list is shown");
+            return;
         }
+
+        var most = _room.ActualWidth > 0 ? _room.ActualWidth / 2 : 1000;
+        int WidthOf(double width, int least) => (int)Math.Clamp(Math.Min(Math.Ceiling(width), most), least, 1000);
+        if (tree)
+        {
+            _app.Preferences.TreeWidth = WidthOf(_tree!.WidestName, LeastTreeWidth);
+        }
+
+        if (people)
+        {
+            _app.Preferences.NickListWidth = WidthOf(WidestNick(), LeastPeopleWidth);
+        }
+
+        _app.ApplyPreferences();
+        Announce((tree, people) switch
+        {
+            (true, true) => $"List of buffers {_given.Tree}, nick list {_given.People}",
+            (true, _) => $"List of buffers {_given.Tree}",
+            _ => $"Nick list {_given.People}",
+        });
     }
 
     private double WidestNick()

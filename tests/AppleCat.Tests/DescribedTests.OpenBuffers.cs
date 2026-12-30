@@ -166,4 +166,25 @@ public partial class DescribedTests
         Assert.True(key.Handled);
         Assert.Equal(50, app.Splits.PercentOf(split));
     });
+
+    [Fact]
+    public Task Fitting_both_lists_says_both_widths_once_and_changes_the_other_window() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var cats = app.Networks[0].Open("#cats", ConversationKind.Channel);
+        app.Current = cats;
+        var first = WindowOf(app);
+        var second = WindowOf(app);
+        var content = (FrameworkElement)second.Content;
+        second.Content = null;
+        using var source = Unseen(content, 1200, 700);
+        var answers = new List<string>();
+        app.Announcer.Answered += answers.Add;
+        Assert.True(((IClientActions)first).Actions.Single(a => a.Name == "fit_lists").Run());
+        Settle(content);
+        var p = app.Preferences;
+        Assert.Equal($"List of buffers {p.TreeWidth}, nick list {p.NickListWidth}", Assert.Single(answers));
+        Assert.Equal(p.TreeWidth, second.Around.Tree!.ActualWidth);
+        Assert.Equal(p.NickListWidth, second.Around.People.ActualWidth);
+    });
 }
