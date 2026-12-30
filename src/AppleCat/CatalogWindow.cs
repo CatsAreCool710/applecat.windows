@@ -70,7 +70,7 @@ internal sealed class CatalogWindow : Dialog
         _about.MaxWidth = 520;
         _install = MakeButton("_Install", () => _ = InstallAsync());
         _updateAll = MakeButton("Update _all", () => _ = UpdateAllAsync());
-        _page = MakeButton("Open _web page", () => UpdateWindow.Browse(Catalog.PageOf(Selected!.Item.Info)));
+        _page = MakeButton("Open _web page", () => Outside.Browse(_app, Catalog.PageOf(Selected!.Item.Info).AbsoluteUri));
         Fill(new StackPanel { Children = { top, _tabs, form } }, _install, _updateAll, _page, MakeButton("Close", Close, isCancel: true));
         _search.TextChanged += (_, _) => Refresh();
         _category.SelectionChanged += (_, _) =>
@@ -166,7 +166,7 @@ internal sealed class CatalogWindow : Dialog
             menu.Items.Add(ChatWindow.Item((string)_install.Content, () => _ = InstallAsync()));
         }
 
-        menu.Items.Add(ChatWindow.Item("Open _web page", () => UpdateWindow.Browse(Catalog.PageOf(row.Item.Info))));
+        menu.Items.Add(ChatWindow.Item("Open _web page", () => Outside.Browse(_app, Catalog.PageOf(row.Item.Info).AbsoluteUri)));
     }
 
     private string TextOf(Row row)

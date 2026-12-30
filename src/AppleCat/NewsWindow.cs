@@ -18,6 +18,7 @@
 using System.Net;
 using System.Windows;
 using System.Windows.Controls;
+using AppleCat.Core;
 using AppleCat.Core.Extensions;
 
 namespace AppleCat;
@@ -27,7 +28,7 @@ internal sealed class NewsWindow : Dialog
 {
     /// <param name="about">Which version is here, and which can be had.</param>
     /// <param name="canUpdate">Offers the update. The dialog's result is true when the user wants it.</param>
-    public NewsWindow(Window? owner, string name, string about, IReadOnlyList<ExtensionChange> changes, bool canUpdate)
+    public NewsWindow(Window? owner, ChatApp app, string name, string about, IReadOnlyList<ExtensionChange> changes, bool canUpdate)
         : base(owner, $"What's new in {name}", canResize: true)
     {
         Size(720, 520);
@@ -38,6 +39,6 @@ internal sealed class NewsWindow : Dialog
         }
 
         var body = $"<p>{WebUtility.HtmlEncode(about)}</p>\n" + (changes.Count > 0 ? ExtensionChange.PageOf([(name, changes)]) : "<p>Its author hasn't written what is new.</p>");
-        Fill(PageView.For(this, Title, body, l => UpdateWindow.Browse(new Uri(l)), [.. buttons]), [.. buttons]);
+        Fill(PageView.For(this, Title, body, l => Outside.Browse(app, l), [.. buttons]), [.. buttons]);
     }
 }
