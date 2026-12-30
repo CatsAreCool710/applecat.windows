@@ -26,6 +26,8 @@ Who is typing in the current buffer is spoken in the background too, and has a s
 
 The time goes before each message that is spoken. On the Speech page of Settings, under How it is spoken, you can have it after the message or not at all, and only while AppleCat is in the foreground, or only while it is in the background.
 
+In **How it is spoken**, **Say formatting** starts at **Struck out only**, so you can hear which words were crossed out. Choose **All** to hear other formatting too, including bold, italic and colors. Choose **Off** for the words alone. You can also choose for just one network on its Speech page, or for one buffer under Speech and alerts. To follow the network again, type `/chanset -default speech_formatting` in that buffer.
+
 A message that mentions you has the word "mention" after it in the list. The presets under Lists have it first, after the nick or not at all. In what is spoken as it comes, it is only there with a preset that has it.
 
 What commands answer, from the long lists of `/help` and `/names` to a short reply, is read as it stands in the message list, with its timestamps. You can skip the timestamps of all of it on the same page.

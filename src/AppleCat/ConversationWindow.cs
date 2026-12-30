@@ -88,6 +88,15 @@ internal sealed class ConversationWindow : Dialog
                 c.Speech = (SpokenHere)Math.Max(0, speech.SelectedIndex);
             }
         });
+        var formatting = f.AddChoice("Say _formatting", SettingsWindow.FormattingChoices, (int)c.SpokenFormatting);
+        var before = formatting.SelectedIndex;
+        _apply.Add(() =>
+        {
+            if (formatting.SelectedIndex >= 0 && formatting.SelectedIndex != before)
+            {
+                c.SpokenFormatting = (SpeechFormatting)formatting.SelectedIndex;
+            }
+        });
         Check(f, "Speak my o_wn messages", c.SpeaksOwn, v => c.SpeaksOwn = v);
         Check(f, "S_ummarize when many messages come at once", c.SumsUp, v => c.SumsUp = v);
         Check(f, "Don't speak in the _background", !c.SpeaksInBackground, v => c.SpeaksInBackground = !v);

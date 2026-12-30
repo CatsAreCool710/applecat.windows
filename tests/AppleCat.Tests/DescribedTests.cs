@@ -833,6 +833,15 @@ public partial class DescribedTests
             dialog.Content = null;
             using var source = new HwndSource(new HwndSourceParameters(name, 1000, 4000) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = content };
             var pages = Under(content).OfType<Pages>().FirstOrDefault();
+            if (name is "Settings" or "Edit network" or "Buffer")
+            {
+                var format = pages!.Fields().SingleOrDefault(f => f.Name == "Say formatting")?.Field as ComboBox;
+                if (format is null || format.SelectedItem is not "Struck out only" || !format.Items.Cast<string>().SequenceEqual(["Off", "Struck out only", "All"]))
+                {
+                    wrong.Add($"{name}: Say formatting lacks its three choices or its usual value");
+                }
+            }
+
             if (name == "Buffer")
             {
                 wrong.AddRange(LookAtFilled(pages!, name, "It is fine"));
