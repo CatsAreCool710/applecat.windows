@@ -323,4 +323,28 @@ public partial class DescribedTests
         Assert.NotSame(first, First());
         Assert.Equal("bold", ((IClientActions)window).ActionWith("F9")?.Name);
     });
+
+    [Fact]
+    public Task A_field_keeps_one_emoji_layer_when_it_comes_back() => windows.Run(async () =>
+    {
+        Assert.SkipWhen(Theme.IsContrast, Contrast);
+        Theme.Use(new Preferences { ColorsEmoji = true });
+        var field = new FieldText { Text = "cat \U0001F638" };
+        var panel = new AdornerDecorator { Child = field };
+        using var source = Unseen(panel, 300, 80);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        var layer = AdornerLayer.GetAdornerLayer(field)!;
+        var first = Assert.IsType<EmojiOver>(Assert.Single(layer.GetAdorners(field)!));
+        for (var i = 0; i < 20; i++)
+        {
+            panel.Child = null;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            panel.Child = field;
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        }
+
+        field.CaretIndex = 1;
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Same(first, Assert.Single(layer.GetAdorners(field)!));
+    });
 }

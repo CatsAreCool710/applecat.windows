@@ -65,9 +65,9 @@ internal sealed class EmojiOver : Adorner
         {
             var text = box.IsLoaded && ColorEmoji.IsOn(Theme.Preferences) ? box.Text : "";
             var parts = text.Length is 0 or > LongestText ? [] : EmojiText.Find(text);
-            if (over is null && !parts.IsEmpty && AdornerLayer.GetAdornerLayer(box) is { } layer)
+            if (!parts.IsEmpty && AdornerLayer.GetAdornerLayer(box) is { } layer && (over is null || VisualTreeHelper.GetParent(over) != layer))
             {
-                layer.Add(over = new EmojiOver(box));
+                layer.Add(over ??= new EmojiOver(box));
             }
 
             if (over is not null)
@@ -82,7 +82,8 @@ internal sealed class EmojiOver : Adorner
             if (over is not null)
             {
                 (VisualTreeHelper.GetParent(over) as AdornerLayer)?.Remove(over);
-                over = null;
+                over._parts.Clear();
+                over._shown.Clear();
             }
         }
 
