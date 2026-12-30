@@ -32,6 +32,10 @@ internal static class Pictures
 
     private static readonly ConditionalWeakTable<LinkPreview, StrongBox<(int Width, ImageSource? Picture)>> Known = [];
 
+    /// <summary>The first link can have no picture while those after it do.</summary>
+    public static IEnumerable<LinkPreview> Below(ChatLine line) =>
+        line.IsDeleted ? [] : (line.Preview is { } first ? line.MorePictures.Insert(0, first) : line.MorePictures).Where(p => !p.Image.IsEmpty);
+
     /// <summary>The picture, or null when there is none or Windows can't read it.</summary>
     public static ImageSource? Read(LinkPreview preview, int width)
     {

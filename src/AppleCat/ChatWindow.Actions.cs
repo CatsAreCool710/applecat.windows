@@ -1221,10 +1221,31 @@ internal sealed partial class ChatWindow : IClientActions
     }
 
     /// <summary>There is a picture, or a link that may go to one.</summary>
-    private static bool HasPicture(ChatLine line) => !line.IsDeleted && (line.Preview is { Image.IsEmpty: false } || LinkPreviews.LinkIn(line) is not null);
+    private static bool HasPicture(ChatLine line) => !line.IsDeleted && (Pictures.Below(line).Any() || LinkPreviews.LinkIn(line) is not null);
 
-    private async Task ShowPictureAsync(ChatLine line)
+    internal async Task ShowPictureAsync(ChatLine line, Func<string[], int?>? choose = null)
     {
+        var pictures = Pictures.Below(line).ToArray();
+        if (pictures.Length > 0)
+        {
+            choose ??= choices => PickWindow.For(this, "Pictures", "_Pictures", choices);
+            var at = pictures.Length == 1 ? 0 : choose([.. pictures.Select(p => p.PictureText.Length > 0 ? p.PictureText : p.Target)]);
+            if (at is { } picked)
+            {
+                var picture = pictures[picked];
+                if (!Pictures.Below(line).Contains(picture))
+                {
+                    Announce("The picture is no longer there");
+                }
+                else if (_app.Client?.ShowPicture(new(picture.Title.Length > 0 ? picture.Title : "Picture", picture.PictureText, picture.Image, picture.Target)) != true)
+                {
+                    Announce("This program can't show pictures");
+                }
+            }
+
+            return;
+        }
+
         if (_shown is { } shown && await _app.ShowPictureAsync(ChatApp.HomeOf(shown, line), line) is { } problem)
         {
             Announce(problem);

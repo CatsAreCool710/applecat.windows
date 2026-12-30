@@ -247,4 +247,52 @@ public partial class DescribedTests
             }
         }
     });
+
+    private sealed class PictureClient : IClientActions
+    {
+        public string Input { get; set; } = "";
+        public IReadOnlyList<ClientAction> Actions => [];
+        public string? Bind(string action, string? keys) => null;
+        public List<ShownPicture> Shown { get; } = [];
+
+        public bool ShowPicture(ShownPicture picture)
+        {
+            Shown.Add(picture);
+            return true;
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Show_picture_can_choose_the_second_link(bool firstHasPicture) => windows.Run(async () =>
+    {
+        var (_, cats) = ManyLines();
+        var app = cats.Network.App;
+        app.Current = cats;
+        var window = WindowOf(app);
+        var client = new PictureClient();
+        app.Client = client;
+        var line = cats.Lines[^1];
+        var first = new LinkPreview("https://example.org/first", "A cat") { Image = SamplePicture() };
+        var second = new LinkPreview("https://example.org/second", "", PictureText: "A black cat") { Image = SamplePicture() };
+        line.Preview = firstHasPicture ? first : null;
+        line.MorePictures = [second];
+        await window.ShowPictureAsync(line, choices =>
+        {
+            Assert.True(firstHasPicture);
+            Assert.Equal(2, choices.Length);
+            Assert.Contains("A black cat", choices[1], StringComparison.Ordinal);
+            return 1;
+        });
+        var shown = Assert.Single(client.Shown);
+        Assert.Equal(second.Target, shown.Link);
+        Assert.Equal(second.Image, shown.Image);
+        Assert.Equal(second.PictureText, shown.Text);
+        if (firstHasPicture)
+        {
+            await window.ShowPictureAsync(line, _ => null);
+            Assert.Single(client.Shown);
+        }
+    });
 }

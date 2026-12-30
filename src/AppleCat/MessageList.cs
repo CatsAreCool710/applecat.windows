@@ -106,18 +106,18 @@ internal sealed class MessageRow(MessageList list) : Row
             whole.Children.Add(part);
         }
 
-        if (!line.Reactions.IsEmpty || line.Preview is not null)
+        if (!line.Reactions.IsEmpty || line.Preview is not null || !line.MorePictures.IsEmpty)
         {
             var under = new StackPanel { Margin = new Thickness(16, 1, 0, 1) };
-            if (line is { Preview: { } preview, IsDeleted: false })
+            if (!line.IsDeleted)
             {
-                if (preview.Title.Length > 0)
+                if (line.Preview is { Title.Length: > 0 } preview)
                 {
                     under.Children.Add(Part(preview.Site.Length > 0 && !preview.Title.Contains(preview.Site, StringComparison.CurrentCultureIgnoreCase) ? $"{preview.Title} · {preview.Site}" : preview.Title, Theme.Dim, default));
                 }
 
                 var pictures = new WrapPanel();
-                foreach (var shown in line.MorePictures.Insert(0, preview))
+                foreach (var shown in Pictures.Below(line))
                 {
                     if (Pictures.Read(shown, preferences.LinkPictureWidth) is { } picture)
                     {
