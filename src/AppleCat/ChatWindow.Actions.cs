@@ -1720,14 +1720,11 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void SendFile()
     {
-        var where = _shown!;
+        var (where, box) = (_shown!, _box);
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = $"Send a file to {where.Title}", Multiselect = true };
         if (dialog.ShowDialog(this) == true)
         {
-            foreach (var file in dialog.FileNames)
-            {
-                _ = _app.Uploads.SendFileAsync(where, file);
-            }
+            _ = box.OfferAsync(where, dialog.FileNames, false, box.Ask);
         }
     }
 

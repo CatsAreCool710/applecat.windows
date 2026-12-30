@@ -73,7 +73,7 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+T**: Say topic
 - **F2**: Change topic
 - **Ctrl+Shift+M**: Channel tools
-- **Ctrl+Shift+U**: Upload file
+- **Ctrl+Shift+U**: Upload file. For a picture you can type a description for people who can't see it. It goes before the link in the message box. Pasting or dropping a picture asks for the same description.
 - **Ctrl+Shift+R**: Mark all as read
 - **Ctrl+Shift+O**: Load older messages
 - **Shift+F5**: Speech here

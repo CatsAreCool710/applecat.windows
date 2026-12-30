@@ -294,7 +294,7 @@ internal sealed class WriteBox : FieldText
         if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files)
         {
             e.CancelCommand();
-            Dispatcher.BeginInvoke(() => Offer(files));
+            Offer(files);
         }
         else if (!data.GetDataPresent(DataFormats.UnicodeText) && data.GetDataPresent(DataFormats.Bitmap)
             && data.GetData(DataFormats.Bitmap) is System.Windows.Media.Imaging.BitmapSource picture)
@@ -304,13 +304,14 @@ internal sealed class WriteBox : FieldText
             var content = new System.IO.MemoryStream();
             encoder.Save(content);
             content.Position = 0;
-            Dispatcher.BeginInvoke(() =>
+            if (_conversation is { } where)
             {
-                if (MaySend($"the picture, {Uploads.Size(content.Length)},"))
-                {
-                    _ = _app.Uploads.SendAsync(_conversation!, content, "picture.png");
-                }
-            });
+                Dispatcher.BeginInvoke(() => OfferPictureAsync(where, content, Ask));
+            }
+            else
+            {
+                content.Dispose();
+            }
         }
     }
 
@@ -331,7 +332,7 @@ internal sealed class WriteBox : FieldText
         if (e.Data.GetDataPresent(DataFormats.FileDrop) && e.Data.GetData(DataFormats.FileDrop) is string[] files)
         {
             e.Handled = true;
-            Dispatcher.BeginInvoke(() => Offer(files));
+            Offer(files);
         }
 
         base.OnPreviewDrop(e);
@@ -340,32 +341,82 @@ internal sealed class WriteBox : FieldText
     /// <summary>Asks whether to send files that were pasted, or dropped on the window.</summary>
     public void Offer(string[] files)
     {
-        files = [.. files.Where(System.IO.File.Exists)];
-        if (files.Length > 0 && MaySend(files.Length == 1 ? System.IO.Path.GetFileName(files[0]) : $"{files.Length} files"))
+        if (_conversation is { } where)
         {
-            foreach (var file in files)
-            {
-                _ = _app.Uploads.SendFileAsync(_conversation!, file);
-            }
+            Dispatcher.BeginInvoke(() => OfferAsync(where, files, true, Ask));
         }
     }
 
-    private bool MaySend(string what)
+    internal Task OfferAsync(Conversation where, string[] files, bool dropped, Func<string, string?, string?> ask)
     {
-        if (_conversation is not { } conversation)
+        var uploads = new List<Task>();
+        var plain = new List<string>();
+        foreach (var file in files.Where(System.IO.File.Exists))
         {
-            return false;
+            if (MimeMapping.MimeUtility.GetMimeMapping(file).StartsWith("image/", StringComparison.Ordinal))
+            {
+                if (MaySend(where, System.IO.Path.GetFileName(file), true, ask) is { } description)
+                {
+                    uploads.Add(_app.Uploads.SendFileAsync(where, file, description));
+                }
+            }
+            else
+            {
+                plain.Add(file);
+            }
         }
 
+        if (plain.Count > 0 && (!dropped || MaySend(where, plain.Count == 1 ? System.IO.Path.GetFileName(plain[0]) : $"{plain.Count} files", false, ask) is not null))
+        {
+            uploads.AddRange(plain.Select(file => _app.Uploads.SendFileAsync(where, file)));
+        }
+
+        return Task.WhenAll(uploads);
+    }
+
+    internal async Task OfferPictureAsync(Conversation where, System.IO.Stream content, Func<string, string?, string?> ask)
+    {
+        if (MaySend(where, $"the picture, {Uploads.Size(content.Length)},", true, ask) is { } description)
+        {
+            await _app.Uploads.SendAsync(where, content, "picture.png", description);
+        }
+        else
+        {
+            await content.DisposeAsync();
+        }
+    }
+
+    internal static PictureQuestionWindow PictureQuestion(Window owner, string question, string label) => new(owner, question, label);
+
+    internal string? Ask(string question, string? label)
+    {
+        var owner = Window.GetWindow(this)!;
+        if (label is not null)
+        {
+            var window = PictureQuestion(owner, question, label);
+            return window.ShowDialog() == true ? window.Description : null;
+        }
+
+        return MessageBox.Show(owner, question, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes ? "" : null;
+    }
+
+    private string? MaySend(Conversation conversation, string what, bool picture, Func<string, string?, string?> ask)
+    {
         if (!conversation.Network.CanSendFiles)
         {
             _app.Announcer.Answer(conversation.Network.IsConnected ? "This server doesn't support file uploads" : "Not connected");
-            return false;
+            return null;
         }
 
-        return MessageBox.Show(
-            Window.GetWindow(this)!, $"Send {what} to {_app.Uploads.Place(conversation.Network)}? Anyone who has the link can see it.", "AppleCat",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes && _conversation == conversation;
+        var answer = ask($"Send {what} to {_app.Uploads.Place(conversation.Network)}? Anyone who has the link can see it.",
+            picture ? "_Description, for people who can't see it (optional)" : null);
+        if (answer is not null && conversation.IsClosed)
+        {
+            _app.Announcer.Answer($"Not sent. {conversation.Title} was closed");
+            return null;
+        }
+
+        return answer;
     }
 
     protected override void OnTextChanged(TextChangedEventArgs e)

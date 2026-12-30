@@ -581,6 +581,27 @@ internal sealed class Tabs : TabControl
     }
 }
 
+/// <summary>Enter still sends the picture. Shift+Tab reaches its optional description.</summary>
+internal sealed class PictureQuestionWindow : Dialog
+{
+    private readonly TextBox _description;
+
+    public PictureQuestionWindow(Window owner, string question, string label)
+        : base(owner, "Send picture")
+    {
+        var form = new Form();
+        form.AddNote(question);
+        _description = form.AddText(label, "");
+        var send = MakeButton("_Send", () => DialogResult = true, isDefault: true);
+        AutomationProperties.SetHelpText(send, question);
+        Fill(form, send, MakeButton("Cancel", () => { }, isCancel: true));
+        FocusManager.SetFocusedElement(this, send);
+        Loaded += (_, _) => send.Focus();
+    }
+
+    public string Description => _description.Text;
+}
+
 /// <summary>Asks for one or two short texts.</summary>
 internal sealed class AskWindow : Dialog
 {

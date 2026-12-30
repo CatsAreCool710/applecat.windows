@@ -346,4 +346,77 @@ public partial class DescribedTests
         Assert.DoesNotContain("message box", t.App.Announcer.Last, StringComparison.Ordinal);
         Assert.Empty(ann.Waiting);
     });
+
+    [Theory]
+    [InlineData("paste", "A black cat")]
+    [InlineData("closed", "A black cat")]
+    [InlineData("paste", "")]
+    [InlineData("paste", null)]
+    [InlineData("drop", "A black cat")]
+    [InlineData("choose", "A black cat")]
+    public Task A_picture_description_goes_before_its_link_in_the_first_chat(string how, string? description) => windows.Run(async () =>
+    {
+        using var site = new UploadSite();
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config(), web: site) { Server = server };
+        t.App.Preferences.UserModes = "+i";
+        t.App.Preferences.UploadSite = "https://files.example/upload";
+        t.App.Preferences.CleansPictures = false;
+        var connecting = t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("MODE me +i");
+        await connecting;
+        var ann = t.Network.OpenChat("ann");
+        var bea = t.Network.OpenChat("bea");
+        t.App.Current = ann;
+        var box = WindowOf(t.App).Split.Active.Box;
+        var asked = 0;
+        string? Ask(string question, string? label)
+        {
+            asked++;
+            Assert.Contains("Anyone who has the link", question, StringComparison.Ordinal);
+            Assert.Equal("_Description, for people who can't see it (optional)", label);
+            t.App.Current = bea;
+            if (how == "closed")
+            {
+                t.Network.Conversations.Remove(ann);
+            }
+
+            box.Text = "other";
+            return description;
+        }
+
+        site.Ready.SetResult();
+        if (how is "paste" or "closed")
+        {
+            await box.OfferPictureAsync(ann, new System.IO.MemoryStream([1]), Ask);
+        }
+        else
+        {
+            var folder = System.IO.Directory.CreateDirectory(t.App.DataFolder);
+            var path = System.IO.Path.Combine(folder.FullName, "cat.PNG");
+            await System.IO.File.WriteAllTextAsync(path, "cat", TestContext.Current.CancellationToken);
+            await box.OfferAsync(ann, [path], how == "drop", Ask);
+        }
+
+        Assert.Equal(1, asked);
+        Assert.Equal("other", box.Text);
+        if (how == "closed")
+        {
+            Assert.Contains("closed", t.App.Announcer.Last, StringComparison.Ordinal);
+            Assert.DoesNotContain(t.Network.Server.Lines, line => line.Text.Contains("files.example/here", StringComparison.Ordinal));
+            return;
+        }
+
+        t.App.Current = ann;
+        var expected = description is null ? "" : (description.Length == 0 ? "" : description + " ") + "https://files.example/here";
+        Assert.Equal(expected, box.Text.TrimEnd());
+    });
+
+    [Fact]
+    public Task The_question_about_a_picture_begins_on_the_send_button() => windows.Run(() =>
+    {
+        var question = WriteBox.PictureQuestion(WindowOf(WindowThread.Make().App), "Send the picture?", "_Description");
+        Assert.True(Assert.IsAssignableFrom<Button>(System.Windows.Input.FocusManager.GetFocusedElement(question)).IsDefault);
+    });
 }

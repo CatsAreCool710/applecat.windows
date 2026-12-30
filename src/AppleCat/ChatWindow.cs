@@ -430,7 +430,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
             {
                 e.Handled = true;
-                Dispatcher.BeginInvoke(() => _box.Offer(files));
+                _box.Offer(files);
             }
         };
     }
