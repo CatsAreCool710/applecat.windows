@@ -60,9 +60,11 @@ Everything in Settings has a name for `/set`, and everything with a name is in a
 
 Some scripts use a library, which is a script with functions for others. It is installed and updated along with them, and AppleCat tells you so. It isn't removed while a script needs it.
 
-That window has a tab for plugins and one for scripts. Each tab tells how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Their settings are in Settings, on a page for each. What one has for a single channel or private chat, such as announcing new tracks there, is on its page in Buffer settings, which Alt+Enter opens.
+That window has a tab for plugins, one for scripts, and one for what removed ones left behind. The first two tell how many have updates. What's new says what an update brings before you install it with Update or Update all. Shift+F10 has what you can do with the selected one. Their settings are in Settings, on a page for each. What one has for a single channel or private chat, such as announcing new tracks there, is on its page in Buffer settings, which Alt+Enter opens.
 
 Updates leave alone what you made or changed. The list marks those, and Update all leaves them out and says so. When you update such a one by itself, AppleCat asks first. Your own files are then kept in `before-update`, in the folder that Open folder shows. While something is on its way, Cancel stops it, and nothing is installed.
+
+Remove asks what to do with the data that a script or plugin has, such as its settings and files. Keep it, and it is there again when you install the same one again, or delete it too. Passwords and keys are deleted either way. The Left behind tab lists what is still there of those that you removed earlier, and how large it is. You can delete it there for one, several or all of them. That can't be undone, but a backup that you made before still has it. By typing, `/script remove hello` and `/script cleanup` do the same, and `/plugin remove` and `/plugin cleanup` do it for plugins.
 
 `/help plugin` and the name of a plugin tells how to use it, and `/help script` does that for a script. All of it can be set by typing:
 

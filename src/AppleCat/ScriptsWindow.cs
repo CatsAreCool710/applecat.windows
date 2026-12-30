@@ -27,13 +27,16 @@ namespace AppleCat;
 
 /// <summary>
 /// The scripts and plugins in their folders, on a tab each: which are loaded, what they do and use, and which have updates.
+/// A third tab has what removed ones left behind.
 /// </summary>
 internal sealed class ScriptsWindow : Dialog
 {
     private readonly ChatApp _app;
     private readonly Tabs _tabs = new() { Margin = new Thickness(8, 8, 8, 0) };
     private readonly RowList[] _lists = [new("Plugins") { Height = 220 }, new("Scripts") { Height = 220 }];
+    private readonly LeftBehindPage _left;
     private readonly ExtensionWork _work;
+    private readonly Form _form = new();
     private readonly TextBox _about;
     private readonly Button _load;
     private readonly Button _reload;
@@ -45,7 +48,11 @@ internal sealed class ScriptsWindow : Dialog
     private readonly Button _remove;
     private readonly Button _edit;
     private readonly Button _new;
+    private readonly Button _folder;
     private readonly Button _cancel;
+
+    /// <summary>What was said when one was removed, to read again until the user goes to another row.</summary>
+    private (string Text, Row? At)? _farewell;
 
     /// <param name="openSettings">Opens the settings at a page.</param>
     public ScriptsWindow(Window owner, ChatApp app, Action<string, Window>? openSettings = null)
@@ -53,6 +60,7 @@ internal sealed class ScriptsWindow : Dialog
     {
         (_app, _openSettings) = (app, openSettings);
         _work = new ExtensionWork(this, app);
+        AsksRemoval = question => RemoveExtensionWindow.For(this, question);
         AutomationProperties.SetName(_tabs, "Scripts and plugins");
         foreach (var list in _lists)
         {
@@ -62,8 +70,11 @@ internal sealed class ScriptsWindow : Dialog
             list.ContextMenu = ChatWindow.MakeContextMenu(list, FillMenu);
         }
 
-        var form = new Form();
-        _about = form.AddText("_Details", "", hasLines: true);
+        _left = new LeftBehindPage(app);
+        var last = new TabItem { Header = new GroupTitle { Text = "Left behind" }, Content = _left };
+        AutomationProperties.SetName(last, "Left behind");
+        _tabs.Items.Add(last);
+        _about = _form.AddText("_Details", "", hasLines: true);
         _about.IsReadOnly = true;
         _about.AcceptsReturn = false;
         _about.TextWrapping = TextWrapping.Wrap;
@@ -76,16 +87,22 @@ internal sealed class ScriptsWindow : Dialog
         _remove = MakeButton("Re_move…", Remove);
         _edit = MakeButton("_Edit…", Edit);
         _new = MakeButton("Ne_w script…", Make);
-        form.Children.Add(new WrapPanel { Children = { _load, _reload, _how, _update, _news, _edit, _remove, _new } });
+        _form.Children.Add(new WrapPanel { Children = { _load, _reload, _how, _update, _news, _edit, _remove, _new } });
         _updateAll = MakeButton("Update _all", () => _ = _work.UpdateAllAsync());
+        _folder = MakeButton("Open _folder", OpenFolder);
         _cancel = MakeButton("Cancel", _work.Stop);
-        var whole = new StackPanel { Children = { _tabs, form } };
-        Fill(whole, _updateAll, MakeButton("_Get more…", GetMore), MakeButton("_Install from file…", Install), MakeButton("Open _folder", OpenFolder), _cancel, MakeButton("Close", Close, isCancel: true));
+        var whole = new StackPanel { Children = { _tabs, _form } };
+        Fill(whole, _updateAll, MakeButton("_Get more…", GetMore), MakeButton("_Install from file…", Install), _folder, _cancel, MakeButton("Close", Close, isCancel: true));
         _work.Changed += ShowSelected;
         _tabs.SelectionChanged += (_, e) =>
         {
             if (e.OriginalSource == _tabs)
             {
+                if (IsAtLeft)
+                {
+                    _left.Refresh();
+                }
+
                 ShowSelected();
             }
         };
@@ -110,9 +127,19 @@ internal sealed class ScriptsWindow : Dialog
         };
     }
 
+    /// <summary>Asks before one is removed. Tests answer by themselves.</summary>
+    internal Func<ExtensionQuestion, bool?> AsksRemoval { get; set; }
+
     internal ExtensionWork Work => _work;
 
-    private RowList List => _lists[Math.Max(0, _tabs.SelectedIndex)];
+    internal LeftBehindPage Leftovers => _left;
+
+    /// <summary>Goes to the tab with what removed ones left behind.</summary>
+    internal void ShowLeftovers() => _tabs.SelectedIndex = _lists.Length;
+
+    private bool IsAtLeft => _tabs.SelectedIndex == _lists.Length;
+
+    private RowList List => IsAtLeft ? _left.List : _lists[Math.Max(0, _tabs.SelectedIndex)];
 
     private Row? Selected => List.SelectedItem as Row;
 
@@ -155,6 +182,11 @@ internal sealed class ScriptsWindow : Dialog
 
     private void Refresh()
     {
+        if (IsAtLeft)
+        {
+            _left.Refresh();
+        }
+
         var own = _app.Catalog.UpdatesToAsk;
         for (var i = 0; i < _lists.Length; i++)
         {
@@ -182,6 +214,7 @@ internal sealed class ScriptsWindow : Dialog
     {
         var row = Selected;
         var (hadFocus, isLoaded) = (new[] { _load, _reload, _how, _update, _news, _updateAll, _remove, _edit, _cancel }.Any(b => b.IsKeyboardFocused), row?.IsLoaded == true);
+        _form.Visibility = _folder.Visibility = IsAtLeft ? Visibility.Collapsed : Visibility.Visible;
         _cancel.Visibility = _work.IsBusy ? Visibility.Visible : Visibility.Collapsed;
         _load.IsEnabled = row is not null;
         _load.Content = isLoaded ? "Un_load" : "_Load";
@@ -199,8 +232,13 @@ internal sealed class ScriptsWindow : Dialog
             List.FocusRow();
         }
 
-        _about.Text = row is null ? $"No {(_tabs.SelectedIndex == 1 ? "scripts" : "plugins")} yet. Get more has those on AppleCat's site"
-            : (row.Update is { } update ? $"Update to {update} available{(row.IsOwn ? ". It takes the place of what you made or changed" : "")}\n{Changes(row)}\n" : "") + _app.Extensions.Describe(row.Name, row.IsPlugin);
+        if (_farewell is { } said && said.At?.Name != row?.Name)
+        {
+            _farewell = null;
+        }
+
+        _about.Text = (_farewell is { } last ? last.Text + ".\n" : "") + (row is null ? $"No {(_tabs.SelectedIndex == 1 ? "scripts" : "plugins")} yet. Get more has those on AppleCat's site"
+            : (row.Update is { } update ? $"Update to {update} available{(row.IsOwn ? ". It takes the place of what you made or changed" : "")}\n{Changes(row)}\n" : "") + _app.Extensions.Describe(row.Name, row.IsPlugin));
     }
 
     private CatalogItem ItemOf(Row row) => _app.Catalog.Find(row.Name, row.IsPlugin)!;
@@ -422,19 +460,24 @@ internal sealed class ScriptsWindow : Dialog
 
     private void Remove()
     {
-        if (Selected is { } row
-            && MessageBox.Show(this, $"Delete {row.Name} from this computer? Its settings are kept, and so are keys and passwords that it has.", "Remove", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        if (Selected is not { } row || AsksRemoval(_app.Extensions.AskRemoval(row.Name, row.IsPlugin)) is not { } deletesData)
         {
-            var gone = _app.Extensions.InfoOf(row.Name, row.IsPlugin);
-            if (_app.Extensions.Remove(row.Name, row.IsPlugin) is { } problem)
-            {
-                MessageBox.Show(this, problem, row.Name, MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-            else
-            {
-                _app.Announcer.Answer(_app.Extensions.Farewell(gone));
-            }
+            return;
         }
+
+        var gone = _app.Extensions.InfoOf(row.Name, row.IsPlugin);
+        var problem = _app.Extensions.Remove(row.Name, row.IsPlugin, deletesData);
+        Refresh();
+        if (problem is not null)
+        {
+            _work.Warns(problem);
+            return;
+        }
+
+        var farewell = _app.Extensions.Farewell(gone);
+        _farewell = (farewell, Selected);
+        ShowSelected();
+        _app.Announcer.Answer(farewell);
     }
 
     private void Open(string folder)

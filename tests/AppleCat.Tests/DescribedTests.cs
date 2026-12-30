@@ -39,6 +39,7 @@ namespace AppleCat.Tests;
 /// What the dialogs tell screen readers. They are only made and measured, never shown. With
 /// APPLECAT_DUMP set to a file, everything they tell is written there.
 /// </summary>
+[Collection(nameof(DescribedTests))]
 public partial class DescribedTests
 {
     private static readonly nint MessageOnly = -3;
@@ -754,6 +755,9 @@ public partial class DescribedTests
             ("Restore", new RestoreWindow(null, new BackupContents(true, true, true))),
             ("Files", new FilesWindow(null!, app)),
             ("Scripts", new ScriptsWindow(null!, app)),
+            ("Scripts, left behind", Leftovers(app, hasSome: true)),
+            ("Scripts, nothing left behind", Leftovers(new TestApp().App, hasSome: false)),
+            ("Remove a script", Removing(app)),
             ("Edit script", Editor(app)),
             ("Changes that can't be kept", new UnkeptWindow(null, "hello", "There is not enough space on the disk.")),
             ("What's new", new NewsWindow(null, "Example", "You have 1.0.0. 1.1.0 is available.", [new("1.1.0", ["Something new"])], canUpdate: true)),

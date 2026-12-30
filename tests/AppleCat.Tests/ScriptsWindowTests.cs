@@ -28,6 +28,8 @@ using AppleCat.Core.Tests;
 namespace AppleCat.Tests;
 
 /// <summary>What the windows for scripts and plugins do. None of them is shown.</summary>
+/// <remarks>Not at the same time as those that have an application, since WPF then gives what it made for one thread to the other.</remarks>
+[Collection(nameof(DescribedTests))]
 public sealed class ScriptsWindowTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("applecat-test-").FullName;
@@ -329,6 +331,146 @@ public sealed class ScriptsWindowTests : IDisposable
         await Idle(window.Work);
         Assert.Equal("! Canceled. 1 update installed before that", t.Listener.Take()[^1]);
         Assert.Contains("one", File.ReadAllText(t.App.Extensions.ScriptPath("purr")), StringComparison.Ordinal);
+        window.Close();
+    });
+
+    private const string Greet = "// Greets.\napplecat.setting(\"word\", { about: \"Word\", default: \"hello\" });";
+
+    /// <summary>What an older one left, with a file, a setting and a password.</summary>
+    private string Leave(TestApp t, string name)
+    {
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(Data, "scripts", "data", name)).FullName, "store.json");
+        File.WriteAllText(file, "{}");
+        t.App.Settings.Extensions[name] = new() { Values = new() { ["word"] = "hi" } };
+        t.App.Secrets.Keep($"script/{name}/key", "abc");
+        return file;
+    }
+
+    [Fact]
+    public void Removing_one_asks_about_its_data() => Run(async () =>
+    {
+        await using var t = App();
+        Write("greet", Greet);
+        Write("purr", Script("1.0.0", "one"));
+        var file = Leave(t, "greet");
+        var window = new ScriptsWindow(null!, t.App);
+        ExtensionQuestion? asked = null;
+        bool? answer = null;
+        window.AsksRemoval = q =>
+        {
+            asked = q;
+            return answer;
+        };
+        window.Work.Warns = p => Assert.Fail(p);
+        Press(window, "Remove…");
+        Assert.StartsWith("When you remove greet, 1 setting and 1 file (2 bytes) stay behind unless you delete that too", asked!.Text, StringComparison.Ordinal);
+        Assert.True(File.Exists(t.App.Extensions.ScriptPath("greet")));
+        Assert.Empty(t.Listener.Take());
+
+        // Kept. What was said can be read until the user goes on.
+        answer = false;
+        Press(window, "Remove…");
+        var said = Assert.Single(t.Listener.Take());
+        Assert.StartsWith("! greet removed. Deleted with it: 1 password or key. Still there: 1 setting and 1 file", said, StringComparison.Ordinal);
+        Assert.True(File.Exists(file));
+        Assert.StartsWith(said[2..] + ".\n", DetailsOf(window), StringComparison.Ordinal);
+        Assert.Equal(["purr 1.0.0, not loaded"], RowsOf(ScriptsIn(window)));
+        ScriptsIn(window).SelectedIndex = -1;
+        ScriptsIn(window).SelectedIndex = 0;
+        Assert.DoesNotContain("greet removed", DetailsOf(window), StringComparison.Ordinal);
+
+        // It is on the last tab then.
+        window.ShowLeftovers();
+        Assert.StartsWith("greet, script: 1 setting and 1 file (2 bytes), removed on ", Assert.Single(RowsOf(window.Leftovers.List)), StringComparison.Ordinal);
+
+        // All of it at once.
+        Write("greet", Greet);
+        window.Close();
+        window = new ScriptsWindow(null!, t.App) { AsksRemoval = _ => true };
+        Press(window, "Remove…");
+        Assert.StartsWith("! greet removed. Deleted with it: 1 setting and 1 file", Assert.Single(t.Listener.Take()), StringComparison.Ordinal);
+        Assert.False(File.Exists(file));
+        Assert.Empty(t.App.Extensions.LeftBehind().Left);
+        window.Close();
+    });
+
+    [Fact]
+    public void What_is_asked_before_removing_has_Cancel_for_Enter_and_Escape() => Run(async () =>
+    {
+        await using var t = App();
+        Write("greet", Greet);
+        Write("purr", Script("1.0.0", "one"));
+        Leave(t, "greet");
+        var window = new RemoveExtensionWindow(null, t.App.Extensions.AskRemoval("greet", isPlugin: false));
+        Assert.Equal(["Remove, and _keep its data", "Remove, and _delete its data", "Cancel"], Parts<Button>(window).Select(b => (string)b.Content));
+        Assert.True(ButtonOf(window, "Cancel") is { IsDefault: true, IsCancel: true });
+        window.Close();
+        window = new RemoveExtensionWindow(null, t.App.Extensions.AskRemoval("purr", isPlugin: false));
+        Assert.Equal(["_Remove", "Cancel"], Parts<Button>(window).Select(b => (string)b.Content));
+        window.Close();
+    });
+
+    [Fact]
+    public void What_removed_ones_left_behind_is_listed_and_can_be_deleted() => Run(async () =>
+    {
+        await using var t = App();
+        string[] files = [.. new[] { "a", "b", "c", "d" }.Select(n => Leave(t, n))];
+        Write("here", Greet);
+        Leave(t, "here");
+        var window = new ScriptsWindow(null!, t.App);
+        var page = window.Leftovers;
+        List<string> asked = [];
+        var says = false;
+        page.Asks = q =>
+        {
+            asked.Add(q);
+            return says;
+        };
+        page.Warns = p => Assert.Fail(p);
+        window.ShowLeftovers();
+        Assert.Equal(4, page.List.Items.Count);
+        Assert.StartsWith("a, script: 1 setting, 1 file (2 bytes) and 1 password or key, last changed on ", RowsOf(page.List)[0], StringComparison.Ordinal);
+
+        // One, after a question.
+        page.List.SelectedIndex = 0;
+        Press(page, "Delete…");
+        Assert.Equal("Delete what a left behind: 1 setting, 1 file (2 bytes) and 1 password or key? This can't be undone.", Assert.Single(asked));
+        Assert.True(File.Exists(files[0]));
+        Assert.Empty(t.Listener.Take());
+        says = true;
+        Press(page, "Delete…");
+        Assert.Equal(["! Deleted what a left behind"], t.Listener.Take());
+        Assert.False(File.Exists(files[0]));
+        Assert.Equal(3, page.List.Items.Count);
+
+        // Several. One can't be deleted, and that is told.
+        page.List.SelectAll();
+        page.List.SelectedItems.Remove(page.List.Items[2]);
+        List<string> warned = [];
+        page.Warns = warned.Add;
+        using (File.Open(files[2], FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Press(page, "Delete…");
+        }
+
+        Assert.StartsWith("Delete what these 2 left behind? This can't be undone.\n\nb: 1 setting", asked[^1], StringComparison.Ordinal);
+        Assert.Contains(files[2], Assert.Single(warned), StringComparison.Ordinal);
+        Assert.Empty(t.Listener.Take());
+        Assert.False(File.Exists(files[1]));
+        Assert.Equal(["c", "d"], RowsOf(page.List).Select(r => r.Split(',')[0]));
+
+        // All, and then nothing is there to delete.
+        Press(page, "Delete everything…");
+        Assert.Equal(["! Deleted what 2 scripts and plugins left behind"], t.Listener.Take());
+        Assert.Empty(page.List.Items);
+        Assert.StartsWith("Nothing is left behind", page.State, StringComparison.Ordinal);
+        Assert.Contains("Nothing is left behind", System.Windows.Automation.AutomationProperties.GetName(page.List), StringComparison.Ordinal);
+        Assert.False(ButtonOf(page, "Delete…").IsEnabled);
+        Assert.False(ButtonOf(page, "Delete everything…").IsEnabled);
+
+        // Nothing of the one that is here was touched.
+        Assert.Contains("here", t.App.Settings.Extensions.Keys);
+        Assert.Contains("script/here/key", t.Secrets.Names);
         window.Close();
     });
 

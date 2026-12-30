@@ -196,7 +196,7 @@ internal class Dialog : Window
         return scroller;
     }
 
-    protected static Button MakeButton(string title, Action click, bool isDefault = false, bool isCancel = false)
+    internal static Button MakeButton(string title, Action click, bool isDefault = false, bool isCancel = false)
     {
         var button = new FieldButton
         {
@@ -260,7 +260,7 @@ internal sealed class CertificateWindow : Dialog
 }
 
 /// <summary>Fields under each other, each with its label.</summary>
-internal sealed class Form : StackPanel
+internal class Form : StackPanel
 {
     public Form()
     {
