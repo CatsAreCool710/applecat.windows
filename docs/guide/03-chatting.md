@@ -17,6 +17,8 @@ Up on the first line brings back what you sent before.
 
 Ctrl+B is bold, Ctrl+Shift+I italic, Ctrl+U underline and Ctrl+Shift+X strikethrough. The same key again ends the style, and takes it off selected text that has it. Ctrl+O goes back to plain text. Format in the Edit menu also has monospace, reverse and colors.
 
+To share a picture, paste it, drop it on the message box or choose it with Ctrl+Shift+U. The question opens on Send. You can add a description for people who can't see the picture. It goes before the link in the message box.
+
 ## Answering
 
 The context menu of a message has Reply, React, Copy and what else can be done with it. Which of them are there depends on the server.
