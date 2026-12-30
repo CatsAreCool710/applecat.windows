@@ -29,6 +29,20 @@ internal class Dialog : Window
     private readonly Border _whole = new() { Margin = new Thickness(12) };
     private readonly Size _room;
 
+    private readonly TextBlock _answer = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 4, 8, 0) };
+
+    internal void AnswerHere(string text)
+    {
+        _answer.Text = text;
+        _answer.Visibility = Visibility.Visible;
+    }
+
+    internal void Hint(Announcer announcer, string message)
+    {
+        AnswerHere(message);
+        announcer.Hint(message);
+    }
+
     internal static Size Limits(Size first, Size current, bool resizable, bool loaded) => !loaded ? first
         : resizable ? new Size(double.PositiveInfinity, double.PositiveInfinity) : current;
 
@@ -169,7 +183,7 @@ internal class Dialog : Window
             KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Local);
         }
 
-        _whole.Child = new Room(body, row, fixedSize);
+        _whole.Child = new Room(body, row, _answer, fixedSize);
     }
 
     // The size here already takes account of the text size and the screen's scale.
@@ -178,13 +192,17 @@ internal class Dialog : Window
         private readonly Grid _grid;
         private readonly UIElement _body;
         private readonly WrapPanel _row;
+        private readonly TextBlock _message;
         private readonly bool _fixed;
         private readonly List<(FrameworkElement Field, double Width)> _wide = [];
 
-        public Room(UIElement body, WrapPanel row, bool fixedSize)
+        public Room(UIElement body, WrapPanel row, TextBlock message, bool fixedSize)
         {
-            (_body, _row, _fixed) = (body, row, fixedSize);
-            _grid = Stack(null, body, row);
+            (_body, _row, _message, _fixed) = (body, row, message, fixedSize);
+            _grid = Stack(null, body, message);
+            Grid.SetRow(row, 2);
+            _grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _grid.Children.Add(row);
             FindWidths(body);
             Child = new ScrollViewer
             {
@@ -231,7 +249,8 @@ internal class Dialog : Window
             }
 
             _row.Measure(new Size(width, double.PositiveInfinity));
-            var buttons = _row.DesiredSize.Height;
+            _message.Measure(new Size(width, double.PositiveInfinity));
+            var buttons = _row.DesiredSize.Height + _message.DesiredSize.Height;
             var least = _body is Pages ? 240 : Math.Max(112, (_body as FrameworkElement)?.MinHeight ?? 0);
             if (_fixed)
             {

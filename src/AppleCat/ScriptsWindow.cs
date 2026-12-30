@@ -126,11 +126,11 @@ internal sealed class ScriptsWindow : Dialog
         Refresh();
         if (problem is not null)
         {
-            _app.Announcer.Hint("Couldn't look for updates. " + problem);
+            Hint(_app.Announcer, "Couldn't look for updates. " + problem);
         }
         else if (_app.Catalog.Updates is { Count: > 0 } updates)
         {
-            _app.Announcer.Hint($"{Wording.Count(updates.Count, "update", "updates")}: {string.Join(", ", updates.Select(u => $"{u.Info.Name} {u.Info.Version}"))}");
+            Hint(_app.Announcer, $"{Wording.Count(updates.Count, "update", "updates")}: {string.Join(", ", updates.Select(u => $"{u.Info.Name} {u.Info.Version}"))}");
         }
     }
 

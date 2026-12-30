@@ -163,6 +163,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             if (_answer.Text.Length > 0 && Environment.TickCount64 - _answerAt > 10_000)
             {
                 _answer.Text = "";
+                _answer.ToolTip = null;
                 ShowBar();
             }
         };
@@ -303,13 +304,14 @@ internal sealed partial class ChatWindow : Window, IDisposable
         System.Windows.Interop.ComponentDispatcher.LeaveThreadModal += (_, _) => AfterDialog();
         _app.Announcer.Answered += text =>
         {
+            void Display() => Front.ShowAnswer(text, Application.Current.Windows.OfType<Dialog>().FirstOrDefault(window => window.IsActive));
             if (Dispatcher.CheckAccess())
             {
-                Front.ShowAnswer(text);
+                Display();
             }
             else
             {
-                _ = Dispatcher.BeginInvoke(() => Front.ShowAnswer(text));
+                _ = Dispatcher.BeginInvoke(Display);
             }
         };
         _app.CertificateAsked += question =>
@@ -455,14 +457,21 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
     }
 
+    internal (TextBlock Answer, TextBlock Caption) Feedback => (_answer, _caption);
+
     /// <summary>
     /// What a screen reader is told is seen too, or a command that can't be done would seem to do
     /// nothing. Without a status bar, only what answers a command brings it out for a moment.
     /// </summary>
-    private void ShowAnswer(string text)
+    internal void ShowAnswer(string text, Dialog? active)
     {
-        if (_app.Preferences.ShowsStatusBar || _box.WasCommanded)
+        if (active is not null)
         {
+            active.AnswerHere(text);
+        }
+        else if (_app.Preferences.ShowsStatusBar || _box.WasCommanded)
+        {
+            _answer.ToolTip = text;
             (_answer.Text, _answerAt) = (Wording.Shorten(text.ReplaceLineEndings(" "), 300), Environment.TickCount64);
             ShowBar();
         }
@@ -664,10 +673,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _whole.Children.Add(_menu);
         _bar.SetResourceReference(FontFamilyProperty, SystemFonts.StatusFontFamilyKey);
         _menu.IsKeyboardFocusWithinChanged += (_, _) => ShowMenuBar();
+        var sound = new StatusBarItem { Content = _caption };
+        DockPanel.SetDock(sound, Dock.Right);
+        _bar.Items.Add(sound);
         _bar.Items.Add(new StatusBarItem { Content = _status });
         _bar.Items.Add(new StatusBarItem { Content = _added });
         _bar.Items.Add(new StatusBarItem { Content = _answer });
-        _bar.Items.Add(new StatusBarItem { Content = _caption, HorizontalAlignment = HorizontalAlignment.Right });
         AutomationProperties.SetName(_bar, "Status");
         BuildPane();
         BuildAround();
