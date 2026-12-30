@@ -23,15 +23,71 @@ using AppleCat.Core;
 
 namespace AppleCat;
 
+/// <summary>An answer waits for the next one or a key that the window uses.</summary>
+internal sealed class AnswerLine : TextBlock
+{
+    private int _number;
+
+    public AnswerLine(Window window, Action? cleared = null)
+    {
+        // An action can handle the preview or the ordinary event. A key that answers again,
+        // even with the same words, must leave its own answer in view.
+        var beforeKey = 0;
+        var beforeText = 0;
+        window.PreviewKeyDown += (_, e) => After(e, beforeKey = _number);
+        window.AddHandler(KeyDownEvent, new KeyEventHandler((_, e) => After(e, beforeKey)), true);
+        window.PreviewTextInput += (_, e) => After(e, beforeText = _number);
+        window.AddHandler(TextInputEvent, new TextCompositionEventHandler((_, e) => After(e, beforeText)), true);
+
+        void After(RoutedEventArgs e, int before)
+        {
+            if (Text.Length > 0 && _number == before)
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (e.Handled && _number == before && Text.Length > 0)
+                    {
+                        Text = "";
+                        ToolTip = null;
+                        Visibility = Visibility.Collapsed;
+                        cleared?.Invoke();
+                    }
+                });
+            }
+        }
+    }
+
+    public void Tell(string text)
+    {
+        _number++;
+        Text = text;
+        Visibility = Visibility.Visible;
+    }
+}
+
 /// <summary>A window with fields and buttons, all named, sized and coloured the same way.</summary>
 internal class Dialog : Window
 {
     private readonly Border _whole = new() { Margin = new Thickness(12) };
     private readonly Size _room;
+    private readonly AnswerLine _answer;
+
+    internal void AnswerHere(string text) => _answer.Tell(text);
+
+    internal void Hint(Announcer announcer, string message)
+    {
+        AnswerHere(message);
+        announcer.Hint(message);
+    }
+
+    internal static Size Limits(Size first, Size current, bool resizable, bool loaded) => !loaded ? first
+        : resizable ? new Size(double.PositiveInfinity, double.PositiveInfinity) : current;
 
     public Dialog(Window? owner, string title, bool canResize = false)
     {
         Title = title;
+
+        _answer = new AnswerLine(this) { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(8, 4, 8, 0) };
 
         // Of a window that says it is a dialog, screen readers read every label at once when it opens.
         // This way they read its title and what has focus.
@@ -47,7 +103,20 @@ internal class Dialog : Window
         ResizeMode = canResize ? ResizeMode.CanResize : ResizeMode.NoResize;
         SizeToContent = canResize ? SizeToContent.Manual : SizeToContent.WidthAndHeight;
         _room = Placement.RoomAt(Owner);
-        (MaxWidth, MaxHeight) = (_room.Width, _room.Height);
+        void FitScreen()
+        {
+            var room = Limits(_room, Placement.RoomAt(this), canResize, IsLoaded);
+            (MaxWidth, MaxHeight) = (room.Width, room.Height);
+        }
+
+        FitScreen();
+        Loaded += (_, _) => FitScreen();
+        if (!canResize)
+        {
+            LocationChanged += (_, _) => FitScreen();
+            DpiChanged += (_, _) => FitScreen();
+        }
+
         SetResourceReference(BackgroundProperty, Theme.Back);
         SetResourceReference(ForegroundProperty, Theme.Text);
         Content = _whole;
@@ -85,6 +154,23 @@ internal class Dialog : Window
     /// <summary>The zoom can change while it is open.</summary>
     private void Resize() => Theme.Size(_whole);
 
+    /// <summary>A window with a taskbar button can go behind the chat or stay up when it is minimized.</summary>
+    protected void OnItsOwn(Window? from)
+    {
+        ShowInTaskbar = true;
+        // Let Windows center it on the window it came from, including on a screen with a different scale.
+        Loaded += (_, _) => Owner = null;
+        while (from is not null and not ChatWindow)
+        {
+            from = from.Owner;
+        }
+
+        if (from is ChatWindow chat)
+        {
+            chat.RememberWindow(this);
+        }
+    }
+
     /// <summary>Goes to a window that is open, which may be minimized.</summary>
     public static void BringUp(Window window)
     {
@@ -99,7 +185,6 @@ internal class Dialog : Window
     /// <summary>A size for normal text, larger with larger text, as far as the screen allows.</summary>
     protected void Size(double width, double height)
     {
-        MaxWidth = _room.Width;
         var (wider, higher) = (Theme.Scale * WindowFont.Wider, Theme.Scale);
         double Wide(double w) => Math.Min(w * wider, MaxWidth);
         double High(double h) => Math.Min(h * higher, MaxHeight);
@@ -138,9 +223,10 @@ internal class Dialog : Window
             row.Children.Add(button);
         }
 
-        if (ResizeMode == ResizeMode.NoResize)
+        var fixedSize = ResizeMode == ResizeMode.NoResize;
+        if (fixedSize || body is Form)
         {
-            // With large text it can be taller than the screen, and the buttons have to stay in reach.
+            // Scroll the fields, leaving the buttons in reach when there is room.
             body = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         }
 
@@ -153,7 +239,88 @@ internal class Dialog : Window
             KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Local);
         }
 
-        _whole.Child = Stack(null, body, row);
+        _whole.Child = new Room(body, row, _answer, fixedSize);
+    }
+
+    // The size here already takes account of the text size and the screen's scale.
+    private sealed class Room : Decorator
+    {
+        private readonly Grid _grid;
+        private readonly UIElement _body;
+        private readonly WrapPanel _row;
+        private readonly TextBlock _message;
+        private readonly bool _fixed;
+        private readonly List<(FrameworkElement Field, double Width)> _wide = [];
+
+        public Room(UIElement body, WrapPanel row, TextBlock message, bool fixedSize)
+        {
+            (_body, _row, _message, _fixed) = (body, row, message, fixedSize);
+            _grid = Stack(null, body, message);
+            Grid.SetRow(row, 2);
+            _grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _grid.Children.Add(row);
+            FindWidths(body);
+            Child = new ScrollViewer
+            {
+                Content = _grid,
+                Focusable = false,
+                HorizontalScrollBarVisibility = fixedSize ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            };
+        }
+
+        private void FindWidths(DependencyObject from)
+        {
+            if (from is Pages pages)
+            {
+                foreach (var form in pages.Forms)
+                {
+                    FindWidths(form);
+                }
+
+                return;
+            }
+
+            if (from is Form or RowList or ThemeExample && from is FrameworkElement { MinWidth: > 0 } field)
+            {
+                _wide.Add((field, field.MinWidth));
+            }
+
+            if (from is Panel or ContentControl or Decorator)
+            {
+                foreach (var part in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
+                {
+                    FindWidths(part);
+                }
+            }
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var width = Math.Max(0, availableSize.Width - SystemParameters.VerticalScrollBarWidth);
+            foreach (var (field, usual) in _wide)
+            {
+                // The margin of the form and, when the fields scroll, their own scroll bar.
+                field.MinWidth = Math.Min(usual, Math.Max(0, width - 16 - SystemParameters.VerticalScrollBarWidth));
+            }
+
+            _row.Measure(new Size(width, double.PositiveInfinity));
+            _message.Measure(new Size(width, double.PositiveInfinity));
+            var buttons = _row.DesiredSize.Height + _message.DesiredSize.Height;
+            var least = _body is Pages ? 240 : Math.Max(112, (_body as FrameworkElement)?.MinHeight ?? 0);
+            if (_fixed)
+            {
+                _grid.MaxWidth = width;
+                ((ScrollViewer)_body).MaxHeight = Math.Max(least, availableSize.Height - buttons);
+            }
+            else
+            {
+                // With large text there may be several rows of buttons. Scroll them together with the content.
+                _grid.Height = double.IsInfinity(availableSize.Height) ? double.NaN : Math.Max(least + buttons, availableSize.Height);
+            }
+
+            return base.MeasureOverride(availableSize);
+        }
     }
 
     /// <summary>
@@ -376,6 +543,16 @@ internal sealed class Pages : DockPanel
         PreviewKeyDown += (_, e) => GoByKey(e);
     }
 
+    protected override Size MeasureOverride(Size constraint)
+    {
+        var above = constraint.Width < 540 * WindowFont.Wider;
+        SetDock(_names, above ? Dock.Top : Dock.Left);
+        _names.Width = above ? double.NaN : 170 * WindowFont.Wider;
+        _names.Height = above ? 74 : double.NaN;
+        _names.Margin = above ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 8, 0);
+        return base.MeasureOverride(constraint);
+    }
+
     public void Add(string title, Form form) => Add(title, Scrolled(form), form);
 
     /// <summary>A page with a tab for each form.</summary>
@@ -422,6 +599,8 @@ internal sealed class Pages : DockPanel
 
     /// <summary>How many forms there are, on all pages.</summary>
     public int Count => _all.Sum(p => p.Forms.Length);
+
+    internal IEnumerable<Form> Forms => _all.SelectMany(p => p.Forms);
 
     /// <summary>How many tabs the open page has.</summary>
     internal int TabCount => _page.Content is TabControl tabs ? tabs.Items.Count : 0;
@@ -579,6 +758,33 @@ internal sealed class Tabs : TabControl
             ((TabItem)Items[at]).Focus();
         }
     }
+}
+
+/// <summary>
+/// Enter still sends the picture, unless the question warns of something. Shift+Tab reaches its optional description.
+/// </summary>
+internal sealed class PictureQuestionWindow : Dialog
+{
+    private readonly TextBox _description;
+
+    public PictureQuestionWindow(Window owner, string question, string label)
+        : base(owner, "Send picture")
+    {
+        var form = new Form();
+        form.AddNote(question);
+        _description = form.AddText(label, "");
+        var isWarning = FileQuestion.IsWarning(question);
+        var send = MakeButton("_Send", () => DialogResult = true, isDefault: !isWarning);
+        var cancel = MakeButton("Cancel", () => { }, isCancel: true);
+        cancel.IsDefault = isWarning;
+        var first = isWarning ? cancel : send;
+        AutomationProperties.SetHelpText(first, question);
+        Fill(form, send, cancel);
+        FocusManager.SetFocusedElement(this, first);
+        Loaded += (_, _) => first.Focus();
+    }
+
+    public string Description => _description.Text;
 }
 
 /// <summary>Asks for one or two short texts.</summary>
@@ -797,6 +1003,12 @@ internal sealed class ChoiceWindow : Dialog
 /// <summary>Text to read by word and line, select and copy.</summary>
 internal sealed class TextWindow : Dialog
 {
+    public TextWindow Separate(Window owner)
+    {
+        OnItsOwn(owner);
+        return this;
+    }
+
     /// <summary>The debug report, with a button to copy it.</summary>
     public static TextWindow ForReport(Window owner, ChatApp app)
     {
@@ -832,7 +1044,6 @@ internal sealed class TextWindow : Dialog
         : base(owner, title, canResize: true)
     {
         Size(760, 560);
-        ShowInTaskbar = true;
         var box = new FieldText
         {
             Text = text,
@@ -1134,7 +1345,7 @@ internal sealed class RawWindow : Dialog
         : base(owner, "Raw log", canResize: true)
     {
         Size(860, 560);
-        ShowInTaskbar = true;
+        OnItsOwn(owner);
         var list = new RecentLines("Raw log", 5000);
         Fill(list,
             MakeButton("_Copy all", () => Clipboards.Copy(app, list.All, "Copied")),

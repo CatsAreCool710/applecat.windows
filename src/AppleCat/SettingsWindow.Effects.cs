@@ -44,11 +44,15 @@ internal sealed partial class SettingsWindow
         Check(f, "Buttons on the message un_der the mouse", _p.HasMessageButtons, v => _p.HasMessageButtons = v);
     }
 
+    private TextBox _background = null!;
+    private string _firstBackground = "";
+
     private void AddEffects(Form f)
     {
         Heading(f, "Effects");
-        var picture = Text(f, "Back_ground picture behind the messages (a file, empty for none)", _p.BackgroundPicture, _ => { }, t => t.Length == 0 || t == _p.BackgroundPicture ? null : WhyNoPicture(t));
-        Keep(p => p.BackgroundPicture = Backdrop.PathOf(picture.Text.Trim()));
+        var picture = _background = f.AddText("Back_ground picture behind the messages (a file, empty for none)", _p.BackgroundPicture);
+        _firstBackground = picture.Text;
+        Keep(() => picture.Text.Trim(), (p, v) => p.BackgroundPicture = Backdrop.PathOf(v));
         picture.LostKeyboardFocus += (_, _) => ShowPreview();
         AddPictureButton(this, f, picture, ShowPreview);
         Percent(f, "_Strength of the picture", _strengths, _p.BackgroundStrength, (p, v) => p.BackgroundStrength = v);
@@ -58,10 +62,6 @@ internal sealed partial class SettingsWindow
         Pick(f, "Mo_ving pictures", ["Never", "While pointed at or selected", "Always, for a few seconds"], (int)_p.Animations, (p, v) => p.Animations = (Motion)v);
         f.AddNote("For GIF files in messages, pictures of people and the picture window. Movement can distract or make people dizzy. When Windows is set to show no animations, nothing moves.");
     }
-
-    /// <summary>What is wrong with a file for the background, or null.</summary>
-    internal static string? WhyNoPicture(string typed) =>
-        Backdrop.WhyNot(typed) ?? (Backdrops.Read(Backdrop.PathOf(typed)) is null ? "Windows can't read that file as a picture" : null);
 
     /// <summary>A button that finds a file for the field above it.</summary>
     internal static void AddPictureButton(Window window, Form form, TextBox box, Action? then = null)

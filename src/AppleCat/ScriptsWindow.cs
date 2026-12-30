@@ -160,11 +160,11 @@ internal sealed class ScriptsWindow : Dialog
         Refresh();
         if (problem is not null)
         {
-            _app.Announcer.Hint("Couldn't look for updates. " + problem);
+            Hint(_app.Announcer, "Couldn't look for updates. " + problem);
         }
         else if (Found() is { Length: > 0 } found)
         {
-            _app.Announcer.Hint(found);
+            Hint(_app.Announcer, found);
         }
     }
 

@@ -34,6 +34,8 @@ internal sealed partial class ChatWindow
 
     /// <summary>Those that the main window has made.</summary>
     private readonly List<ChatWindow> _own = [];
+    private readonly List<Dialog> _separate = [];
+    private Action<ChatWindow>? _openUnseen;
     private readonly WindowPlace _place;
     private bool _isFullScreen;
     private bool _isMaximized;
@@ -89,7 +91,7 @@ internal sealed partial class ChatWindow
     }
 
     /// <summary>Opens a conversation in a window of its own, or puts it back among the others.</summary>
-    private void ToggleOwnWindow(Conversation conversation)
+    internal void ToggleOwnWindow(Conversation conversation)
     {
         if (OwnWindowOf(conversation) is { } window)
         {
@@ -97,8 +99,7 @@ internal sealed partial class ChatWindow
             return;
         }
 
-        var place = _app.GiveOwnWindow(conversation);
-        Open(conversation, place, isAsked: true);
+        Open(conversation, isAsked: true);
     }
 
     /// <summary>Those that had a window of their own the last time have one again, without coming to the front.</summary>
@@ -106,21 +107,67 @@ internal sealed partial class ChatWindow
     {
         if (!_isExiting && _isRestored && _app.HasOwnWindow(conversation) && OwnWindowOf(conversation) is null && _app.Conversations.Contains(conversation))
         {
-            Open(conversation.Talk, _app.GiveOwnWindow(conversation), isAsked: false);
+            Open(conversation.Talk, isAsked: false);
         }
     }
 
-    private void Open(Conversation conversation, WindowPlace place, bool isAsked)
+    private void Open(Conversation conversation, bool isAsked)
     {
-        if (_shown?.Buffer == conversation.Buffer)
+        var before = _app.Current;
+        var splits = _app.Splits;
+        var wasSplit = splits.IsSplit && splits.Of(conversation) is not null;
+        var place = _app.GiveOwnWindow(conversation);
+        ChatWindow? window = null;
+        try
         {
-            // It lets go first, which keeps what was being written.
-            ShowConversation(Another(conversation), isQuiet: true);
+            if (_shown?.Buffer == conversation.Buffer)
+            {
+                // It lets go first, which keeps what was being written.
+                ShowConversation(Another(conversation), isQuiet: true);
+            }
+
+            window = new ChatWindow(_app, _folder, this, conversation, place, isUnseen: _openUnseen is not null);
+            window.ShowActivated = isAsked;
+            _own.Add(window);
+            if (_openUnseen is null)
+            {
+                window.Show();
+            }
+            else
+            {
+                _openUnseen(window);
+            }
+        }
+#pragma warning disable CA1031 // Whatever went wrong, don't leave the buffer without a window.
+        catch (Exception error)
+#pragma warning restore CA1031
+        {
+            _app.TakeOwnWindow(place);
+            if (window is not null && _own.Remove(window))
+            {
+                window.Close();
+            }
+
+            if (_app.Conversations.Contains(conversation.Buffer))
+            {
+                if (wasSplit)
+                {
+                    splits.Open(conversation, splits.IsBelow);
+                    if (before is not null && _app.Conversations.Contains(before.Buffer))
+                    {
+                        _app.Current = before;
+                    }
+                }
+                else if (_app.IsAt(conversation) && _shown?.Buffer != conversation.Buffer)
+                {
+                    ShowConversation(conversation, isQuiet: true);
+                }
+            }
+
+            Announce($"Couldn't open a window for {conversation.Title}: {error.Message}");
+            return;
         }
 
-        var window = new ChatWindow(_app, _folder, this, conversation, place) { ShowActivated = isAsked };
-        _own.Add(window);
-        window.Show();
         if (isAsked)
         {
             window._box.Focus();
@@ -192,12 +239,18 @@ internal sealed partial class ChatWindow
         // Letting go of it keeps what was being written.
         var its = _shown!;
         ShowConversation(null, isQuiet: true);
-        Main._own.Remove(this);
-        _app.TakeOwnWindow(_place);
         if (_app.Client == this)
         {
             _app.Client = Main;
         }
+
+        if (!Main._own.Remove(this))
+        {
+            // Opening it failed. The main window is putting the buffer back.
+            return;
+        }
+
+        _app.TakeOwnWindow(_place);
 
         if (_app.Conversations.Contains(its.Buffer))
         {
@@ -396,12 +449,36 @@ internal sealed partial class ChatWindow
     }
 
     private void ShowUpdate(Release found) => new UpdateWindow(this, _app, Main._updater!, found,
-        Install, Main.ExitAsync, StartsAgain).ShowDialog();
+        Install, Main.LeaveOnceAsync, StartsAgain).ShowDialog();
 
     /// <summary>Whether the installer can start AppleCat again: it can't tell it to use another data folder.</summary>
     private bool StartsAgain => _folder == Program.Read([]).Folder;
 
     private void Install(string setup) => Updater.Install(setup, StartsAgain);
+
+    internal void RememberWindow(Dialog window)
+    {
+        var open = Main._separate;
+        open.Add(window);
+        window.Closed += (_, _) => open.Remove(window);
+    }
+
+    private void CloseSeparate()
+    {
+        foreach (var window in Main._separate.ToList())
+        {
+            window.Close();
+        }
+    }
+
+    internal void CloseWindows()
+    {
+        CloseSeparate();
+        foreach (var window in OwnedWindows.OfType<Window>().ToList())
+        {
+            window.Close();
+        }
+    }
 
     protected override void OnClosing(CancelEventArgs e)
     {
@@ -423,10 +500,7 @@ internal sealed partial class ChatWindow
         {
             Dispatcher.BeginInvoke(() =>
             {
-                foreach (var window in OwnedWindows.OfType<Window>().ToList())
-                {
-                    window.Close();
-                }
+                CloseWindows();
 
                 Hide();
                 _app.IsActive &= _own.Any(w => w.IsActive);

@@ -59,15 +59,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     /// <summary>What plugins and scripts have in the status bar. All of it is in the tooltip when it is too long.</summary>
     private readonly TextBlock _added = new() { TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 500 };
-    private readonly TextBlock _answer = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly AnswerLine _answer;
     private readonly TextBlock _caption = new();
-    private long _answerAt;
     private readonly StatusBar _bar = new();
     private long _captionAt;
 
     private string? _arriving;
     private readonly Queue<string> _toOpen = new();
-    private bool _isLoadingOlder;
     private bool _isAsking;
     private bool _isExiting;
     private RawWindow? _raw;
@@ -80,7 +78,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
     }
 
     /// <summary>One that is never shown, and takes no part in anything outside itself. For the list of keys in the guides.</summary>
-    internal static ChatWindow Unseen(ChatApp app) => new(app, "", null, null, new WindowPlace(), isUnseen: true);
+    internal static ChatWindow Unseen(ChatApp app, Action<ChatWindow>? showOwn = null) =>
+        new(app, "", null, null, new WindowPlace(), isUnseen: true) { _openUnseen = showOwn ?? (_ => { }), _isRestored = showOwn is not null };
 
     private ChatWindow(ChatApp app, string folder, ChatWindow? main, Conversation? conversation, WindowPlace place, bool isUnseen = false)
     {
@@ -93,6 +92,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _people = new RowList("Nick list", () => new PersonRow(() => app.Preferences, () => _shown)) { SelectionMode = SelectionMode.Extended };
         _panes = [_active = new ChatPane(app)];
         _area = new SplitArea(() => _app.Splits);
+        _answer = new AnswerLine(this, ShowBar) { TextTrimming = TextTrimming.CharacterEllipsis };
         Icon = BitmapFrame.Create(new Uri("pack://application:,,,/AppleCat;component/AppleCat.ico"));
         UseLayoutRounding = true;
         SetResourceReference(BackgroundProperty, Theme.Back);
@@ -109,6 +109,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
             // Those who only look at it want to know the keys too.
             _keys = new KeyMap(_actions, app.Preferences.Keys, app.Preferences.CommandKeys.Keys);
             NameFormatBar();
+            if (main is not null)
+            {
+                Closed += (_, _) => OnOwnClosed();
+                ShowConversation(conversation, isQuiet: true);
+            }
+
             return;
         }
 
@@ -148,17 +154,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 ShowWaiting();
             }
 
-            if (_caption.Text.Length > 0 && Environment.TickCount64 - _captionAt > 5000)
-            {
-                _caption.Text = "";
-                ShowBar();
-            }
-
-            if (_answer.Text.Length > 0 && Environment.TickCount64 - _answerAt > 10_000)
-            {
-                _answer.Text = "";
-                ShowBar();
-            }
+            CheckCaption(Environment.TickCount64);
         };
 
         ListenToWindow(conversation);
@@ -169,7 +165,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         PreviewKeyDown += (_, e) =>
         {
-            if (!e.Handled && e.Key == Key.Escape && _panes.Any(p => p.Marks.CloseTip()))
+            if (!e.Handled && !IsDraggingBuffer && e.Key == Key.Escape && _panes.Any(p => p.Marks.CloseTip()))
             {
                 e.Handled = true;
             }
@@ -208,19 +204,15 @@ internal sealed partial class ChatWindow : Window, IDisposable
             }
         };
         _app.Splits.Changed += ShowSplits;
-        _app.Uploads.Finished += (where, link) =>
+        _app.TextWaiting += where =>
         {
             var pane = All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p?.Shown == where);
-            if (pane is not null)
-            {
-                pane.Box.AddText(link);
-            }
-            else
-            {
-                where.Draft = where.Draft.Length == 0 ? link + " " : $"{where.Draft.TrimEnd()} {link} ";
-            }
-
-            Announce($"The link is in the message box{(where == _app.Current ? "" : " of " + where.Title)}");
+            pane?.Box.TakeWaiting();
+        };
+        _app.Uploads.Finished += (where, link) =>
+        {
+            where.Give(link + " ");
+            Announce($"The link is in the message box{(where == _app.Current ? "" : " of " + where.TalkName)}");
         };
     }
 
@@ -298,16 +290,17 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _app.LineAsked += (_, line) => Front.GoToLine(line);
         // What is said in a dialog answers no command, so it isn't a line in the messages.
         System.Windows.Interop.ComponentDispatcher.EnterThreadModal += (_, _) => _app.HasDialog = true;
-        System.Windows.Interop.ComponentDispatcher.LeaveThreadModal += (_, _) => _app.HasDialog = false;
+        System.Windows.Interop.ComponentDispatcher.LeaveThreadModal += (_, _) => AfterDialog();
         _app.Announcer.Answered += text =>
         {
+            void Display() => Front.ShowAnswer(text, Application.Current.Windows.OfType<Dialog>().FirstOrDefault(window => window.IsActive));
             if (Dispatcher.CheckAccess())
             {
-                Front.ShowAnswer(text);
+                Display();
             }
             else
             {
-                _ = Dispatcher.BeginInvoke(() => Front.ShowAnswer(text));
+                _ = Dispatcher.BeginInvoke(Display);
             }
         };
         _app.CertificateAsked += question =>
@@ -428,7 +421,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
             {
                 e.Handled = true;
-                Dispatcher.BeginInvoke(() => _box.Offer(files));
+                _box.Offer(files);
             }
         };
     }
@@ -453,15 +446,31 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
     }
 
+    internal (TextBlock Answer, TextBlock Caption) Feedback => (_answer, _caption);
+
     /// <summary>
     /// What a screen reader is told is seen too, or a command that can't be done would seem to do
-    /// nothing. Without a status bar, only what answers a command brings it out for a moment.
+    /// nothing. Without a status bar, only an answer to a command brings it out.
     /// </summary>
-    private void ShowAnswer(string text)
+    internal void ShowAnswer(string text, Dialog? active)
     {
-        if (_app.Preferences.ShowsStatusBar || _box.WasCommanded)
+        if (active is not null)
         {
-            (_answer.Text, _answerAt) = (Wording.Shorten(text.ReplaceLineEndings(" "), 300), Environment.TickCount64);
+            active.AnswerHere(text);
+        }
+        else if (_app.Preferences.ShowsStatusBar || _box.WasCommanded)
+        {
+            _answer.ToolTip = text;
+            _answer.Tell(Wording.Shorten(text.ReplaceLineEndings(" "), 300));
+            ShowBar();
+        }
+    }
+
+    internal void CheckCaption(long now)
+    {
+        if (_caption.Text.Length > 0 && now - _captionAt > 5000)
+        {
+            _caption.Text = "";
             ShowBar();
         }
     }
@@ -665,10 +674,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _whole.Children.Add(_menu);
         _bar.SetResourceReference(FontFamilyProperty, SystemFonts.StatusFontFamilyKey);
         _menu.IsKeyboardFocusWithinChanged += (_, _) => ShowMenuBar();
+        var sound = new StatusBarItem { Content = _caption };
+        DockPanel.SetDock(sound, Dock.Right);
+        _bar.Items.Add(sound);
         _bar.Items.Add(new StatusBarItem { Content = _status });
         _bar.Items.Add(new StatusBarItem { Content = _added });
         _bar.Items.Add(new StatusBarItem { Content = _answer });
-        _bar.Items.Add(new StatusBarItem { Content = _caption, HorizontalAlignment = HorizontalAlignment.Right });
         AutomationProperties.SetName(_bar, "Status");
         BuildPane();
         BuildAround();
@@ -799,23 +810,37 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
     }
 
-    /// <summary>A picture of someone or of a network is there now, or they have another color.</summary>
-    private void OnPictureCame(ChatNetwork network)
+    private readonly HashSet<ChatNetwork> _pictures = [];
+
+    /// <summary>A picture or color changed. A channel can bring hundreds at once.</summary>
+    internal void OnPictureCame(ChatNetwork network)
     {
-        if (!Dispatcher.CheckAccess())
+        lock (_pictures)
         {
-            _ = Dispatcher.BeginInvoke(() => OnPictureCame(network));
-            return;
+            if (_pictures.Add(network) && _pictures.Count == 1)
+            {
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, DrawPictures);
+            }
+        }
+    }
+
+    private void DrawPictures()
+    {
+        ChatNetwork[] networks;
+        lock (_pictures)
+        {
+            networks = [.. _pictures];
+            _pictures.Clear();
         }
 
         _tree?.Redraw();
         _tabs?.Redraw();
-        if (network == _shown?.Network)
+        if (_shown is { } shown && networks.Contains(shown.Network))
         {
             _people.Redraw();
         }
 
-        _panes.FindAll(p => p.Shown?.Network == network).ForEach(p => p.Messages.Redraw());
+        _panes.FindAll(p => p.Shown is { } at && networks.Contains(at.Network)).ForEach(p => p.Messages.Redraw());
     }
 
     private void OnThemeChanged()
@@ -885,6 +910,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
                 break;
             case nameof(Conversation.TypingText):
                 ShowTyping();
+                break;
+            case nameof(Conversation.TalkName):
+                _pane.NameBox();
                 break;
             case nameof(Conversation.ReplyingTo):
                 ShowReply();
@@ -1049,9 +1077,11 @@ internal sealed partial class ChatWindow : Window, IDisposable
         areas[at < 0 ? areas.FindIndex(a => a.Area == _box) : (at + step + areas.Count) % areas.Count].Focus();
     }
 
-    private void OnKeys(KeyEventArgs e, bool hasAlt)
+    internal bool IsDraggingBuffer { get; set; }
+
+    internal void OnKeys(KeyEventArgs e, bool hasAlt)
     {
-        if (e.Handled || KeyChord.From(e) is not { } keys || keys.Modifiers.HasFlag(ModifierKeys.Alt) != hasAlt || _menu.IsKeyboardFocusWithin)
+        if (e.Handled || (IsDraggingBuffer && e.Key == Key.Escape) || KeyChord.From(e) is not { } keys || keys.Modifiers.HasFlag(ModifierKeys.Alt) != hasAlt || _menu.IsKeyboardFocusWithin)
         {
             return;
         }
@@ -1076,7 +1106,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             e.Handled = true;
             if (_app.Numbered.ElementAtOrDefault(number - 1) is { } wanted)
             {
-                if (wanted == _shown)
+                if (wanted == _shown?.Buffer)
                 {
                     Announce(wanted.Spoken);
                 }
@@ -1212,7 +1242,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     // ---- Other windows.
 
     private void ShowText(string title, string text, bool startsAtEnd = false) =>
-        new TextWindow(this, title, text, startsAtEnd) { ShowActivated = IsActive }.Show();
+        new TextWindow(this, title, text, startsAtEnd) { ShowActivated = IsActive }.Separate(this).Show();
 
     private void OnWindowAsked(WindowRequest request, Conversation conversation, string text)
     {
@@ -1241,7 +1271,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
                 break;
             case WindowRequest.DebugReport:
-                TextWindow.ForReport(this, _app).Show();
+                TextWindow.ForReport(this, _app).Separate(this).Show();
                 break;
             case WindowRequest.Settings:
                 // Not while the command that asked for it is still running.
@@ -1427,10 +1457,33 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _check.Start();
     });
 
+    internal void AfterDialog()
+    {
+        _app.HasDialog = false;
+        _app.LookedAgain();
+    }
+
     private Task? _exit;
 
-    /// <summary>Exits, unless the user stays for changes to a script that can't be kept.</summary>
-    private Task ExitAsync() => _exit is not null || ScriptEditor.MayClose() ? LeaveOnceAsync() : Task.CompletedTask;
+    internal static bool MayLeave(ChatApp app, Func<string, bool> ask)
+    {
+        foreach (var upload in app.Uploads.UnsavedTexts)
+        {
+            if (app.Uploads.UnsavedTexts.Contains(upload) && !ask($"A long text for {upload.Where.TalkName} is still on its way. It is lost if AppleCat closes now. Close anyway?"))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    internal static bool MayLeave(Window owner, ChatApp app) => MayLeave(app,
+        text => MessageBox.Show(owner, text, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+        && ScriptEditor.MayClose();
+
+    /// <summary>Exits unless the user stays for an upload or changes to a script.</summary>
+    private Task ExitAsync() => _exit is not null || MayLeave(this, _app) ? LeaveOnceAsync() : Task.CompletedTask;
 
     private Task LeaveOnceAsync() => _exit ??= LeaveAsync();
 
@@ -1507,6 +1560,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             Exiting?.Invoke();
             KeepPlaces();
             ScriptEditor.KeepAll();
+            CloseSeparate();
             _clock.Stop();
             foreach (var window in All.ToList())
             {

@@ -62,15 +62,25 @@ internal static class Fields
     /// </summary>
     public static string Keys(string? letter) => letter is [var one] && !char.IsControl(one) ? "Alt+" + char.ToUpperInvariant(one) : "";
 
-    /// <summary>Makes it as high as the user wants what is clicked to be.</summary>
-    public static void Enlarge(Control control)
-    {
-        if (Theme.TargetSize > 0)
+    private static readonly DependencyProperty TargetProperty = DependencyProperty.RegisterAttached(
+        "Target", typeof(double), typeof(Fields), new PropertyMetadata(0d, (sender, e) =>
         {
-            control.MinHeight = Theme.TargetSize;
-            control.VerticalContentAlignment = VerticalAlignment.Center;
-        }
-    }
+            var control = (Control)sender;
+            if ((double)e.NewValue > 0)
+            {
+                control.MinHeight = (double)e.NewValue;
+                control.VerticalContentAlignment = VerticalAlignment.Center;
+            }
+            else
+            {
+                // The style can have a minimum height of its own.
+                control.ClearValue(FrameworkElement.MinHeightProperty);
+                control.ClearValue(Control.VerticalContentAlignmentProperty);
+            }
+        }));
+
+    /// <summary>Makes it as high as the user wants what is clicked to be, even while the window is open.</summary>
+    public static void Enlarge(Control control) => control.SetResourceReference(TargetProperty, Theme.Target);
 
     /// <summary>
     /// The same for a control that can't have a description of its own. WPF passes on what is set
@@ -107,7 +117,7 @@ internal sealed class FieldButton : Button
 
 internal sealed class FieldCheckBox : CheckBox
 {
-    private static readonly DataTemplate Label = MakeLabel();
+    internal static readonly DataTemplate Label = MakeLabel();
 
     public FieldCheckBox()
     {
@@ -118,7 +128,7 @@ internal sealed class FieldCheckBox : CheckBox
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
-    /// <summary>The usual text of a check box, but it goes on in the next line when the window is too narrow for it.</summary>
+    /// <summary>The usual text of a check box or label, but it goes on in the next line when the window is too narrow for it.</summary>
     private static DataTemplate MakeLabel()
     {
         var text = new FrameworkElementFactory(typeof(AccessText));
@@ -218,7 +228,11 @@ internal sealed class GroupTitle : TextBlock
 /// <summary>A label whose text is read once, as the name of its field.</summary>
 internal sealed class FieldLabel : Label
 {
-    public FieldLabel() => SetResourceReference(StyleProperty, typeof(Label));
+    public FieldLabel()
+    {
+        SetResourceReference(StyleProperty, typeof(Label));
+        ContentTemplate = FieldCheckBox.Label;
+    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 

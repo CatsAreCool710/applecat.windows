@@ -105,6 +105,13 @@ internal sealed class WriteBox : FieldText
         {
             // Another channel to type to, with the same messages above. What is written goes there then.
             (_conversation!.Draft, _conversation) = ("", conversation);
+            if (conversation!.Draft.Length > 0)
+            {
+                Append(conversation.Draft);
+                conversation.Draft = "";
+            }
+
+            TakeWaiting();
             return;
         }
 
@@ -114,10 +121,57 @@ internal sealed class WriteBox : FieldText
         SetText(conversation?.Draft ?? "");
         _pasted = conversation is { IsDraftTyped: false } && IsCommand(Text) ? (NameIn(Text), 0) : null;
         _emptied = null;
+        TakeWaiting();
 
         // Undo must not bring back what was written to someone else.
         IsUndoEnabled = false;
         IsUndoEnabled = true;
+    }
+
+    internal void TakeWaiting()
+    {
+        if (_conversation?.TakeWaiting() is { Length: > 0 } text)
+        {
+            Append(text);
+        }
+    }
+
+    private void Append(string text)
+    {
+        var (start, length) = (SelectionStart, SelectionLength);
+        var moves = start == Text.Length;
+        var before = Text;
+        SetText(before + (before.Length == 0 || char.IsWhiteSpace(before[^1]) ? "" : " ") + text);
+        if (!moves)
+        {
+            Select(start, length);
+        }
+
+        if (before.Trim().Length == 0 && IsCommand(Text))
+        {
+            _pasted = (NameIn(Text), _back);
+        }
+    }
+
+    // Remove just the space added by Append. The next text can have spaces of its own.
+    internal static string After(string text, string original)
+    {
+        var start = original.Length;
+        if (!char.IsWhiteSpace(original[^1]) && start < text.Length && text[start] == ' ')
+        {
+            start++;
+        }
+
+        return text[start..];
+    }
+
+    internal void TakeOut(string original)
+    {
+        if (Text.StartsWith(original, StringComparison.Ordinal))
+        {
+            SetText(After(Text, original));
+            _pasted = IsCommand(Text) ? (NameIn(Text), _back) : null;
+        }
     }
 
     /// <summary>Puts text at the caret, or in place of what is selected, just as it is.</summary>
@@ -226,15 +280,6 @@ internal sealed class WriteBox : FieldText
 
     private string _words = "";
 
-    /// <summary>Puts text at the caret as it is, but apart from the words around it.</summary>
-    public void AddText(string text)
-    {
-        var at = CaretIndex;
-        text = (at > 0 && !char.IsWhiteSpace(Text[at - 1]) ? " " : "") + text + " ";
-        Text = Text.Insert(at, text);
-        CaretIndex = at + text.Length;
-    }
-
     // Files and pictures can be pasted and dropped here. As that is easily done by mistake, and
     // anyone with the link can see them, it asks first.
 
@@ -249,7 +294,7 @@ internal sealed class WriteBox : FieldText
         if (data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files)
         {
             e.CancelCommand();
-            Dispatcher.BeginInvoke(() => Offer(files));
+            Offer(files);
         }
         else if (!data.GetDataPresent(DataFormats.UnicodeText) && data.GetDataPresent(DataFormats.Bitmap)
             && data.GetData(DataFormats.Bitmap) is System.Windows.Media.Imaging.BitmapSource picture)
@@ -259,13 +304,14 @@ internal sealed class WriteBox : FieldText
             var content = new System.IO.MemoryStream();
             encoder.Save(content);
             content.Position = 0;
-            Dispatcher.BeginInvoke(() =>
+            if (_conversation is { } where)
             {
-                if (MaySend($"the picture, {Uploads.Size(content.Length)},"))
-                {
-                    _ = _app.Uploads.SendAsync(_conversation!, content, "picture.png");
-                }
-            });
+                Dispatcher.BeginInvoke(() => OfferPictureAsync(where, content, Ask));
+            }
+            else
+            {
+                content.Dispose();
+            }
         }
     }
 
@@ -286,7 +332,7 @@ internal sealed class WriteBox : FieldText
         if (e.Data.GetDataPresent(DataFormats.FileDrop) && e.Data.GetData(DataFormats.FileDrop) is string[] files)
         {
             e.Handled = true;
-            Dispatcher.BeginInvoke(() => Offer(files));
+            Offer(files);
         }
 
         base.OnPreviewDrop(e);
@@ -295,30 +341,82 @@ internal sealed class WriteBox : FieldText
     /// <summary>Asks whether to send files that were pasted, or dropped on the window.</summary>
     public void Offer(string[] files)
     {
-        files = [.. files.Where(System.IO.File.Exists)];
-        if (files.Length > 0 && MaySend(FileQuestion.NameOf(files)))
+        if (_conversation is { } where)
         {
-            foreach (var file in files)
-            {
-                _ = _app.Uploads.SendFileAsync(_conversation!, file);
-            }
+            Dispatcher.BeginInvoke(() => OfferAsync(where, files, true, Ask));
         }
     }
 
-    private bool MaySend(string what)
+    internal Task OfferAsync(Conversation where, string[] files, bool dropped, Func<string, string?, string?> ask)
     {
-        if (_conversation is not { } conversation)
+        var uploads = new List<Task>();
+        var plain = new List<string>();
+        foreach (var file in files.Where(System.IO.File.Exists))
         {
-            return false;
+            if (MimeMapping.MimeUtility.GetMimeMapping(file).StartsWith("image/", StringComparison.Ordinal))
+            {
+                if (MaySend(where, System.IO.Path.GetFileName(file), true, ask) is { } description)
+                {
+                    uploads.Add(_app.Uploads.SendFileAsync(where, file, description));
+                }
+            }
+            else
+            {
+                plain.Add(file);
+            }
         }
 
+        // Choosing it says that it should go, but not that others can see it all the same.
+        if (plain.Count > 0 && ((!dropped && !Uploads.IsEncryptedChat(where)) || MaySend(where, FileQuestion.NameOf(plain), false, ask) is not null))
+        {
+            uploads.AddRange(plain.Select(file => _app.Uploads.SendFileAsync(where, file)));
+        }
+
+        return Task.WhenAll(uploads);
+    }
+
+    internal async Task OfferPictureAsync(Conversation where, System.IO.Stream content, Func<string, string?, string?> ask)
+    {
+        if (MaySend(where, $"the picture, {Uploads.Size(content.Length)},", true, ask) is { } description)
+        {
+            await _app.Uploads.SendAsync(where, content, "picture.png", description);
+        }
+        else
+        {
+            await content.DisposeAsync();
+        }
+    }
+
+    internal static PictureQuestionWindow PictureQuestion(Window owner, string question, string label) => new(owner, question, label);
+
+    internal string? Ask(string question, string? label)
+    {
+        var owner = Window.GetWindow(this)!;
+        if (label is not null)
+        {
+            var window = PictureQuestion(owner, question, label);
+            return window.ShowDialog() == true ? window.Description : null;
+        }
+
+        return FileQuestion.Ask(owner, question) ? "" : null;
+    }
+
+    private string? MaySend(Conversation conversation, string what, bool picture, Func<string, string?, string?> ask)
+    {
         if (!conversation.Network.CanSendFiles)
         {
             _app.Announcer.Answer(conversation.Network.IsConnected ? "This server doesn't support file uploads" : "Not connected");
-            return false;
+            return null;
         }
 
-        return FileQuestion.Ask(Window.GetWindow(this)!, conversation, what) && _conversation == conversation;
+        var answer = ask(FileQuestion.TextFor(conversation, what), picture ? "_Description, for people who can't see it (optional)" : null);
+        if (answer is not null && conversation.IsClosed)
+        {
+            _app.Announcer.Answer($"Not sent. {conversation.Title} was closed");
+            return null;
+        }
+
+        return answer;
     }
 
     protected override void OnTextChanged(TextChangedEventArgs e)
@@ -507,29 +605,45 @@ internal sealed class WriteBox : FieldText
         }
     }
 
-    /// <summary>The text stays where it is until it is at the server or the paste site.</summary>
-    private async Task UploadAsync(Conversation conversation, string text, PasteChoice where)
+    /// <summary>Uploads keeps the text until it arrives. Put it back on failure.</summary>
+    internal Task UploadAsync(Conversation conversation, string text, PasteChoice where) => UploadAsync(conversation, text,
+        () => where == PasteChoice.Site ? _app.Uploads.PasteAsync(conversation, text) : _app.Uploads.SendTextAsync(conversation, text));
+
+    internal async Task UploadAsync(Conversation conversation, string text, Func<Task<bool>> send)
     {
         if (_conversation == conversation)
         {
             SetText("");
         }
 
-        if (!await (where == PasteChoice.Site ? _app.Uploads.PasteAsync(conversation, text) : _app.Uploads.SendTextAsync(conversation, text)))
+        var sent = false;
+        try
         {
-            if (_conversation == conversation && Text.Length == 0)
+            sent = await send();
+        }
+        finally
+        {
+            if (!sent)
             {
-                SetText(text);
+                PutBack(conversation, text);
             }
-            else if (_conversation != conversation && conversation.Draft.Length == 0)
-            {
-                conversation.Draft = text;
-            }
-            else
-            {
-                // Something else was begun there meanwhile.
-                _app.KeepUnsent(conversation, text);
-            }
+        }
+    }
+
+    private void PutBack(Conversation conversation, string text)
+    {
+        if (_conversation == conversation && Text.Length == 0)
+        {
+            SetText(text);
+        }
+        else if (_conversation != conversation && !conversation.IsClosed && conversation.Draft.Length == 0)
+        {
+            conversation.Draft = text;
+        }
+        else
+        {
+            // Something else was begun there meanwhile.
+            _app.KeepUnsent(conversation, text);
         }
     }
 

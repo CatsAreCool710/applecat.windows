@@ -159,8 +159,12 @@ internal sealed class ConversationDrag<T>
             Mouse.Capture(_on, CaptureMode.Element);
         }
 
-        // The window takes Escape for itself before anything in it sees it.
         _window = Window.GetWindow(_on);
+        if (_window is ChatWindow chat)
+        {
+            chat.IsDraggingBuffer = true;
+        }
+
         _window?.AddHandler(UIElement.PreviewKeyDownEvent, new KeyEventHandler(OnKey), handledEventsToo: true);
         if (AdornerLayer.GetAdornerLayer(_on) is { } layer)
         {
@@ -180,6 +184,11 @@ internal sealed class ConversationDrag<T>
         }
 
         _scrolling.Stop();
+        if (_window is ChatWindow chat)
+        {
+            chat.IsDraggingBuffer = false;
+        }
+
         _window?.RemoveHandler(UIElement.PreviewKeyDownEvent, new KeyEventHandler(OnKey));
         if (_line is not null)
         {

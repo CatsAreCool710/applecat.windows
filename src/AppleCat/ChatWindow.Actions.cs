@@ -73,7 +73,7 @@ internal sealed partial class ChatWindow : IClientActions
         "speech_here", "speech_background", "do_not_disturb", "mute_here", "sounds_here", "notifications_here", "status",
         "nick_list", "conversation_list", "topic_bar", "status_bar", "menu_bar", "unread_only", "fit_lists", "split_grid", "always_on_top", "full_screen", "zoom_in", "zoom_out", "default_zoom",
         "next", "previous", "next_channel", "last_window", "last_query", "next_network", "previous_network", "activity", "previous_activity", "first_unread",
-        "pinned", "move_up", "move_down", "split_beside", "split_below", "swap_splits", "copy_words", "copy_with_time", "copy_nick",
+        "pinned", "move_up", "move_down", "split_beside", "split_below", "swap_splits", "split_wider", "split_narrower", "split_higher", "split_lower", "split_equal", "copy_words", "copy_with_time", "copy_nick",
         "mark_read", "mark_all_read", "capabilities", "start_with_windows", "open_packages",
     ];
 
@@ -85,7 +85,7 @@ internal sealed partial class ChatWindow : IClientActions
     [
         ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "close_window", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
-        ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "close_split", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "menu_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
+        ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "split_wider", "split_narrower", "split_higher", "split_lower", "split_equal", "close_split", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "menu_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         (BufferMenu, ["new_window", "join", "chat", "channels", "look_up", "", .. ConnectionIds, "capabilities", "", .. TalkIds, "",
             "mark_read", "mark_all_read", "history", "clear", "", .. HereIds, "pinned", "move_up", "move_down", "layouts", "",
             "change_window", TypeTo, "conversation_settings", "network_settings", "", "leave", "detach_channel", "close", "reopen"]),
@@ -186,7 +186,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     bool IClientActions.ShowList(ListContent list)
     {
-        if (OwnedWindows.OfType<ListWindow>().FirstOrDefault(w => w.Content == list) is { } open)
+        if (Main._separate.OfType<ListWindow>().FirstOrDefault(w => w.Content == list) is { } open)
         {
             _ = Dispatcher.BeginInvoke(() => Dialog.BringUp(open));
             return true;
@@ -213,7 +213,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     bool IClientActions.ShowScreen(ScreenContent screen)
     {
-        if (OwnedWindows.OfType<ScreenWindow>().FirstOrDefault(w => w.Screen == screen) is { } open)
+        if (Main._separate.OfType<ScreenWindow>().FirstOrDefault(w => w.Screen == screen) is { } open)
         {
             _ = Dispatcher.BeginInvoke(() => Dialog.BringUp(open));
             return true;
@@ -231,16 +231,18 @@ internal sealed partial class ChatWindow : IClientActions
         return true;
     }
 
+    Task<string?> IClientActions.CheckBackgroundAsync(string path) => Backdrops.WhyNotAsync(path);
+
     bool IClientActions.ShowPicture(ShownPicture picture)
     {
-        _ = Dispatcher.BeginInvoke(() =>
+        _ = Dispatcher.BeginInvoke(async () =>
         {
-            if (PictureWindow.For(this, _app, picture) is { } window)
+            if (await PictureWindow.ForAsync(this, _app, picture) is { } window)
             {
                 window.ShowActivated = IsActive;
                 window.Show();
             }
-            else
+            else if (IsLoaded)
             {
                 Announce("Windows can't show this picture");
             }
@@ -540,14 +542,8 @@ internal sealed partial class ChatWindow : IClientActions
         Add("direct_chat", "DCC _chat", "", () => _ = Commands.DoAsync(_app, _shown!, "/dcc chat " + _shown!.Nick),
             () => _shown is { IsPrivate: true, Network.IsConnected: true } and not { Kind: ConversationKind.Direct, IsIn: true }, group: DirectMenu);
         Add("files", "File trans_fers and direct chats…", "Ctrl+Shift+F", () => new FilesWindow(this, _app).ShowDialog());
-        Add("send_later", "Send later…", "", () =>
-        {
-            var (where, box) = (_shown!, _box);
-            if (LaterWindow.Add(this, _app, where, box.Text))
-            {
-                box.Put("");
-            }
-        }, () => _shown is { IsTalk: true, Kind: not ConversationKind.Direct });
+        Add("send_later", "Send later…", "", () => SendLater((where, text) => LaterWindow.Add(this, _app, where, text)),
+            () => _shown is { IsTalk: true, Kind: not ConversationKind.Direct });
         Add("send_file", "Upload _file…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanSendFiles == true);
         Add("send_held_back", "Upload file that was held bac_k", "", () => _ = _app.Uploads.SendHeldBackAsync(_shown!),
             () => _shown is { } shown && shown.Network.CanSendFiles && _app.Uploads.HeldBack?.Where == shown);
@@ -705,14 +701,14 @@ internal sealed partial class ChatWindow : IClientActions
                     return;
                 }
 
-                if (!ScriptEditor.MayClose())
+                if (!MayLeave(this, _app))
                 {
                     return;
                 }
 
                 Announce("Restoring");
                 await PrepareRestoreAsync(picker.FileName, ask.Password);
-                await Main.ExitAsync();
+                await Main.LeaveOnceAsync();
                 return;
             }
             catch (WrongPasswordException)
@@ -1024,12 +1020,12 @@ internal sealed partial class ChatWindow : IClientActions
     };
 
     /// <summary>The channels and chats in a buffer of the user's, to choose which one to type to.</summary>
-    private MenuItem TypeToItems(Conversation own)
+    internal MenuItem TypeToItems(Conversation own)
     {
         var to = new MenuItem { Header = "_Type to" };
         foreach (var part in own.Parts)
         {
-            to.Items.Add(Item(Plain(part.Title), () => Go(part, focusesBox: true), part == own.Talk));
+            to.Items.Add(Item(Plain(part.TalkName), () => Go(part, focusesBox: true), part == own.Talk));
         }
 
         return to;
@@ -1221,10 +1217,31 @@ internal sealed partial class ChatWindow : IClientActions
     }
 
     /// <summary>There is a picture, or a link that may go to one.</summary>
-    private static bool HasPicture(ChatLine line) => !line.IsDeleted && (line.Preview is { Image.IsEmpty: false } || LinkPreviews.LinkIn(line) is not null);
+    private static bool HasPicture(ChatLine line) => !line.IsDeleted && (Pictures.Below(line).Any() || LinkPreviews.LinkIn(line) is not null);
 
-    private async Task ShowPictureAsync(ChatLine line)
+    internal async Task ShowPictureAsync(ChatLine line, Func<string[], int?>? choose = null)
     {
+        var pictures = Pictures.Below(line).ToArray();
+        if (pictures.Length > 0)
+        {
+            choose ??= choices => PickWindow.For(this, "Pictures", "_Pictures", choices);
+            var at = pictures.Length == 1 ? 0 : choose([.. pictures.Select(p => p.PictureText.Length > 0 ? p.PictureText : p.Target)]);
+            if (at is { } picked)
+            {
+                var picture = pictures[picked];
+                if (!Pictures.Below(line).Contains(picture))
+                {
+                    Announce("The picture is no longer there");
+                }
+                else if (_app.Client?.ShowPicture(new(picture.Title.Length > 0 ? picture.Title : "Picture", picture.PictureText, picture.Image, picture.Target)) != true)
+                {
+                    Announce("This program can't show pictures");
+                }
+            }
+
+            return;
+        }
+
         if (_shown is { } shown && await _app.ShowPictureAsync(ChatApp.HomeOf(shown, line), line) is { } problem)
         {
             Announce(problem);
@@ -1290,28 +1307,38 @@ internal sealed partial class ChatWindow : IClientActions
     private void AskForInvite()
     {
         var network = _shown!.Network;
-        if (FieldsWindow.For(
+        AskForInvite(() => FieldsWindow.For(
             this,
             "Ask for an invite",
             "The ops of the channel are asked to let you in. Not every server has this.",
             new Field("_Channel", _shown is { Kind: ConversationKind.Channel, IsIn: false } ? _shown.Name : "") { WhyNot = t => network.Rules.IsChannel(t) && !t.Any(char.IsWhiteSpace) ? null : "Type a channel, such as #cats" },
-            new Field("_Message to them")) is [var channel, var message])
+            new Field("_Message to them")), (where, text) => _ = Commands.TypedAsync(_app, where, text));
+    }
+
+    internal void AskForInvite(Func<string[]?> ask, Action<Conversation, string> send)
+    {
+        var where = _shown!;
+        if (ask() is [var channel, var message])
         {
-            _ = Commands.TypedAsync(_app, _shown!, $"/knock {channel} {message}");
+            send(where, $"/knock {channel} {message}");
         }
     }
 
     /// <summary>Someone who is there, or who last had a nick.</summary>
-    private void LookUp()
+    private void LookUp() => LookUp(() => FieldsWindow.For(
+        this,
+        "Look up someone",
+        null,
+        new Field("_Nick", _shown!.Nick) { WhyNot = Field.Word },
+        new Field("_Look for", "0", FieldKind.Choice) { Choices = ["Who has it now", "Who had it before"] }),
+        (where, text) => _ = Commands.TypedAsync(_app, where, text));
+
+    internal void LookUp(Func<string[]?> ask, Action<Conversation, string> send)
     {
-        if (FieldsWindow.For(
-            this,
-            "Look up someone",
-            null,
-            new Field("_Nick", _shown!.Nick) { WhyNot = Field.Word },
-            new Field("_Look for", "0", FieldKind.Choice) { Choices = ["Who has it now", "Who had it before"] }) is [var nick, var way])
+        var where = _shown!;
+        if (ask() is [var nick, var way])
         {
-            _ = Commands.TypedAsync(_app, _shown!, $"/{(way == "0" ? "whois" : "whowas")} {nick}");
+            send(where, $"/{(way == "0" ? "whois" : "whowas")} {nick}");
         }
     }
 
@@ -1328,7 +1355,13 @@ internal sealed partial class ChatWindow : IClientActions
 
     /// <summary>Opens one message by itself, in a box that can be read by letter and word.</summary>
     private void View(ChatLine line) =>
-        TextWindow.ForMessage(this, line, () => Copy(line), LinksOf(line) is { Count: > 0 } links ? () => OpenOneOf(links, line) : null).Show();
+        TextWindow.ForMessage(this, line, () => Copy(line), LinksInMessage(line, Join)).Separate(this).Show();
+
+    internal Action? LinksInMessage(ChatLine line, Action<ChatNetwork, string> join)
+    {
+        var network = ChatApp.HomeOf(_shown!, line).Network;
+        return LinksOf(line) is { Count: > 0 } links ? () => OpenOneOf(links, network, join) : null;
+    }
 
     private void FillPersonMenu(ItemCollection items, Conversation? where, string? nick)
     {
@@ -1681,18 +1714,36 @@ internal sealed partial class ChatWindow : IClientActions
         Announce(text());
     }
 
+    internal void SendLater(Func<Conversation, string, bool> add)
+    {
+        var (where, box) = (_shown!, _box);
+        var original = box.Text;
+        if (!add(where, original) || original.Length == 0)
+        {
+            return;
+        }
+
+        // An upload or a reply to a notification may have arrived meanwhile.
+        var pane = All.Select(w => w.PaneOf(where)).FirstOrDefault(p => p?.Shown?.Buffer == where.Buffer);
+        if (pane is not null)
+        {
+            pane.Box.TakeOut(original);
+        }
+        else if (where.Draft.StartsWith(original, StringComparison.Ordinal))
+        {
+            where.Draft = WriteBox.After(where.Draft, original);
+            where.IsDraftTyped = false;
+        }
+    }
+
     private void SendFile()
     {
-        var where = _shown!;
+        var (where, box) = (_shown!, _box);
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = $"Send a file to {where.Title}", Multiselect = true };
 
-        // Choosing it says that it should go, but not that others can see it all the same.
-        if (dialog.Ask(this) && (!Uploads.IsEncryptedChat(where) || FileQuestion.Ask(this, where, FileQuestion.NameOf(dialog.FileNames))))
+        if (dialog.Ask(this))
         {
-            foreach (var file in dialog.FileNames)
-            {
-                _ = _app.Uploads.SendFileAsync(where, file);
-            }
+            _ = box.OfferAsync(where, dialog.FileNames, false, box.Ask);
         }
     }
 
@@ -1793,22 +1844,32 @@ internal sealed partial class ChatWindow : IClientActions
         }
     }
 
-    private async Task LoadOlderAsync(bool isAsked)
+    internal async Task LoadOlderAsync(bool isAsked, Func<ChatApp, Conversation, bool, Task<int>>? load = null)
     {
-        if (_isLoadingOlder || _shown is not { } shown)
+        var pane = _pane;
+        if (pane.Shown is not { } shown)
         {
             return;
         }
 
-        _isLoadingOlder = true;
-        var pane = _pane;
+        if (pane.IsLoadingOlder)
+        {
+            if (isAsked)
+            {
+                Announce("Still loading");
+            }
+
+            return;
+        }
+
+        pane.IsLoadingOlder = true;
         try
         {
             var top = pane.Messages.RememberTop();
             var at = pane.Messages.Selected;
             var stays = shown.StayingAt(at ?? shown.Lines.FirstOrDefault());
             var before = shown.Lines.Count;
-            await Commands.LoadOlderAsync(_app, shown, says: isAsked);
+            await (load ?? Commands.LoadOlderAsync)(_app, shown, isAsked);
             if (shown == pane.Shown)
             {
                 // Whoever moved on in the meantime stays where they are now.
@@ -1817,7 +1878,7 @@ internal sealed partial class ChatWindow : IClientActions
         }
         finally
         {
-            _isLoadingOlder = false;
+            pane.IsLoadingOlder = false;
         }
     }
 
@@ -1886,7 +1947,10 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void OpenLinkOfMessage() => OpenOneOf(LinksOf(Message!), Message!);
 
-    private void OpenOneOf(List<string> links, ChatLine message)
+    private void OpenOneOf(List<string> links, ChatLine message) =>
+        OpenOneOf(links, ChatApp.HomeOf(_shown!, message).Network, Join);
+
+    private void OpenOneOf(List<string> links, ChatNetwork network, Action<ChatNetwork, string> join)
     {
         switch (links.Count)
         {
@@ -1894,24 +1958,36 @@ internal sealed partial class ChatWindow : IClientActions
                 Announce("No link in this message");
                 break;
             case 1:
-                OpenTarget(links[0], message);
+                OpenTarget(links[0], network, join);
                 break;
             default:
                 if (PickWindow.For(this, "Links", "_Links", links) is { } picked)
                 {
-                    OpenTarget(links[picked], message);
+                    OpenTarget(links[picked], network, join);
                 }
 
                 break;
         }
     }
 
+    private void Join(ChatNetwork network, string channel) => _ = _app.JoinAsync(network, channel);
+
     /// <summary>Opens a link. A channel is one of the network that the line with the link is from.</summary>
-    private void OpenTarget(string target, ChatLine? line)
+    private void OpenTarget(string target, ChatLine? line) =>
+        OpenTarget(target, line is not null && _shown is { } shown ? ChatApp.HomeOf(shown, line).Network : _shown?.Network, Join);
+
+    private void OpenTarget(string target, ChatNetwork? network, Action<ChatNetwork, string> join)
     {
-        if (_shown is { } shown && (line is null ? shown : ChatApp.HomeOf(shown, line)).Network is var network && network.Rules.IsChannel(target))
+        if (network is not null && network.Rules.IsChannel(target))
         {
-            _ = _app.JoinAsync(network, target);
+            if (_app.Networks.Contains(network))
+            {
+                join(network, target);
+            }
+            else
+            {
+                Announce($"{network.Title} was removed");
+            }
         }
         else
         {
@@ -2012,10 +2088,37 @@ internal sealed partial class ChatWindow : IClientActions
         }
     }
 
+    internal static bool MayReplace(string what, string original, string text, Func<string> latest, Func<string, bool> ask)
+    {
+        if (text == original)
+        {
+            return false;
+        }
+
+        var now = latest();
+        while (now != original && now != text)
+        {
+            if (!ask($"The {what} was changed meanwhile to {now}. Replace it with yours?"))
+            {
+                return false;
+            }
+
+            original = now;
+            now = latest();
+        }
+
+        return text != now;
+    }
+
+    private bool Replace(string question) =>
+        MessageBox.Show(this, question, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+
     private void ChangeNick()
     {
         var network = _shown!.Network;
-        if (AskWindow.For(this, $"Nick on {network.Title}", "_Nick", network.Nick)?.Trim() is { Length: > 0 } nick && nick != network.Nick)
+        var original = network.Nick;
+        if (AskWindow.For(this, $"Nick on {network.Title}", "_Nick", original)?.Trim() is { Length: > 0 } nick
+            && MayReplace("nick", original, nick, () => network.Nick, Replace))
         {
             _ = Commands.TypedAsync(_app, network.Server, "/nick " + nick);
         }
@@ -2024,7 +2127,9 @@ internal sealed partial class ChatWindow : IClientActions
     private void ChangeTopic()
     {
         var shown = _shown!;
-        if (AskWindow.For(this, $"Topic of {shown.Name}", "_Topic", shown.FormattedTopic) is { } topic && topic != shown.FormattedTopic)
+        var original = shown.FormattedTopic;
+        if (AskWindow.For(this, $"Topic of {shown.Name}", "_Topic", original) is { } topic
+            && MayReplace("topic", original, topic, () => shown.FormattedTopic, Replace))
         {
             _ = shown.Network.SetTopicAsync(shown.Name, topic.Trim());
         }

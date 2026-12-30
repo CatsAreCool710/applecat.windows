@@ -20,6 +20,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -30,8 +31,14 @@ namespace AppleCat;
 /// <summary>A network or conversation in the tree. Its name says what is unread in it.</summary>
 internal sealed class ConversationNode : TreeViewItem
 {
-    private readonly EmojiBlock _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _count = new() { Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.Bold };
+    // The whole name, including the count, is on the tree item already.
+    private sealed class Part : EmojiBlock
+    {
+        protected override AutomationPeer? OnCreateAutomationPeer() => null;
+    }
+
+    private readonly Part _name = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Part _count = new() { Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.Bold };
 
     private readonly Border _mark = ConversationColors.MakeMark();
     private readonly Border _icon = new() { Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -55,6 +62,15 @@ internal sealed class ConversationNode : TreeViewItem
         }
 
         Update();
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(ConversationNode owner) : TreeViewItemAutomationPeer(owner)
+    {
+        // The item itself expands and collapses. Its arrow isn't another button to visit.
+        protected override List<AutomationPeer>? GetChildrenCore() =>
+            base.GetChildrenCore()?.FindAll(c => c.GetAutomationControlType() == AutomationControlType.TreeItem);
     }
 
     public Conversation Conversation { get; }
@@ -389,8 +405,10 @@ internal sealed partial class ConversationTree : TreeView
         // Whoever moves through the tree keeps their place in it.
         if (!IsKeyboardFocusWithin && Shown is { } current && _nodes.TryGetValue(current, out var node))
         {
-            node.IsSelected = true;
-            node.BringIntoView();
+            // Bringing a child into view would unfold its network.
+            var visible = node.Parent is ConversationNode { IsExpanded: false } network ? network : node;
+            visible.IsSelected = true;
+            visible.BringIntoView();
         }
     }
 
@@ -533,15 +551,15 @@ internal sealed partial class ConversationTree : TreeView
     }
 
     /// <summary>In the order of the network's conversations. The network itself is the first, but isn't among its own children.</summary>
-    private ConversationNode Insert(ConversationNode top, Conversation conversation)
+    private ConversationNode Insert(ConversationNode top, Conversation conversation, bool tells = true)
     {
-        var made = Make(conversation);
+        var made = Make(conversation, tells);
         top.Items.Insert(conversation.Network.Conversations.Skip(1).TakeWhile(c => c != conversation).Count(_nodes.ContainsKey), made);
         return made;
     }
 
     /// <summary>Takes one away, and gives whether the keyboard was at it.</summary>
-    private bool Remove(ConversationNode top, Conversation conversation, bool movesFocus)
+    private bool Remove(ConversationNode top, Conversation conversation, bool movesFocus, bool tells = true)
     {
         if (!_nodes.TryGetValue(conversation, out var node))
         {
@@ -551,7 +569,7 @@ internal sealed partial class ConversationTree : TreeView
         var hadFocus = node.IsKeyboardFocusWithin;
         var index = top.Items.IndexOf(node);
         top.Items.Remove(node);
-        Forget(conversation);
+        Forget(conversation, tells);
         if (hadFocus && movesFocus)
         {
             // To its neighbor, so that focus doesn't fall out of the tree.
@@ -587,7 +605,7 @@ internal sealed partial class ConversationTree : TreeView
         foreach (var conversation in e.OldItems?.OfType<Conversation>() ?? [])
         {
             conversation.PropertyChanged -= OnConversationChanged;
-            wasFocused |= Remove(top, conversation, movesFocus: !isMove);
+            wasFocused |= Remove(top, conversation, movesFocus: !isMove, tells: false);
         }
 
         foreach (var conversation in e.NewItems?.OfType<Conversation>() ?? [])
@@ -598,7 +616,7 @@ internal sealed partial class ConversationTree : TreeView
                 continue;
             }
 
-            var made = Insert(top, conversation);
+            var made = Insert(top, conversation, tells: false);
             if (isMove && (wasFocused || (top.IsKeyboardFocusWithin && Shown == conversation)))
             {
                 made.Focus();
@@ -609,20 +627,30 @@ internal sealed partial class ConversationTree : TreeView
         {
             SelectCurrent();
         }
+
+        // Tabs and separate windows also need to know about buffers hidden by the filter.
+        Changed?.Invoke();
     }
 
-    private ConversationNode Make(Conversation conversation)
+    private ConversationNode Make(Conversation conversation, bool tells = true)
     {
-        Changed?.Invoke();
+        if (tells)
+        {
+            Changed?.Invoke();
+        }
+
         return _nodes[conversation] = new ConversationNode(conversation);
     }
 
-    private void Forget(Conversation conversation)
+    private void Forget(Conversation conversation, bool tells = true)
     {
         if (_nodes.Remove(conversation, out var node))
         {
             node.Release();
-            Changed?.Invoke();
+            if (tells)
+            {
+                Changed?.Invoke();
+            }
         }
     }
 }

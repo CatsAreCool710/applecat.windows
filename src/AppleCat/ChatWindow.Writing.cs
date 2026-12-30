@@ -113,20 +113,63 @@ internal sealed partial class ChatWindow
         _lookBar.Visibility = hasLook ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void PickColor()
+    private void PickColor() => PickColor(() =>
     {
         var window = new TextColorWindow(this, _app.Preferences);
-        if (window.ShowDialog() == true)
+        return window.ShowDialog() == true ? (window.Code, window.Said, window.Value) : null;
+    });
+
+    internal void PickColor(Func<(char Code, string Said, string Value)?> pick)
+    {
+        var place = PlaceToWrite();
+        if (pick() is { } color)
         {
-            _box.Format(window.Code, window.Said, window.Value);
+            if (place.Pane.Shown == place.Where)
+            {
+                place.Pane.Box.Format(color.Code, color.Said, color.Value);
+            }
+            else
+            {
+                place.Put(color.Code + color.Value, color.Code.ToString());
+            }
         }
     }
 
-    private void PickEmoji()
+    private void PickEmoji() => PickEmoji(() => EmojiWindow.For(this, "Emoji", _app.Preferences, Announce));
+
+    internal void PickEmoji(Func<string?> pick)
     {
-        if (EmojiWindow.For(this, "Emoji", _app.Preferences, Announce) is { } emoji)
+        var place = PlaceToWrite();
+        if (pick() is { } emoji)
         {
-            _box.GoOnWith(emoji);
+            if (place.Pane.Shown == place.Where)
+            {
+                place.Pane.Box.GoOnWith(emoji);
+            }
+            else
+            {
+                place.Put(emoji);
+            }
+        }
+    }
+
+    private WritingPlace PlaceToWrite() => new(_pane, _shown!, _box.Text, _box.SelectionStart, _box.SelectionLength);
+
+    // A dialog can outlive a change of buffer. Keep the choice at the original caret or around its selection.
+    private sealed record WritingPlace(ChatPane Pane, Conversation Where, string Text, int Start, int Length)
+    {
+        public void Put(string value, string? end = null)
+        {
+            if (Where.Draft.StartsWith(Text, StringComparison.Ordinal))
+            {
+                var middle = end is null || Length == 0 ? value : string.Concat(value, Text.AsSpan(Start, Length), end);
+                Where.Draft = string.Concat(Where.Draft.AsSpan(0, Start), middle, Where.Draft.AsSpan(Start + Length));
+                Where.Network.App.SaveSoon();
+            }
+            else
+            {
+                Where.Give(value);
+            }
         }
     }
 }

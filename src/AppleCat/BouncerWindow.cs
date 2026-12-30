@@ -82,7 +82,7 @@ internal sealed class BouncerWindow : Dialog
     {
         if (await _network.ListBouncerNetworksAsync(isAsked: false) && IsLoaded && _network.BouncerNetworks.Count == 0)
         {
-            _app.Announcer.Hint("No networks yet. New network adds one");
+            Hint(_app.Announcer, "No networks yet. New network adds one");
         }
     }
 

@@ -30,7 +30,7 @@ namespace AppleCat;
 /// Lets pictures with several frames move, where and as long as the settings allow it. While one is
 /// still, or out of sight, it is an ordinary picture and costs nothing.
 /// </summary>
-internal static unsafe class MovingPictures
+internal static class MovingPictures
 {
     private static readonly ConditionalWeakTable<byte[], StrongBox<Player?>> _known = [];
 
@@ -72,6 +72,11 @@ internal static unsafe class MovingPictures
             element.Loaded += (_, _) => Come();
             element.Unloaded += (_, _) => Go();
             element.IsVisibleChanged += (_, _) => Check();
+            if (element.IsLoaded)
+            {
+                _isPointedAt = element.IsMouseOver;
+                Come();
+            }
         }
 
         /// <summary>It moves now.</summary>
@@ -87,6 +92,8 @@ internal static unsafe class MovingPictures
                 Check();
             }
         }
+
+        internal void Show(ImageSource source) => _show(source);
 
         internal void PointAt(bool isPointedAt)
         {
@@ -169,6 +176,7 @@ internal static unsafe class MovingPictures
     {
         private readonly List<Viewer> _viewers = [];
         private DispatcherTimer? _clock;
+        private DispatcherTimer? _reading;
         private MovingCanvas? _canvas;
 
         /// <summary>What it looks like now. Only there while it moves.</summary>
@@ -183,15 +191,15 @@ internal static unsafe class MovingPictures
         internal void Add(Viewer viewer)
         {
             _viewers.Add(viewer);
-            if (Picture is not null)
+            if (_clock is not null)
             {
                 return;
             }
 
-            (Picture, _canvas) = (new(picture.Width, picture.Height, 96, 96, PixelFormats.Bgra32, null), new(picture));
+            _canvas = new(picture);
             _clock = new(DispatcherPriority.Background);
             _clock.Tick += (_, _) => Tick();
-            Draw();
+            _ = DrawAsync();
         }
 
         internal void Remove(Viewer viewer)
@@ -218,43 +226,89 @@ internal static unsafe class MovingPictures
                 viewer.Pass(clock.Interval);
             }
 
-            Draw();
+            _ = DrawAsync();
         }
 
-        private void Draw()
+        private TimeSpan Read(MovingCanvas canvas)
         {
-            if (_canvas is not { } canvas || Picture is not { } shown)
+            var number = canvas.Next;
+            var frame = picture.Frames[number];
+            using var stream = new MemoryStream(picture.FileOf(file, number));
+            var read = BitmapDecoder.Create(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad).Frames[0];
+            if ((read.PixelWidth, read.PixelHeight) != (frame.Width, frame.Height))
+            {
+                throw new FileFormatException();
+            }
+
+            var pixels = new byte[frame.Width * frame.Height * 4];
+            new FormatConvertedBitmap(read, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, frame.Width * 4, 0);
+            return canvas.Draw(pixels);
+        }
+
+        private async Task DrawAsync()
+        {
+            if (_canvas is not { } canvas || _clock is not { } clock || _reading == clock)
             {
                 return;
             }
 
+            // One reader has the canvas until the next frame is ready. The last viewer can
+            // go away and a new one arrive in the meantime, with another clock and canvas.
+            clock.Stop();
+            _reading = clock;
             try
             {
-                var number = canvas.Next;
-                var frame = picture.Frames[number];
-                using var stream = new MemoryStream(picture.FileOf(file, number));
-                var read = BitmapDecoder.Create(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad).Frames[0];
-                var pixels = new byte[frame.Width * frame.Height * 4];
-                if ((read.PixelWidth, read.PixelHeight) != (frame.Width, frame.Height))
+                var interval = await Task.Run(() => Read(canvas));
+                if (_clock != clock)
                 {
-                    throw new FileFormatException();
+                    return;
                 }
 
-                new FormatConvertedBitmap(read, PixelFormats.Bgra32, null, 0).CopyPixels(pixels, frame.Width * 4, 0);
-                _clock!.Interval = canvas.Draw(pixels);
-                shown.Lock();
-                canvas.Pixels.CopyTo(new Span<byte>((void*)shown.BackBuffer, canvas.Pixels.Length));
-                shown.AddDirtyRect(new(0, 0, picture.Width, picture.Height));
-                shown.Unlock();
-                _clock.Start();
+                clock.Interval = interval;
+                var isFirst = Picture is null;
+                Picture ??= new(picture.Width, picture.Height, 96, 96, PixelFormats.Bgra32, null);
+                Put(Picture, canvas);
+                if (isFirst)
+                {
+                    foreach (var viewer in _viewers)
+                    {
+                        viewer.Show(Picture);
+                    }
+                }
+
+                clock.Start();
             }
             catch (Exception e) when (Pictures.IsUnreadable(e))
             {
-                IsBroken = true;
-                foreach (var viewer in _viewers.ToList())
+                if (_clock == clock)
                 {
-                    viewer.Check();
+                    IsBroken = true;
+                    foreach (var viewer in _viewers.ToList())
+                    {
+                        viewer.Check();
+                    }
                 }
+            }
+            finally
+            {
+                if (_reading == clock)
+                {
+                    _reading = null;
+                }
+            }
+        }
+
+        private static unsafe void Put(WriteableBitmap shown, MovingCanvas canvas)
+        {
+            shown.Lock();
+            try
+            {
+                canvas.Pixels.CopyTo(new Span<byte>((void*)shown.BackBuffer, canvas.Pixels.Length));
+                shown.AddDirtyRect(new(0, 0, shown.PixelWidth, shown.PixelHeight));
+            }
+            finally
+            {
+                shown.Unlock();
             }
         }
     }

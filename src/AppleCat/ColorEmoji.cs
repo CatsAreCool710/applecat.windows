@@ -300,7 +300,7 @@ internal sealed class EmojiPicture : FrameworkElement
 }
 
 /// <summary>A text with its emoji in color. Screen readers get the text itself.</summary>
-internal sealed class EmojiBlock : TextBlock
+internal class EmojiBlock : TextBlock
 {
     public static readonly DependencyProperty ShownProperty = DependencyProperty.Register(
         nameof(Shown), typeof(string), typeof(EmojiBlock), new FrameworkPropertyMetadata("", (d, _) => ((EmojiBlock)d).Fill()));
@@ -340,7 +340,7 @@ internal sealed class EmojiBlock : TextBlock
         ColorEmoji.Add(Inlines, Shown ?? "", Theme.Preferences, t => new Run(t));
     }
 
-    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+    protected override AutomationPeer? OnCreateAutomationPeer() => new Peer(this);
 
     private sealed class Peer(EmojiBlock owner) : TextBlockAutomationPeer(owner)
     {

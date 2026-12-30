@@ -116,7 +116,7 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
 
         var path = Path.Combine(_folder, "own.bmp");
         File.WriteAllBytes(path, others[1]);
-        Assert.NotNull(Backdrops.Read(path));
+        Assert.NotNull(Backdrops.Reader(path));
     }
 
     [Fact]

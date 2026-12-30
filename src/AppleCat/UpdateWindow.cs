@@ -82,7 +82,7 @@ internal sealed class UpdateWindow : Dialog
             stop.ThrowIfCancellationRequested();
 
             // Asked before the installer runs, which waits for AppleCat to end.
-            if (!ScriptEditor.MayClose())
+            if (!ChatWindow.MayLeave(this, _app))
             {
                 Updater.Discard(setup);
                 Close();

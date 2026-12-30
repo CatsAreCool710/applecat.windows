@@ -134,7 +134,7 @@ Up to four buffers can be in the main window at once, beside each other or below
 
 - **Ctrl+F6** and **Ctrl+Shift+F6** go to the next and the previous split. F6 goes through the parts of all of them.
 - **Close split** takes one out of the window. It stays open in the list. Each split also has a button for it, for the mouse.
-- **Size:** drag what is between two of them. `/buffer split_size 60` gives the open one 60 percent.
+- **Size:** use Wider or Narrower in the Splits menu of a buffer or under View. For splits one above another, use Higher or Lower. Each step changes the share by five percentage points. Same size divides the room evenly. You can also drag the edge between two splits. `/buffer split_size 60` gives the open one 60 percent.
 - **Three or four in two rows,** under Splits in the View menu, or `/buffer grid`: two are beside each other in each row, and the last of three has a row for itself. The edge between the rows moves as the other one does, and `/buffer row_size 60` gives the first row 60 percent of the height.
 - **Swap splits** lets the open one and the next change places.
 

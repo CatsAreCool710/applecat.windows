@@ -38,7 +38,7 @@ internal sealed class ListWindow : Dialog
         : base(owner, content.Title, canResize: true)
     {
         Content = content;
-        ShowInTaskbar = true;
+        OnItsOwn(owner);
         _list = new RowList(content.Title) { SelectionMode = content.TakesSeveral ? SelectionMode.Extended : SelectionMode.Single, Margin = new Thickness(8, 0, 8, 0) };
         _buttons = [.. content.Buttons.Select(b => (b, MakeButton(b.Title, () => Use(b))))];
         var top = new Form();
@@ -143,13 +143,14 @@ internal static class MessageActions
 /// <summary>A picture, with what is in it as a text to read.</summary>
 internal sealed class PictureWindow : Dialog
 {
-    private PictureWindow(Window? owner, ChatApp app, ShownPicture picture, BitmapSource shown)
+    internal PictureWindow(Window? owner, ChatApp app, ShownPicture picture, BitmapSource shown)
         : base(owner, picture.Title, canResize: true)
     {
-        ShowInTaskbar = true;
+        OnItsOwn(owner);
         var image = new Image { Source = shown, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
         AutomationProperties.SetName(image, picture.Text.Length > 0 ? picture.Text : "Picture");
-        var place = new ScrollViewer { Content = image, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+        var place = new ScrollViewer { Content = image, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, IsTabStop = false };
+        AutomationProperties.SetName(place, "Picture");
         var form = new Form();
         var about = form.AddNote(picture.Text.Length > 0 ? picture.Text : "Nothing says what is in this picture.");
         AutomationProperties.SetName(about, "Description");
@@ -157,6 +158,12 @@ internal sealed class PictureWindow : Dialog
         void Resize()
         {
             var isFull = full.IsChecked == true;
+            if (!isFull && place.IsKeyboardFocusWithin)
+            {
+                full.Focus();
+            }
+
+            place.Focusable = place.IsTabStop = isFull;
             image.Stretch = isFull ? Stretch.None : Stretch.Uniform;
             place.HorizontalScrollBarVisibility = place.VerticalScrollBarVisibility = isFull ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         }
@@ -203,8 +210,8 @@ internal sealed class PictureWindow : Dialog
     }
 
     /// <summary>The window, or null when Windows can't read the picture.</summary>
-    public static PictureWindow? For(Window? owner, ChatApp app, ShownPicture picture) =>
-        Pictures.Decode(picture.Image, 2560) is BitmapSource shown ? new(owner, app, picture, shown) : null;
+    public static async Task<PictureWindow?> ForAsync(Window? owner, ChatApp app, ShownPicture picture) =>
+        await Pictures.DecodeAsync(picture.Image, 2560) is BitmapSource shown && owner?.IsLoaded != false ? new(owner, app, picture, shown) : null;
 
     private void Save(ShownPicture picture)
     {
@@ -290,7 +297,7 @@ internal sealed class PageWindow : Dialog
         : base(owner, title, canResize: true)
     {
         Size(720, 520);
-        ShowInTaskbar = true;
+        OnItsOwn(owner);
         var close = MakeButton("Close", Close, isCancel: true);
         Fill(PageView.For(this, title, HelpPage.OfMarkdown(markdown), l => Outside.Browse(app, l), close), close);
     }

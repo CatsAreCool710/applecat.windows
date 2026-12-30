@@ -200,7 +200,7 @@ public partial class DescribedTests
             {
                 PassUntil(() => Shown<RowList>(content).First().ActualHeight >= 120);
                 var list = Shown<RowList>(content).First();
-                if (list.ActualHeight < 120 || Shown<ScrollViewer>(content).First().ScrollableHeight <= 0)
+                if (list.ActualHeight < 120 || !Shown<ScrollViewer>(content).Any(s => s.ScrollableHeight > 0 && s.IsAncestorOf(list)))
                 {
                     yield return $"{window.Title} has {list.ActualHeight:F0} left for its list in a small window, and can't be scrolled";
                 }

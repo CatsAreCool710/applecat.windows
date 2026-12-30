@@ -106,33 +106,24 @@ internal sealed class MessageRow(MessageList list) : Row
             whole.Children.Add(part);
         }
 
-        if (!line.Reactions.IsEmpty || line.Preview is not null)
+        if (!line.Reactions.IsEmpty || line.Preview is not null || !line.MorePictures.IsEmpty)
         {
             var under = new StackPanel { Margin = new Thickness(16, 1, 0, 1) };
-            if (line is { Preview: { } preview, IsDeleted: false })
+            if (!line.IsDeleted)
             {
-                if (preview.Title.Length > 0)
+                if (line.Preview is { Title.Length: > 0 } preview)
                 {
                     under.Children.Add(Part(preview.Site.Length > 0 && !preview.Title.Contains(preview.Site, StringComparison.CurrentCultureIgnoreCase) ? $"{preview.Title} · {preview.Site}" : preview.Title, Theme.Dim, default));
                 }
 
                 var pictures = new WrapPanel();
-                foreach (var shown in line.MorePictures.Insert(0, preview))
+                foreach (var shown in Pictures.Below(line))
                 {
-                    if (Pictures.Read(shown, preferences.LinkPictureWidth) is { } picture)
+                    if (Pictures.Read(shown, preferences.LinkPictureWidth, moves: true) is { } image)
                     {
-                        var image = new Image
-                        {
-                            Source = picture,
-                            MaxWidth = preferences.LinkPictureWidth,
-                            MaxHeight = preferences.LinkPictureWidth * 9 / 16d,
-                            StretchDirection = StretchDirection.DownOnly,
-                            HorizontalAlignment = HorizontalAlignment.Left,
-                            Margin = new Thickness(0, 4, 8, 2),
-                            Cursor = Cursors.Hand,
-                        };
+                        image.Margin = new Thickness(0, 4, 8, 2);
+                        image.Cursor = Cursors.Hand;
                         image.MouseLeftButtonUp += (s, e) => e.Handled = MessageList.Around((DependencyObject)s)?.Enlarge(shown) == true;
-                        MovingPictures.Let(image, shown.Image, picture, s => image.Source = s);
                         pictures.Children.Add(image);
                     }
                 }

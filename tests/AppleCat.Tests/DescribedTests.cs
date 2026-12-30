@@ -880,7 +880,7 @@ public partial class DescribedTests(WindowThread windows)
                 new("most", "Most results", "50") { Kind = Core.Extensions.ExtensionSettingKind.Number, Least = 1 },
             ]))),
             ("Yes or no", new QuestionWindow(null, app, new Question("Clear the list?", "Finished ones are removed.", []) { Yes = "Clear" })),
-            ("Picture", PictureWindow.For(null, app, new("Feeding cats", "A gray cat beside a bowl", SamplePicture(), "https://example.org/cats"))!),
+            ("Picture", PictureFor(app, new("Feeding cats", "A gray cat beside a bowl", SamplePicture(), "https://example.org/cats"))!),
             ("Update", new UpdateWindow(null, app, new Updater(app, "0.1.0"), new("0.2.0", false, "## New\n- **More**", new("https://example.org/"), new("https://example.org/a"), 5, ""), _ => { }, () => Task.CompletedTask)),
             ("Install", new InstallWindow(null, app, Package())),
             ("Import networks", new ImportWindow(null, app, Importing.Read("N=Example\nI=ann\nP=secret\nL=6\nF=4\nS=irc.example.org/6697\nJ=#cats\n\nN=Other\nS=irc.other.example\n"))),

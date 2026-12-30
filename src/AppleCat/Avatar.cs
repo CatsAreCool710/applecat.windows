@@ -30,24 +30,38 @@ internal static class Avatar
     /// <summary>How wide they are read. Enough for the largest zoom.</summary>
     private const int Width = 64;
 
-    private static readonly ConditionalWeakTable<byte[], StrongBox<ImageSource?>> Known = [];
+    private static readonly ConditionalWeakTable<byte[], Task<ImageSource?>> Known = [];
 
-    /// <summary>The picture, or null when there is none or it can't be read.</summary>
+    /// <summary>Where the picture will be shown, or null when there is none.</summary>
     public static Ellipse? Of(ReadOnlyMemory<byte> picture, double size)
     {
-        if (Read(picture) is not { } source)
+        if (picture.IsEmpty)
         {
             return null;
         }
 
+        var round = new Ellipse { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+        _ = FillAsync(round, picture);
+        return round;
+    }
+
+    private static async Task FillAsync(Ellipse round, ReadOnlyMemory<byte> picture)
+    {
+        var reading = MemoryMarshal.TryGetArray(picture, out var held) && held is { Array: { } array, Offset: 0 } && held.Count == array.Length
+            ? Known.GetValue(array, file => Pictures.DecodeAsync(file, Width))
+            : Pictures.DecodeAsync(picture, Width);
+        if (await reading is not { } source)
+        {
+            round.Visibility = Visibility.Collapsed;
+            return;
+        }
+
         var brush = new ImageBrush(source) { Stretch = Stretch.UniformToFill };
-        var round = new Ellipse { Width = size, Height = size, Fill = brush, VerticalAlignment = VerticalAlignment.Center };
+        round.Fill = brush;
         if (MovingPictures.Let(round, picture, source, s => brush.ImageSource = s) is null)
         {
             brush.Freeze();
         }
-
-        return round;
     }
 
     /// <summary>The same, for between words.</summary>
@@ -61,9 +75,4 @@ internal static class Avatar
         round.Margin = new Thickness(0, 0, size / 4, 0);
         return new InlineUIContainer(round) { BaselineAlignment = BaselineAlignment.Center };
     }
-
-    private static ImageSource? Read(ReadOnlyMemory<byte> picture) =>
-        picture.IsEmpty ? null
-        : MemoryMarshal.TryGetArray(picture, out var held) && held.Array is { } array ? Known.GetValue(array, _ => new(Pictures.Decode(picture, Width))).Value
-        : Pictures.Decode(picture, Width);
 }

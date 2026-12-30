@@ -33,7 +33,7 @@ internal sealed class ScreenWindow : Dialog
         : base(owner, screen.Title, canResize: true)
     {
         Screen = screen;
-        ShowInTaskbar = true;
+        OnItsOwn(owner);
         Fill(new ScrollViewer { Content = _parts, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }, MakeButton("Close", Close, isCancel: true));
         Size(520, 420);
         screen.Changed += Refresh;

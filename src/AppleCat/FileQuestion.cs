@@ -27,9 +27,11 @@ internal static class FileQuestion
         $"Send {what} to {where.Network.App.Uploads.Place(where.Network)}? Anyone who has the link can see it."
         + (Uploads.IsEncryptedChat(where) ? $" {Uploads.NotEncrypted}." : "");
 
-    /// <summary>Asks. In an encrypted chat, No is what Enter does.</summary>
-    public static bool Ask(Window owner, Conversation where, string what) =>
-        MessageBox.Show(owner, TextFor(where, what), "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, Uploads.IsEncryptedChat(where) ? MessageBoxResult.No : MessageBoxResult.Yes) == MessageBoxResult.Yes;
+    /// <summary>The question says that the file isn't encrypted where the messages are. Enter says no to it then.</summary>
+    internal static bool IsWarning(string question) => question.Contains(Uploads.NotEncrypted, StringComparison.Ordinal);
+
+    public static bool Ask(Window owner, string question) =>
+        MessageBox.Show(owner, question, "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question, IsWarning(question) ? MessageBoxResult.No : MessageBoxResult.Yes) == MessageBoxResult.Yes;
 
     /// <summary>What to call these files in the question.</summary>
     public static string NameOf(IReadOnlyList<string> files) => files.Count == 1 ? System.IO.Path.GetFileName(files[0]) : $"{files.Count} files";

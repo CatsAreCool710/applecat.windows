@@ -471,12 +471,20 @@ public partial class DescribedTests
         // What isn't a picture is said, and leaves the usual background.
         var other = Path.Combine(folder, "other.png");
         File.WriteAllText(other, "meow");
-        if (SettingsWindow.WhyNoPicture(file) is { } problem)
+        static string? CheckFile(string path)
+        {
+            var answer = Backdrops.WhyNotAsync(path);
+            PassUntil(() => answer.IsCompleted);
+            Assert.True(answer.IsCompletedSuccessfully);
+            return answer.GetAwaiter().GetResult();
+        }
+
+        if (CheckFile(file) is { } problem)
         {
             yield return "A good picture is refused: " + problem;
         }
 
-        if (SettingsWindow.WhyNoPicture(other) is null || SettingsWindow.WhyNoPicture(Path.Combine(folder, "none.png")) is null)
+        if (CheckFile(other) is null || CheckFile(Path.Combine(folder, "none.png")) is null)
         {
             yield return "A file that is no picture is taken for one";
         }
@@ -568,7 +576,7 @@ public partial class DescribedTests
             var app = WindowThread.Make().App;
             Theme.Use(new Preferences { Theme = ThemeChoice.Light, Animations = Motion.Always });
             MovingPictures.IsStill = () => false;
-            var window = PictureWindow.For(null, app, new("Cats", "Two cats", Moving(), null))!;
+            var window = PictureFor(app, new("Cats", "Two cats", Moving(), null))!;
             if (LogicalTree(window).OfType<CheckBox>().SingleOrDefault(c => (string)c.Content == "_Play") is not { IsChecked: true })
             {
                 yield return "The picture window can't stop a moving picture";
