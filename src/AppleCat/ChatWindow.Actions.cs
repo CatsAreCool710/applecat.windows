@@ -781,7 +781,14 @@ internal sealed partial class ChatWindow : IClientActions
             return;
         }
 
-        if (Portable.WhyNot(Portable.ProgramFolder, _folder, picker.FolderName) is { } problem)
+        var folder = picker.FolderName;
+        var problem = await Portable.WhyNotAsync(Portable.ProgramFolder, _folder, folder);
+        if (Main._isExiting || !IsLoaded)
+        {
+            return;
+        }
+
+        if (problem is not null)
         {
             MessageBox.Show(this, problem + ".", "Create portable copy", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
@@ -799,12 +806,19 @@ internal sealed partial class ChatWindow : IClientActions
         Announce("Copying");
         try
         {
-            Announce(await CopyToAsync(picker.FolderName, takesData == MessageBoxResult.Yes));
+            var answer = await CopyToAsync(folder, takesData == MessageBoxResult.Yes);
+            if (!Main._isExiting && IsLoaded)
+            {
+                Announce(answer);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             ErrorLog.Write(e);
-            MessageBox.Show(this, "The copy couldn't be finished: " + e.Message, "Create portable copy", MessageBoxButton.OK, MessageBoxImage.Error);
+            if (!Main._isExiting && IsLoaded)
+            {
+                MessageBox.Show(this, "The copy couldn't be finished: " + e.Message, "Create portable copy", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
     }
 

@@ -39,7 +39,7 @@ internal sealed partial class ChatWindow
 
     async Task<ClientAnswer> IClientActions.CopyPortableAsync(string folder, bool hasData)
     {
-        if (Portable.WhyNot(Portable.ProgramFolder, _folder, folder) is { } problem)
+        if (await Portable.WhyNotAsync(Portable.ProgramFolder, _folder, folder) is { } problem)
         {
             return new(false, problem);
         }
@@ -126,6 +126,6 @@ internal sealed partial class ChatWindow
     {
         _app.SaveNow();
         await Portable.MakeAsync(Portable.ProgramFolder, folder, hasData ? _folder : null, _folder, _app.History);
-        return "Portable copy created in " + folder + (Portable.HasRuntime ? "" : ". It needs .NET 11 on the computer it runs on");
+        return "Portable copy created in " + folder + (await Task.Run(() => Portable.HasRuntime) ? "" : ". It needs .NET 11 on the computer it runs on");
     }
 }
