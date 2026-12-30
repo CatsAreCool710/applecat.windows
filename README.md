@@ -6,7 +6,7 @@ Status: the first version is written, and not released yet. Its logic is tested 
 
 ## Running it
 
-Installers and portable copies are on the [releases page](https://github.com/CatsAreCool710/applecat.windows/releases). GitHub signs for each download which commit and workflow made it: `gh attestation verify FILE --repo CatsAreCool710/applecat.windows`.
+Installers and portable copies are on the [releases page](https://github.com/CatsAreCool710/applecat.windows/releases). Under **Assets**, choose the file ending in `setup.exe` to install AppleCat or `portable.zip` to run it without installing. GitHub signs for each download which commit and workflow made it: `gh attestation verify FILE --repo CatsAreCool710/applecat.windows`.
 
 To build it yourself, you need 64-bit Windows 10 (version 1809 or later) or 11, and the .NET 11 SDK. Get it with its libraries, which are submodules:
 

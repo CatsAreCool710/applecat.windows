@@ -12,6 +12,7 @@ under What's new after it. So a version without notes, or with an odd section, i
 """
 
 import datetime
+import os
 import pathlib
 import re
 import subprocess
@@ -129,6 +130,18 @@ def start_next(version):
     commit(f"Start {version}")
 
 
+def print_notes(body):
+    version = os.environ.get("VERSION")
+    if version:
+        project = os.environ.get("GITHUB_REPOSITORY", "CatsAreCool710/applecat.windows")
+        base = f"https://github.com/{project}/releases/download/v{version}"
+        print("### Downloads\n")
+        print(f"- [Installer for Windows]({base}/AppleCat-{version}-setup.exe)")
+        print(f"- [Portable copy for Windows, with settings in its own folder]({base}/AppleCat-{version}-portable.zip)")
+        print("\n---\n")
+    print(body)
+
+
 def dev_notes(since):
     _, date, body = check()
     parts = []
@@ -142,7 +155,7 @@ def dev_notes(since):
         parts.append("### Since the last development build\n\n" + ("\n\n".join(gained) or "Nothing that you would notice."))
     if date == "Unreleased" and body:
         parts.append("### Everything new in the next version\n\n" + re.sub(r"^### ", "#### ", body, flags=re.M))
-    print("\n\n".join(parts) or "Nothing that you would notice.")
+    print_notes("\n\n".join(parts) or "Nothing that you would notice.")
 
 
 def main(words):
@@ -151,7 +164,7 @@ def main(words):
         case ["check"]:
             print("The changelog is in order, at " + check()[0])
         case ["notes"]:
-            print(check()[2])
+            print_notes(check()[2])
         case ["dev-notes", *rest] if len(rest) < 2:
             dev_notes(rest[0] if rest else "")
         case ["next", version] if VERSION.fullmatch(version):
