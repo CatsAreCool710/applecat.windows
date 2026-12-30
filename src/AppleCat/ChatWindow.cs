@@ -100,14 +100,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
         MakeWritingBars();
         BuildLayout();
         MakeActions();
+        _keys = new KeyMap(_actions, app.Preferences.Keys, CommandKeys);
         BuildMenus();
         (Width, Height, WindowStartupLocation) = (Math.Max(400, place.Width), Math.Max(300, place.Height), WindowStartupLocation.CenterScreen);
         Loaded += (_, _) => Restore();
         Listen();
         if (isUnseen)
         {
-            // Those who only look at it want to know the keys too.
-            _keys = new KeyMap(_actions, app.Preferences.Keys, CommandKeys);
             NameFormatBar();
             if (main is not null)
             {
@@ -761,8 +760,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
         NumberKeyUses.CheckMore(p);
         KeyChord.ForMoreWindows = p.MoreConversationKeys;
         (KeyChord.ForWindows, KeyChord.ForMessages, KeyChord.ForOther) = (p.ConversationKeys, p.MessageKeys, p.OtherMessageKeys);
+        var previous = _keys;
         _keys = new KeyMap(_actions, p.Keys, CommandKeys);
-        BuildMenus();
+        if (!_keys.All.SequenceEqual(previous.All) || _keys.All.Any(k => _keys.Find(k) != previous.Find(k)))
+        {
+            BuildMenus();
+        }
+
         if (_main is null)
         {
             Theme.Use(p);

@@ -109,14 +109,46 @@ internal static class Theme
         // An outline that can be seen, on whatever has the keyboard. The usual ones are faint.
         EventManager.RegisterClassHandler(
             typeof(FrameworkElement), Keyboard.PreviewGotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(ShowFocus), true);
-        SystemEvents.UserPreferenceChanged += (_, _) => Application.Current?.Dispatcher.BeginInvoke(Apply);
+        SystemEvents.UserPreferenceChanged += (_, _) => WindowsChanged();
         Use(preferences);
+    }
+
+    private static int _waiting;
+    private static WindowsLook? _last;
+
+    private sealed record WindowsLook(
+        bool IsContrast, bool IsDark, Rgb Accent, double Scale,
+        Color Back, Color Text, Color Selected, Color SelectedText, Color Link,
+        string MessageFont, string MenuFont, string StatusFont, double MessageSize, double MenuSize, double StatusSize);
+
+    private static WindowsLook LookOfWindows(Rgb? accent = null) => new(
+        SystemParameters.HighContrast, IsWindowsDark(), accent ?? new Rgb(SystemColors.AccentColor.R, SystemColors.AccentColor.G, SystemColors.AccentColor.B), WindowsTextScale(),
+        SystemColors.WindowColor, SystemColors.WindowTextColor, SystemColors.HighlightColor, SystemColors.HighlightTextColor, SystemColors.HotTrackColor,
+        SystemFonts.MessageFontFamily.Source, SystemFonts.MenuFontFamily.Source, SystemFonts.StatusFontFamily.Source,
+        SystemFonts.MessageFontSize, SystemFonts.MenuFontSize, SystemFonts.StatusFontSize);
+
+    internal static void WindowsChanged(Rgb? accent = null)
+    {
+        if (Application.Current?.Dispatcher is not { } dispatcher || Interlocked.Exchange(ref _waiting, 1) != 0)
+        {
+            return;
+        }
+
+        dispatcher.BeginInvoke(() =>
+        {
+            Volatile.Write(ref _waiting, 0);
+            var look = LookOfWindows(accent);
+            if (_last != look)
+            {
+                Apply(look);
+            }
+        });
     }
 
     public static void Use(Preferences preferences)
     {
         _preferences = preferences;
-        Apply();
+        Apply(LookOfWindows());
     }
 
     /// <summary>Makes a window's content as large as the user wants it.</summary>
@@ -131,13 +163,14 @@ internal static class Theme
 
     private static void Resize(FrameworkElement element, double scale) => element.LayoutTransform = scale == 1 ? Transform.Identity : new ScaleTransform(scale, scale);
 
-    private static void Apply()
+    private static void Apply(WindowsLook look)
     {
+        _last = look;
         System.Windows.Media.RenderOptions.ProcessRenderMode = Preferences.UsesGraphicsCard ? System.Windows.Interop.RenderMode.Default : System.Windows.Interop.RenderMode.SoftwareOnly;
         var app = Application.Current;
-        IsContrast = SystemParameters.HighContrast;
-        Accents.System = new Rgb(SystemColors.AccentColor.R, SystemColors.AccentColor.G, SystemColors.AccentColor.B);
-        var colors = Colors = WindowColors.Of(_preferences, IsWindowsDark());
+        IsContrast = look.IsContrast;
+        Accents.System = look.Accent;
+        var colors = Colors = WindowColors.Of(_preferences, look.IsDark);
         var isDark = !IsContrast && colors.IsDark;
         var mode = IsContrast ? ThemeMode.None : isDark ? ThemeMode.Dark : ThemeMode.Light;
         if (app.ThemeMode != mode)
@@ -145,7 +178,7 @@ internal static class Theme
             app.ThemeMode = mode;
         }
 
-        Scale = Math.Clamp(_preferences.TextScale * WindowsTextScale(), 0.5, 6);
+        Scale = Math.Clamp(_preferences.TextScale * look.Scale, 0.5, 6);
 
         Background = IsContrast ? SystemColors.WindowColor : Readable.From(colors.Back);
         var resources = app.Resources;

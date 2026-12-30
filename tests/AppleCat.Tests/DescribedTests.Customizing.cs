@@ -273,4 +273,54 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Fact]
+    public Task Windows_changes_only_redraw_the_look_once_when_it_changes() => windows.Run(async () =>
+    {
+        var count = 0;
+        void Count() => count++;
+        Theme.Changed += Count;
+        try
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                Theme.WindowsChanged();
+            }
+
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(0, count);
+            var accent = Accents.System == Rgb.From(0x773322) ? Rgb.From(0x224466) : Rgb.From(0x773322);
+            for (var i = 0; i < 5; i++)
+            {
+                Theme.WindowsChanged(accent);
+            }
+
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Equal(1, count);
+            Assert.Equal(accent, Accents.System);
+        }
+        finally
+        {
+            Theme.Changed -= Count;
+            Theme.Use(new Preferences());
+        }
+    });
+
+    [Fact]
+    public Task The_menus_stay_until_their_keys_change() => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var room = t.App.Current = t.Network.Server;
+        var window = WindowOf(t.App);
+        var line = new ChatLine(t.App.Wording) { Kind = LineKind.Message, Text = "one", Time = t.App.Clock.GetUtcNow() };
+        object First() => window.MenusFor(room, line, "ann").First().Items[0];
+        window.UseLook();
+        var first = First();
+        window.UseLook();
+        Assert.Same(first, First());
+        t.App.Preferences.Keys["bold"] = "F9";
+        window.UseLook();
+        Assert.NotSame(first, First());
+        Assert.Equal("bold", ((IClientActions)window).ActionWith("F9")?.Name);
+    });
 }
