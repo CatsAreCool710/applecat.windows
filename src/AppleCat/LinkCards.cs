@@ -53,11 +53,25 @@ internal static class LinkCards
             }
 
             isAsked = true;
-            if (await here.Network.App.LinkPreviews.CardAsync(ChatApp.HomeOf(here, line), line, target) is { } found)
+            await FillAsync(card, target, () => here.Network.App.LinkPreviews.CardAsync(ChatApp.HomeOf(here, line), line, target));
+        };
+    }
+
+    /// <summary>Puts what is at the address into the card. Whatever goes wrong with that, the card keeps the address.</summary>
+    internal static async Task FillAsync(ToolTip card, string target, Func<Task<LinkPreview?>> look)
+    {
+        try
+        {
+            if (await look() is { } found)
             {
                 card.Content = Draw(found, target);
             }
-        };
+        }
+        catch (Exception e)
+        {
+            // It was only pointed at, so nobody waits for an answer.
+            ErrorLog.Write(e);
+        }
     }
 
     internal static StackPanel Draw(LinkPreview found, string target)

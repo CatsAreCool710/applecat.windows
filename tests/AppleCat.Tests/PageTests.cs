@@ -15,13 +15,14 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Windows.Controls;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
 using AppleCat.Core.Tests;
 
 namespace AppleCat.Tests;
 
-/// <summary>What pages have in them. Nothing is shown.</summary>
+/// <summary>What pages and cards of links have in them. Nothing is shown.</summary>
 public sealed class PageTests
 {
     [Theory]
@@ -78,4 +79,23 @@ public sealed class PageTests
             Assert.Same(body, PageView.Known(body));
         }
     });
+
+    [Fact]
+    public void A_card_keeps_the_address_when_looking_it_up_fails()
+    {
+        Exception? failure = null;
+        object? content = null;
+        var thread = new Thread(() =>
+        {
+            var card = new ToolTip { Content = "https://cats.test/" };
+            failure = Record.Exception(() => LinkCards.FillAsync(card, "https://cats.test/", () => throw new InvalidOperationException("broken")).GetAwaiter().GetResult())
+                ?? Record.Exception(() => LinkCards.FillAsync(card, "https://cats.test/", () => Task.FromException<LinkPreview?>(new InvalidDataException())).GetAwaiter().GetResult());
+            content = card.Content;
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(failure);
+        Assert.Equal("https://cats.test/", content);
+    }
 }
