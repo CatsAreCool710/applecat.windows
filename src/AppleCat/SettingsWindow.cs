@@ -75,6 +75,7 @@ internal sealed partial class SettingsWindow : Dialog
         _sounds = new(preferences);
         _files = new(preferences.SoundFiles);
         _p = preferences;
+        _lineHeights = Including([100, 115, 125, 150, 175, 200, 250], _p.LineHeight);
         _keeping = HistoryLimits.Of(preferences);
         Closed += (_, _) => _closed = true;
         _folder = dataFolder;
@@ -402,17 +403,12 @@ internal sealed partial class SettingsWindow : Dialog
         box.Unchecked += (_, _) => ShowPreview();
     }
 
+    private static int[] Including(int[] choices, int value) => choices.Contains(value) ? choices : [.. choices.Append(value).Order()];
+
     private ComboBox Percent(Form form, string label, int[] choices, int value, Action<Preferences, int> keep)
     {
-        var at = Array.IndexOf(choices, choices.MinBy(c => Math.Abs(c - value)));
-        return Pick(form, label, [.. choices.Select(c => (c / 100.0).ToString("P0", CultureInfo.CurrentCulture))], at, (p, v) =>
-        {
-            // One set with a command can lie between these. Leave it unless another was chosen.
-            if (v != at)
-            {
-                keep(p, choices[v]);
-            }
-        });
+        var sizes = Including(choices, value);
+        return Pick(form, label, [.. sizes.Select(Percentage)], Array.IndexOf(sizes, value), (p, v) => keep(p, sizes[v]));
     }
 
     private CheckBox Check(Form form, string label, bool value, Action<bool> keep)
@@ -1017,7 +1013,7 @@ internal sealed partial class SettingsWindow : Dialog
         var fonts = FontsWith(_p.Font);
         Pick(f, "_Font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.Font, StringComparison.OrdinalIgnoreCase))), (p, v) => p.Font = v <= 0 ? "" : fonts[v]);
         _spacing = Pick(f, "_Spacing", ["Tight", "Normal", "Relaxed"], (int)_p.Spacing, (p, v) => p.Spacing = (MessageSpacing)v);
-        _lineHeight = Percent(f, "Line _height", LineHeights, _p.LineHeight, (p, v) => p.LineHeight = v);
+        _lineHeight = Percent(f, "Line _height", _lineHeights, _p.LineHeight, (p, v) => p.LineHeight = v);
         Number(f, "Longest line of a message, in characters (0 for the width of the list)", _p.MessageWidth, 0, 500, v => _p.MessageWidth = v is > 0 and < 20 ? 20 : v);
         Tick(f, "_Dividers between messages", _p.HasDividers, (p, v) => p.HasDividers = v);
         Tick(f, "Shade e_very other message", _p.ShadesRows, (p, v) => p.ShadesRows = v);
@@ -1438,7 +1434,7 @@ internal sealed partial class SettingsWindow : Dialog
         return f;
     }
 
-    private static readonly int[] LineHeights = [100, 115, 125, 150, 175, 200, 250];
+    private readonly int[] _lineHeights;
     private ComboBox? _spacing;
     private ComboBox? _lineHeight;
     private Action? _followDensity;
@@ -1461,7 +1457,7 @@ internal sealed partial class SettingsWindow : Dialog
             Densities.Apply(wanted, (Density)density.SelectedIndex);
             isApplying = true;
             _spacing!.SelectedIndex = (int)wanted.Spacing;
-            _lineHeight!.SelectedIndex = Array.IndexOf(LineHeights, wanted.LineHeight);
+            _lineHeight!.SelectedIndex = Array.IndexOf(_lineHeights, wanted.LineHeight);
             compact.IsChecked = wanted.IsCompact;
             isApplying = false;
         };
@@ -1473,7 +1469,7 @@ internal sealed partial class SettingsWindow : Dialog
                 density.SelectedIndex = (int)Densities.Of(new Preferences
                 {
                     Spacing = (MessageSpacing)Math.Max(0, _spacing!.SelectedIndex),
-                    LineHeight = LineHeights[Math.Max(0, _lineHeight!.SelectedIndex)],
+                    LineHeight = _lineHeights[Math.Max(0, _lineHeight!.SelectedIndex)],
                     IsCompact = compact.IsChecked == true,
                 });
                 isApplying = false;

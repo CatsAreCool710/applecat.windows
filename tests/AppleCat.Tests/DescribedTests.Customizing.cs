@@ -1,0 +1,103 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Globalization;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using System.Windows.Threading;
+using AppleCat.Core;
+using AppleCat.Irc.Text;
+using Xunit;
+
+namespace AppleCat.Tests;
+
+public partial class DescribedTests
+{
+    [Fact]
+    public Task A_size_set_by_command_can_be_changed_to_the_next_one() => windows.Run(async () =>
+    {
+        var t = WindowThread.Make();
+        var p = t.App.Preferences;
+        p.MessageSize = p.BoxSize = p.TreeSize = p.NickListSize = p.LineHeight = 120;
+        var settings = SettingsFor(t.App);
+        try
+        {
+            foreach (var label in new[] { "Text size of messages", "Text size of the message box", "Text size of the buffer list", "Line height" })
+            {
+                var size = Setting<ComboBox>(settings, label);
+                Assert.Equal(1.2.ToString("P0", CultureInfo.CurrentCulture), size.SelectedItem);
+                size.SelectedItem = 1.25.ToString("P0", CultureInfo.CurrentCulture);
+            }
+
+            Assert.True(await settings.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
+            Assert.Equal((125, 125, 125, 125, 120), (p.MessageSize, p.BoxSize, p.TreeSize, p.LineHeight, p.NickListSize));
+        }
+        finally
+        {
+            settings.Close();
+        }
+    });
+
+    [Fact]
+    public Task Setup_shows_the_actual_size_between_two_choices() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        app.Preferences.TextScale = 1.2;
+        var setup = new SetupWindow(null!, app);
+        try
+        {
+            var size = Assert.Single(LogicalTree(setup).OfType<ComboBox>(), c => AutomationProperties.GetName(c) == "Text size");
+            Assert.Equal(1.2.ToString("P0", CultureInfo.CurrentCulture), size.SelectedItem);
+            size.SelectedIndex++;
+            Assert.Equal(1.25.ToString("P0", CultureInfo.CurrentCulture), size.SelectedItem);
+        }
+        finally
+        {
+            setup.Close();
+        }
+    });
+
+    [Fact]
+    public Task A_saved_line_height_between_choices_still_follows_spacing() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        app.Preferences.LineHeight = 120;
+        var settings = SettingsFor(app);
+        try
+        {
+            var spacing = NetworkField<ComboBox>(settings, "Space");
+            var height = Setting<ComboBox>(settings, "Line height");
+            foreach (var density in new[] { Density.Relaxed, Density.Compact, Density.Normal })
+            {
+                var p = new Preferences();
+                Densities.Apply(p, density);
+                spacing.SelectedIndex = (int)density;
+                Assert.Equal((p.LineHeight / 100.0).ToString("P0", CultureInfo.CurrentCulture), height.SelectedItem);
+            }
+
+            height.SelectedItem = 1.2.ToString("P0", CultureInfo.CurrentCulture);
+            Assert.Equal((int)Density.Custom, spacing.SelectedIndex);
+        }
+        finally
+        {
+            settings.Close();
+        }
+    });
+}

@@ -41,13 +41,13 @@ internal sealed class SetupWindow : Dialog
         _previous = app.UsualNick;
         _nick = f.AddText("_Nick", _previous, purpose: InputScopeNameValue.LogOnName);
         Choice(f, "_Theme", ["Same as Windows", "Light", "Dark"], (int)p.Theme, v => p.Theme = (ThemeChoice)v);
-        var size = Array.FindIndex(Sizes, s => s >= p.TextScale);
-        Choice(f, "Text si_ze", Sizes.Select(s => s.ToString("P0", System.Globalization.CultureInfo.CurrentCulture)), size < 0 ? Sizes.Length - 1 : size, v =>
+        var sizes = Sizes.Contains(p.TextScale) ? Sizes : Sizes.Append(p.TextScale).Order().ToArray();
+        var size = Array.IndexOf(sizes, p.TextScale);
+        Choice(f, "Text si_ze", sizes.Select(s => s.ToString("P0", System.Globalization.CultureInfo.CurrentCulture)), size, v =>
         {
-            // Left alone, one that isn't in the list stays.
             if (v != size)
             {
-                p.TextScale = Sizes[v];
+                p.TextScale = sizes[v];
             }
         });
         Choice(f, "_Message layout", ["Nick and message in one line", "Nicks in a column", "Nick above the messages", "Custom"], (int)p.Layout, v => p.Layout = (MessageLayout)v);
