@@ -49,11 +49,14 @@ internal sealed class FoundWindow : Dialog
             _where = form.AddChoice("_In", [here.Title, "Everywhere"], 0);
             _where.SelectionChanged += async (_, _) =>
             {
-                await LoadAsync();
-                _app.Announcer.Answer(Count);
+                if (await LoadAsync())
+                {
+                    _app.Announcer.Answer(Count);
+                }
             };
         }
 
+        Closed += (_, _) => _search++;
         _list = new RowList(Title) { MinHeight = 200 };
         _list.Chosen += _ => Use(isOpened: _isLinks);
         _list.ContextMenu = ChatWindow.MakeContextMenu(_list, FillMenu);
@@ -84,11 +87,25 @@ internal sealed class FoundWindow : Dialog
 
     public bool IsEmpty => _list.Items.Count == 0;
 
-    private async Task LoadAsync()
+    internal Func<Conversation?, Task<ImmutableArray<FoundLink>>>? ReadLinks { get; init; }
+
+    private int _search;
+
+    private async Task<bool> LoadAsync()
     {
+        var search = ++_search;
         if (_isLinks)
         {
-            _links = await _app.Finding.LinksAsync(_where?.SelectedIndex == 0 ? _here : null);
+            var where = _where?.SelectedIndex == 0 ? _here : null;
+            _links = [];
+            Refresh();
+            var links = await (ReadLinks?.Invoke(where) ?? _app.Finding.LinksAsync(where));
+            if (search != _search)
+            {
+                return false;
+            }
+
+            _links = links;
         }
         else
         {
@@ -96,6 +113,7 @@ internal sealed class FoundWindow : Dialog
         }
 
         Refresh();
+        return true;
     }
 
     private void Refresh()

@@ -102,4 +102,46 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_late_list_of_links_cannot_replace_the_last_choice(bool closed) => windows.Run(async () =>
+    {
+        var t = WindowThread.Make();
+        var room = t.Network.Open("#cats", ConversationKind.Channel);
+        var first = new TaskCompletionSource<ImmutableArray<FoundLink>>();
+        var second = new TaskCompletionSource<ImmutableArray<FoundLink>>();
+        var window = new FoundWindow(null, t.App, room, isLinks: true)
+        {
+            ReadLinks = where => where is null ? first.Task : second.Task,
+        };
+        try
+        {
+            var list = Assert.Single(LogicalTree(window).OfType<RowList>());
+            var scope = Assert.Single(LogicalTree(window).OfType<ComboBox>());
+            var found = new FoundLine(t.Network.Config.Id, "#cats", new(t.App.Clock.GetUtcNow(), LineKind.Message, "ann", "about these"));
+            scope.SelectedIndex = 1;
+            scope.SelectedIndex = 0;
+            second.SetResult([new(found, "https://example.org/cat")]);
+            await t.Until(() => list.Items.Count == 1, "new links");
+            if (closed)
+            {
+                window.Close();
+            }
+
+            t.Listener.Take();
+            first.SetResult([new(found, "https://example.org/dog"), new(found, "https://example.org/bird")]);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Empty(t.Listener.Take());
+            Assert.Contains("/cat", Assert.Single(list.Items.Cast<object>()).ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (!closed)
+            {
+                window.Close();
+            }
+        }
+    });
 }
