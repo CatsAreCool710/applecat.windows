@@ -533,15 +533,15 @@ internal sealed partial class ConversationTree : TreeView
     }
 
     /// <summary>In the order of the network's conversations. The network itself is the first, but isn't among its own children.</summary>
-    private ConversationNode Insert(ConversationNode top, Conversation conversation)
+    private ConversationNode Insert(ConversationNode top, Conversation conversation, bool tells = true)
     {
-        var made = Make(conversation);
+        var made = Make(conversation, tells);
         top.Items.Insert(conversation.Network.Conversations.Skip(1).TakeWhile(c => c != conversation).Count(_nodes.ContainsKey), made);
         return made;
     }
 
     /// <summary>Takes one away, and gives whether the keyboard was at it.</summary>
-    private bool Remove(ConversationNode top, Conversation conversation, bool movesFocus)
+    private bool Remove(ConversationNode top, Conversation conversation, bool movesFocus, bool tells = true)
     {
         if (!_nodes.TryGetValue(conversation, out var node))
         {
@@ -551,7 +551,7 @@ internal sealed partial class ConversationTree : TreeView
         var hadFocus = node.IsKeyboardFocusWithin;
         var index = top.Items.IndexOf(node);
         top.Items.Remove(node);
-        Forget(conversation);
+        Forget(conversation, tells);
         if (hadFocus && movesFocus)
         {
             // To its neighbor, so that focus doesn't fall out of the tree.
@@ -587,7 +587,7 @@ internal sealed partial class ConversationTree : TreeView
         foreach (var conversation in e.OldItems?.OfType<Conversation>() ?? [])
         {
             conversation.PropertyChanged -= OnConversationChanged;
-            wasFocused |= Remove(top, conversation, movesFocus: !isMove);
+            wasFocused |= Remove(top, conversation, movesFocus: !isMove, tells: false);
         }
 
         foreach (var conversation in e.NewItems?.OfType<Conversation>() ?? [])
@@ -598,7 +598,7 @@ internal sealed partial class ConversationTree : TreeView
                 continue;
             }
 
-            var made = Insert(top, conversation);
+            var made = Insert(top, conversation, tells: false);
             if (isMove && (wasFocused || (top.IsKeyboardFocusWithin && Shown == conversation)))
             {
                 made.Focus();
@@ -609,20 +609,30 @@ internal sealed partial class ConversationTree : TreeView
         {
             SelectCurrent();
         }
+
+        // Tabs and separate windows also need to know about buffers hidden by the filter.
+        Changed?.Invoke();
     }
 
-    private ConversationNode Make(Conversation conversation)
+    private ConversationNode Make(Conversation conversation, bool tells = true)
     {
-        Changed?.Invoke();
+        if (tells)
+        {
+            Changed?.Invoke();
+        }
+
         return _nodes[conversation] = new ConversationNode(conversation);
     }
 
-    private void Forget(Conversation conversation)
+    private void Forget(Conversation conversation, bool tells = true)
     {
         if (_nodes.Remove(conversation, out var node))
         {
             node.Release();
-            Changed?.Invoke();
+            if (tells)
+            {
+                Changed?.Invoke();
+            }
         }
     }
 }

@@ -1,0 +1,67 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Input;
+using AppleCat.Core;
+
+namespace AppleCat.Tests;
+
+public partial class DescribedTests
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_unread_filter_only_hides_rows_in_the_tree(bool quiet) => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        app.IsActive = false;
+        var network = app.Networks[0];
+        var cats = network.Open("#cats", ConversationKind.Channel);
+        app.Current = cats;
+        app.Preferences.ConversationTabs = TabPlace.Top;
+        app.Preferences.TreeFilter = quiet ? TreeFilter.Unread : TreeFilter.All;
+        var closed = false;
+        var main = ChatWindow.Unseen(app, own => own.Closed += (_, _) => closed = true);
+        main.ShowSplits();
+        var tabs = LogicalTree((FrameworkElement)main.Content).OfType<ConversationTabs>().Single();
+        var changes = 0;
+        main.Around.Tree!.Changed += () => changes++;
+        var dogs = network.Open("#dogs", ConversationKind.Channel);
+        var added = changes;
+        changes = 0;
+        var onTabs = tabs.Items.Cast<ConversationTab>().Select(t => t.Conversation).ToList();
+        Assert.True(app.ListOrder.Move(dogs, 0));
+        var moved = changes;
+        var after = tabs.Items.Cast<ConversationTab>().Select(t => t.Conversation).ToList();
+        Assert.Equal([network.Server, dogs, cats], app.Conversations);
+        main.ToggleOwnWindow(dogs);
+        Settle(main.Split.Area);
+        Assert.True(app.HasOwnWindow(dogs));
+        changes = 0;
+        await network.CloseAsync(dogs);
+        Settle(main.Split.Area);
+        Assert.True(closed);
+        Assert.False(app.HasOwnWindow(dogs));
+        Assert.DoesNotContain(tabs.Items.Cast<ConversationTab>(), t => t.Conversation == dogs);
+        Assert.Equal([network.Server, cats, dogs], onTabs);
+        Assert.Equal([network.Server, dogs, cats], after);
+        Assert.Equal((1, 1, 1), (added, moved, changes));
+    });
+}
