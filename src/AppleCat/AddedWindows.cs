@@ -149,7 +149,8 @@ internal sealed class PictureWindow : Dialog
         ShowInTaskbar = true;
         var image = new Image { Source = shown, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
         AutomationProperties.SetName(image, picture.Text.Length > 0 ? picture.Text : "Picture");
-        var place = new ScrollViewer { Content = image, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+        var place = new ScrollViewer { Content = image, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, IsTabStop = false };
+        AutomationProperties.SetName(place, "Picture");
         var form = new Form();
         var about = form.AddNote(picture.Text.Length > 0 ? picture.Text : "Nothing says what is in this picture.");
         AutomationProperties.SetName(about, "Description");
@@ -157,6 +158,12 @@ internal sealed class PictureWindow : Dialog
         void Resize()
         {
             var isFull = full.IsChecked == true;
+            if (!isFull && place.IsKeyboardFocusWithin)
+            {
+                full.Focus();
+            }
+
+            place.Focusable = place.IsTabStop = isFull;
             image.Stretch = isFull ? Stretch.None : Stretch.Uniform;
             place.HorizontalScrollBarVisibility = place.VerticalScrollBarVisibility = isFull ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         }

@@ -171,4 +171,35 @@ public partial class DescribedTests
         Assert.True(await Commands.TypedAsync(app, server, "/set background_picture " + file));
         Assert.Equal(file, app.Preferences.BackgroundPicture);
     });
+
+    [Fact]
+    public Task A_full_size_picture_scrolls_by_keyboard() => windows.Run(() =>
+    {
+        var window = PictureWindow.For(null, WindowThread.Make().App, new("Cats", "Black cat", SamplePicture()))!;
+        try
+        {
+            var full = LogicalTree(window).OfType<CheckBox>().Single(b => b.Content is "_Full size");
+            var place = LogicalTree(window).OfType<ScrollViewer>().Single(s => s.Content is Image);
+            ((Panel)place.Parent).Children.Remove(place);
+            using var source = Unseen(place, 120, 100);
+            full.IsChecked = true;
+            Settle(place);
+            Assert.True(place.Focusable && place.IsTabStop);
+            Assert.Equal("Picture", AutomationProperties.GetName(place));
+            foreach (var key in new[] { Key.PageDown, Key.Right })
+            {
+                WaitForKeys();
+                place.RaiseEvent(new KeyEventArgs(new Held(), source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
+                Settle(place);
+            }
+
+            Assert.True(place.VerticalOffset > 0 && place.HorizontalOffset > 0);
+            full.IsChecked = false;
+            Assert.False(place.IsTabStop || place.Focusable);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }
