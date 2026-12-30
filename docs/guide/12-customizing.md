@@ -28,7 +28,11 @@ An alias is a name of your own for one or more commands. AppleCat comes with som
 
     /exec ipconfig
 
-`/exec -o` sends it to the open channel or chat instead, and `/exec -msg ann` to ann. Mistakes that the program writes stay with you either way. Up to 20 lines are read to you. Of more, you hear how many there are, and find them in the message list.
+`/exec -o` sends it to the open channel or chat instead, and `/exec -msg ann` to ann. Mistakes that the program writes stay with you either way.
+
+AppleCat treats output in the first two seconds after the program starts as an answer to your command. After that, the speech settings of the buffer apply. You hear up to 20 lines at a time. After three seconds of quiet, or when you type something to the program with `/exec -in`, AppleCat starts counting again. When the program ends, it tells you how many lines it left out of the message list.
+
+`/exec -window %0` moves the output of program 0 to your current buffer. If you close the buffer, new lines go to the server buffer.
 
 `/exec` by itself lists what is still running, and `/exec -close %0` ends number 0. All of them end when AppleCat closes.
 
