@@ -280,7 +280,7 @@ internal sealed partial class ChatWindow
     }
 
     /// <summary>What to say of one that is opened. In a buffer with several, that is also which of them the user types to.</summary>
-    private static string SpokenOf(Conversation conversation) => conversation.IsPart ? $"{conversation.Buffer.Spoken}. To {conversation.Title}" : conversation.Spoken;
+    internal static string SpokenOf(Conversation conversation) => conversation.IsPart ? $"{conversation.Buffer.Spoken}. To {conversation.TalkName}" : conversation.Spoken;
 
     /// <summary>Everything around the panes is about the open conversation.</summary>
     private void ShowOpen(bool isQuiet)

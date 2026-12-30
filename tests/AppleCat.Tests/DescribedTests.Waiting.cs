@@ -181,4 +181,34 @@ public partial class DescribedTests
         t.App.Current = ann;
         Assert.Equal("  next", box.Text);
     });
+
+    [Fact]
+    public Task Two_channels_of_the_same_name_say_their_networks_when_typing_to_them() => windows.Run(async () =>
+    {
+        var first = new NetworkConfig { Name = "First", ConnectAtStart = false };
+        var second = new NetworkConfig { Name = "Second", ConnectAtStart = false };
+        await using var t = new TestApp(settings: new Settings { Networks = [first, second] });
+        var cats = t.App.Networks[0].Open("#cats", ConversationKind.Channel);
+        var other = t.App.Networks[1].Open("#cats", ConversationKind.Channel);
+        t.App.Current = t.App.Networks[1].Server;
+        t.App.Current = t.Network.Server;
+        var window = WindowOf(t.App);
+        var made = t.App.AddWindow("pets", Levels.None)!;
+        Assert.True(t.App.Hold(made, cats));
+        t.App.Current = made;
+        Assert.Same(cats, window.Split.Active.Shown);
+        var box = window.Split.Active.Box;
+        string[] Items() => [.. window.TypeToItems(made).Items.Cast<MenuItem>().Select(i => (string)i.Header)];
+        Assert.Equal("Message to #cats", NameOf(box));
+        Assert.Equal(["#cats"], Items());
+        Assert.EndsWith("To #cats", ChatWindow.SpokenOf(cats), StringComparison.Ordinal);
+        Assert.True(t.App.Hold(made, other));
+        Assert.Equal("#cats on First", cats.TalkName);
+        Assert.Equal("Message to #cats on First", NameOf(box));
+        Assert.EndsWith("To #cats on First", ChatWindow.SpokenOf(cats), StringComparison.Ordinal);
+        Assert.Equal(["#cats on First", "#cats on Second"], Items());
+        t.App.Current = other;
+        Assert.Equal("Message to #cats on Second", NameOf(box));
+        Assert.EndsWith("To #cats on Second", ChatWindow.SpokenOf(other), StringComparison.Ordinal);
+    });
 }

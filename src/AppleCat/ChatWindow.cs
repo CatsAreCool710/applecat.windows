@@ -899,6 +899,9 @@ internal sealed partial class ChatWindow : Window, IDisposable
             case nameof(Conversation.TypingText):
                 ShowTyping();
                 break;
+            case nameof(Conversation.TalkName):
+                _pane.NameBox();
+                break;
             case nameof(Conversation.ReplyingTo):
                 ShowReply();
                 break;

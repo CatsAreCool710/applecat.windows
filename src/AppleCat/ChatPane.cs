@@ -118,7 +118,7 @@ internal sealed class ChatPane : Grid
         NameBox();
     }
 
-    public void NameBox() => AutomationProperties.SetName(Box, With(Shown?.ReplyingTo is { } line ? $"Reply to {line.Sender}" : Shown is { IsPart: true } part ? $"Message to {part.Title}" : "Message"));
+    public void NameBox() => AutomationProperties.SetName(Box, With(Shown?.ReplyingTo is { } line ? $"Reply to {line.Sender}" : Shown is { IsPart: true } part ? $"Message to {part.TalkName}" : "Message"));
 
     private string With(string name) => Called.Length > 0 ? $"{name}, {Called}" : name;
 }

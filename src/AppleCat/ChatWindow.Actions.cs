@@ -1018,12 +1018,12 @@ internal sealed partial class ChatWindow : IClientActions
     };
 
     /// <summary>The channels and chats in a buffer of the user's, to choose which one to type to.</summary>
-    private MenuItem TypeToItems(Conversation own)
+    internal MenuItem TypeToItems(Conversation own)
     {
         var to = new MenuItem { Header = "_Type to" };
         foreach (var part in own.Parts)
         {
-            to.Items.Add(Item(Plain(part.Title), () => Go(part, focusesBox: true), part == own.Talk));
+            to.Items.Add(Item(Plain(part.TalkName), () => Go(part, focusesBox: true), part == own.Talk));
         }
 
         return to;
