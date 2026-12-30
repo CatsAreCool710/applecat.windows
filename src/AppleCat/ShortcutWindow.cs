@@ -264,7 +264,13 @@ internal sealed class ShortcutWindow : Dialog
     }
 
     /// <summary>What to ask before something loses its keys, or null when nothing has them. No password in a command is in it.</summary>
-    internal static string? Question(ShortcutEdits all, string keys, string what) =>
+    internal static string? Question(ShortcutEdits all, string keys, string what)
+    {
+        var question = Replaces(all, keys, what);
+        return KeyText.UsualUse(keys) is { } use ? $"{use}. {question ?? "Use it anyway?"}" : question;
+    }
+
+    private static string? Replaces(ShortcutEdits all, string keys, string what) =>
         all.WhatHas(keys) is { } had ? $"{KeyText.Shown(keys)} is the shortcut for {had}. Use it for {(Commands.HasSecret(what) ? "the command with a password in it" : what)} instead?" : null;
 }
 

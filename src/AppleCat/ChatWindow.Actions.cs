@@ -295,6 +295,8 @@ internal sealed partial class ChatWindow : IClientActions
     // The name of an action may be that of a key too, such as Clear.
     string? IClientActions.KeyOf(string text) => _actions.Exists(a => a.Id.Equals(text, StringComparison.OrdinalIgnoreCase)) ? null : KeyText.Canon(text);
 
+    string? IClientActions.UsualKeyUse(string keys) => KeyText.UsualUse(keys);
+
     ClientAction? IClientActions.ActionWith(string keys) => _keys.Find(keys) is { } action ? Find(action) : null;
 
     ClientAction? IClientActions.ResetKeys(string keys)

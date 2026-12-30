@@ -46,10 +46,21 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
             Key.ImeProcessed or Key.DeadCharProcessed => Key.None,
             _ => e.Key,
         };
-        return key is Key.None or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
-            or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin or Key.CapsLock or Key.NumLock or Key.Insert
-            ? null : new KeyChord(key, e.KeyboardDevice.Modifiers);
+        return IsAlone(key) ? new KeyChord(key, e.KeyboardDevice.Modifiers) : null;
     }
+
+    private static bool IsAlone(Key key) => key is not (Key.None or Key.System or Key.ImeProcessed or Key.DeadCharProcessed or Key.LeftCtrl or Key.RightCtrl
+        or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin or Key.CapsLock or Key.NumLock or Key.Insert);
+
+    /// <summary>What Windows or a screen reader takes, even in the middle of a shortcut.</summary>
+    public string? WhyNot => Key switch
+    {
+        Key.Insert => "Insert is a key of screen readers",
+        Key.CapsLock => "Caps Lock is a key of screen readers",
+        _ when !IsAlone(Key) => $"{Key} can't be a shortcut",
+        Key.Escape when Modifiers is ModifierKeys.Control or (ModifierKeys.Control | ModifierKeys.Shift) => $"Windows keeps {this}",
+        _ => null,
+    };
 
     /// <summary>
     /// True for one that can stand for something without getting in the way: not a letter by
@@ -57,7 +68,7 @@ internal readonly partial record struct KeyChord(Key Key, ModifierKeys Modifiers
     /// and Alt together, which screen readers and many keyboards use.
     /// </summary>
     public bool IsUsable =>
-        !Modifiers.HasFlag(ModifierKeys.Windows)
+        WhyNot is null && !Modifiers.HasFlag(ModifierKeys.Windows)
         && !Modifiers.HasFlag(ModifierKeys.Control | ModifierKeys.Alt)
         && (Modifiers.HasFlag(ModifierKeys.Control) || Modifiers.HasFlag(ModifierKeys.Alt) || Key is >= Key.F1 and <= Key.F24)
         && !IsReserved(this);
@@ -239,6 +250,14 @@ internal static class KeyText
             return $"{text} isn't a shortcut. Type it as in Ctrl+Shift+A, F9 or F8, C";
         }
 
+        foreach (var key in all)
+        {
+            if (key.WhyNot is { } problem)
+            {
+                return problem;
+            }
+        }
+
         if (KeyChord.IsReserved(all[0]))
         {
             return $"{all[0]} is reserved";
@@ -252,6 +271,27 @@ internal static class KeyText
         return all.Count > MostKeys ? $"A shortcut can have {MostKeys} keys after each other"
             : all.Skip(1).FirstOrDefault(k => k.Key == Key.Escape || k.Modifiers.HasFlag(ModifierKeys.Windows) || k.Modifiers.HasFlag(ModifierKeys.Control | ModifierKeys.Alt)
                 || k is { Modifiers: ModifierKeys.Alt, Key: Key.F4 or Key.Tab or Key.Space }) is { Key: not Key.None } bad ? $"{bad} can't come after other keys" : null;
+    }
+
+    /// <summary>Keys for Windows menus and for editing that people may still want as shortcuts.</summary>
+    public static string? UsualUse(string text)
+    {
+        if (Parse(text) is not [var first, ..])
+        {
+            return null;
+        }
+
+        var use = first switch
+        {
+            { Key: Key.F10, Modifiers: ModifierKeys.None } => "opens the menu bar",
+            { Key: Key.F10, Modifiers: ModifierKeys.Shift } => "opens the menu for the item in focus",
+            { Key: Key.Left or Key.Right, Modifiers: ModifierKeys.Control } => "moves by a word in text",
+            { Key: Key.Back or Key.Delete, Modifiers: ModifierKeys.Control } => "deletes a word in text",
+            { Key: Key.Home, Modifiers: ModifierKeys.Control } => "goes to the start of the text",
+            { Key: Key.End, Modifiers: ModifierKeys.Control } => "goes to the end of the text",
+            _ => null,
+        };
+        return use is null ? null : $"{first.Shown} usually {use}";
     }
 
     /// <summary>What the first of these keys does by number, or null.</summary>

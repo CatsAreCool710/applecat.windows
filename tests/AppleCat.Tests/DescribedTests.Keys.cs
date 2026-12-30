@@ -103,4 +103,14 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Fact]
+    public Task Editing_keys_are_explained_when_bound_to_commands() => windows.Run(async () =>
+    {
+        var t = WindowThread.Make();
+        t.App.Client = WindowOf(t.App);
+        Assert.True(await Commands.TypedAsync(t.App, t.Network.Server, "/bind Ctrl+Left /status"));
+        Assert.Contains("word", t.App.Announcer.Last, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("/status", t.App.Preferences.CommandKeys["Ctrl+Left"]);
+    });
 }

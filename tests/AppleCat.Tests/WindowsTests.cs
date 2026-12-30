@@ -333,6 +333,13 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     [InlineData("A")]
     [InlineData("Shift+A")]
     [InlineData("Ctrl+Alt+A")]
+    [InlineData("Ctrl+Insert")]
+    [InlineData("Ctrl+CapsLock")]
+    [InlineData("Ctrl+NumLock")]
+    [InlineData("Ctrl+RightShift")]
+    [InlineData("Ctrl+LeftAlt")]
+    [InlineData("Ctrl+Escape")]
+    [InlineData("Ctrl+Shift+Escape")]
     [InlineData("Ctrl+C")]
     [InlineData("Alt+F4")]
     [InlineData("Escape")]
@@ -344,6 +351,38 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     [InlineData("Ctrl+Banana")]
     [InlineData("Ctrl+12")]
     public void Nonsense_is_no_key(string text) => Assert.Null(KeyChord.Parse(text));
+
+    [Theory]
+    [InlineData("Ctrl+Insert", "screen readers")]
+    [InlineData("F8, Insert", "screen readers")]
+    [InlineData("Ctrl+NumLock", "NumLock")]
+    [InlineData("F8, CapsLock", "Caps")]
+    [InlineData("Ctrl+LeftShift", "LeftShift")]
+    [InlineData("F8, LeftCtrl", "LeftCtrl")]
+    [InlineData("Ctrl+Escape", "Windows")]
+    [InlineData("Ctrl+Shift+Escape", "Windows")]
+    public void Keys_that_cannot_reach_a_shortcut_are_explained(string text, string reason) =>
+        Assert.Contains(reason, KeyText.WhyNot(text), StringComparison.OrdinalIgnoreCase);
+
+    [Theory]
+    [InlineData("Ctrl+Left", "word")]
+    [InlineData("Ctrl+Right", "word")]
+    [InlineData("Ctrl+Backspace", "word")]
+    [InlineData("Ctrl+Delete", "word")]
+    [InlineData("Ctrl+Home", "start")]
+    [InlineData("Ctrl+End", "end")]
+    [InlineData("F10", "menu")]
+    [InlineData("Shift+F10", "menu")]
+    public void Keys_for_editing_and_menus_can_be_taken_after_a_question(string keys, string part)
+    {
+        Assert.Null(KeyText.WhyNot(keys));
+        var edits = new ShortcutEdits([], new Preferences());
+        var question = ShortcutWindow.Question(edits, keys, "/back");
+        Assert.Contains(part, question, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith("?", question, StringComparison.Ordinal);
+        var map = new KeyMap([new("status", "Status", "F6", () => { })], new() { ["status"] = keys });
+        Assert.Equal("status", map.Find(keys)?.Id);
+    }
 
     [Theory]
     [InlineData("Alt+1", 1, 0)]
