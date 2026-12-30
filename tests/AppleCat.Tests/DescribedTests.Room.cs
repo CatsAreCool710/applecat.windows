@@ -217,4 +217,37 @@ public partial class DescribedTests
         Assert.Equal(first, Dialog.Limits(first, next, resizable, loaded: false));
         Assert.Equal(resizable ? new Size(double.PositiveInfinity, double.PositiveInfinity) : next, Dialog.Limits(first, next, resizable, loaded: true));
     });
+
+    [Fact]
+    public Task Larger_buttons_change_while_the_window_is_open() => windows.Run(() =>
+    {
+        var usual = Theme.Preferences;
+        try
+        {
+            Theme.Use(new Preferences { HasLargeTargets = false });
+            Control[] all = [new FieldButton(), new FieldCheckBox(), new FieldChoice()];
+            var together = new StackPanel();
+            foreach (var control in all)
+            {
+                control.Style = new Style(control.GetType()) { Setters = { new Setter(FrameworkElement.MinHeightProperty, 29d) } };
+                together.Children.Add(control);
+            }
+
+            // App-wide changes go to the windows of the application. Keep their logical tree intact.
+            var window = new Dialog(null, "Buttons") { Content = together };
+            together.Measure(new Size(300, 200));
+            Assert.All(all, control => Assert.Equal(29, control.MinHeight));
+            Theme.Use(new Preferences { HasLargeTargets = true });
+            together.UpdateLayout();
+            Assert.All(all, control => Assert.Equal(44, control.MinHeight));
+            Theme.Use(new Preferences { HasLargeTargets = false });
+            together.UpdateLayout();
+            Assert.All(all, control => Assert.Equal(29, control.MinHeight));
+            window.Close();
+        }
+        finally
+        {
+            Theme.Use(usual);
+        }
+    });
 }
