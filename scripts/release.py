@@ -6,12 +6,14 @@
     release.py next 0.3.0     Starts the section for the version after it, and commits that.
     release.py notes          The newest section's text, for the page of a release.
     release.py dev-notes REV  What the newest section has gained since REV, and all of it, for a development build.
+    release.py old-builds V   Names old development builds and drafts in the release list on standard input.
 
 The notes are what people see on the page of a release, in AppleCat before it updates, and
 under What's new after it. So a version without notes, or with an odd section, is refused.
 """
 
 import datetime
+import json
 import os
 import pathlib
 import re
@@ -158,11 +160,37 @@ def dev_notes(since):
     print_notes("\n\n".join(parts) or "Nothing that you would notice.")
 
 
+def old_builds(version):
+    def number_of(value):
+        match = re.fullmatch(r"v(\d+)[.](\d+)[.](\d+)-dev[.](\d+)", value)
+        return tuple(map(int, match.groups())) if match else None
+
+    current = number_of("v" + version)
+    if not current:
+        fail("expected a development build")
+    builds = []
+    for release in json.load(sys.stdin):
+        tag = release["tagName"]
+        build = number_of(tag)
+        if not build or not release["isPrerelease"]:
+            continue
+        if release["isDraft"]:
+            if build < current:
+                print(tag)
+        else:
+            builds.append((build, tag))
+    for build, tag in sorted(builds, reverse=True)[3:]:
+        if build < current:
+            print(tag)
+
+
 def main(words):
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     match words:
         case ["check"]:
             print("The changelog is in order, at " + check()[0])
+        case ["old-builds", version]:
+            old_builds(version)
         case ["notes"]:
             print_notes(check()[2])
         case ["dev-notes", *rest] if len(rest) < 2:

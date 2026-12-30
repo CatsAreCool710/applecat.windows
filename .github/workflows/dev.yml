@@ -9,19 +9,20 @@ on:
     branches: [dev]
   workflow_dispatch:
 
-concurrency:
-  # A newer push takes the place of an older one's build.
-  group: dev-build
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
 jobs:
   ci:
+    concurrency:
+      group: dev-ci
+      cancel-in-progress: true
     uses: ./.github/workflows/ci.yml
 
   version:
+    concurrency:
+      group: dev-version
+      cancel-in-progress: true
     name: Whether there is something new
     needs: ci
     runs-on: ubuntu-latest
@@ -54,6 +55,9 @@ jobs:
           fi
 
   package:
+    concurrency:
+      group: dev-package
+      cancel-in-progress: true
     needs: version
     if: needs.version.outputs.version != ''
     uses: ./.github/workflows/package.yml
@@ -61,6 +65,9 @@ jobs:
       version: ${{ needs.version.outputs.version }}
 
   publish:
+    concurrency:
+      group: dev-publish
+      cancel-in-progress: false
     name: Publish
     needs: [version, package]
     runs-on: ubuntu-latest
@@ -91,7 +98,8 @@ jobs:
           gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "AppleCat $VERSION" --notes-file notes.md
       - name: Keep the newest three
+        shell: bash
         run: |
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease,createdAt \
-            --jq '[.[] | select(.isPrerelease and (.tagName | test("-dev[.][0-9]+$")))] | sort_by(.createdAt) | reverse | .[3:][].tagName' \
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease,isDraft \
+            | python3 scripts/release.py old-builds "$VERSION" \
             | while read -r tag; do gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag; done

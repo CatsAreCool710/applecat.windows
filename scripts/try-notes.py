@@ -19,6 +19,7 @@
 
 """Check the files in the notes without creating a release."""
 
+import json
 import os
 import pathlib
 import subprocess
@@ -44,3 +45,18 @@ for command, version in [(("notes",), "1.2.3"), (("dev-notes",), "1.2.3-dev.11")
     for name in files:
         if links.count(f"]({base}/{name})") != 1:
             sys.exit("Missing or repeated download for " + name)
+
+# Old drafts do not cost a usable build. Never remove a newer draft or another kind of release.
+def build(tag, draft=False, pre=True):
+    return dict(tagName=tag, isDraft=draft, isPrerelease=pre)
+
+
+versions = [build("v1.2.3-dev.7"), build("v1.2.3-dev.10"), build("v1.2.3-dev.9", draft=True),
+            build("v1.2.3-dev.11"), build("v1.2.3-dev.8"), build("v1.2.3-dev.12", draft=True),
+            build("v1.3.0-dev.1", draft=True), build("v1.2.2", pre=False), build("v1.2.2-dev.4", draft=True),
+            build("v1.2.2-dev.6", pre=False), build("other-dev.1", draft=True),
+            build("v1.2.3-dev.11", draft=True), build("v1.2.2-dev.5", draft=True, pre=False)]
+result = subprocess.run([sys.executable, str(pathlib.Path(__file__).with_name("release.py")), "old-builds", "1.2.3-dev.11"],
+                        input=json.dumps(versions), text=True, capture_output=True, timeout=30)
+if result.returncode or sorted(result.stdout.splitlines()) != ["v1.2.2-dev.4", "v1.2.3-dev.7", "v1.2.3-dev.9"]:
+    sys.exit("Keep the newest three published development builds and remove only older development drafts.")
