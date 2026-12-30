@@ -45,6 +45,7 @@ internal sealed class ExportWindow : Dialog
     private readonly CheckBox _isZip;
     private readonly PasswordBox _password;
     private readonly Button _export;
+    private readonly Button _cancel;
     private CancellationTokenSource? _running;
 
     /// <param name="which">The buffers to export.</param>
@@ -92,11 +93,14 @@ internal sealed class ExportWindow : Dialog
         _pages.Add("What it looks like", look);
         _pages.Add("Files", place);
         _export = MakeButton("_Export…", () => _ = ExportAsync(), isDefault: true);
-        Fill(_pages, _export, MakeButton("Cancel", Cancel, isCancel: true));
+        _cancel = MakeButton("Cancel", Cancel, isCancel: true);
+        Fill(_pages, _export, _cancel);
         _range.SelectionChanged += (_, _) => ShowFields();
         _time.SelectionChanged += (_, _) => ShowFields();
-        _isZip.Click += (_, _) => ShowFields();
-        _hidesNicks.Click += (_, _) => ShowFields();
+        _isZip.Checked += (_, _) => ShowFields();
+        _isZip.Unchecked += (_, _) => ShowFields();
+        _hidesNicks.Checked += (_, _) => ShowFields();
+        _hidesNicks.Unchecked += (_, _) => ShowFields();
         ShowFields();
         Loaded += (_, _) => _range.Focus();
         Closing += (_, e) => e.Cancel = _running is not null;
@@ -171,7 +175,7 @@ internal sealed class ExportWindow : Dialog
         _app.LastExport = choice;
         using var running = new CancellationTokenSource();
         _running = running;
-        _export.IsEnabled = _pages.IsEnabled = false;
+        BeginExport(button => button.Focus());
         _app.Announcer.Answer("Exporting. Cancel stops it");
         ExportResult result;
         try
@@ -194,6 +198,12 @@ internal sealed class ExportWindow : Dialog
         var written = result.Files > 0 ? $" {Wording.Count(result.Lines, "line", "lines")} in {Wording.Count(result.Files, "file", "files")} were written." : "";
         MessageBox.Show(this, result.Problem.TrimEnd('.') + "." + written, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
         _export.Focus();
+    }
+
+    internal void BeginExport(Action<Button> focus)
+    {
+        focus(_cancel);
+        _export.IsEnabled = _pages.IsEnabled = false;
     }
 
     private void Cancel()
