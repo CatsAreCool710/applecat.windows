@@ -237,9 +237,12 @@ internal static partial class Program
             Watch = null;
         };
         Application.Current.Exit += (_, _) => speech.Dispose();
-        Application.Current.SessionEnding += (_, _) =>
+        Application.Current.SessionEnding += (_, e) =>
         {
-            window.EndWithWindows();
+            if (!e.Cancel)
+            {
+                e.Cancel = !window.EndWithWindows();
+            }
         };
         window.Exiting += instance.StopListening;
         _ = instance.ListenAsync(text => window.Called(text));

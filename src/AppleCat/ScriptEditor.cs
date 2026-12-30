@@ -193,14 +193,72 @@ internal sealed class ScriptEditor : Dialog
         }
     }
 
-    /// <summary>AppleCat closes: what isn't saved is there again the next time, and nothing is asked.</summary>
-    public static void KeepAll()
+    /// <summary>What couldn't be kept. When signing out we have one more place to try.</summary>
+    public static List<string> KeepAll(bool signingOut = false, string? temporary = null)
     {
+        List<string> failed = [];
         foreach (var editor in _open)
         {
-            editor.Keep();
-            editor._isDone = true;
+            if (!editor._isDone && editor.Keep() is not null && !(signingOut && editor.KeepElsewhere(temporary)))
+            {
+                failed.Add(editor._name);
+            }
         }
+
+        // On an ordinary exit the user has already answered what to do with changes that can't be kept.
+        // On signing out they may stay, in which case every editor must still ask before closing.
+        if (!signingOut || failed.Count == 0)
+        {
+            foreach (var editor in _open)
+            {
+                editor._isDone = true;
+            }
+        }
+
+        return failed;
+    }
+
+    // A different place for each data folder, as for the name of the running copy of AppleCat.
+    private static string OtherFolder(ChatApp app, string? temporary)
+    {
+        var name = Path.TrimEndingDirectorySeparator(Path.GetFullPath(app.DataFolder)).ToUpperInvariant();
+        var id = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name));
+        return Path.Combine(temporary ?? Path.GetTempPath(), "AppleCat-scripts-" + Convert.ToHexString(id, 0, 8));
+    }
+
+    private bool KeepElsewhere(string? temporary)
+    {
+        try
+        {
+            var folder = Directory.CreateDirectory(OtherFolder(_app, temporary));
+            var file = Path.Combine(folder.FullName, $"{_name}-{Guid.NewGuid():N}.txt");
+            File.WriteAllText(file + ".new", WithEndings());
+            File.Move(file + ".new", file);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e.ToString());
+            return false;
+        }
+    }
+
+    public static string? KeptAtSignOut(ChatApp app, string? temporary = null)
+    {
+        try
+        {
+            var folder = OtherFolder(app, temporary);
+            if (Directory.Exists(folder) && Directory.EnumerateFiles(folder, "*.txt").Any())
+            {
+                return $"When you signed out, AppleCat couldn't keep your changes beside the scripts. Move the copies you want to keep out of this temporary folder before Windows clears it:\n\n{folder}";
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ErrorLog.Write(e.ToString());
+        }
+
+        return null;
     }
 
     /// <summary>

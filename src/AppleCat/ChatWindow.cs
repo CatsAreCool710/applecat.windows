@@ -552,6 +552,11 @@ internal sealed partial class ChatWindow : Window, IDisposable
             MessageBox.Show(this, unfinished, "AppleCat", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
+        if (ScriptEditor.KeptAtSignOut(_app) is { } scripts)
+        {
+            MessageBox.Show(this, scripts, "Unsaved scripts", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
         OnConversationsChanged();
         await _app.StartAsync();
         if (_app.Settings.LastVersion != ChatApp.Version)
@@ -1484,23 +1489,49 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private Task LeaveOnceAsync() => _exit ??= LeaveAsync();
 
-    /// <summary>
-    /// Windows is shutting down or signing out. It ends every program that isn't done within
-    /// seconds, so this comes back only when everything is on the disk.
-    /// </summary>
-    public void EndWithWindows()
+    internal static bool TrySignOut(string? temporary, Action<string> tellWindows, Action leave)
+    {
+        var failed = ScriptEditor.KeepAll(signingOut: true, temporary);
+        if (failed.Count > 0)
+        {
+            tellWindows($"Save your changes to {string.Join(", ", failed)} before signing out. AppleCat couldn't keep them.");
+            return false;
+        }
+
+        tellWindows("Saving your messages and settings");
+        leave();
+        return true;
+    }
+
+    private bool _stayed;
+
+    /// <summary>Windows can't take the time to ask about each script before it signs out.</summary>
+    public bool EndWithWindows()
     {
         var window = new WindowInteropHelper(this).Handle;
-        Native.ShutdownBlockReasonCreate(window, "Saving your messages and settings");
+        if (_stayed)
+        {
+            Native.ShutdownBlockReasonDestroy(window);
+        }
+
+        _stayed = !TrySignOut(null, text => Native.ShutdownBlockReasonCreate(window, text), LeaveWithWindows);
+        if (!_stayed)
+        {
+            Native.ShutdownBlockReasonDestroy(window);
+        }
+
+        return !_stayed;
+    }
+
+    private void LeaveWithWindows()
+    {
         _app.LeavingLimit = TimeSpan.FromSeconds(2);
         var frame = new DispatcherFrame();
 
-        // Nothing can be asked now. What can't be kept is in the error log.
         LeaveOnceAsync().ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
         var limit = new DispatcherTimer(TimeSpan.FromSeconds(4), DispatcherPriority.Send, (_, _) => frame.Continue = false, Dispatcher);
         Dispatcher.PushFrame(frame);
         limit.Stop();
-        Native.ShutdownBlockReasonDestroy(window);
     }
 
     private bool _isKeptAwake;

@@ -18,6 +18,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using AppleCat.Core;
 using AppleCat.Core.Extensions;
 using AppleCat.Core.Tests;
 using Microsoft.Extensions.Time.Testing;
@@ -183,6 +184,60 @@ public partial class DescribedTests
             }
 
             Assert.Equal("// 10", new ScriptDraft(t.App.Extensions.ScriptPath("hello")).Text);
+        }
+        finally
+        {
+            editor.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Signing_out_waits_for_the_edits_in_one_of_two_places(bool noRoom) => windows.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config()) { Server = server };
+        t.App.Preferences.UserModes = "+i";
+        var connecting = t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("MODE me +i");
+        await connecting;
+        t.App.Extensions.Make("hello");
+        var folder = Path.Combine(t.App.DataFolder, "temporary");
+        if (noRoom)
+        {
+            File.WriteAllText(folder, "No folder here");
+        }
+
+        var main = WindowOf(t.App);
+        var editor = new ScriptEditor(main, t.App, "hello", () => MessageBoxResult.No);
+        var closed = false;
+        editor.Closed += (_, _) => closed = true;
+        try
+        {
+            editor.Text.Text = "// unsaved";
+            editor.WriteDraft = _ => throw new IOException("No room here");
+            var leaving = false;
+            string? reason = null;
+            var accepted = ChatWindow.TrySignOut(folder, text => reason = text, () => leaving = true);
+            Assert.Equal(!noRoom, accepted);
+            Assert.Equal(accepted, leaving);
+            if (noRoom)
+            {
+                Assert.Contains("hello", reason, StringComparison.Ordinal);
+                Assert.False(closed);
+                Assert.True(t.Network.IsConnected);
+                Assert.Equal("// unsaved", editor.Text.Text);
+            }
+            else
+            {
+                Assert.Contains("Saving", reason, StringComparison.Ordinal);
+                var copy = Assert.Single(Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories));
+                Assert.Equal("// unsaved", File.ReadAllText(copy));
+                Assert.Contains("hello", Path.GetFileName(copy), StringComparison.Ordinal);
+                Assert.Contains(Path.GetDirectoryName(copy)!, ScriptEditor.KeptAtSignOut(t.App, folder), StringComparison.Ordinal);
+            }
         }
         finally
         {
