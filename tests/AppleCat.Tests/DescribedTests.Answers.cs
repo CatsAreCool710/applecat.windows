@@ -141,4 +141,28 @@ public partial class DescribedTests
             Assert.Contains("two", question, StringComparison.Ordinal);
         }
     });
+
+    [Fact]
+    public Task Messages_are_read_only_after_the_dialog_is_gone() => windows.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config()) { Server = server };
+        t.App.Preferences.UserModes = "+i";
+        var connecting = t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("MODE me +i");
+        await connecting;
+        var ann = t.Network.OpenChat("ann");
+        t.App.Current = ann;
+        var window = WindowOf(t.App);
+        t.App.HasDialog = true;
+        Assert.False(t.App.MayOpen());
+        await server.Send(":ann!u@h PRIVMSG me :hello");
+        await t.Until(() => ann.Unread > 0, "the unread message behind the dialog");
+        Assert.Equal("hello", ann.FirstUnread?.Text);
+        window.AfterDialog();
+        Assert.False(t.App.HasDialog);
+        Assert.Equal(0, ann.Unread);
+        Assert.Equal("hello", ann.FirstUnread?.Text);
+    });
 }

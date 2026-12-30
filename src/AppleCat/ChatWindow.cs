@@ -300,7 +300,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _app.LineAsked += (_, line) => Front.GoToLine(line);
         // What is said in a dialog answers no command, so it isn't a line in the messages.
         System.Windows.Interop.ComponentDispatcher.EnterThreadModal += (_, _) => _app.HasDialog = true;
-        System.Windows.Interop.ComponentDispatcher.LeaveThreadModal += (_, _) => _app.HasDialog = false;
+        System.Windows.Interop.ComponentDispatcher.LeaveThreadModal += (_, _) => AfterDialog();
         _app.Announcer.Answered += text =>
         {
             if (Dispatcher.CheckAccess())
@@ -1444,6 +1444,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
         _check.Stop();
         _check.Start();
     });
+
+    internal void AfterDialog()
+    {
+        _app.HasDialog = false;
+        _app.LookedAgain();
+    }
 
     private Task? _exit;
 

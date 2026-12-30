@@ -147,7 +147,7 @@ internal sealed partial class Outside : IDisposable
     private void OnAlert(Alert alert)
     {
         var p = _app.Preferences;
-        if (alert.Kind != AlertKind.Test && (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || _app.IsAt(alert.Conversation)))))
+        if (alert.Kind != AlertKind.Test && (alert.IsSeen || (_app.IsActive && (!p.NotifiesInFront || _app.Sees(alert.Conversation)))))
         {
             return;
         }
