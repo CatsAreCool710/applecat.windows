@@ -534,6 +534,29 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     }
 
     [Fact]
+    public Task Exit_asks_only_once_at_a_time() => windows.Run(async () =>
+    {
+        var window = ChatWindow.Unseen(WindowThread.Make().App);
+        var asked = 0;
+        var front = 0;
+        bool Ask()
+        {
+            if (++asked == 1)
+            {
+                _ = window.AskToExitAsync(Ask, () => front++);
+            }
+
+            return false;
+        }
+
+        await window.AskToExitAsync(Ask);
+        Assert.Equal(1, asked);
+        Assert.Equal(1, front);
+        await window.AskToExitAsync(Ask);
+        Assert.Equal(2, asked);
+    });
+
+    [Fact]
     public void The_menu_of_the_icon_leads_back_to_its_buffers() => OneThread.Run(async () =>
     {
         await using var t = new TestApp();

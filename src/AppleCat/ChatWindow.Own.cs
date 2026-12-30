@@ -419,13 +419,38 @@ internal sealed partial class ChatWindow
         (_place.IsMaximized, _place.IsFullScreen) = (_isMaximized, _isFullScreen);
     }
 
+    private bool _isAskingToExit;
+
     /// <summary>Exits, unless the user wants to be asked and says no.</summary>
-    private async Task AskToExitAsync()
+    internal async Task AskToExitAsync(Func<bool>? ask = null, Action? front = null)
     {
-        if (!_app.Preferences.AsksBeforeExit || !_app.Networks.Any(n => n.IsConnected)
-            || MessageBox.Show(this, "You are still connected. Exit AppleCat?", "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        if (_isAskingToExit)
         {
-            await ExitAsync();
+            if (front is not null)
+            {
+                front();
+            }
+            else
+            {
+                var owner = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+                _ = Native.SetForegroundWindow(Native.GetLastActivePopup(owner));
+            }
+
+            return;
+        }
+
+        _isAskingToExit = true;
+        try
+        {
+            if (ask?.Invoke() ?? (!_app.Preferences.AsksBeforeExit || !_app.Networks.Any(n => n.IsConnected)
+                || MessageBox.Show(this, "You are still connected. Exit AppleCat?", "AppleCat", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes))
+            {
+                await ExitAsync();
+            }
+        }
+        finally
+        {
+            _isAskingToExit = false;
         }
     }
 
