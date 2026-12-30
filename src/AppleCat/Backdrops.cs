@@ -143,7 +143,7 @@ internal static class Backdrops
     {
         try
         {
-            if (new FileInfo(path) is not { Exists: true, Length: > 0 and <= MostBytes } || Pictures.Decode(File.ReadAllBytes(path), 960, MostPixels) is not BitmapSource picture
+            if (new FileInfo(path) is not { Exists: true, Length: > 0 and <= MostBytes } || Pictures.DecodeOwn(File.ReadAllBytes(path), 960, MostPixels) is not BitmapSource picture
                 || (long)picture.PixelWidth * picture.PixelHeight > 16_000_000)
             {
                 return null;

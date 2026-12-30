@@ -52,11 +52,21 @@ internal static class Pictures
     /// <summary>What the name of a file with this picture ends in.</summary>
     internal static string EndingOf(ReadOnlyMemory<byte> file)
     {
+        if (!LinkPreviews.IsUsualPicture(file.Span))
+        {
+            return ".png";
+        }
+
         using var stream = new MemoryStream(file.ToArray());
         return BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).CodecInfo?.FileExtensions.Split(',')[0].ToLowerInvariant() ?? ".png";
     }
 
-    internal static ImageSource? Decode(ReadOnlyMemory<byte> file, int width, long mostPixels = MostPixels)
+    /// <summary>A picture from someone else: null unless it is one of the usual kinds, whatever else Windows can read.</summary>
+    internal static ImageSource? Decode(ReadOnlyMemory<byte> file, int width) =>
+        LinkPreviews.IsUsualPicture(file.Span) ? DecodeOwn(file, width, MostPixels) : null;
+
+    /// <summary>A picture that the user chose, of any kind that Windows can read.</summary>
+    internal static ImageSource? DecodeOwn(ReadOnlyMemory<byte> file, int width, long mostPixels)
     {
         try
         {

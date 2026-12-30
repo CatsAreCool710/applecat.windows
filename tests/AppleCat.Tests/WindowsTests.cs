@@ -79,6 +79,44 @@ public sealed class WindowsTests : IDisposable
     }
 
     [Fact]
+    public void Only_the_usual_kinds_of_pictures_are_read_from_others()
+    {
+        var pixels = System.Windows.Media.Imaging.BitmapSource.Create(64, 32, 96, 96, System.Windows.Media.PixelFormats.Bgr24, null, new byte[64 * 32 * 3], 64 * 3);
+        byte[] As(System.Windows.Media.Imaging.BitmapEncoder kind)
+        {
+            using var file = new MemoryStream();
+            kind.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(pixels));
+            kind.Save(file);
+            return file.ToArray();
+        }
+
+        byte[] png = As(new System.Windows.Media.Imaging.PngBitmapEncoder());
+
+        // An icon with that picture in it.
+        byte[] icon = [0, 0, 1, 0, 1, 0, 64, 32, 0, 0, 1, 0, 24, 0, .. BitConverter.GetBytes(png.Length), 22, 0, 0, 0, .. png];
+        byte[][] others = [As(new System.Windows.Media.Imaging.TiffBitmapEncoder()), As(new System.Windows.Media.Imaging.BmpBitmapEncoder()), As(new System.Windows.Media.Imaging.WmpBitmapEncoder()), icon];
+        foreach (var other in others)
+        {
+            Assert.Null(Pictures.Decode(other, 320));
+            Assert.Null(Pictures.Read(new LinkPreview("https://cats.test/", "Cats") { Image = other }, 320));
+            Assert.Equal(".png", Pictures.EndingOf(other));
+        }
+
+        // For the user's own background, Windows can read them as before.
+        Assert.All(others[1..3], o => Assert.NotNull(Pictures.DecodeOwn(o, 320, 1_000_000)));
+
+        foreach (var (usual, ending) in new[] { (png, ".png"), (As(new System.Windows.Media.Imaging.JpegBitmapEncoder()), ".jpeg"), (As(new System.Windows.Media.Imaging.GifBitmapEncoder()), ".gif") })
+        {
+            Assert.NotNull(Pictures.Decode(usual, 320));
+            Assert.Equal(ending, Pictures.EndingOf(usual));
+        }
+
+        var path = Path.Combine(_folder, "own.bmp");
+        File.WriteAllBytes(path, others[1]);
+        Assert.NotNull(Backdrops.Read(path));
+    }
+
+    [Fact]
     public void Every_license_comes_along() =>
         Assert.All(AboutWindow.Parts, p => Assert.NotNull(AboutWindow.TextOf(p)));
 
