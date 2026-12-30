@@ -105,4 +105,12 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Theory]
+    [InlineData("Read failed")]
+    [InlineData("Read failed.")]
+    public void A_sound_import_problem_ends_in_one_period(string reason)
+    {
+        Assert.Equal("Read failed.", SoundPicker.Reason(reason));
+    }
 }

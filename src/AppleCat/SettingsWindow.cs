@@ -1980,7 +1980,7 @@ internal sealed partial class SettingsWindow : Dialog
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
         {
-            MessageBox.Show(this, e.Message + ".", "Sound theme", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, SoundPicker.Reason(e.Message), "Sound theme", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
