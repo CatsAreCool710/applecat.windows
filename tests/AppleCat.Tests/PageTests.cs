@@ -22,7 +22,7 @@ using AppleCat.Core.Tests;
 
 namespace AppleCat.Tests;
 
-/// <summary>What pages and cards of links have in them. Nothing is shown.</summary>
+/// <summary>What pages, cards of links and questions about files have in them. Nothing is shown.</summary>
 public sealed class PageTests
 {
     [Theory]
@@ -98,4 +98,17 @@ public sealed class PageTests
         Assert.Null(failure);
         Assert.Equal("https://cats.test/", content);
     }
+
+    [Fact]
+    public void Sending_a_file_in_an_encrypted_chat_says_that_the_file_is_not() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        var (cats, ann) = (t.Network.Open("#cats", ConversationKind.Channel), t.Network.Open("ann", ConversationKind.Chat));
+        Assert.Equal("Send cat.png to Net? Anyone who has the link can see it.", FileQuestion.TextFor(cats, "cat.png"));
+        Assert.False(FileQuestion.IsPrivate(ann));
+        Assert.True(await Commands.TypedAsync(t.App, cats, "/setkey #cats correct-horse"));
+        Assert.True(FileQuestion.IsPrivate(cats));
+        Assert.EndsWith(" The file itself isn't encrypted, and the site can see it.", FileQuestion.TextFor(cats, "cat.png"), StringComparison.Ordinal);
+        Assert.False(FileQuestion.IsPrivate(ann));
+    });
 }

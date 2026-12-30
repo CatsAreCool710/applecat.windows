@@ -2228,7 +2228,7 @@ internal sealed partial class SettingsWindow : Dialog
             static t => t.Length > 0 && FileTransfers.Ports(t) is null ? "Type ports from 1024 to 65535, such as 5000-5010" : null);
         Text(f, "DCC IP _address (blank for automatic)", _p.FileAddress, v => _p.FileAddress = v,
             static t => t.Length > 0 && !System.Net.IPAddress.TryParse(t, out _) ? "Type an address in numbers, such as 203.0.113.5" : null);
-        Check(f, "Remove _hidden data from pictures you upload, such as where they were taken", _p.CleansPictures, v => _p.CleansPictures = v);
+        Check(f, "Remove _hidden data from JPEG, PNG and GIF pictures you upload, and ask about others that have it", _p.CleansPictures, v => _p.CleansPictures = v);
         Text(f, "_Upload site for networks that take no files (blank for none)", _p.UploadSite, v => _p.UploadSite = v,
             static t => t.Length > 0 && !(Uri.TryCreate(t, UriKind.Absolute, out var site) && site.Scheme == "https") ? "Type an address that starts with https://" : null);
         Text(f, "_Name of its form field", _p.UploadField, v => _p.UploadField = v);

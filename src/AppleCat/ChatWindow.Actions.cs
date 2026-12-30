@@ -59,7 +59,7 @@ internal sealed partial class ChatWindow : IClientActions
     private static readonly string[] ConnectionIds = ["connect", "disconnect", "reconnect", "log_in", "change_nick", "away"];
 
     /// <summary>What is about a channel or a person.</summary>
-    private static readonly string[] TalkIds = ["topic", "change_topic", "ask_for_invite", "channel_modes", "whois", "", "send_file", "send_later", "send_to_person", "direct_chat", "encryption"];
+    private static readonly string[] TalkIds = ["topic", "change_topic", "ask_for_invite", "channel_modes", "whois", "", "send_file", "send_held_back", "send_later", "send_to_person", "direct_chat", "encryption"];
 
     private static readonly string[] HereIds = ["speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for"];
 
@@ -544,6 +544,7 @@ internal sealed partial class ChatWindow : IClientActions
             }
         }, () => _shown is { IsTalk: true, Kind: not ConversationKind.Direct });
         Add("send_file", "Upload _file…", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanSendFiles == true);
+        Add("send_held_back", "Upload file that was held bac_k", "", () => _ = _app.Uploads.SendHeldBackAsync(_shown!), () => _shown?.Network.CanSendFiles == true);
         Add("pinned", "Pi_nned", "", () =>
         {
             _shown!.Buffer.IsPinned = !_shown.Buffer.IsPinned;
@@ -927,7 +928,7 @@ internal sealed partial class ChatWindow : IClientActions
             "pinned" => kind != ConversationKind.Server,
             "topic" or "change_topic" or "channel_modes" or "leave" or "detach_channel" => shown?.Kind == ConversationKind.Channel && (own is null || id is not ("leave" or "detach_channel")),
             "whois" or "send_to_person" or "direct_chat" => shown?.IsPrivate == true,
-            "send_file" or "send_later" or "encryption" => shown?.IsTalk == true,
+            "send_file" or "send_held_back" or "send_later" or "encryption" => shown?.IsTalk == true,
             _ => true,
         };
         var needsLine = false;
@@ -1678,7 +1679,9 @@ internal sealed partial class ChatWindow : IClientActions
     {
         var where = _shown!;
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = $"Send a file to {where.Title}", Multiselect = true };
-        if (dialog.Ask(this))
+
+        // Choosing it says that it should go, but not that others can see it all the same.
+        if (dialog.Ask(this) && (!FileQuestion.IsPrivate(where) || FileQuestion.Ask(this, where, FileQuestion.NameOf(dialog.FileNames))))
         {
             foreach (var file in dialog.FileNames)
             {
@@ -1689,10 +1692,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     // ---- Messages.
 
-    private static bool CanReact(ChatLine? line, ChatNetwork? network) =>
-        line is { IsChat: true, IsDeleted: false, MessageId: not null } && network?.CanReact == true;
-
-    private bool CanReact(ChatLine? line) => line is not null && _shown is not null && CanReact(line, ChatApp.HomeOf(_shown, line).Network);
+    private bool CanReact(ChatLine? line) => line is not null && _shown is not null && ChatNetwork.CanReactTo(_shown, line);
 
     private bool CanDelete(ChatLine? line) =>
         line is { IsChat: true, IsDeleted: false, MessageId: not null } && _shown is not null

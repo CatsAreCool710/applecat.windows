@@ -294,7 +294,7 @@ internal sealed class WriteBox : FieldText
     public void Offer(string[] files)
     {
         files = [.. files.Where(System.IO.File.Exists)];
-        if (files.Length > 0 && MaySend(files.Length == 1 ? System.IO.Path.GetFileName(files[0]) : $"{files.Length} files"))
+        if (files.Length > 0 && MaySend(FileQuestion.NameOf(files)))
         {
             foreach (var file in files)
             {
@@ -316,9 +316,7 @@ internal sealed class WriteBox : FieldText
             return false;
         }
 
-        return MessageBox.Show(
-            Window.GetWindow(this)!, $"Send {what} to {_app.Uploads.Place(conversation.Network)}? Anyone who has the link can see it.", "AppleCat",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes && _conversation == conversation;
+        return FileQuestion.Ask(Window.GetWindow(this)!, conversation, what) && _conversation == conversation;
     }
 
     protected override void OnTextChanged(TextChangedEventArgs e)
