@@ -23,6 +23,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using AppleCat.Core;
 
@@ -284,6 +285,7 @@ internal class RowList : ListBox
         AutomationProperties.SetName(this, name);
         SetResourceReference(StyleProperty, typeof(ListBox));
         VirtualizingPanel.SetIsVirtualizing(this, true);
+        VirtualizingPanel.SetScrollUnit(this, ScrollUnit.Pixel);
         VirtualizingPanel.SetVirtualizationMode(this, VirtualizationMode.Recycling);
         ScrollViewer.SetCanContentScroll(this, true);
         ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
@@ -292,6 +294,33 @@ internal class RowList : ListBox
         SetResourceReference(ForegroundProperty, Theme.Text);
         SetResourceReference(BorderBrushProperty, Theme.Line);
         PreviewGotKeyboardFocus += OnFocusComing;
+    }
+
+    protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnPreviewMouseWheel(e);
+        if (!e.Handled && ScrollViewer.GetCanContentScroll(this) && ChildOf<ScrollViewer>(this) is { ScrollableHeight: > 0 } scroll)
+        {
+            var lines = SystemParameters.WheelScrollLines;
+            var step = lines < 0 ? scroll.ViewportHeight : lines * FontSize * FontFamily.LineSpacing;
+            scroll.ScrollToVerticalOffset(scroll.VerticalOffset - (e.Delta / 120.0 * step));
+            e.Handled = true;
+        }
+    }
+
+    protected static T? ChildOf<T>(DependencyObject from)
+        where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++)
+        {
+            var child = VisualTreeHelper.GetChild(from, i);
+            if ((child as T ?? ChildOf<T>(child)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

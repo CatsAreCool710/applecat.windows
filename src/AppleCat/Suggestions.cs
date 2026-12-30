@@ -45,6 +45,7 @@ internal sealed class Suggestions
     {
         _app = app;
         AutomationProperties.SetName(_list, "Suggestions");
+        VirtualizingPanel.SetIsVirtualizing(_list, false);
         _list.ItemTemplate = EmojiBlock.Template();
         _list.PreviewMouseLeftButtonUp += (_, e) =>
         {

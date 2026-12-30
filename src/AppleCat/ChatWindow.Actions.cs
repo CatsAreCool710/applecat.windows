@@ -1798,6 +1798,7 @@ internal sealed partial class ChatWindow : IClientActions
         var pane = _pane;
         try
         {
+            var top = pane.Messages.RememberTop();
             var at = pane.Messages.Selected;
             var stays = shown.StayingAt(at ?? shown.Lines.FirstOrDefault());
             var before = shown.Lines.Count;
@@ -1805,7 +1806,7 @@ internal sealed partial class ChatWindow : IClientActions
             if (shown == pane.Shown)
             {
                 // Whoever moved on in the meantime stays where they are now.
-                pane.Messages.StayAt(pane.Messages.Selected is { } now && now != at ? now : stays, shown.Lines.Count - before);
+                pane.Messages.StayAt(pane.Messages.Selected is { } now && now != at ? now : stays, shown.Lines.Count - before, top);
             }
         }
         finally

@@ -273,7 +273,7 @@ internal sealed class ConversationDrag<T>
         }
         else
         {
-            scroller.ScrollToVerticalOffset(scroller.VerticalOffset + (scroller.CanContentScroll ? Math.Sign(step) : step));
+            scroller.ScrollToVerticalOffset(scroller.VerticalOffset + step);
         }
 
         _on.UpdateLayout();

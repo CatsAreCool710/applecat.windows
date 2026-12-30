@@ -772,6 +772,8 @@ internal sealed partial class MessageList : RowList
     private bool _isReading;
     private bool _isShowing;
     private bool _isScrollWaiting;
+    private int _lastCount;
+    private long _movedAt;
     private long _wheeledAt = -10_000;
 
     public MessageList()
@@ -794,11 +796,17 @@ internal sealed partial class MessageList : RowList
                 Dispatcher.BeginInvoke(DispatcherPriority.Input, OnFocusGone);
             }
         };
-        PreviewMouseWheel += (_, e) =>
+    }
+
+    protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
+    {
+        if (!e.Handled && _scroller is { ScrollableHeight: > 0 } && SystemParameters.WheelScrollLines != 0)
         {
-            IsFollowing &= e.Delta < 0 || _scroller is not { ScrollableHeight: > 0 };
+            IsFollowing &= e.Delta < 0;
             _wheeledAt = Environment.TickCount64;
-        };
+        }
+
+        base.OnPreviewMouseWheel(e);
     }
 
     public Preferences Preferences
@@ -1057,16 +1065,57 @@ internal sealed partial class MessageList : RowList
         });
     }
 
+    private readonly record struct Seen(int First, int Last, double Visible, double Below);
+
+    /// <summary>Scroll positions are in pixels, but following and jumping count messages, including parts of them.</summary>
+    private Seen OnScreen()
+    {
+        if (_scroller is not { ViewportHeight: > 0 } scroll || ChildOf<VirtualizingStackPanel>(scroll) is not { } panel)
+        {
+            return new(-1, -1, 0, 0);
+        }
+
+        var first = -1;
+        var last = -1;
+        double visible = 0;
+        double below = 0;
+        foreach (var row in panel.Children.OfType<MessageRow>())
+        {
+            var height = row.ActualHeight;
+            var top = row.TranslatePoint(default, panel).Y;
+            var bottom = top + height;
+            if (height <= 0 || bottom <= 0 || top >= scroll.ViewportHeight)
+            {
+                continue;
+            }
+
+            var at = ItemContainerGenerator.IndexFromContainer(row);
+            if (at < 0)
+            {
+                continue;
+            }
+
+            visible += (Math.Min(bottom, scroll.ViewportHeight) - Math.Max(top, 0)) / height;
+            first = first < 0 ? at : Math.Min(first, at);
+            if (at > last)
+            {
+                last = at;
+                below = Items.Count - 1 - at + (Math.Max(0, bottom - scroll.ViewportHeight) / height);
+            }
+        }
+
+        return new(first, last, visible, below);
+    }
+
     internal void CheckPlace()
     {
         var (isFar, isAway) = (false, false);
-        if (_conversation is { } here && _scroller is { ViewportHeight: > 0 } scroller)
+        if (_conversation is { } here && OnScreen() is { First: >= 0 } rows)
         {
-            var bottom = scroller.VerticalOffset + scroller.ViewportHeight;
-            isFar = ScrollRules.ShowsLatest(Preferences, Items.Count - bottom, scroller.ViewportHeight);
+            isFar = ScrollRules.ShowsLatest(Preferences, rows.Below, rows.Visible);
             if (Preferences.JumpsToUnread && here.FirstUnread is { } first && first != _visited && here.Lines.IndexOf(first) is >= 0 and var at)
             {
-                var isInView = at >= scroller.VerticalOffset && at < bottom;
+                var isInView = at >= rows.First && at <= rows.Last;
 
                 // Behind other windows, nobody sees it.
                 if (ReferenceEquals(SelectedItem, first) || (isInView && here.Network.App.IsReading(here)))
@@ -1154,7 +1203,7 @@ internal sealed partial class MessageList : RowList
         GoTo(line);
 
         // New messages go on being followed for as long as the line that was gone to is on the last screen.
-        IsFollowing = ScrollRules.StillFollows(Items.Count - 1 - at, _scroller?.ViewportHeight ?? 0);
+        IsFollowing = ScrollRules.StillFollows(Items.Count - 1 - at, OnScreen().Visible);
         return line;
     }
 
@@ -1166,19 +1215,41 @@ internal sealed partial class MessageList : RowList
         return at < 0 ? (null, problem) : (Step(at - (SelectedIndex >= 0 && _isReading ? SelectedIndex : Items.Count - 1), isExact: true), "");
     }
 
-    /// <summary>Older lines came in above: what was on screen stays there.</summary>
-    public void StayAt(ChatLine? line, int added)
+    internal readonly record struct TopLine(ChatLine Line, double Top, long MovedAt);
+
+    internal TopLine? RememberTop()
     {
-        if (line is null || added <= 0)
+        if (OnScreen().First is >= 0 and var at && _conversation?.StayingAt((ChatLine)Items[at]) is { } line
+            && ItemContainerGenerator.ContainerFromItem(line) is MessageRow row)
+        {
+            return new(line, row.TranslatePoint(default, this).Y, _movedAt);
+        }
+
+        return null;
+    }
+
+    /// <summary>Older lines came in above: what was on screen stays there.</summary>
+    public void StayAt(ChatLine? line, int added, TopLine? top)
+    {
+        if (line is null || added <= 0 || (!IsWheeling && KeepAt(line)) || top is not { } saved)
         {
             return;
         }
 
-        // Someone who clicked a message and then scrolled up from it stays where they scrolled to.
-        if (IsWheeling || !KeepAt(line))
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => _scroller?.ScrollToVerticalOffset(added));
-        }
+            if (saved.MovedAt != _movedAt || _scroller is not { } scroll || !Items.Contains(saved.Line))
+            {
+                return;
+            }
+
+            ScrollIntoView(saved.Line);
+            UpdateLayout();
+            if (ItemContainerGenerator.ContainerFromItem(saved.Line) is MessageRow row)
+            {
+                scroll.ScrollToVerticalOffset(scroll.VerticalOffset + row.TranslatePoint(default, this).Y - saved.Top);
+            }
+        });
     }
 
     protected override DependencyObject GetContainerForItemOverride() => new MessageRow(this);
@@ -1191,7 +1262,7 @@ internal sealed partial class MessageList : RowList
             _scroller.ScrollChanged -= OnScrolled;
         }
 
-        _scroller = FindScroller(this);
+        _scroller = ChildOf<ScrollViewer>(this);
         if (_scroller is not null)
         {
             _scroller.ScrollChanged += OnScrolled;
@@ -1292,7 +1363,7 @@ internal sealed partial class MessageList : RowList
 
     /// <summary>With focus in the list, only as far as the focused row stays on screen.</summary>
     private bool MayScroll() =>
-        ScrollRules.MayMove(IsKeyboardFocusWithin && SelectedIndex >= 0, Items.Count - 1 - SelectedIndex, _scroller?.ViewportHeight ?? 0);
+        ScrollRules.MayMove(IsKeyboardFocusWithin && SelectedIndex >= 0, Items.Count - 1 - SelectedIndex, OnScreen().Visible);
 
     private void ScrollToEnd()
     {
@@ -1305,10 +1376,23 @@ internal sealed partial class MessageList : RowList
         _isScrollWaiting = true;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            _isScrollWaiting = false;
-            if (IsFollowing && Items.Count > 0 && MayScroll())
+            try
             {
-                ScrollIntoView(Items[^1]);
+                if (IsFollowing && Items.Count > 0 && MayScroll() && _scroller is { } scroll)
+                {
+                    // The last row can be taller than the list. Its height is only known after the first layout.
+                    scroll.ScrollToEnd();
+                    UpdateLayout();
+                    if (IsFollowing && scroll.VerticalOffset < scroll.ScrollableHeight)
+                    {
+                        scroll.ScrollToEnd();
+                        UpdateLayout();
+                    }
+                }
+            }
+            finally
+            {
+                _isScrollWaiting = false;
             }
         });
     }
@@ -1317,20 +1401,21 @@ internal sealed partial class MessageList : RowList
     {
         CheckPlaceSoon();
 
-        // Lines being added isn't the user moving. How many rows fit changes all the time, as
-        // rows differ in height, so that says nothing either.
-        if (e.VerticalChange == 0 || e.ExtentHeightChange != 0)
+        // The extent is an estimate. It changes while scrolling, even without new messages.
+        var changed = _lastCount != Items.Count;
+        _lastCount = Items.Count;
+        if (_isScrollWaiting || changed || e.VerticalChange == 0)
         {
             if (IsFollowing && e.ViewportHeightChange < 0)
             {
-                // There is less room now, for example because the message box grew.
                 ScrollToEnd();
             }
 
             return;
         }
 
-        IsFollowing = ScrollRules.IsAtEnd(e.ExtentHeight - e.VerticalOffset - e.ViewportHeight);
+        _movedAt++;
+        IsFollowing = ScrollRules.IsAtEnd(OnScreen().Below);
         if (e.VerticalOffset == 0 && e.VerticalChange < 0 && e.ExtentHeight > e.ViewportHeight
             && (!IsKeyboardFocusWithin || IsWheeling))
         {
@@ -1340,18 +1425,4 @@ internal sealed partial class MessageList : RowList
 
     /// <summary>The mouse wheel is scrolling, whatever has focus.</summary>
     private bool IsWheeling => Environment.TickCount64 - _wheeledAt < 1000;
-
-    private static ScrollViewer? FindScroller(DependencyObject from)
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++)
-        {
-            var child = VisualTreeHelper.GetChild(from, i);
-            if ((child as ScrollViewer ?? FindScroller(child)) is { } found)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
 }

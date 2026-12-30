@@ -59,7 +59,8 @@ internal sealed class MessageButtonBar : Border
         MouseWheel += (_, e) =>
         {
             Hide();
-            _list.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+            _list.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = PreviewMouseWheelEvent });
+            e.Handled = true;
         };
         MouseRightButtonUp += (_, e) =>
         {
