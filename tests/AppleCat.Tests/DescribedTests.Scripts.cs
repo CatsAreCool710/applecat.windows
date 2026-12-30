@@ -124,6 +124,11 @@ public partial class DescribedTests
                 Assert.Null(editor.Keep());
                 Assert.Equal("// last time", File.ReadAllText(draft.FileName));
                 Assert.Equal("// my changes", new ScriptDraft(path).Text);
+
+                // Once that is saved, the question about the older one doesn't come again.
+                Assert.True(editor.Save(isQuiet: true));
+                Assert.False(File.Exists(draft.FileName));
+                Assert.Equal(DraftState.None, new ScriptDraft(path).State);
             }
         }
         finally

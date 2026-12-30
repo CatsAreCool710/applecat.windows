@@ -193,13 +193,15 @@ internal class FieldText : TextBox
 
     private void Corrections(ItemCollection items)
     {
-        if (!SpellCheck.IsEnabled || GetSpellingError(CaretIndex) is not { } mistake)
+        // The right mouse button leaves the caret where it is.
+        var at = InputManager.Current.MostRecentInputDevice is MouseDevice && IsMouseOver ? GetCharacterIndexFromPoint(Mouse.GetPosition(this), snapToText: true) : CaretIndex;
+        if (!SpellCheck.IsEnabled || at < 0 || GetSpellingError(at) is not { } mistake)
         {
             return;
         }
 
-        var start = GetSpellingErrorStart(CaretIndex);
-        var word = Text.Substring(start, GetSpellingErrorLength(CaretIndex));
+        var start = GetSpellingErrorStart(at);
+        var word = Text.Substring(start, GetSpellingErrorLength(at));
         foreach (var suggestion in mistake.Suggestions)
         {
             items.Add(ChatWindow.Item(ChatWindow.Plain(suggestion), () => mistake.Correct(suggestion)));

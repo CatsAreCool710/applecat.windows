@@ -338,7 +338,7 @@ internal sealed class ScriptEditor : Dialog
         }
         else if (_draft.State == DraftState.ScriptChanged && !_unreadable)
         {
-            var question = $"{_name} changed since you wrote this. Open what you wrote, or the newer script?";
+            var question = $"{_name} changed since you wrote this. Open what you wrote, or the newer script? What you wrote stays until you save the newer one.";
             if (!(openDraft?.Invoke(question) ?? new DraftChoiceWindow(owner, question).ShowDialog() == true))
             {
                 _draft.StartFromCurrent();
@@ -397,7 +397,8 @@ internal sealed class ScriptEditor : Dialog
         _pause.Stop();
         _began = null;
         _unreadable = false;
-        Forget();
+        Forget(_draft.ForgetDeclined);
+        Forget(_draft.Forget);
         _draft = new ScriptDraft(_path, text);
         // A copy that was unreadable before the save may be readable now. It isn't this editor's.
         _draft.StartFromCurrent();
@@ -436,11 +437,13 @@ internal sealed class ScriptEditor : Dialog
         }
     }
 
-    private void Forget()
+    private void Forget() => Forget(_draft.Forget);
+
+    private static void Forget(Action forget)
     {
         try
         {
-            _draft.Forget();
+            forget();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -606,14 +609,14 @@ internal sealed class ScriptEditor : Dialog
     }
 }
 
-/// <summary>The script on disk is the first choice. Both copies stay until the user saves.</summary>
+/// <summary>The script on disk is the first choice, and what Escape takes. Both copies stay until the user saves.</summary>
 internal sealed class DraftChoiceWindow : Dialog
 {
     internal DraftChoiceWindow(Window? owner, string question) : base(owner, "Open script")
     {
         var form = new Form();
         form.AddNote(question);
-        var newer = MakeButton("_Newer script", () => DialogResult = false, isDefault: true);
+        var newer = MakeButton("_Newer script", () => DialogResult = false, isDefault: true, isCancel: true);
         AutomationProperties.SetHelpText(newer, question);
         Fill(form, newer, MakeButton("_What I wrote", () => DialogResult = true));
         FocusManager.SetFocusedElement(this, newer);

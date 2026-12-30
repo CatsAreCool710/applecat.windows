@@ -730,6 +730,10 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
             Assert.False(app.Quiet.IsOn);
         }
 
+        // AppleCat's own full screen is no reason, and a presentation always is.
+        Assert.Equal([0, 0, 4, 5], new[] { 2, 3, 4, 5 }.Select(s => WindowsQuiet.StateFor(s, isOurs: true)));
+        Assert.Equal([2, 3, 4, 5], new[] { 2, 3, 4, 5 }.Select(s => WindowsQuiet.StateFor(s, isOurs: false)));
+
         Assert.True(await Commands.TypedAsync(app, server, "/set dnd_system_speech on"));
         Assert.True(await Commands.TypedAsync(app, server, "/set dnd_system_sounds off"));
         WindowsQuiet.Apply(app, 1, 5);

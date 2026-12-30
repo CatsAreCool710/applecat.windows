@@ -123,7 +123,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             }
         }
 
-        if (NotifyIcon(what, ref data) == 0)
+        // While someone signs in, Windows can say no and put it there all the same. Then it can be changed.
+        if (NotifyIcon(what, ref data) == 0 && (what != Add || NotifyIcon(Modify, ref data) == 0))
         {
             return false;
         }

@@ -134,7 +134,16 @@ internal sealed partial class WindowsQuiet : IDisposable
             ReadMode();
         }
 
-        Apply(_app, _current, SHQueryUserNotificationState(out var state) == 0 ? state : 0);
+        Apply(_app, _current, SHQueryUserNotificationState(out var state) == 0 ? StateFor(state, IsInFront()) : 0);
+    }
+
+    /// <summary>A full-screen window that asks for quiet can be AppleCat's own, which wants to be heard.</summary>
+    internal static int StateFor(int state, bool isOurs) => isOurs && state is (2 or 3) ? 0 : state;
+
+    private static bool IsInFront()
+    {
+        _ = GetWindowThreadProcessId(GetForegroundWindow(), out var program);
+        return program == Environment.ProcessId;
     }
 
     public void Dispose()
@@ -159,6 +168,14 @@ internal sealed partial class WindowsQuiet : IDisposable
     [LibraryImport("shell32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial int SHQueryUserNotificationState(out int state);
+
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial uint GetWindowThreadProcessId(nint window, out int program);
 
     // Contract 15 added IToastNotificationManagerForUser3. The Windows 10 reference
     // assembly we build with has the manager but not this interface.

@@ -1204,9 +1204,17 @@ internal sealed class TextWindow : Dialog
         return window;
     }
 
+    /// <summary>With styles, more lines than this keep the window waiting while they are laid out.</summary>
+    internal const int MostMarked = 1000;
+
     internal static TextWindow ForBuffer(Window owner, Conversation room)
     {
         var wording = room.Network.App.Wording;
+        if (room.Lines.Count > MostMarked)
+        {
+            return new(owner, room.Title, string.Join(Environment.NewLine, room.Lines.Select(l => wording.Line(l, TimePlace.Before))), startsAtEnd: true);
+        }
+
         return new(owner, room.Title, Marked(room.Lines.Select(l => wording.MarkedLine(l, TimePlace.Before))), true, []);
     }
 

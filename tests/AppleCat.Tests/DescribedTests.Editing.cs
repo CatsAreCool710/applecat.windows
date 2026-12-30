@@ -222,6 +222,30 @@ public partial class DescribedTests
         Assert.Contains("helllo", t.App.Preferences.SpellingWords);
     });
 
+    [Fact]
+    public Task A_long_buffer_is_read_as_plain_text_and_opens_at_once() => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var room = t.App.Current = t.Network.Open("#cats", ConversationKind.Channel);
+        for (var i = 0; i <= TextWindow.MostMarked; i++)
+        {
+            room.Add(new ChatLine(t.App.Wording) { Kind = LineKind.Message, Time = t.App.Clock.GetUtcNow(), Sender = "ann", Text = $"line \u0002{i}\u0002" });
+        }
+
+        var view = TextWindow.ForBuffer(WindowOf(t.App), room);
+        try
+        {
+            Assert.Empty(LogicalTree(view).OfType<RichTextBox>());
+            var box = Assert.Single(LogicalTree(view).OfType<TextBox>(), b => b.IsReadOnly);
+            Assert.EndsWith($"line {TextWindow.MostMarked}", box.Text, StringComparison.Ordinal);
+            Assert.Equal(room.Title, System.Windows.Automation.AutomationProperties.GetName(box));
+        }
+        finally
+        {
+            view.Close();
+        }
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
