@@ -9,6 +9,8 @@ There are two ways to have it:
 - **The installer** is for you alone and needs no administrator rights. It opens `.applecat` packages with AppleCat and asks whether to open `irc:` and `ircs:` links and start with Windows. Opening links is checked at first only if no other program opens them. It goes into a folder of its own, so choose a new or an empty one.
 - **The portable copy** is a zip file. Unpack it anywhere, such as on a USB stick. It keeps everything in the `Data` folder beside it. Passwords only work on the computer where you typed them.
 
+If Windows marks the portable help file as a download, F1 offers **Read the Windows guide online**. You can also find the commands and keyboard shortcuts in the Help menu without going online.
+
 Create portable copy, in the Tools menu, makes one from the AppleCat that you use, and asks whether to copy your settings, history and saved passwords too. `/portable_copy -data E:\AppleCat` does so without a window.
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.

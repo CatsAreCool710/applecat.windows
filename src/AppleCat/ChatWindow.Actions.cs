@@ -2335,9 +2335,9 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void ShowHelp()
     {
-        if (!HelpFile.Show())
+        if (HelpFile.Show() is { } why)
         {
-            Announce("This copy of AppleCat came without the help file. The commands and keyboard shortcuts are in the Help menu");
+            HelpWindow.Show(this, "AppleCat help", HelpFile.Guide(why, ChatApp.Version), OpenLink);
         }
     }
 

@@ -15,10 +15,12 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using AppleCat.Core;
+using AppleCat.Core.Extensions;
 
 namespace AppleCat;
 
@@ -52,37 +54,85 @@ internal sealed class HelpWindow : Dialog
 }
 
 /// <summary>AppleCat's help file: the guides, every command and the keyboard shortcuts.</summary>
-internal static class HelpFile
+internal sealed class HelpFile
 {
-    /// <summary>The viewers that were opened.</summary>
-    private static readonly List<Process> _viewers = [];
+    internal interface IViewer : IDisposable
+    {
+        bool HasExited { get; }
+        bool CloseMainWindow();
+        void WaitForExit(int milliseconds);
+    }
+
+    private sealed class Viewer(Process process) : IViewer
+    {
+        public bool HasExited => process.HasExited;
+        public bool CloseMainWindow() => process.CloseMainWindow();
+        public void WaitForExit(int milliseconds) => process.WaitForExit(milliseconds);
+        public void Dispose() => process.Dispose();
+    }
+
+    private static readonly HelpFile _local = new();
+    private readonly List<IViewer> _viewers = [];
 
     private static string FilePath { get; } = Path.Combine(AppContext.BaseDirectory, "AppleCat.chm");
 
-    /// <summary>Opens it. False when this copy came without it.</summary>
-    public static bool Show()
-    {
-        if (!File.Exists(FilePath))
-        {
-            return false;
-        }
+    public static string? Show() => _local.Open(FilePath, Start);
 
+    private static IViewer? Start(string path)
+    {
         // In a program of its own, so that nothing in it can hold up the chat.
         var viewer = Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "hh.exe"))
         {
             UseShellExecute = false,
-            ArgumentList = { FilePath },
+            ArgumentList = { path },
         });
-        if (viewer is not null)
+        return viewer is null ? null : new Viewer(viewer);
+    }
+
+    internal string? Open(string path, Func<string, IViewer?> start)
+    {
+        if (!File.Exists(path))
         {
-            _viewers.Add(viewer);
+            return "This copy of AppleCat came without the help file.";
         }
 
-        return true;
+        try
+        {
+            try
+            {
+                using var mark = File.OpenRead(path + ":Zone.Identifier");
+                return "Windows marked this help file as a download.";
+            }
+            catch (FileNotFoundException)
+            {
+                // No mark on this copy.
+            }
+
+            if (start(path) is { } viewer)
+            {
+                _viewers.Add(viewer);
+                return null;
+            }
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            // The viewer or the file isn't available.
+        }
+
+        return "Windows couldn't open the help file.";
+    }
+
+    internal static string Guide(string why, string version)
+    {
+        var folder = version.Contains("-dev", StringComparison.Ordinal) ? "windows/dev" : "windows";
+        var guide = new Uri(Catalog.Site, $"{folder}/getting-started/");
+        return HelpPage.OfMarkdown($"{why}\n\n[Read the Windows guide online]({guide}).\n\nThe commands and keyboard shortcuts are in the Help menu.");
     }
 
     /// <summary>Closes the viewers. While one is open, an update can't replace the help file.</summary>
-    public static void Close()
+    public static void Close() => _local.Finish(TimeProvider.System);
+
+    internal void Finish(TimeProvider clock)
     {
         foreach (var viewer in _viewers)
         {
