@@ -86,4 +86,22 @@ public partial class DescribedTests
             Assert.Empty(child.GetChildren() ?? []);
         });
     });
+
+    [Fact]
+    public Task Going_to_another_channel_in_a_folded_network_leaves_it_folded() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        var cats = network.Open("#cats", ConversationKind.Channel);
+        var dogs = network.Open("#dogs", ConversationKind.Channel);
+        var tree = new ConversationTree(app) { Shown = cats };
+        using var source = Unseen(tree, 360, 500);
+        Settle(tree);
+        var top = Assert.IsType<ConversationNode>(Assert.Single(tree.Items));
+        top.IsExpanded = false;
+        tree.Shown = dogs;
+        Settle(tree);
+        Assert.False(top.IsExpanded);
+        Assert.Same(network.Server, tree.Selected);
+    });
 }

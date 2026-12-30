@@ -405,8 +405,10 @@ internal sealed partial class ConversationTree : TreeView
         // Whoever moves through the tree keeps their place in it.
         if (!IsKeyboardFocusWithin && Shown is { } current && _nodes.TryGetValue(current, out var node))
         {
-            node.IsSelected = true;
-            node.BringIntoView();
+            // Bringing a child into view would unfold its network.
+            var visible = node.Parent is ConversationNode { IsExpanded: false } network ? network : node;
+            visible.IsSelected = true;
+            visible.BringIntoView();
         }
     }
 
