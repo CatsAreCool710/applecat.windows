@@ -1396,7 +1396,7 @@ internal sealed partial class SettingsWindow : Dialog
         Choice(f, "_Return to the list at", ["Last position", "Newest message"], _p.ListStartsAtNewest ? 1 : 0, v => _p.ListStartsAtNewest = v == 1);
         Number(f, "Show only the start of messages _longer than (characters, 0 for never)", _p.FoldsMessagesAt, 0, 100000, v => _p.FoldsMessagesAt = v is > 0 and < 100 ? 100 : v);
         f.AddNote("Enter on such a message shows all of it. When it arrives, it is spoken whole.");
-        Way("Copy _messages as", "_Custom copy format, such as {nick}: {message}", _p.CopyFormat, 0, v => _p.CopyFormat = v);
+        Way("Copy _messages as", "Cus_tom copy format, such as {nick}: {message}", _p.CopyFormat, 0, v => _p.CopyFormat = v);
         Way("The _other format", "Custom other _format, such as {message}", _p.OtherCopyFormat, 1, v => _p.OtherCopyFormat = v);
         f.AddNote("Ctrl+C in the message list copies the first way, and Ctrl+Shift+C copies a link. Number keys, under Keyboard shortcuts, has which keys use which format. "
                 + "Other shortcuts can copy only what was said, with the time, or the nick.");

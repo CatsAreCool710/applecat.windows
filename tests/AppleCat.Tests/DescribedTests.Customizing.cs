@@ -232,4 +232,27 @@ public partial class DescribedTests
             settings.Close();
         }
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Showing_the_extra_fields_leaves_each_access_key_a_single_target(bool picture) => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var room = t.Network.Open("#cats", ConversationKind.Channel);
+        Window window = picture ? new ConversationWindow(null!, room) : SettingsFor(t.App);
+        try
+        {
+            var choice = NetworkField<ComboBox>(window, picture ? "Background picture" : "Copy messages as");
+            choice.SelectedIndex = choice.Items.Count - 1;
+            var form = Under(FormOf(choice)).ToList();
+            var labels = form.OfType<FieldLabel>().Select(f => (string)f.Content).Where(s => s.Contains('_')).ToList();
+            var same = labels.GroupBy(s => char.ToUpperInvariant(s[s.IndexOf('_') + 1])).Where(group => group.Count() > 1);
+            Assert.Empty(same.SelectMany(group => group));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }

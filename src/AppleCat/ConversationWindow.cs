@@ -266,7 +266,7 @@ internal sealed class ConversationWindow : Dialog
     {
         var kind = form.AddChoice("_Background picture", ["As in Settings", "None", "Its own"], !c.HasOwnBackground ? 0 : c.BackgroundPicture.Length == 0 ? 1 : 2);
         var before = c.HasOwnBackground ? c.BackgroundPicture : "";
-        var file = form.AddText("Picture fi_le", before);
+        var file = form.AddText("Pi_cture file", before);
         SettingsWindow.AddPictureButton(this, form, file);
         var browse = form.Children[^1];
         void Show()
