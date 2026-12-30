@@ -39,42 +39,174 @@ namespace AppleCat.Tests;
 /// What the dialogs tell screen readers. They are only made and measured, never shown. With
 /// APPLECAT_DUMP set to a file, everything they tell is written there.
 /// </summary>
-public partial class DescribedTests
+[Collection(nameof(WindowThread))]
+public partial class DescribedTests(WindowThread windows)
 {
     private static readonly nint MessageOnly = -3;
 
     private sealed record Told(int Depth, AutomationControlType Type, string Name, string Keys, bool TakesFocus);
 
-    [Fact]
-    public void Dialogs_name_everything_give_whole_keys_and_have_the_order_on_screen()
+    private const string Contrast = "Windows has a contrast theme, which has none of these colors";
+
+    private Task Check(Func<IEnumerable<string>> look) => windows.Run(() => Check(wrong => wrong.AddRange(look())));
+
+    private static void Check(Action<List<string>> read)
     {
         List<string> wrong = [];
-        var dump = new StringBuilder();
-        Exception? failure = null;
-        var thread = new Thread(() =>
+        try
         {
-            try
-            {
-                Look(wrong, dump);
-            }
-#pragma warning disable CA1031 // It is thrown again below, on the test's own thread.
-            catch (Exception e)
+            read(wrong);
+        }
+#pragma warning disable CA1031 // Keep both the exception and the problems found before it.
+        catch (Exception e) when (wrong.Count > 0)
 #pragma warning restore CA1031
-            {
-                failure = e;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-        if (Environment.GetEnvironmentVariable("APPLECAT_DUMP") is { Length: > 0 } file)
         {
-            File.WriteAllText(file, dump.ToString());
+            throw new AggregateException(string.Join("\n", wrong), e);
         }
 
-        Assert.Null(failure);
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
+
+    [Theory]
+    [InlineData(0, "Networks")]
+    [InlineData(1, "Settings")]
+    [InlineData(2, "Layout")]
+    [InlineData(3, "Colors")]
+    [InlineData(4, "Scripts")]
+    [InlineData(5, "Tools")]
+    [InlineData(6, "Other")]
+    public Task Dialogs_name_everything_give_whole_keys_and_have_the_order_on_screen(int order, string group) => windows.Run(() =>
+    {
+        var dump = new StringBuilder();
+        try
+        {
+            Check(wrong => Look(wrong, dump, group));
+        }
+        finally
+        {
+            if (Environment.GetEnvironmentVariable("APPLECAT_DUMP") is { Length: > 0 } file)
+            {
+                windows.Dump(file, order, dump.ToString());
+            }
+        }
+    });
+
+    [Fact]
+    public Task List_in_the_window() => Check(LookAtList);
+
+    [Fact]
+    public Task Pictures_in_the_window() => Check(LookAtPictures);
+
+    [Fact]
+    public Task Keys_in_the_window() => Check(LookAtKeys);
+
+    [Fact]
+    public Task Lines_in_the_window() => Check(LookAtLines);
+
+    [Fact]
+    public Task Line_height_in_the_window() => Check(LookAtLineHeight);
+
+    [Fact]
+    public Task Menus_in_the_window() => Check(LookAtMenus);
+
+    [Fact]
+    public Task Writing_in_the_window() => Check(LookAtWriting);
+
+    [Fact]
+    public Task Accent_in_the_window() => Check(LookAtAccent);
+
+    [Fact]
+    public Task Examples_in_the_window() => Check(LookAtExamples);
+
+    [Fact]
+    public Task Presets_in_the_window() => Check(LookAtPresets);
+
+    [Fact]
+    public Task Own_text_in_the_window() => Check(LookAtOwnText);
+
+    [Fact]
+    public Task Refilling_in_the_window() => Check(LookAtRefilling);
+
+    [Fact]
+    public Task Help_in_the_window() => Check(LookAtHelp);
+
+    [Fact]
+    public Task Places_in_the_window() => Check(LookAtPlaces);
+
+    [Fact]
+    public Task Answers_in_the_window() => Check(LookAtAnswers);
+
+    [Fact]
+    public Task Fit_in_the_window() => Check(LookAtFit);
+
+    [Fact]
+    public Task Theme_colors_in_the_window() => Check(LookAtThemeColors);
+
+    [Fact]
+    public Task Tabs_in_the_window() => Check(LookAtTabs);
+
+    [Fact]
+    public Task Splits_in_the_window() => Check(LookAtSplits);
+
+    [Fact]
+    public Task Sides_in_the_window() => Check(LookAtSides);
+
+    [Fact]
+    public Task Quiet_in_the_window() => Check(LookAtQuiet);
+
+    [Fact]
+    public Task Grid_in_the_window() => Check(LookAtGrid);
+
+    [Fact]
+    public Task Dialog_sizes_in_the_window() => Check(LookAtDialogSizes);
+
+    [Fact]
+    public Task Own_buffers_in_the_window() => Check(LookAtOwnBuffers);
+
+    [Fact]
+    public Task Dragging_in_the_window() => Check(LookAtDragging);
+
+    [Fact]
+    public Task Hidden_bouncer_in_the_window() => Check(LookAtHiddenBouncer);
+
+    [Fact]
+    public Task Channel_tools_in_the_window() => Check(LookAtChannelTools);
+
+    [Fact]
+    public Task Searching_in_the_window() => Check(LookAtSearching);
+
+    [Fact]
+    public Task Timers_in_the_window() => Check(LookAtTimers);
+
+    [Fact]
+    public Task Later_in_the_window() => Check(LookAtLater);
+
+    [Fact]
+    public Task Marking_in_the_window() => Check(LookAtMarking);
+
+    [Fact]
+    public Task Dialog_frames_in_the_window() => Check(LookAtDialogFrames);
+
+    [Fact]
+    public Task Frames_in_the_window() => Check(LookAtFrames);
+
+    [Fact]
+    public Task Window_font_in_the_window() => Check(LookAtWindowFont);
+
+    [Fact]
+    public Task Room_in_the_window() => Check(LookAtRoom);
+
+    [Fact]
+    public Task Message_buttons_in_the_window() => Check(LookAtMessageButtons);
+
+    [Fact]
+    public Task Backdrop_in_the_window() => Check(LookAtBackdrop);
+
+    [Fact]
+    public Task Picture_files_in_the_window() => Check(LookAtPictureFiles);
+
+    [Fact]
+    public Task Motion_in_the_window() => Check(LookAtMotion);
 
     /// <summary>
     /// The page of keys in the guides is written by this test, with APPLECAT_WRITE_KEYS set to 1, and
@@ -83,7 +215,7 @@ public partial class DescribedTests
     private static IEnumerable<string> LookAtKeys()
     {
         var text = new StringBuilder("# Keyboard shortcuts\n\nMost of these can be changed on the Keyboard shortcuts page of Settings, which can also give a key to a [command](commands). In AppleCat, Ctrl+/ shows the keys as they are now.\n");
-        foreach (var (category, entries) in ChatWindow.Unseen(new TestApp().App).KeysByMenu())
+        foreach (var (category, entries) in ChatWindow.Unseen(WindowThread.Make().App).KeysByMenu())
         {
             var all = entries.ToList();
             if (all.Count > 0)
@@ -107,7 +239,7 @@ public partial class DescribedTests
     /// <summary>The line above the message box is there while there is something to show, and never in the way.</summary>
     private static IEnumerable<string> LookAtWriting()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var (box, look, buttons) = ChatWindow.Unseen(app).Writing;
         var text = (TextBlock)look.Child;
         foreach (var (typed, typedStyles, isOn, shown) in new[]
@@ -151,10 +283,7 @@ public partial class DescribedTests
     private static IEnumerable<string> LookAtExamples()
     {
         Theme.Use(new() { Theme = ThemeChoice.Light });
-        if (Theme.IsContrast)
-        {
-            yield break;
-        }
+        Assert.SkipWhen(Theme.IsContrast, Contrast);
 
         var example = new ThemeExample();
         foreach (var theme in ColorThemes.Own)
@@ -213,10 +342,7 @@ public partial class DescribedTests
         var usual = Of(new() { Theme = ThemeChoice.Light });
         var preferences = new Preferences { ColorTheme = ColorThemes.Own[0] };
         var wanted = Readable.From(WindowColors.Of(preferences, false).Accent);
-        if (Theme.IsContrast)
-        {
-            yield break;
-        }
+        Assert.SkipWhen(Theme.IsContrast, Contrast);
 
         if (usual is null || Of(preferences) != wanted)
         {
@@ -232,7 +358,7 @@ public partial class DescribedTests
     /// <summary>A letter that two entries of a menu have only moves between them, and does neither.</summary>
     private static IEnumerable<string> LookAtMenus()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var channel = app.Networks[0].Open("#cats", ConversationKind.Channel);
         var line = new ChatLine(app.Wording) { Kind = LineKind.Message, Sender = "ann", Text = "Look at https://example.org/cat.png", Time = DateTimeOffset.UtcNow };
         channel.Add(line);
@@ -676,43 +802,10 @@ public partial class DescribedTests
 
     private static string Here([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
 
-    private static void Look(List<string> wrong, StringBuilder dump)
+    private static void Look(List<string> wrong, StringBuilder dump, string group)
     {
-        // The thread of the windows, as in the app.
-        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
-        wrong.AddRange(LookAtList());
-        _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        wrong.AddRange(LookAtPictures());
-        wrong.AddRange(LookAtKeys());
-        wrong.AddRange(LookAtLines());
-        wrong.AddRange(LookAtLineHeight());
-        wrong.AddRange(LookAtMenus());
-        wrong.AddRange(LookAtWriting());
-        wrong.AddRange(LookAtAccent());
-        wrong.AddRange(LookAtExamples());
-        wrong.AddRange(LookAtPresets());
-        wrong.AddRange(LookAtOwnText());
-        wrong.AddRange(LookAtRefilling());
-        wrong.AddRange(LookAtHelp());
-        wrong.AddRange(LookAtPlaces());
-        wrong.AddRange(LookAtAnswers());
-        wrong.AddRange(LookAtFit());
-        wrong.AddRange(LookAtTabs());
-        wrong.AddRange(LookAtSplits());
-        wrong.AddRange(LookAtAround());
-        wrong.AddRange(LookAtOwnBuffers());
-        wrong.AddRange(LookAtDragging());
-        wrong.AddRange(LookAtHiddenBouncer());
-        wrong.AddRange(LookAtChannelTools());
-        wrong.AddRange(LookAtSearching());
-        wrong.AddRange(LookAtTimers());
-        wrong.AddRange(LookAtLater());
-        wrong.AddRange(LookAtMarking());
-        wrong.AddRange(LookAtWindowLook());
-        Theme.Use(new Preferences { Theme = ThemeChoice.Light });
         var config = new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Bouncer = BouncerKind.Znc, Login = LoginKind.Certificate, ProxyUse = ProxyUse.On, AcceptedCertificates = ["x"] };
-        var data = Directory.CreateTempSubdirectory("applecat-test-").FullName;
-        var app = new TestApp(config, folder: data).App;
+        var app = WindowThread.Make(config).App;
         Directory.CreateDirectory(app.Extensions.ScriptFolder);
         File.WriteAllText(Path.Combine(app.Extensions.ScriptFolder, "Example.js"), """
             // Says hello.
@@ -730,15 +823,28 @@ public partial class DescribedTests
         var network = app.Networks[0];
         var channel = network.Open("#my_cats", ConversationKind.Channel);
         var actions = new[] { new AppAction("a", "_Do it", "Ctrl+D", () => { }) };
-        List<(string Name, Dialog Dialog)> all =
+
+        List<(string Name, Dialog Dialog)> Networks() =>
         [
             ("Networks", new NetworksWindow(null!, app)),
             ("Edit network", new NetworkEditor(null!, app, config, isNew: false)),
             ("Edit network with NickServ", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.NickServ }, isNew: true)),
             ("Edit network with a certificate", new NetworkEditor(null!, app, new NetworkConfig { Login = LoginKind.Certificate }, isNew: true)),
             ("Edit network with soju", new NetworkEditor(null!, app, new NetworkConfig { Bouncer = BouncerKind.Soju }, isNew: true)),
+        ];
+
+        List<(string Name, Dialog Dialog)> SettingsDialogs() =>
+        [
             ("Settings", new SettingsWindow(null!, app.Preferences, actions, (_, _, _) => { }, extensions: app.Extensions.Loaded, app: app)),
+        ];
+
+        List<(string Name, Dialog Dialog)> Layout() =>
+        [
             ("Settings with their own layout", new SettingsWindow(null!, new Preferences { Layout = MessageLayout.Custom }, actions, (_, _, _) => { })),
+        ];
+
+        List<(string Name, Dialog Dialog)> ColorsDialogs() =>
+        [
             ("Speech formats", new FormatsWindow(null, SpeechFormats.Speech, app.Preferences.SpeechFormats, null)),
             ("Message formats", new FormatsWindow(null, SpeechFormats.List, new(), null)),
             ("Reading order", new FormatsWindow(null, SpeechFormats.Reading, new(), null)),
@@ -753,6 +859,10 @@ public partial class DescribedTests
             ("Back up", new BackupWindow(null)),
             ("Restore", new RestoreWindow(null, new BackupContents(true, true, true))),
             ("Files", new FilesWindow(null!, app)),
+        ];
+
+        List<(string Name, Dialog Dialog)> Scripts() =>
+        [
             ("Scripts", new ScriptsWindow(null!, app)),
             ("Edit script", Editor(app)),
             ("Changes that can't be kept", new UnkeptWindow(null, "hello", "There is not enough space on the disk.")),
@@ -771,6 +881,10 @@ public partial class DescribedTests
             ("Update", new UpdateWindow(null, app, new Updater(app, "0.1.0"), new("0.2.0", false, "## New\n- **More**", new("https://example.org/"), new("https://example.org/a"), 5, ""), _ => { }, () => Task.CompletedTask)),
             ("Install", new InstallWindow(null, app, Package())),
             ("Import networks", new ImportWindow(null, app, Importing.Read("N=Example\nI=ann\nP=secret\nL=6\nF=4\nS=irc.example.org/6697\nJ=#cats\n\nN=Other\nS=irc.other.example\n"))),
+        ];
+
+        List<(string Name, Dialog Dialog)> Tools() =>
+        [
             ("Your buffer", new OwnBufferWindow(null!, app, null, channel)),
             ("Levels", new LevelsWindow(null!, "Levels", Levels.All)),
             ("Go to", new GoToWindow(null!, app)),
@@ -788,11 +902,15 @@ public partial class DescribedTests
             ("Layouts", new LayoutsWindow(null!, app)),
             ("Mentions", new FoundWindow(null, app, channel, isLinks: false)),
             ("Links", new FoundWindow(null, app, channel, isLinks: true)),
+        ];
+
+        List<(string Name, Dialog Dialog)> Other() =>
+        [
             ("Channel list", new ChannelListWindow(null!, app, network)),
             ("Channel tools", new ChannelWindow(null!, channel)),
             ("Add bouncer", new FieldsWindow(null!, "Add bouncer", null, NetworksWindow.BouncerFields(app))),
             ("ZNC", new BouncerWindow(null!, app, network)),
-            ("soju", new BouncerWindow(null!, new TestApp(new NetworkConfig { Bouncer = BouncerKind.Soju }).App is var other ? other : null!, other.Networks[0])),
+            ("soju", new BouncerWindow(null!, WindowThread.Make(new NetworkConfig { Bouncer = BouncerKind.Soju }).App is var other ? other : null!, other.Networks[0])),
             ("IRCop tools", new OperatorWindow(null!, app, channel)),
             ("Setup", new SetupWindow(null!, app)),
             ("About", new AboutWindow(null!, "C:\\Data", app)),
@@ -811,6 +929,18 @@ public partial class DescribedTests
             ("Ask", new AskWindow(null!, "Ask", "_First", "", "_Second")),
             ("Certificate", new CertificateWindow(null, "Net", "It expired", "irc.test", "AA:BB")),
         ];
+
+        var all = group switch
+        {
+            "Networks" => Networks(),
+            "Settings" => SettingsDialogs(),
+            "Layout" => Layout(),
+            "Colors" => ColorsDialogs(),
+            "Scripts" => Scripts(),
+            "Tools" => Tools(),
+            "Other" => Other(),
+            _ => throw new ArgumentOutOfRangeException(nameof(group)),
+        };
         foreach (var (name, dialog) in all)
         {
             if (AutomationProperties.GetIsDialog(dialog) || dialog.ReadLocalValue(AutomationProperties.IsDialogProperty) == DependencyProperty.UnsetValue)
@@ -929,8 +1059,10 @@ public partial class DescribedTests
             dialog.Close();
         }
 
-        wrong.AddRange(LookAtFilters(app, channel));
-        Directory.Delete(data, recursive: true);
+        if (group == "Other")
+        {
+            wrong.AddRange(LookAtFilters(app, channel));
+        }
     }
 
     /// <summary>What a filter leaves is said once, when typing has paused.</summary>
@@ -984,7 +1116,7 @@ public partial class DescribedTests
     private static List<string> LookAtLineHeight()
     {
         List<string> wrong = [];
-        var app = new TestApp(new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Channels = [new() { Name = "#cats" }] }).App;
+        var app = WindowThread.Make(new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Channels = [new() { Name = "#cats" }] }).App;
         var cats = app.Networks[0].Find("#cats")!;
         cats.Add(new(app.Wording) { Time = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero), Kind = LineKind.Message, Level = Levels.Public, Sender = "ann", Text = "purr" });
         static IEnumerable<TextBlock> Blocks(DependencyObject from) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(from))
@@ -1111,6 +1243,16 @@ public partial class DescribedTests
         protected override KeyStates GetKeyStatesFromSystem(Key key) => keys.Contains(key) ? KeyStates.Down : KeyStates.None;
     }
 
+    // The person at the computer may be holding Ctrl or Shift.
+    private static void WaitForKeys()
+    {
+        for (var wait = 0; Keyboard.Modifiers != ModifierKeys.None && wait < 500; wait++)
+        {
+            Thread.Sleep(20);
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+        }
+    }
+
     /// <summary>Goes through the tabs with the arrow keys, there and back.</summary>
     private static IEnumerable<string> ArrowsMiss(Tabs tabs, PresentationSource source)
     {
@@ -1125,13 +1267,7 @@ public partial class DescribedTests
                     yield return $"{key} went to tab {tabs.SelectedIndex} instead of {expected}";
                 }
 
-                // Arrows with Ctrl or the like are something else, and whoever works on this computer may be holding one down.
-                for (var wait = 0; Keyboard.Modifiers != ModifierKeys.None && wait < 500; wait++)
-                {
-                    Thread.Sleep(20);
-                    Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
-                }
-
+                WaitForKeys();
                 ((TabItem)tabs.SelectedItem).RaiseEvent(new KeyEventArgs(new Held(), source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
             }
         }
@@ -1315,7 +1451,7 @@ public partial class DescribedTests
             }
         }
 
-        var app = new TestApp(new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Channels = [new() { Name = "#cats" }, new() { Name = "#dogs" }] }).App;
+        var app = WindowThread.Make(new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Channels = [new() { Name = "#cats" }, new() { Name = "#dogs" }] }).App;
         var (cats, dogs) = (app.Networks[0].Find("#cats")!, app.Networks[0].Find("#dogs")!);
         ChatLine Line(int i) => new(app.Wording) { Time = new DateTimeOffset(2026, 12, 26, 12, 0, i, TimeSpan.Zero), Kind = LineKind.Message, Level = Levels.Public, Sender = "ann", Text = $"line {i}" };
         for (var i = 0; i < 30; i++)
@@ -1380,7 +1516,7 @@ public partial class DescribedTests
         using (var window = new HwndSource(new HwndSourceParameters("Box", 300, 100) { ParentWindow = -3, WindowStyle = 0 }) { RootVisual = box })
         {
             // Mentions are gone through from where the user is reading, or from the end.
-            var other = new TestApp(new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Channels = [new() { Name = "#birds" }] }).App;
+            var other = WindowThread.Make(new NetworkConfig { Name = "Net", Host = "irc.test", Nick = "me", Channels = [new() { Name = "#birds" }] }).App;
             var birds = other.Networks[0].Find("#birds")!;
             for (var i = 0; i < 5; i++)
             {

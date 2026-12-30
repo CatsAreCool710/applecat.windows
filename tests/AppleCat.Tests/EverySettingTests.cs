@@ -55,7 +55,8 @@ public sealed partial class EverySettingTests
         // Setting it, and not only going by it, is what a window for settings does.
         var missing = all.Where(s => !Elsewhere.ContainsKey(s.Property) && !Regex.IsMatch(windows, $@"\b{Regex.Escape(s.Property)} = (?!=)"))
             .Select(s => $"{s.Of} {s.Name} ({s.Property})").Concat(Options.Overridable.Where(o => !network.Contains($"\"{o.Name}\"", StringComparison.Ordinal)
-                && all.Find(s => s.Name == o.Name) is var known && !network.Contains($".{known.Property}", StringComparison.Ordinal)).Select(o => $"network's own {o.Name}")).ToList();
+                && (all.Find(s => s.Of == nameof(Preferences) && s.Name == o.Name).Property is not { } property
+                    || !network.Contains($".{property}", StringComparison.Ordinal))).Select(o => $"network's own {o.Name}")).ToList();
         Assert.True(missing.Count == 0, $"{missing.Count} not in a window:\n{string.Join('\n', missing)}");
     }
 }

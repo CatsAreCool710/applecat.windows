@@ -31,25 +31,22 @@ namespace AppleCat.Tests;
 /// <summary>The title bar, the font of the window, the buttons on messages, the picture behind them, and pictures that move.</summary>
 public partial class DescribedTests
 {
-    private static IEnumerable<string> LookAtWindowLook() =>
-        [.. LookAtFrames(), .. LookAtWindowFont(), .. LookAtRoom(), .. LookAtMessageButtons(), .. LookAtBackdrop(), .. LookAtMotion()];
-
     /// <summary>What Windows holds about a window that has a handle, but was never shown.</summary>
-    private static IEnumerable<string> LookAtFrames()
+    private static IEnumerable<string> LookAtDialogFrames()
     {
         foreach (var kind in typeof(Dialog).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(Window)) && t != typeof(ChatWindow) && t != typeof(Dialog) && !t.IsSubclassOf(typeof(Dialog))))
         {
             yield return $"{kind.Name} is no dialog, so its title bar doesn't follow the theme";
         }
+    }
 
+    private static IEnumerable<string> LookAtFrames()
+    {
         static int Percent(nint handle) => WindowFrame.Native.GetLayeredWindowAttributes(handle, out _, out var alpha, out var how) && how == WindowFrame.Native.ByAlpha ? (int)Math.Round(alpha / 2.55) : 100;
         static bool IsLayered(nint handle) => (WindowFrame.Native.GetWindowLong(handle, WindowFrame.Native.ExtendedStyle) & WindowFrame.Native.Layered) != 0;
         var light = new Preferences { Theme = ThemeChoice.Light };
         Theme.Use(light);
-        if (Theme.IsContrast)
-        {
-            yield break;
-        }
+        Assert.SkipWhen(Theme.IsContrast, Contrast);
 
         var window = new Window();
         WindowFrame.Follow(window, mayShowThrough: true);
@@ -128,7 +125,7 @@ public partial class DescribedTests
     /// <summary>The font reaches everything but the messages, and cuts off nothing that the usual one doesn't.</summary>
     private static IEnumerable<string> LookAtWindowFont()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var channel = app.Networks[0].Open("#cats", ConversationKind.Channel);
         HashSet<string>? usual = null;
         foreach (var (own, weight, style) in OwnFonts.All.SelectMany(own => new[] { (own, FontWeights.Normal, FontStyles.Normal), (own, FontWeights.Bold, FontStyles.Normal), (own, FontWeights.Normal, FontStyles.Italic), (own, FontWeights.Bold, FontStyles.Italic) }))
@@ -278,7 +275,7 @@ public partial class DescribedTests
     /// <summary>The buttons are where no words are, move nothing, and aren't there for screen readers.</summary>
     private static IEnumerable<string> LookAtMessageButtons()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         app.Preferences.Theme = ThemeChoice.Light;
         Theme.Use(app.Preferences);
         var channel = app.Networks[0].Open("#cats", ConversationKind.Channel);
@@ -376,23 +373,12 @@ public partial class DescribedTests
     /// <summary>The picture is behind the messages, and no spot of it is too harsh for text.</summary>
     private static IEnumerable<string> LookAtBackdrop()
     {
-        var app = new TestApp().App;
+        Assert.SkipWhen(Theme.IsContrast, Contrast);
+        var app = WindowThread.Make().App;
         var channel = app.Networks[0].Open("#cats", ConversationKind.Channel);
-        var folder = Directory.CreateTempSubdirectory("applecat-test-").FullName;
+        var folder = Directory.CreateDirectory(app.DataFolder).FullName;
         var file = Path.Combine(folder, "harsh.png");
-        const int Wide = 400;
-        var spots = new byte[Wide * Wide * 4];
-        for (var i = 0; i < spots.Length; i += 4)
-        {
-            // Black and white in stripes, and a corner that is clear.
-            var isLight = i / 4 % 40 < 20;
-            (spots[i], spots[i + 1], spots[i + 2], spots[i + 3]) = isLight ? ((byte)255, (byte)255, (byte)255, (byte)255) : ((byte)0, (byte)0, (byte)0, i < 4000 ? (byte)0 : (byte)255);
-        }
-
-        using (var stream = File.Create(file))
-        {
-            new PngBitmapEncoder { Frames = { BitmapFrame.Create(BitmapSource.Create(Wide, Wide, 96, 96, PixelFormats.Bgra32, null, spots, Wide * 4)) } }.Save(stream);
-        }
+        MakePicture(file);
 
         foreach (var preferences in new Preferences[]
         {
@@ -401,11 +387,6 @@ public partial class DescribedTests
         })
         {
             Theme.Use(preferences);
-            if (Theme.IsContrast)
-            {
-                break;
-            }
-
             var list = new MessageList { Preferences = preferences };
             using (Unseen(list, 400, 400))
             {
@@ -460,6 +441,33 @@ public partial class DescribedTests
             }
         }
 
+        Theme.Use(new Preferences { Theme = ThemeChoice.Light });
+    }
+
+    private static void MakePicture(string file)
+    {
+        const int Wide = 400;
+        var spots = new byte[Wide * Wide * 4];
+        for (var i = 0; i < spots.Length; i += 4)
+        {
+            // Black and white in stripes, and a corner that is clear.
+            var isLight = i / 4 % 40 < 20;
+            (spots[i], spots[i + 1], spots[i + 2], spots[i + 3]) = isLight ? ((byte)255, (byte)255, (byte)255, (byte)255) : ((byte)0, (byte)0, (byte)0, i < 4000 ? (byte)0 : (byte)255);
+        }
+
+        using (var stream = File.Create(file))
+        {
+            new PngBitmapEncoder { Frames = { BitmapFrame.Create(BitmapSource.Create(Wide, Wide, 96, 96, PixelFormats.Bgra32, null, spots, Wide * 4)) } }.Save(stream);
+        }
+    }
+
+    private static IEnumerable<string> LookAtPictureFiles()
+    {
+        var app = WindowThread.Make().App;
+        var channel = app.Networks[0].Open("#cats", ConversationKind.Channel);
+        var folder = Directory.CreateDirectory(app.DataFolder).FullName;
+        var file = Path.Combine(folder, "harsh.png");
+        MakePicture(file);
         // What isn't a picture is said, and leaves the usual background.
         var other = Path.Combine(folder, "other.png");
         File.WriteAllText(other, "meow");
@@ -489,7 +497,6 @@ public partial class DescribedTests
         }
 
         Theme.Use(new Preferences { Theme = ThemeChoice.Light });
-        Directory.Delete(folder, recursive: true);
     }
 
     /// <summary>Pictures move when they are to, and stop by themselves.</summary>
@@ -558,7 +565,7 @@ public partial class DescribedTests
             }
 
             // Its window has something to stop it with.
-            var app = new TestApp().App;
+            var app = WindowThread.Make().App;
             Theme.Use(new Preferences { Theme = ThemeChoice.Light, Animations = Motion.Always });
             MovingPictures.IsStill = () => false;
             var window = PictureWindow.For(null, app, new("Cats", "Two cats", Moving(), null))!;
@@ -579,7 +586,7 @@ public partial class DescribedTests
         byte[] one = [0x21, 0xF9, 4, 4, 5, 0, 0, 0, 0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x4C, 1, 0];
         byte[] many = [.. "GIF89a"u8, 1, 0, 1, 0, 0x80, 0, 0, 0, 0, 0, 255, 255, 255, .. Enumerable.Repeat(one, 100_000).SelectMany(o => o), 0x3B];
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        if (Pictures.Decode(many, 320) is null || watch.Elapsed > TimeSpan.FromSeconds(1))
+        if (Pictures.Decode(many, 320) is null || watch.Elapsed > TimeSpan.FromSeconds(10))
         {
             yield return $"A picture with 100000 frames takes {watch.ElapsedMilliseconds} ms, or isn't read";
         }

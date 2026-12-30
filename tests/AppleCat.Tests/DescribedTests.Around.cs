@@ -44,11 +44,9 @@ public partial class DescribedTests
         return window;
     }
 
-    private static IEnumerable<string> LookAtAround() => [.. LookAtSides(), .. LookAtQuiet(), .. LookAtGrid(), .. LookAtDialogSizes()];
-
     private static IEnumerable<string> LookAtSides()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var cats = app.Networks[0].Open("#cats", ConversationKind.Channel);
         cats.SetPeople([new ChannelMember(new UserInfo("ann"), "@"), new ChannelMember(new UserInfo("bea_with_quite_a_long_nick"), ""), new ChannelMember(new UserInfo("cid"), "")]);
         app.Current = cats;
@@ -167,7 +165,7 @@ public partial class DescribedTests
     /// <summary>Only what is unread, open or pinned.</summary>
     private static IEnumerable<string> LookAtQuiet()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var network = app.Networks[0];
         var all = new[] { "#ants", "#bees", "#cats" }.Select(n => network.Open(n, ConversationKind.Channel)).ToList();
         app.Current = all[0];
@@ -198,7 +196,7 @@ public partial class DescribedTests
 
     private static IEnumerable<string> LookAtGrid()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         var all = new[] { "#ants", "#bees", "#cats", "#dogs" }.Select(n => app.Networks[0].Open(n, ConversationKind.Channel)).ToList();
         app.Current = all[0];
         var window = WindowOf(app);
@@ -247,7 +245,7 @@ public partial class DescribedTests
 
     private static IEnumerable<string> LookAtDialogSizes()
     {
-        var app = new TestApp().App;
+        var app = WindowThread.Make().App;
         Dialog.App = app;
         try
         {
