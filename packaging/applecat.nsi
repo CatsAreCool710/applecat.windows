@@ -61,6 +61,7 @@ VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 Jeremiah Ticket"
 ; The version that is there already, or empty; and as four numbers.
 Var Installed
 Var InstalledNumber
+Var InstalledAt
 ; 1 when AppleCat updates itself, when it is a portable copy, and when it stays closed.
 Var Updating
 Var Portable
@@ -485,17 +486,20 @@ Function IsFolderFree
   ${OrIf} ${FileExists} "$INSTDIR\applecat-old\begun"
     Return
   ${EndIf}
+  StrCpy $ListFile "$INSTDIR\files.lst"
+  Call IsOurList
   ${If} ${FileExists} "$INSTDIR\${EXE}"
-    StrCpy $ListFile "$INSTDIR\files.lst"
-    Call IsOurList
-    ReadRegStr $1 HKCU "${UNINST_KEY}" "InstallLocation"
     ${If} $0 == 1
-    ${OrIf} $1 == "$INSTDIR"
+    ${OrIf} $InstalledAt == "$INSTDIR"
       StrCpy $0 1
       Return
     ${EndIf}
-    StrCpy $0 1
+  ${ElseIf} $0 == 1
+  ${AndIf} $InstalledAt == "$INSTDIR"
+    ; A removal that stopped halfway leaves both the list and its entry in Windows.
+    Return
   ${EndIf}
+  StrCpy $0 1
   ClearErrors
   FindFirst $1 $2 "$INSTDIR\*.*"
   ${DoUntil} ${Errors}
@@ -513,14 +517,40 @@ Function IsFolderFree
   FindClose $1
 FunctionEnd
 
-; Sets $Portable to 1 when a portable copy is in the folder whose update was cut short. Setup
-; finishes that, and it stays a portable copy. One that is installed has an uninstaller.
+; An interrupted update can have moved the old program and its list aside already.
 Function NoticePortable
-  ${If} ${FileExists} "$INSTDIR\applecat-old\begun"
-  ${AndIf} ${FileExists} "$INSTDIR\Data\*.*"
-  ${AndIfNot} ${FileExists} "$INSTDIR\uninstall.exe"
-    StrCpy $Portable 1
+  ${If} $Portable == 1
+  ${OrIf} ${FileExists} "$INSTDIR\uninstall.exe"
+    Return
   ${EndIf}
+  ${IfNot} ${FileExists} "$INSTDIR\applecat-old\begun"
+    ${IfNot} ${FileExists} "$INSTDIR\${EXE}"
+      Return
+    ${EndIf}
+    StrCpy $ListFile "$INSTDIR\files.lst"
+    Call IsOurList
+    ${If} $0 != 1
+      Return
+    ${EndIf}
+  ${EndIf}
+
+  ; An empty Data folder doesn't make it a portable copy.
+  ClearErrors
+  FindFirst $1 $2 "$INSTDIR\Data\*.*"
+  ${If} ${Errors}
+    Return
+  ${EndIf}
+  ${DoUntil} ${Errors}
+    ${If} $2 != ""
+    ${AndIf} $2 != "."
+    ${AndIf} $2 != ".."
+      StrCpy $Portable 1
+      ${Break}
+    ${EndIf}
+    ClearErrors
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
 FunctionEnd
 
 Function CheckFolder
@@ -528,7 +558,11 @@ Function CheckFolder
   StrCpy $Portable 0
   Call NoticePortable
   ${If} $Portable == 1
-    MessageBox MB_OKCANCEL|MB_ICONINFORMATION "An update of the portable ${APP} in $INSTDIR was cut short. Setup finishes it now. It stays a portable copy and keeps its settings and history." /SD IDOK IDOK finish
+    ${If} ${FileExists} "$INSTDIR\applecat-old\begun"
+      MessageBox MB_OKCANCEL|MB_ICONINFORMATION "An update of the portable ${APP} in $INSTDIR was cut short. Setup finishes it now. It stays a portable copy and keeps its settings and history." /SD IDOK IDOK finish
+    ${Else}
+      MessageBox MB_OKCANCEL|MB_ICONINFORMATION "This is a portable ${APP}. Setup updates it, and it stays portable. It keeps its settings and history." /SD IDOK IDOK finish
+    ${EndIf}
     Abort
     finish:
     Return
@@ -761,6 +795,7 @@ Function .onInit
     Return
   ${EndIf}
 
+  ReadRegStr $InstalledAt HKCU "${UNINST_KEY}" "InstallLocation"
   ReadRegStr $Installed HKCU "${UNINST_KEY}" "DisplayVersion"
   ReadRegStr $InstalledNumber HKCU "${UNINST_KEY}" "VersionNumber"
   ; After a Setup that was cut short it is in applecat-old.
