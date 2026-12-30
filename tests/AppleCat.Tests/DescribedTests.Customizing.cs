@@ -100,4 +100,22 @@ public partial class DescribedTests
             settings.Close();
         }
     });
+
+    [Fact]
+    public Task The_pattern_for_messages_can_show_just_the_hour() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        app.Preferences.TimeFormat = TimeFormat.Custom;
+        var settings = SettingsFor(app);
+        try
+        {
+            Setting<TextBox>(settings, "Custom pattern, such as HH").Text = "H";
+            Assert.True(await settings.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
+            Assert.Equal("H", app.Preferences.TimePattern);
+        }
+        finally
+        {
+            settings.Close();
+        }
+    });
 }

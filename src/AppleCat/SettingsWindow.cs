@@ -964,7 +964,7 @@ internal sealed partial class SettingsWindow : Dialog
         var format = Choice(f, "_Format", ["Windows default, " + Sample(TimeFormat.System), "24-hour, " + Sample(TimeFormat.Hours24),
             "12-hour, " + Sample(TimeFormat.Hours12), "Custom"], (int)_p.TimeFormat, v => _p.TimeFormat = (TimeFormat)Math.Max(0, v));
         var pattern = Text(f, "Custom _pattern, such as HH:mm:ss", _p.TimePattern, v => _p.TimePattern = v,
-            t => format.SelectedIndex == (int)TimeFormat.Custom && t.Length > 0 ? LogStyle.WhyNotTime(t) : null);
+            t => format.SelectedIndex == (int)TimeFormat.Custom && t.Length > 0 ? Wording.WhyNotTimePattern(t) : null);
         void ShowPattern() => Form.Show(pattern, format.SelectedIndex == (int)TimeFormat.Custom);
         format.SelectionChanged += (_, _) => ShowPattern();
         ShowPattern();
