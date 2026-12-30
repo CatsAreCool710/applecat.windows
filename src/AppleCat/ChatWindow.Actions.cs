@@ -730,14 +730,19 @@ internal sealed partial class ChatWindow : IClientActions
         Announce("Backing up");
         try
         {
-            var leftOut = await Backup.CreateAsync(_app, picker.FileName, ask.HasHistory, ask.Password);
-            Announce($"Backup saved{(ask.Password.Length > 0 ? ", with your saved passwords" : ", without saved passwords")}{Backup.LeftOut(leftOut)}");
+            Announce(await SaveBackupAsync(_app, picker.FileName, ask.HasHistory, ask.Password));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             ErrorLog.Write(e);
             MessageBox.Show(this, "The backup couldn't be made: " + e.Message, "Back up", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    internal static async Task<string> SaveBackupAsync(ChatApp app, string path, bool hasHistory, string password)
+    {
+        var (_, leftOut) = await Backup.CreateWithReportAsync(app, path, hasHistory, password);
+        return $"Backup saved{(password.Length > 0 ? ", with your saved passwords" : ", without saved passwords")}{leftOut}";
     }
 
     private async Task RestoreAsync()

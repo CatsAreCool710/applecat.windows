@@ -46,6 +46,21 @@ public partial class DescribedTests
         Assert.Equal(limits, restored.AgreedLimits);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_backup_answer_names_a_file_it_had_to_leave_out(bool locked) => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var folder = Directory.CreateDirectory(Path.Combine(app.DataFolder, "plugins"));
+        var file = Path.Combine(folder.FullName, "notes.txt");
+        File.WriteAllText(file, "cats");
+        using var held = new FileStream(file, FileMode.Open, FileAccess.Write, locked ? FileShare.None : FileShare.ReadWrite);
+        var answer = await ChatWindow.SaveBackupAsync(app, Path.Combine(app.DataFolder, "copy.zip"), false, "");
+        var missing = locked ? ". AppleCat couldn't read plugins/notes.txt and left it out" : "";
+        Assert.Equal($"Backup saved, without saved passwords{missing}", answer);
+    });
+
     private static void TurnBox(CheckBox box) =>
         Assert.IsAssignableFrom<IToggleProvider>(UIElementAutomationPeer.CreatePeerForElement(box).GetPattern(PatternInterface.Toggle)).Toggle();
 
