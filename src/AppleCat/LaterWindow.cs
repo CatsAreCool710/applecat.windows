@@ -94,7 +94,10 @@ internal sealed class LaterWindow : Dialog
         return null;
     }
 
-    private void Edit()
+    private void Edit() => Edit(fields => FieldsWindow.For(this, "Edit message", null, fields),
+        problem => MessageBox.Show(this, problem, "AppleCat", MessageBoxButton.OK, MessageBoxImage.Information));
+
+    internal void Edit(Func<Field[], string[]?> ask, Action<string> warn)
     {
         // The time stays when that field does, in which it is written as it is read.
         if (Selected() is not { } message)
@@ -103,18 +106,21 @@ internal sealed class LaterWindow : Dialog
         }
 
         var time = message.At.ToLocalTime().ToString("yyyy-MM-dd H:mm", System.Globalization.CultureInfo.InvariantCulture);
-        if (FieldsWindow.For(this, "Edit message", null, Fields(_app, message.Text, time)) is not [var text, var when])
+        var fields = Fields(_app, message.Text, time);
+        while (ask(fields) is [var text, var when])
         {
-            return;
-        }
+            var at = when == time ? message.At : LaterMessages.ReadTime(when, _app.Clock.GetUtcNow());
+            var problem = at is null ? TimeHint : _app.Later.Edit(message, text)
+                ?? (when == time ? null : _app.Later.Move(message, at.Value));
+            if (problem is null)
+            {
+                _app.Announcer.Answer("Message changed");
+                break;
+            }
 
-        if (_app.Later.Edit(message, text) is { } problem)
-        {
-            MessageBox.Show(this, problem, "AppleCat", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        else if (when != time && LaterMessages.ReadTime(when, _app.Clock.GetUtcNow()) is { } at)
-        {
-            _app.Later.Move(message, at);
+            warn(problem);
+            fields[0] = fields[0] with { Value = text };
+            fields[1] = fields[1] with { Value = when };
         }
 
         _list.FocusRow();
