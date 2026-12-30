@@ -51,8 +51,8 @@ internal sealed partial class SettingsWindow : Dialog
     private readonly SoundChoice _sounds;
     private readonly Dictionary<SoundEvent, string> _files;
     private readonly Action<SoundEvent, IReadOnlyDictionary<SoundEvent, string>, int> _play;
-    private readonly List<(TextBox Text, Action<Levels> Keep)> _levels = [];
-    private readonly List<(TextBox Text, string Name, int Least, int Most, Action<int> Keep)> _numbers = [];
+    private readonly List<(TextBox Text, Levels Before, Action<Levels> Keep)> _levels = [];
+    private readonly List<(TextBox Text, string Name, int Least, int Most, int Before, Action<int> Keep)> _numbers = [];
     private readonly Pages _pages = new("Categories");
 
     /// <summary>The page that is shown.</summary>
@@ -364,16 +364,30 @@ internal sealed partial class SettingsWindow : Dialog
     /// <summary>Shows the same on the page with the colors.</summary>
     private Action<Preferences>? _shownWithPreview;
 
-    private void Keep(Action<Preferences> look)
+    // A command can change a setting while the window is open. Save only what changed here.
+    private void IfChanged<T>(Func<T> read, Action<T> keep)
     {
-        _looks.Add(look);
-        _apply.Add(() => look(_p));
+        var before = read();
+        _apply.Add(() =>
+        {
+            var now = read();
+            if (!EqualityComparer<T>.Default.Equals(before, now))
+            {
+                keep(now);
+            }
+        });
+    }
+
+    private void Keep<T>(Func<T> read, Action<Preferences, T> look)
+    {
+        _looks.Add(p => look(p, read()));
+        IfChanged(read, now => look(_p, now));
     }
 
     private ComboBox Pick(Form form, string label, string[] choices, int value, Action<Preferences, int> keep)
     {
         var box = form.AddChoice(label, choices, value);
-        Keep(p => keep(p, Math.Max(0, box.SelectedIndex)));
+        Keep(() => Math.Max(0, box.SelectedIndex), keep);
         box.SelectionChanged += (_, _) => ShowPreview();
         return box;
     }
@@ -381,7 +395,7 @@ internal sealed partial class SettingsWindow : Dialog
     private void Tick(Form form, string label, bool value, Action<Preferences, bool> keep)
     {
         var box = form.AddCheck(label, value);
-        Keep(p => keep(p, box.IsChecked == true));
+        Keep(() => box.IsChecked == true, keep);
 
         // Not Click, which doesn't come when a screen reader or voice control changes the box.
         box.Checked += (_, _) => ShowPreview();
@@ -404,7 +418,7 @@ internal sealed partial class SettingsWindow : Dialog
     private CheckBox Check(Form form, string label, bool value, Action<bool> keep)
     {
         var box = form.AddCheck(label, value);
-        _apply.Add(() => keep(box.IsChecked == true));
+        IfChanged(() => box.IsChecked == true, keep);
         return box;
     }
 
@@ -421,7 +435,7 @@ internal sealed partial class SettingsWindow : Dialog
     private ComboBox Choice(Form form, string label, string[] choices, int value, Action<int> keep)
     {
         var box = form.AddChoice(label, choices, value);
-        _apply.Add(() => keep(box.SelectedIndex));
+        IfChanged(() => box.SelectedIndex, keep);
         return box;
     }
 
@@ -442,7 +456,7 @@ internal sealed partial class SettingsWindow : Dialog
             _checks.Add((box, whyNot));
         }
 
-        _apply.Add(() => keep(box.Text.Trim()));
+        IfChanged(() => box.Text.Trim(), keep);
         return box;
     }
 
@@ -471,12 +485,12 @@ internal sealed partial class SettingsWindow : Dialog
     }
 
     private void LevelsField(Form form, string label, Levels value, Action<Levels> keep) =>
-        _levels.Add((LevelsWindow.AddField(this, form, label, value), keep));
+        _levels.Add((LevelsWindow.AddField(this, form, label, value), value, keep));
 
     private TextBox Number(Form form, string label, int value, int least, int most, Action<int> keep)
     {
         var box = form.AddText(label, value.ToString(CultureInfo.CurrentCulture));
-        _numbers.Add((box, label.Replace("_", "", StringComparison.Ordinal), least, most, keep));
+        _numbers.Add((box, label.Replace("_", "", StringComparison.Ordinal), least, most, value, keep));
         return box;
     }
 
@@ -551,7 +565,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         f.AddNote("For all networks that have none of their own, and for what AppleCat gets from the web.");
         var uses = f.AddCheck("_Use a proxy", _p.UsesProxy);
-        _apply.Add(() => _p.UsesProxy = uses.IsChecked == true);
+        IfChanged(() => uses.IsChecked == true, v => _p.UsesProxy = v);
         List<Control> its = [Choice(f, "Proxy _type", ["SOCKS5", "HTTP"], (int)_p.ProxyKind, v => _p.ProxyKind = (ProxyKind)v)];
         its.Add(Text(f, "Proxy a_ddress", _p.ProxyHost, v => _p.ProxyHost = v, t => uses.IsChecked == true && (t.Length == 0 || t.Any(char.IsWhiteSpace)) ? "Type the proxy's address" : null));
         its.Add(Number(f, "Proxy po_rt", _p.ProxyPort, 1, 65535, v => _p.ProxyPort = v));
@@ -632,7 +646,7 @@ internal sealed partial class SettingsWindow : Dialog
         bool IsOwn() => site.SelectedIndex == privateBin || site.SelectedIndex == another;
         string Typed(string address) => site.SelectedIndex == privateBin ? $"{PasteSite.PrivateBinWord} {address.Trim()}" : address.Trim();
         _checks.Add((own, t => !IsOwn() ? null : t.Trim().Length == 0 ? "Type an address that starts with https://" : PasteSite.WhyNot(Typed(t))));
-        _apply.Add(() => _p.PasteSite = IsOwn() ? Typed(own.Text) : site.SelectedIndex == sites.Length - 1 ? PasteSite.None : sites[site.SelectedIndex]);
+        IfChanged(() => IsOwn() ? Typed(own.Text) : site.SelectedIndex == sites.Length - 1 ? PasteSite.None : sites[site.SelectedIndex], v => _p.PasteSite = v);
         var field = Text(f, "What that site calls the text in its _form (blank when it takes the text as it is)", _p.PasteField, v => _p.PasteField = v);
         var keyBefore = _app?.Secrets.Find(Secrets.PasteKey) ?? "";
         var key = f.AddPassword($"Your API _key from {PasteSite.WithKey}", keyBefore);
@@ -689,9 +703,9 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "_Check spelling", _p.ChecksSpelling, v => _p.ChecksSpelling = v);
         var language = f.AddText("_Language, such as en-US (blank for Windows language)", _p.SpellingLanguage);
-        _apply.Add(() => _p.SpellingLanguage = language.Text.Trim());
+        IfChanged(() => language.Text.Trim(), v => _p.SpellingLanguage = v);
         var words = f.AddText("_Dictionary, one word per line", string.Join(Environment.NewLine, _p.SpellingWords), hasLines: true);
-        _apply.Add(() => _p.SpellingWords = Lines(words.Text));
+        IfChanged(() => words.Text, v => _p.SpellingWords = Lines(v));
         return f;
     }
 
@@ -730,7 +744,7 @@ internal sealed partial class SettingsWindow : Dialog
         Number(f, "At most this many things from t_hem in 10 seconds (0 for no limit)", _p.ScriptSpeechLimit, 0, 1000, v => _p.ScriptSpeechLimit = v);
         LevelsField(f, "Spoken _levels", _p.SpokenLevels, v => _p.SpokenLevels = v);
         var silent = f.AddText("_Don't speak messages containing (one per line, * is a wildcard)", string.Join(Environment.NewLine, _p.SpeechFilters), hasLines: true);
-        _apply.Add(() => _p.SpeechFilters = Lines(silent.Text));
+        IfChanged(() => silent.Text, v => _p.SpeechFilters = Lines(v));
         return f;
     }
 
@@ -770,7 +784,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         var formats = _p.SpeechFormats;
         FormatsWindow.AddTo(f, this, SpeechFormats.Speech, "_Messages are read as", () => formats, v => formats = v);
-        _apply.Add(() => _p.SpeechFormats = formats);
+        IfChanged(() => formats, v => _p.SpeechFormats = v);
         Choice(f, "_Timestamps", TimePlaces, (int)_p.SpokenTime, v => _p.SpokenTime = (TimePlace)v);
         Choice(f, "Speak timestamps _when AppleCat is", ["In the foreground or background", "Only in the foreground", "Only in the background"], (int)_p.SpokenTimeWhen, v => _p.SpokenTimeWhen = (TimeWhen)Math.Max(0, v));
         Check(f, "Skip timestamps when reading command o_utput", _p.SkipsAnswerTimes, v => _p.SkipsAnswerTimes = v);
@@ -791,7 +805,7 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         var reading = _p.ReadFormats;
-        _apply.Add(() => _p.ReadFormats = reading);
+        IfChanged(() => reading, v => _p.ReadFormats = v);
         FormatsWindow.AddTo(f, this, SpeechFormats.Reading, "Messages in the list are read _as", () => reading, v => reading = v);
         Choice(f, "_Timestamps in the message list", TimePlaces, (int)_p.ListTime, v => _p.ListTime = (TimePlace)v);
         Check(f, "_Read roles first in the nick list, such as op, ann", _p.ReadsRolesFirst, v => _p.ReadsRolesFirst = v);
@@ -802,13 +816,13 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         var words = f.AddText("_Highlight words, one per line (* is a wildcard)", string.Join(Environment.NewLine, _p.MentionWords), hasLines: true);
-        _apply.Add(() => _p.MentionWords = Lines(words.Text));
+        IfChanged(() => words.Text, v => _p.MentionWords = Lines(v));
         Check(f, "My ni_ck is a highlight word", _p.HighlightsNick, v => _p.HighlightsNick = v);
         var atStart = f.AddCheck("My _nick counts only at the start of a message", _p.IsNickAtStartOnly);
         f.AddNote("For a nick that is also a common word. Otherwise it counts anywhere, as a whole word.");
-        _apply.Add(() => _p.IsNickAtStartOnly = atStart.IsChecked == true);
+        IfChanged(() => atStart.IsChecked == true, v => _p.IsNickAtStartOnly = v);
         var texts = f.AddText("Message _filters, one per line (* is a wildcard)", string.Join(Environment.NewLine, _p.Filters), hasLines: true);
-        _apply.Add(() => _p.Filters = Lines(texts.Text));
+        IfChanged(() => texts.Text, v => _p.Filters = Lines(v));
         LevelsField(f, "Hidden le_vels", _p.HiddenLevels, v => _p.HiddenLevels = v);
         LevelsField(f, "_Unread levels", _p.ActivityLevels, v => _p.ActivityLevels = v);
         Check(f, "Hide _joins, parts, quits and nick changes from inactive nicks", _p.HidesIdleTraffic, v => _p.HidesIdleTraffic = v);
@@ -850,7 +864,7 @@ internal sealed partial class SettingsWindow : Dialog
             parts.Add((f.AddCheck(label, _p.BanParts.HasFlag(part)), part));
         }
 
-        _apply.Add(() => _p.BanParts = parts.Where(p => p.Box.IsChecked == true).Aggregate(Irc.Protocol.BanParts.None, (all, p) => all | p.Part));
+        IfChanged(() => parts.Where(p => p.Box.IsChecked == true).Aggregate(Irc.Protocol.BanParts.None, (all, p) => all | p.Part), v => _p.BanParts = v);
         void ShowParts() => parts.ForEach(p => Form.Show(p.Box, by.SelectedIndex == (int)Irc.Protocol.BanKind.Custom));
         by.SelectionChanged += (_, _) => ShowParts();
         ShowParts();
@@ -951,7 +965,7 @@ internal sealed partial class SettingsWindow : Dialog
         string[] roles = ["None", "Signs, @ann", "Words, op ann", "Icons"];
         var layout = Pick(f, "_Layout", ["Nick and message in one line", "Nicks in a column", "Nick above the messages", "Custom"], (int)_p.Layout, (p, v) => p.Layout = (MessageLayout)v);
         var formats = _p.ListFormats;
-        Keep(p => p.ListFormats = formats.Copy());
+        Keep(() => formats, (p, v) => p.ListFormats = v.Copy());
         var write = FormatsWindow.Button(this, SpeechFormats.List, () => formats, v =>
         {
             formats = v;
@@ -987,7 +1001,7 @@ internal sealed partial class SettingsWindow : Dialog
         Tick(f, "_Icons for events, encrypted messages and buffers", _p.ShowsIcons, (p, v) => p.ShowsIcons = v);
         Tick(f, "Show forma_tting (bold, italics, underline)", _p.ShowsFormatting, (p, v) => p.ShowsFormatting = v);
         var emphasis = f.AddCheck("Show typed *_bold* and underscores as bold and underlined", _p.ShowsEmphasis);
-        Keep(p => p.ShowsEmphasis = emphasis.IsChecked == true);
+        Keep(() => emphasis.IsChecked == true, (p, v) => p.ShowsEmphasis = v);
         Control[] parts = [
             Part("Also slashes as italics, as in /cat/", _p.HasEmphasisItalics, (p, v) => p.HasEmphasisItalics = v),
             Part("Also for several words together", _p.HasEmphasisOfWords, (p, v) => p.HasEmphasisOfWords = v),
@@ -1034,7 +1048,7 @@ internal sealed partial class SettingsWindow : Dialog
         const string none = "None (the usual colors)";
         var isDark = Theme.IsWindowsDark();
         var (theme, day, night) = (_p.ColorTheme, _p.DayColorTheme, _p.NightColorTheme);
-        var (colors, followsSystem) = (_p.Colors, _p.FollowsSystemAccent);
+        var (colors, followsSystem) = (new Dictionary<string, string>(_p.Colors), _p.FollowsSystemAccent);
         var isFilling = true;
         List<ColorTheme> themes = [];
         var which = f.AddChoice("Color t_heme", [], -1);
@@ -1044,16 +1058,8 @@ internal sealed partial class SettingsWindow : Dialog
         ComboBox[] boxes = [which, ofDay, ofNight];
 
         // One that isn't chosen yet begins with the theme in use.
-        string NameIn(ComboBox box) => box.SelectedIndex <= 0 ? ColorThemes.Usual : themes[box.SelectedIndex - 1].Name;
-        ColorTheme? In(ComboBox box) => box.SelectedIndex <= 0 ? null : themes[box.SelectedIndex - 1];
-        Keep(p =>
-        {
-            var hasBoth = both.IsChecked == true;
-            p.DayColorTheme = hasBoth ? NameIn(ofDay) : "";
-            p.NightColorTheme = hasBoth ? NameIn(ofNight) : "";
-            p.ColorTheme = hasBoth ? In(isDark ? ofNight : ofDay) : In(which);
-            (p.Colors, p.FollowsSystemAccent) = (new(colors), followsSystem);
-        });
+        static string NameIn(ComboBox box) => box.SelectedIndex <= 0 ? ColorThemes.Usual : (string)box.SelectedItem;
+        ColorTheme? In(ComboBox box) => box.SelectedIndex <= 0 || box.SelectedIndex > themes.Count ? null : themes[box.SelectedIndex - 1];
         void FillThemes()
         {
             // One that is in use stays in the list when its file is gone, or came from another computer.
@@ -1063,13 +1069,20 @@ internal sealed partial class SettingsWindow : Dialog
                 themes.Add(theme);
             }
 
-            int At(string name) => 1 + themes.FindIndex(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            var names = themes.Select(t => t.Name).Prepend(none).ToList();
+            foreach (var name in new[] { day, night })
+            {
+                if (name.Length > 0 && name != ColorThemes.Usual && !names.Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    names.Add(name);
+                }
+            }
             var now = theme?.Name ?? ColorThemes.Usual;
             isFilling = true;
             foreach (var (box, name) in new[] { (which, now), (ofDay, day.Length > 0 ? day : now), (ofNight, night.Length > 0 ? night : now) })
             {
-                box.ItemsSource = themes.Select(t => t.Name).Prepend(none).ToList();
-                box.SelectedIndex = At(name);
+                box.ItemsSource = names;
+                box.SelectedIndex = Math.Max(0, names.FindIndex(t => t.Equals(name, StringComparison.OrdinalIgnoreCase)));
             }
 
             isFilling = false;
@@ -1087,6 +1100,11 @@ internal sealed partial class SettingsWindow : Dialog
         }
 
         FillThemes();
+        Keep(() => both.IsChecked == true ? NameIn(ofDay) : "", (p, v) => p.DayColorTheme = v);
+        Keep(() => both.IsChecked == true ? NameIn(ofNight) : "", (p, v) => p.NightColorTheme = v);
+        Keep(() => both.IsChecked == true ? In(isDark ? ofNight : ofDay) : In(which), (p, v) => p.ColorTheme = v);
+        Keep(() => colors, (p, v) => p.Colors = new(v));
+        Keep(() => followsSystem, (p, v) => p.FollowsSystemAccent = v);
         isFilling = true;
         ShowBoth();
         isFilling = false;
@@ -1211,7 +1229,8 @@ internal sealed partial class SettingsWindow : Dialog
     private Form Aliases()
     {
         var f = new Form();
-        var aliases = new SortedDictionary<string, string>(_app?.Settings.Aliases ?? [], StringComparer.OrdinalIgnoreCase);
+        var before = new Dictionary<string, string>(_app?.Settings.Aliases ?? [], StringComparer.OrdinalIgnoreCase);
+        var aliases = new SortedDictionary<string, string>(before, StringComparer.OrdinalIgnoreCase);
         var list = new RowList("Aliases") { Height = 320 };
         void Refresh(string? at, int index = 0)
         {
@@ -1277,7 +1296,18 @@ internal sealed partial class SettingsWindow : Dialog
         {
             if (_app is not null)
             {
-                _app.Settings.Aliases = new Dictionary<string, string>(aliases);
+                var merged = new Dictionary<string, string>(_app.Settings.Aliases, StringComparer.OrdinalIgnoreCase);
+                foreach (var name in before.Keys.Where(name => !aliases.ContainsKey(name)))
+                {
+                    merged.Remove(name);
+                }
+
+                foreach (var (name, text) in aliases.Where(pair => before.GetValueOrDefault(pair.Key) != pair.Value))
+                {
+                    merged[name] = text;
+                }
+
+                _app.Settings.Aliases = merged;
                 _app.SaveSoon();
             }
         });
@@ -1310,7 +1340,7 @@ internal sealed partial class SettingsWindow : Dialog
             copies.SelectionChanged += (_, _) => ShowCopied();
             ShowCopied();
             _checks.Add((copied, t => IsOwn() ? SpeechFormats.WhyNot(t) : null));
-            _apply.Add(() => keep(IsOwn() ? copied.Text.Trim() : copies.SelectedIndex < 0 || copies.SelectedIndex == usual ? "" : ways[copies.SelectedIndex].Format));
+            IfChanged(() => IsOwn() ? copied.Text.Trim() : copies.SelectedIndex < 0 || copies.SelectedIndex == usual ? "" : ways[copies.SelectedIndex].Format, keep);
         }
 
         Choice(f, "Closing a channel that you are _in", ["Leaves and closes it", "Asks first", "Leaves it but keeps it open, and closes it the next time"], (int)_p.JoinedClosing, v => _p.JoinedClosing = (JoinedClosing)Math.Max(0, v));
@@ -1563,7 +1593,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Allow _private messages", _p.QuietAllowsPrivate, v => _p.QuietAllowsPrivate = v);
         var hours = Text(f, "Turn it on every day in these hou_rs, such as 22:00-07:00 (blank for never)", _p.QuietHours, v => _p.QuietHours = v, static t => t.Length > 0 ? DoNotDisturb.WhyNotHours(t) : null);
         var nicks = f.AddText("Allowed _nicks, one per line", string.Join(Environment.NewLine, _p.QuietAllowed), hasLines: true);
-        _apply.Add(() => _p.QuietAllowed = Lines(nicks.Text));
+        IfChanged(() => nicks.Text, v => _p.QuietAllowed = Lines(v));
         return f;
     }
 
@@ -1621,7 +1651,14 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Hear them from _every buffer, also when other sounds only play for the current one", _p.PersonSoundsEverywhere, v => _p.PersonSoundsEverywhere = v);
         Check(f, "Hear them where I _turned sounds off too", _p.PersonSoundsWhereMuted, v => _p.PersonSoundsWhereMuted = v);
         Choice(f, "When one of them _mentions me, play", ["The mention sound", "Their sound", "Both"], (int)_p.PersonSoundsOnMention, v => _p.PersonSoundsOnMention = (MentionSound)Math.Max(0, v));
-        _apply.Add(() => _p.SoundsOfPeople = _soundsOfPeople);
+        var before = _soundsOfPeople.ToList();
+        _apply.Add(() =>
+        {
+            if (!before.SequenceEqual(_soundsOfPeople))
+            {
+                _p.SoundsOfPeople = _soundsOfPeople;
+            }
+        });
         return f;
     }
 
@@ -1843,10 +1880,21 @@ internal sealed partial class SettingsWindow : Dialog
         buttons.Children.Add(MakeButton("_All on", () => TurnAll(true)));
         buttons.Children.Add(MakeButton("All _off", () => TurnAll(false)));
         f.Children.Add(buttons);
+        var before = new SoundChoice(_sounds);
+        var files = _files.ToList();
         _apply.Add(() =>
         {
-            _sounds.ApplyTo(_p);
-            _p.SoundFiles = _files;
+            if (before.SoundProfile != _sounds.SoundProfile || !before.SoundSwitches.SequenceEqual(_sounds.SoundSwitches)
+                || before.OwnSoundProfiles.Count != _sounds.OwnSoundProfiles.Count
+                || before.OwnSoundProfiles.Any(p => !_sounds.OwnSoundProfiles.TryGetValue(p.Key, out var sounds) || !sounds.SequenceEqual(p.Value)))
+            {
+                _sounds.ApplyTo(_p);
+            }
+
+            if (!files.SequenceEqual(_files))
+            {
+                _p.SoundFiles = _files;
+            }
         });
         return f;
     }
@@ -1871,7 +1919,7 @@ internal sealed partial class SettingsWindow : Dialog
         buttons.Children.Add(MakeButton("_Remove", RemoveTheme));
         buttons.Children.Add(MakeButton("_Save your sounds as a theme…", SaveTheme));
         f.Children.Add(buttons);
-        _apply.Add(() => _p.SoundTheme = _theme);
+        IfChanged(() => _theme, v => _p.SoundTheme = v);
         return f;
     }
 
@@ -2123,7 +2171,7 @@ internal sealed partial class SettingsWindow : Dialog
         }
 
         var others = f.AddText("_Other CTCP replies, one per line, such as SOURCE example.org", CtcpText.Write(_p.CtcpReplies.RemoveRange(shown)), hasLines: true);
-        _apply.Add(() => _p.CtcpReplies = CtcpText.Read(others.Text).SetItems(_p.CtcpReplies.Where(r => shown.Contains(r.Key))));
+        IfChanged(() => others.Text, v => _p.CtcpReplies = CtcpText.Read(v).SetItems(_p.CtcpReplies.Where(r => shown.Contains(r.Key))));
         AddVariables(f, hasPlace: false);
         return f;
     }
@@ -2182,7 +2230,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Log _markers for open, close and day changes", _p.LogsMarks, v => _p.LogsMarks = v);
         var extra = f.AddText("More logs, _one per line, such as mentions.log HILIGHT", string.Join(Environment.NewLine, _p.ExtraLogs), hasLines: true);
         _checks.Add((extra, t => Lines(t).Select(l => ExtraLog.Read(l, out var problem) is null ? $"{l}: {problem}" : null).FirstOrDefault(p => p is not null)));
-        _apply.Add(() => _p.ExtraLogs = Lines(extra.Text));
+        IfChanged(() => extra.Text, v => _p.ExtraLogs = Lines(v));
         return f;
     }
 
@@ -2221,7 +2269,7 @@ internal sealed partial class SettingsWindow : Dialog
         name.TextChanged += (_, _) => Changed();
         Changed();
         _checks.Add((name, t => IsOwn() ? LogStyle.WhyNotName(t.Trim()) : null));
-        _apply.Add(() => _p.LogName = Name());
+        IfChanged(Name, v => _p.LogName = v);
     }
 
     private Form Files()
@@ -2250,9 +2298,9 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "_Ask before opening links that may be fake", _p.GuardsLinks, v => _p.GuardsLinks = v);
         var trusted = f.AddText("Sites to _trust, one per line, such as example.org", string.Join(Environment.NewLine, _p.TrustedSites), hasLines: true);
-        _apply.Add(() => _p.TrustedSites = Lines(trusted.Text));
+        IfChanged(() => trusted.Text, v => _p.TrustedSites = Lines(v));
         var unwanted = f.AddText("Sites to a_lways ask about, one per line", string.Join(Environment.NewLine, _p.UnwantedSites), hasLines: true);
-        _apply.Add(() => _p.UnwantedSites = Lines(unwanted.Text));
+        IfChanged(() => unwanted.Text, v => _p.UnwantedSites = Lines(v));
         Check(f, "Make _e-mail addresses links", _p.LinksMail, v => _p.LinksMail = v);
         Check(f, "Look up the titles of lin_ks in new messages", _p.ShowsLinkTitles, v => _p.ShowsLinkTitles = v);
         Check(f, "Show the _pictures of links in new messages, too", _p.ShowsLinkPictures, v => _p.ShowsLinkPictures = v);
@@ -2375,10 +2423,19 @@ internal sealed partial class SettingsWindow : Dialog
         });
         FillKeys();
         _keyList.SelectedIndex = 0;
+        var keys = _keys.OfActions.ToList();
+        var commands = _keys.OfCommands.ToList();
         _apply.Add(() =>
         {
-            _p.Keys = _keys.OfActions;
-            _p.CommandKeys = _keys.OfCommands;
+            if (!keys.SequenceEqual(_keys.OfActions))
+            {
+                _p.Keys = _keys.OfActions;
+            }
+
+            if (!commands.SequenceEqual(_keys.OfCommands))
+            {
+                _p.CommandKeys = _keys.OfCommands;
+            }
         });
         return f;
     }
@@ -2460,7 +2517,7 @@ internal sealed partial class SettingsWindow : Dialog
         }
 
         List<Action> values = [];
-        foreach (var (text, keep) in _levels)
+        foreach (var (text, before, keep) in _levels)
         {
             var levels = Levels.None;
             if (LevelText.Change(text.Text, ref levels) is { } wrong)
@@ -2472,10 +2529,13 @@ internal sealed partial class SettingsWindow : Dialog
                 return false;
             }
 
-            values.Add(() => keep(levels));
+            if (levels != before)
+            {
+                values.Add(() => keep(levels));
+            }
         }
 
-        foreach (var (text, name, least, most, keep) in _numbers)
+        foreach (var (text, name, least, most, before, keep) in _numbers)
         {
             // IsVisible is also false on a page that hasn't been visited yet.
             if (!text.IsEnabled || text.Visibility != Visibility.Visible || text.Tag is UIElement { Visibility: not Visibility.Visible })
@@ -2492,7 +2552,10 @@ internal sealed partial class SettingsWindow : Dialog
                 return false;
             }
 
-            values.Add(() => keep(number));
+            if (number != before)
+            {
+                values.Add(() => keep(number));
+            }
         }
 
         if (!_checks.TrueForAll(c => IsGood(c.Field, c.WhyNot(c.Field.Text.Trim()), warn)))

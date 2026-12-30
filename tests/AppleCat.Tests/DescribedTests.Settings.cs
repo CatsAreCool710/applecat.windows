@@ -286,4 +286,91 @@ public partial class DescribedTests
             colors.Close();
         }
     });
+
+    [Fact]
+    public Task Fields_left_alone_keep_changes_made_elsewhere() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var p = app.Preferences;
+        var window = SettingsFor(app);
+        try
+        {
+            var options = Options.Program.Where(o => !o.IsSecret && SettingSections.Of(o.Name) is not ("encryption" or "history" or "logs" or "uploads")).ToList();
+            var changed = 0;
+            foreach (var option in options)
+            {
+                var old = option.Read(p);
+                string[] choices = option.IsSwitch ? ["on", "off"] : option.Range is { } r
+                    ? [r.Least.ToString(System.Globalization.CultureInfo.InvariantCulture), r.Most.ToString(System.Globalization.CultureInfo.InvariantCulture)]
+                    : [.. option.Choices];
+                if (choices.FirstOrDefault(v => v != old && option.Write(p, v) is null) is not null)
+                {
+                    changed++;
+                }
+            }
+
+            Assert.True(changed > 150);
+            p.UsualNick = "outside";
+            p.SpellingWords = ["hello"];
+            p.ExtraLogs = ["extra.log HILIGHT"];
+            p.LogDays = 20;
+            p.HistoryDays = 30;
+            p.EventDays = 10;
+            p.HistoryMegabytes = 100;
+            var wanted = options.Select(o => (o.Name, Value: o.Read(p))).ToList();
+            Assert.True(await window.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
+            Assert.All(wanted, (item, index) => Assert.Equal(item, (options[index].Name, options[index].Read(p))));
+            Assert.Equal("hello", Assert.Single(p.SpellingWords));
+            Assert.Equal("extra.log HILIGHT", Assert.Single(p.ExtraLogs));
+            Assert.Equal(new HistoryLimits(30, 10, 100, 20), HistoryLimits.Of(p));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task Missing_day_and_night_themes_stay_until_changed() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var p = app.Preferences;
+        p.DayColorTheme = "absent day";
+        p.NightColorTheme = "absent night";
+        var window = SettingsFor(app);
+        try
+        {
+            Assert.True(await window.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
+            Assert.Equal(("absent day", "absent night"), (p.DayColorTheme, p.NightColorTheme));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task An_alias_removed_here_does_not_replace_other_aliases_changed_elsewhere() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        app.Settings.Aliases = new() { ["one"] = "/me first", ["two"] = "/me second" };
+        var window = SettingsFor(app);
+        try
+        {
+            LogicalTree(window).OfType<Pages>().Single().Open("Aliases");
+            var list = Setting<RowList>(window, "Aliases");
+            list.SelectedIndex = 0;
+            ButtonOf(window, "Remove").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            app.Settings.Aliases["two"] = "/me changed";
+            app.Settings.Aliases["three"] = "/me new";
+            Assert.True(await window.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
+            Assert.DoesNotContain("one", app.Settings.Aliases.Keys);
+            Assert.Equal("/me changed", app.Settings.Aliases["two"]);
+            Assert.Equal("/me new", app.Settings.Aliases["three"]);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }

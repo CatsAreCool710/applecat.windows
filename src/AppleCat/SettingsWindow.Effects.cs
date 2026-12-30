@@ -48,7 +48,7 @@ internal sealed partial class SettingsWindow
     {
         Heading(f, "Effects");
         var picture = Text(f, "Back_ground picture behind the messages (a file, empty for none)", _p.BackgroundPicture, _ => { }, t => t.Length == 0 || t == _p.BackgroundPicture ? null : WhyNoPicture(t));
-        Keep(p => p.BackgroundPicture = Backdrop.PathOf(picture.Text.Trim()));
+        Keep(() => picture.Text.Trim(), (p, v) => p.BackgroundPicture = Backdrop.PathOf(v));
         picture.LostKeyboardFocus += (_, _) => ShowPreview();
         AddPictureButton(this, f, picture, ShowPreview);
         Percent(f, "_Strength of the picture", _strengths, _p.BackgroundStrength, (p, v) => p.BackgroundStrength = v);
