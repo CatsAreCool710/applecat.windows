@@ -548,15 +548,13 @@ internal sealed partial class ChatWindow : Window, IDisposable
     public event Action? Exiting;
 
     /// <summary>Called once the window is up.</summary>
-    public async void Begin(string? problem, bool isOlder, string? unfinished, string? link)
+    public async void Begin(string? problem, string? unfinished, string? link)
     {
         _box.Focus();
         _clock.Start();
         if (problem is not null)
         {
-            MessageBox.Show(
-                this, $"Your settings couldn't be read, so AppleCat starts with {(isOlder ? "the ones saved before" : "the defaults")}. A copy of the file is in {_folder}.\n\n{problem}",
-                "AppleCat", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, problem, "AppleCat", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         if (unfinished is not null)

@@ -196,10 +196,10 @@ internal static partial class Program
         }
 
         var store = new SettingsStore(folder);
-        var settings = store.Load();
+        var (settings, promises) = store.LoadForStartAsync().GetAwaiter().GetResult();
         var speech = new Speech();
         var history = new HistoryStore(Path.Combine(folder, "history.db"));
-        var chat = new ChatApp(settings, store, new WindowsSecretStore(folder), new PromiseStore(folder), history, speech)
+        var chat = new ChatApp(settings, store, new WindowsSecretStore(folder), promises, history, speech)
         {
             DataFolder = folder,
             MayCheckForUpdates = true,
@@ -261,7 +261,7 @@ internal static partial class Program
         window.StateChanged += (_, _) => Changed();
         window.IsVisibleChanged += (_, _) => Changed();
         window.ShowFirst(isQuiet);
-        window.Begin(store.Problem, store.IsOlder, problem, link);
+        window.Begin(store.ReadingProblem, problem, link);
         _iconMenu = new IconMenu(chat, folder == Read([]).Folder ? "" : folder);
         _ = Task.Run(() => Updater.CleanAsync(folder));
     }

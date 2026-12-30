@@ -147,4 +147,22 @@ public sealed class PortableTests(WindowThread windows) : IDisposable
             UsualLogFolder = _folder,
             MayCheckForUpdates = false,
         };
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Only_a_copy_that_was_kept_is_named(bool damaged) => OneThread.Run(async () =>
+    {
+        var path = Path.Combine(_folder, "settings.json");
+        File.WriteAllText(path, damaged ? "{ incomplete" : "{}");
+        using var held = damaged ? null : File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var store = new SettingsStore(_folder);
+        await store.LoadAsync();
+        Assert.NotNull(store.Problem);
+        var text = store.ReadingProblem;
+        Assert.NotNull(text);
+        Assert.Equal(damaged, File.Exists(path + ".broken"));
+        Assert.Equal(damaged, text.Contains("A copy of the file is in", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("defaults", text, StringComparison.Ordinal);
+    });
 }
