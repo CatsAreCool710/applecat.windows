@@ -67,7 +67,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private string? _arriving;
     private readonly Queue<string> _toOpen = new();
-    private bool _isLoadingOlder;
     private bool _isAsking;
     private bool _isExiting;
     private RawWindow? _raw;
@@ -1067,7 +1066,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         areas[at < 0 ? areas.FindIndex(a => a.Area == _box) : (at + step + areas.Count) % areas.Count].Focus();
     }
 
-    private void OnKeys(KeyEventArgs e, bool hasAlt)
+    internal void OnKeys(KeyEventArgs e, bool hasAlt)
     {
         if (e.Handled || KeyChord.From(e) is not { } keys || keys.Modifiers.HasFlag(ModifierKeys.Alt) != hasAlt || _menu.IsKeyboardFocusWithin)
         {
@@ -1094,7 +1093,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             e.Handled = true;
             if (_app.Numbered.ElementAtOrDefault(number - 1) is { } wanted)
             {
-                if (wanted == _shown)
+                if (wanted == _shown?.Buffer)
                 {
                     Announce(wanted.Spoken);
                 }

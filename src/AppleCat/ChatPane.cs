@@ -50,6 +50,8 @@ internal sealed class ChatPane : Grid
 
     public Conversation? Shown { get; set; }
 
+    public bool IsLoadingOlder { get; set; }
+
     public ChatNetwork? ShownNetwork { get; set; }
 
     public TextBox Topic { get; } = new FieldText();

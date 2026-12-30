@@ -1815,22 +1815,32 @@ internal sealed partial class ChatWindow : IClientActions
         }
     }
 
-    private async Task LoadOlderAsync(bool isAsked)
+    internal async Task LoadOlderAsync(bool isAsked, Func<ChatApp, Conversation, bool, Task<int>>? load = null)
     {
-        if (_isLoadingOlder || _shown is not { } shown)
+        var pane = _pane;
+        if (pane.Shown is not { } shown)
         {
             return;
         }
 
-        _isLoadingOlder = true;
-        var pane = _pane;
+        if (pane.IsLoadingOlder)
+        {
+            if (isAsked)
+            {
+                Announce("Still loading");
+            }
+
+            return;
+        }
+
+        pane.IsLoadingOlder = true;
         try
         {
             var top = pane.Messages.RememberTop();
             var at = pane.Messages.Selected;
             var stays = shown.StayingAt(at ?? shown.Lines.FirstOrDefault());
             var before = shown.Lines.Count;
-            await Commands.LoadOlderAsync(_app, shown, says: isAsked);
+            await (load ?? Commands.LoadOlderAsync)(_app, shown, isAsked);
             if (shown == pane.Shown)
             {
                 // Whoever moved on in the meantime stays where they are now.
@@ -1839,7 +1849,7 @@ internal sealed partial class ChatWindow : IClientActions
         }
         finally
         {
-            _isLoadingOlder = false;
+            pane.IsLoadingOlder = false;
         }
     }
 

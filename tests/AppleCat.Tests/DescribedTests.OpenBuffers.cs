@@ -187,4 +187,59 @@ public partial class DescribedTests
         Assert.Equal(p.TreeWidth, second.Around.Tree!.ActualWidth);
         Assert.Equal(p.NickListWidth, second.Around.People.ActualWidth);
     });
+
+    [Fact]
+    public Task Alt_and_the_number_of_an_open_buffer_with_two_channels_says_its_name() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        var made = app.AddWindow("pets", Levels.None)!;
+        app.Hold(made, network.Open("#cats", ConversationKind.Channel));
+        app.Hold(made, network.Open("#dogs", ConversationKind.Channel));
+        app.Current = made;
+        var window = WindowOf(app);
+        var number = app.Numbered.ToList().IndexOf(made) + 1;
+        Assert.InRange(number, 1, 9);
+        using var source = Unseen(new Border(), 50, 50);
+        var key = new KeyEventArgs(new Held(Key.LeftAlt), source, 0, Key.D0 + number) { RoutedEvent = Keyboard.KeyDownEvent };
+        window.OnKeys(key, hasAlt: true);
+        Assert.True(key.Handled);
+        Assert.Equal(made.Spoken, app.Announcer.Last);
+    });
+
+    [Fact]
+    public Task Older_messages_can_be_loading_in_more_than_one_split() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var network = app.Networks[0];
+        var cats = network.Open("#cats", ConversationKind.Channel);
+        app.Current = cats;
+        var window = WindowOf(app);
+        var dogs = network.Open("#dogs", ConversationKind.Channel);
+        app.Splits.Open(dogs, false);
+        var pending = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var asked = new List<Conversation>();
+        Task<int> Read(ChatApp _, Conversation where, bool says)
+        {
+            asked.Add(where);
+            return where == dogs ? pending.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken) : Task.FromResult(0);
+        }
+
+        var first = window.LoadOlderAsync(true, Read);
+        try
+        {
+            await window.LoadOlderAsync(false, Read);
+            app.Current = cats;
+            await window.LoadOlderAsync(true, Read);
+            app.Current = dogs;
+            await window.LoadOlderAsync(true, Read);
+            Assert.Equal([dogs, cats], asked);
+            Assert.Equal("Still loading", app.Announcer.Last);
+        }
+        finally
+        {
+            pending.SetResult(0);
+            await first;
+        }
+    });
 }
