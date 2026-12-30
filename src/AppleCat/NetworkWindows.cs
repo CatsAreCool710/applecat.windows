@@ -334,7 +334,7 @@ internal sealed class NetworksWindow : Dialog
         network.PropertyChanged -= OnNetworkChanged;
         var all = _app.ListedNetworks.ToList();
         var next = all.ElementAtOrDefault(_list.SelectedIndex + 1) ?? all.ElementAtOrDefault(_list.SelectedIndex - 1);
-        var removing = _app.RemoveNetworkAsync(network, forgetsHistory);
+        var removing = RemoveWindow.RemoveAsync(_app, network, forgetsHistory);
         Refill(next);
         _list.FocusRow();
         await removing;
@@ -361,6 +361,12 @@ internal sealed class RemoveWindow : Dialog
         var cancel = MakeButton("Cancel", () => { }, isCancel: true);
         Fill(form, MakeButton("_Remove", () => DialogResult = true), cancel);
         Loaded += (_, _) => note.Focus();
+    }
+
+    internal static async Task RemoveAsync(ChatApp app, ChatNetwork network, bool forgetsHistory)
+    {
+        var problem = await app.RemoveNetworkAsync(network, forgetsHistory);
+        app.Announcer.Answer(problem ?? $"Removed {network.Title}");
     }
 
     /// <summary>Whether to delete the history too, or null when it was cancelled.</summary>
@@ -897,19 +903,23 @@ internal sealed class NetworkEditor : Dialog
     /// <param name="typed">Passwords that were given with them.</param>
     public static void Edit(Window owner, ChatApp app, ChatNetwork network, NetworkConfig? start = null, IReadOnlyDictionary<string, string>? typed = null)
     {
-        var config = start ?? network.Config.Copy();
+        var before = network.Config.Copy();
+        var config = start ?? before.Copy();
         var window = new NetworkEditor(owner, app, config, isNew: false, typed);
         if (window.ShowDialog() != true)
         {
             return;
         }
 
-        if (NetworkEdits.Change(network, config, window.SecretsTyped(), window._trusted.Text.Trim() != window._trustedBefore ? config.AcceptedCertificates : null) && MessageBox.Show(
+        if (window.SaveChanges(network, before) && MessageBox.Show(
             owner, "Reconnect now to use the changes?", network.Title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             _ = Reconnect(network);
         }
     }
+
+    internal bool SaveChanges(ChatNetwork network, NetworkConfig before) =>
+        NetworkEdits.Change(network, before, _config, SecretsTyped(), _trusted.Text.Trim() != _trustedBefore ? _config.AcceptedCertificates : null);
 
     private static async Task Reconnect(ChatNetwork network)
     {
