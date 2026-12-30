@@ -102,4 +102,89 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Chosen_ban_parts_stay_as_they_were(bool own) => windows.Run(() =>
+    {
+        var config = TwoServers();
+        var app = WindowThread.Make(config).App;
+        if (own)
+        {
+            config.Own["ban_type"] = "custom nick domain";
+        }
+        else
+        {
+            app.Preferences.BanType = BanKind.Custom;
+            app.Preferences.BanParts = BanParts.Nick | BanParts.Domain;
+        }
+
+        var changed = config.Copy();
+        var window = new NetworkEditor(null!, app, changed, false);
+        try
+        {
+            var box = NetworkField<ComboBox>(window, "Ban by default");
+            Assert.Equal((int)BanKind.Custom, box.SelectedIndex);
+            window.ApplySettings();
+            Assert.Equal(config.Own.GetValueOrDefault("ban_type"), changed.Own.GetValueOrDefault("ban_type"));
+            box.SelectedIndex = -1;
+            window.ApplySettings();
+            Assert.Equal(config.Own.GetValueOrDefault("ban_type"), changed.Own.GetValueOrDefault("ban_type"));
+            box.SelectedIndex = (int)BanKind.Nick;
+            window.ApplySettings();
+            Assert.Equal("nick", changed.Own["ban_type"]);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task Channel_tools_use_the_ban_type_of_the_network() => windows.Run(() =>
+    {
+        var config = TwoServers();
+        config.Own["ban_type"] = "custom nick domain";
+        var t = WindowThread.Make(config);
+        var channel = t.Network.Open("#cats", ConversationKind.Channel);
+        Assert.Equal(BanKind.Custom, t.Network.Preferences.BanType);
+        var window = new ChannelWindow(null!, channel, "ann");
+        try
+        {
+            Assert.Equal((int)BanKind.Custom, NetworkField<ComboBox>(window, "Ban by").SelectedIndex);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task Anyone_can_invite_unless_the_channel_is_invite_only() => windows.Run(() =>
+    {
+        var t = WindowThread.Make(TwoServers());
+        var channel = t.Network.Open("#cats", ConversationKind.Channel);
+        channel.TakeModes([]);
+        channel.SetPeople([new(new("me"), "")]);
+        var window = new ChannelWindow(null!, channel, "ann");
+        try
+        {
+            var invite = ButtonOf(window, "Invite");
+            Assert.True(invite.IsEnabled);
+            Assert.False(ButtonOf(window, "Kick").IsEnabled);
+            channel.ChangeModes(ModeChange.ParseChannel("+i", [], t.Network.Rules));
+            Assert.False(invite.IsEnabled);
+            channel.ChangeModes(ModeChange.ParseChannel("-i", [], t.Network.Rules));
+            Assert.True(invite.IsEnabled);
+            channel.ChangeModes(ModeChange.ParseChannel("+i", [], t.Network.Rules));
+            channel.SetPeople([new(new("me"), "@")]);
+            PassUntil(() => invite.IsEnabled);
+            Assert.True(invite.IsEnabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }

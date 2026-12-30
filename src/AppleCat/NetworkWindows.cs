@@ -633,8 +633,9 @@ internal sealed class NetworkEditor : Dialog
         }
         else
         {
-            var box = form.AddChoice(label, choices, option.Choices.IndexOf(value));
-            read = () => option.Choices[Math.Max(0, box.SelectedIndex)];
+            var at = option.Choices.IndexOf(value.Split(' ', 2)[0]);
+            var box = form.AddChoice(label, choices, at);
+            read = () => box.SelectedIndex < 0 || box.SelectedIndex == at ? value : option.Choices[box.SelectedIndex];
         }
 
         _apply.Add(() =>
@@ -1290,9 +1291,11 @@ internal sealed class NetworkEditor : Dialog
         joined.ForEach(e => NetworkEdits.SetJoinsOnConnect(c, e.Name, e.IsJoined));
         c.Channels = [.. joined.Select(e => new ChannelConfig { Name = e.Name, HasKey = e.HasKey, Bots = e.Bots }),
             .. c.Channels.Where(o => o.IsLeft && !joined.Exists(e => e.Name.Equals(o.Name, StringComparison.OrdinalIgnoreCase)))];
-        _apply.ForEach(a => a());
+        ApplySettings();
         DialogResult = true;
     }
+
+    internal void ApplySettings() => _apply.ForEach(a => a());
 
     /// <summary>Every secret as it is in the window, by the name it is kept under.</summary>
     private Dictionary<string, string> SecretsTyped()
