@@ -235,14 +235,14 @@ internal sealed partial class ChatWindow : IClientActions
 
     bool IClientActions.ShowPicture(ShownPicture picture)
     {
-        _ = Dispatcher.BeginInvoke(() =>
+        _ = Dispatcher.BeginInvoke(async () =>
         {
-            if (PictureWindow.For(this, _app, picture) is { } window)
+            if (await PictureWindow.ForAsync(this, _app, picture) is { } window)
             {
                 window.ShowActivated = IsActive;
                 window.Show();
             }
-            else
+            else if (IsLoaded)
             {
                 Announce("Windows can't show this picture");
             }

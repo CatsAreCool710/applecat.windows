@@ -210,8 +210,8 @@ internal sealed class PictureWindow : Dialog
     }
 
     /// <summary>The window, or null when Windows can't read the picture.</summary>
-    public static PictureWindow? For(Window? owner, ChatApp app, ShownPicture picture) =>
-        Pictures.Decode(picture.Image, 2560) is BitmapSource shown ? new(owner, app, picture, shown) : null;
+    public static async Task<PictureWindow?> ForAsync(Window? owner, ChatApp app, ShownPicture picture) =>
+        await Pictures.DecodeAsync(picture.Image, 2560) is BitmapSource shown && owner?.IsLoaded != false ? new(owner, app, picture, shown) : null;
 
     private void Save(ShownPicture picture)
     {

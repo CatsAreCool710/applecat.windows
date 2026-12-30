@@ -119,20 +119,11 @@ internal sealed class MessageRow(MessageList list) : Row
                 var pictures = new WrapPanel();
                 foreach (var shown in Pictures.Below(line))
                 {
-                    if (Pictures.Read(shown, preferences.LinkPictureWidth) is { } picture)
+                    if (Pictures.Read(shown, preferences.LinkPictureWidth, moves: true) is { } image)
                     {
-                        var image = new Image
-                        {
-                            Source = picture,
-                            MaxWidth = preferences.LinkPictureWidth,
-                            MaxHeight = preferences.LinkPictureWidth * 9 / 16d,
-                            StretchDirection = StretchDirection.DownOnly,
-                            HorizontalAlignment = HorizontalAlignment.Left,
-                            Margin = new Thickness(0, 4, 8, 2),
-                            Cursor = Cursors.Hand,
-                        };
+                        image.Margin = new Thickness(0, 4, 8, 2);
+                        image.Cursor = Cursors.Hand;
                         image.MouseLeftButtonUp += (s, e) => e.Handled = MessageList.Around((DependencyObject)s)?.Enlarge(shown) == true;
-                        MovingPictures.Let(image, shown.Image, picture, s => image.Source = s);
                         pictures.Children.Add(image);
                     }
                 }

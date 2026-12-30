@@ -175,7 +175,7 @@ public partial class DescribedTests
     [Fact]
     public Task A_full_size_picture_scrolls_by_keyboard() => windows.Run(() =>
     {
-        var window = PictureWindow.For(null, WindowThread.Make().App, new("Cats", "Black cat", SamplePicture()))!;
+        var window = PictureFor(WindowThread.Make().App, new("Cats", "Black cat", SamplePicture()))!;
         try
         {
             var full = LogicalTree(window).OfType<CheckBox>().Single(b => b.Content is "_Full size");
@@ -294,5 +294,58 @@ public partial class DescribedTests
             await window.ShowPictureAsync(line, _ => null);
             Assert.Single(client.Shown);
         }
+    });
+
+    private static PictureWindow? PictureFor(ChatApp app, ShownPicture picture)
+    {
+        var reading = PictureWindow.ForAsync(null, app, picture);
+        PassUntil(() => reading.IsCompleted);
+        Assert.True(reading.IsCompletedSuccessfully);
+        return reading.GetAwaiter().GetResult();
+    }
+
+    [Fact]
+    public Task Avatars_and_link_cards_wait_for_the_picture_too() => windows.Run(() =>
+    {
+        var file = SamplePicture();
+        var round = Avatar.Of(file, 24);
+        Assert.NotNull(round);
+        var card = LinkCards.Draw(new LinkPreview("https://example.org/cats", "Cats") { Image = file }, "https://example.org/cats");
+        var cardImage = Assert.Single(card.Children.OfType<Image>());
+        Assert.Null(cardImage.Source);
+        Assert.Null((round.Fill as ImageBrush)?.ImageSource);
+        PassUntil(() => cardImage.Source is not null && (round.Fill as ImageBrush)?.ImageSource is not null);
+        Assert.True(cardImage.Source?.IsFrozen);
+        Assert.True(Assert.IsType<ImageBrush>(round.Fill).ImageSource?.IsFrozen);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_picture_takes_its_place_while_Windows_reads_it(bool firstHasPreview) => windows.Run(() =>
+    {
+        var (list, cats) = ManyLines();
+        var line = cats.Lines[^1];
+        var picture = new LinkPreview("https://example.org/cat", "Cat") { Image = SamplePicture() };
+        if (firstHasPreview)
+        {
+            line.Preview = picture;
+        }
+        else
+        {
+            line.MorePictures = [picture];
+        }
+
+        var row = new MessageRow(list);
+        row.Show(line);
+        var panel = new StackPanel { Children = { row } };
+        using var source = Unseen(panel, 520, 360);
+        var image = Assert.Single(Shown<Image>(row), i => i.Cursor == Cursors.Hand);
+        var height = row.ActualHeight;
+        Assert.Null(image.Source);
+        PassUntil(() => image.Source is not null);
+        Assert.True(image.Source?.IsFrozen);
+        Settle(panel);
+        Assert.Equal(height, row.ActualHeight);
     });
 }

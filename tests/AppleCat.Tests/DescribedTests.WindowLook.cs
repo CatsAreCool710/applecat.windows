@@ -576,7 +576,7 @@ public partial class DescribedTests
             var app = WindowThread.Make().App;
             Theme.Use(new Preferences { Theme = ThemeChoice.Light, Animations = Motion.Always });
             MovingPictures.IsStill = () => false;
-            var window = PictureWindow.For(null, app, new("Cats", "Two cats", Moving(), null))!;
+            var window = PictureFor(app, new("Cats", "Two cats", Moving(), null))!;
             if (LogicalTree(window).OfType<CheckBox>().SingleOrDefault(c => (string)c.Content == "_Play") is not { IsChecked: true })
             {
                 yield return "The picture window can't stop a moving picture";

@@ -65,7 +65,8 @@ internal static class LinkCards
         var all = new StackPanel { Margin = new Thickness(4), MaxWidth = Width };
         if (Pictures.Read(found, Width) is { } picture)
         {
-            all.Children.Add(new Image { Source = picture, MaxWidth = Width, MaxHeight = Width * 9 / 16d, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6) });
+            picture.Margin = new Thickness(0, 0, 0, 6);
+            all.Children.Add(picture);
         }
 
         void Add(string text, bool isTitle)
