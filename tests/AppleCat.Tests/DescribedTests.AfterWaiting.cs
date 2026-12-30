@@ -67,4 +67,57 @@ public partial class DescribedTests
         await Dispatcher.Yield(DispatcherPriority.ContextIdle);
         Assert.Empty(t.Network.Server.Lines);
     });
+
+    [Theory]
+    [InlineData("typing")]
+    [InlineData("leaving")]
+    [InlineData("waiting")]
+    public Task Opening_a_found_message_after_a_wait_respects_the_box_and_buffer(string action) => windows.Run(async () =>
+    {
+        var t = WindowThread.Make(new NetworkConfig { Name = "Net", ConnectAtStart = false });
+        var app = t.App;
+        var cats = t.Network.Open("#cats", ConversationKind.Channel);
+        var dogs = t.Network.Open("#dogs", ConversationKind.Channel);
+        app.Current = dogs;
+        var window = ChatWindow.Unseen(app);
+        app.Client = window;
+        window.ShowSplits();
+        await cats.Loading;
+        await dogs.Loading;
+        var now = app.Clock.GetUtcNow();
+        var line = new ChatLine(app.Wording) { Time = now, Sender = "ann", Text = "cats", Level = Levels.Public, Kind = LineKind.Message };
+        cats.Add(line);
+        var found = new FoundLine(t.Network.Config.Id, cats.Name, new StoredLine(now, line.Kind, line.Sender, line.Text));
+        var load = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        cats.Loading = load.Task;
+        List<ChatLine> went = [];
+        window.Writing.Box.Text = "thought";
+        var opening = window.GoToFoundAsync(found, went.Add);
+        if (action == "typing")
+        {
+            window.Writing.Box.Text += "s";
+        }
+        else if (action == "leaving")
+        {
+            app.Current = t.Network.Server;
+        }
+
+        load.SetResult();
+        await opening;
+        if (action == "waiting")
+        {
+            Assert.Same(line, Assert.Single(went));
+            Assert.Same(cats, app.Current);
+        }
+        else
+        {
+            Assert.Empty(went);
+            Assert.Same(action == "typing" ? dogs : t.Network.Server, app.Current);
+            Assert.NotNull(cats.Found);
+            if (action == "typing")
+            {
+                Assert.Equal("thoughts", window.Writing.Box.Text);
+            }
+        }
+    });
 }

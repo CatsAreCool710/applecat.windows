@@ -170,6 +170,12 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>The buffer list, tabs, splits and drafts work the same in a window that is never shown.</summary>
     private void Listen()
     {
+        if (_main is null)
+        {
+            _app.MayOpen = () => Front._box.Text.Trim().Length == 0;
+            _app.Written = () => Front._box.Text;
+        }
+
         PreviewKeyDown += (_, e) =>
         {
             if (!e.Handled && !IsDraggingBuffer && e.Key == Key.Escape && _panes.Any(p => p.Marks.CloseTip()))
@@ -282,7 +288,6 @@ internal sealed partial class ChatWindow : Window, IDisposable
     /// <summary>What there is once for the whole program goes through the main window.</summary>
     private void ListenToApp()
     {
-        _app.MayOpen = () => Front._box.Text.Trim().Length == 0;
         _app.IsBeingReadAbove = c => All.Any(w => w.PaneOf(c)?.Messages.IsReadingAbove == true);
         _app.WhoisArrived += (network, whois) => Front.ShowText(whois.User.Nick, string.Join(Environment.NewLine, network.DescribeWhois(whois)));
         _app.WindowAsked += (request, conversation, text) => Front.OnWindowAsked(request, conversation, text);
@@ -1294,28 +1299,38 @@ internal sealed partial class ChatWindow : Window, IDisposable
         var window = new SearchWindow(this, _app, conversation, text);
         window.Opened += async found =>
         {
-            if (await GoToFoundAsync(found, window) is { } line && _app.Current is { } where)
+            if (await GoToFoundAsync(found, window) is { } hit)
             {
                 // F3 goes on from there.
-                Finding.Start(where, window.Words, line);
+                Finding.Start(hit.Where, window.Words, hit.Line);
             }
         };
         window.Show();
     }
 
     /// <summary>Closes the window that it was found in, and goes to it.</summary>
-    private async Task<ChatLine?> GoToFoundAsync(FoundLine found, Window window)
+    private Task<(Conversation Where, ChatLine Line)?> GoToFoundAsync(FoundLine found, Window window) => GoToFoundAsync(found, line =>
     {
-        if (await _app.OpenAsync(found) is not { } line)
+        window.Close();
+        Front.ComeBack();
+        Front.GoToLine(line);
+    });
+
+    internal async Task<(Conversation Where, ChatLine Line)?> GoToFoundAsync(FoundLine found, Action<ChatLine> show)
+    {
+        if (await _app.OpenAsync(found, _app.Ask()) is not { } hit)
         {
             Announce("That message isn't in the history any more");
             return null;
         }
 
-        window.Close();
-        Front.ComeBack();
-        Front.GoToLine(line);
-        return line;
+        if (!hit.Went)
+        {
+            return null;
+        }
+
+        show(hit.Line);
+        return (hit.Where, hit.Line);
     }
 
     /// <summary>Shows every mention or link, and says so when there is none.</summary>
