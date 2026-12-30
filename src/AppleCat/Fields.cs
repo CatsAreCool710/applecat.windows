@@ -107,7 +107,7 @@ internal sealed class FieldButton : Button
 
 internal sealed class FieldCheckBox : CheckBox
 {
-    private static readonly DataTemplate Label = MakeLabel();
+    internal static readonly DataTemplate Label = MakeLabel();
 
     public FieldCheckBox()
     {
@@ -118,7 +118,7 @@ internal sealed class FieldCheckBox : CheckBox
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
-    /// <summary>The usual text of a check box, but it goes on in the next line when the window is too narrow for it.</summary>
+    /// <summary>The usual text of a check box or label, but it goes on in the next line when the window is too narrow for it.</summary>
     private static DataTemplate MakeLabel()
     {
         var text = new FrameworkElementFactory(typeof(AccessText));
@@ -214,7 +214,11 @@ internal sealed class GroupTitle : TextBlock
 /// <summary>A label whose text is read once, as the name of its field.</summary>
 internal sealed class FieldLabel : Label
 {
-    public FieldLabel() => SetResourceReference(StyleProperty, typeof(Label));
+    public FieldLabel()
+    {
+        SetResourceReference(StyleProperty, typeof(Label));
+        ContentTemplate = FieldCheckBox.Label;
+    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 

@@ -138,9 +138,10 @@ internal class Dialog : Window
             row.Children.Add(button);
         }
 
-        if (ResizeMode == ResizeMode.NoResize)
+        var fixedSize = ResizeMode == ResizeMode.NoResize;
+        if (fixedSize || body is Form)
         {
-            // With large text it can be taller than the screen, and the buttons have to stay in reach.
+            // Scroll the fields, leaving the buttons in reach when there is room.
             body = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         }
 
@@ -153,7 +154,83 @@ internal class Dialog : Window
             KeyboardNavigation.SetTabNavigation(body, KeyboardNavigationMode.Local);
         }
 
-        _whole.Child = Stack(null, body, row);
+        _whole.Child = new Room(body, row, fixedSize);
+    }
+
+    // The size here already takes account of the text size and the screen's scale.
+    private sealed class Room : Decorator
+    {
+        private readonly Grid _grid;
+        private readonly UIElement _body;
+        private readonly WrapPanel _row;
+        private readonly bool _fixed;
+        private readonly List<(FrameworkElement Field, double Width)> _wide = [];
+
+        public Room(UIElement body, WrapPanel row, bool fixedSize)
+        {
+            (_body, _row, _fixed) = (body, row, fixedSize);
+            _grid = Stack(null, body, row);
+            FindWidths(body);
+            Child = new ScrollViewer
+            {
+                Content = _grid,
+                Focusable = false,
+                HorizontalScrollBarVisibility = fixedSize ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            };
+        }
+
+        private void FindWidths(DependencyObject from)
+        {
+            if (from is Pages pages)
+            {
+                foreach (var form in pages.Forms)
+                {
+                    FindWidths(form);
+                }
+
+                return;
+            }
+
+            if (from is Form or RowList or ThemeExample && from is FrameworkElement { MinWidth: > 0 } field)
+            {
+                _wide.Add((field, field.MinWidth));
+            }
+
+            if (from is Panel or ContentControl or Decorator)
+            {
+                foreach (var part in LogicalTreeHelper.GetChildren(from).OfType<DependencyObject>())
+                {
+                    FindWidths(part);
+                }
+            }
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var width = Math.Max(0, availableSize.Width - SystemParameters.VerticalScrollBarWidth);
+            foreach (var (field, usual) in _wide)
+            {
+                // The margin of the form and, when the fields scroll, their own scroll bar.
+                field.MinWidth = Math.Min(usual, Math.Max(0, width - 16 - SystemParameters.VerticalScrollBarWidth));
+            }
+
+            _row.Measure(new Size(width, double.PositiveInfinity));
+            var buttons = _row.DesiredSize.Height;
+            var least = _body is Pages ? 240 : Math.Max(112, (_body as FrameworkElement)?.MinHeight ?? 0);
+            if (_fixed)
+            {
+                _grid.MaxWidth = width;
+                ((ScrollViewer)_body).MaxHeight = Math.Max(least, availableSize.Height - buttons);
+            }
+            else
+            {
+                // With large text there may be several rows of buttons. Scroll them together with the content.
+                _grid.Height = double.IsInfinity(availableSize.Height) ? double.NaN : Math.Max(least + buttons, availableSize.Height);
+            }
+
+            return base.MeasureOverride(availableSize);
+        }
     }
 
     /// <summary>
@@ -376,6 +453,16 @@ internal sealed class Pages : DockPanel
         PreviewKeyDown += (_, e) => GoByKey(e);
     }
 
+    protected override Size MeasureOverride(Size constraint)
+    {
+        var above = constraint.Width < 540 * WindowFont.Wider;
+        SetDock(_names, above ? Dock.Top : Dock.Left);
+        _names.Width = above ? double.NaN : 170 * WindowFont.Wider;
+        _names.Height = above ? 74 : double.NaN;
+        _names.Margin = above ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 8, 0);
+        return base.MeasureOverride(constraint);
+    }
+
     public void Add(string title, Form form) => Add(title, Scrolled(form), form);
 
     /// <summary>A page with a tab for each form.</summary>
@@ -422,6 +509,8 @@ internal sealed class Pages : DockPanel
 
     /// <summary>How many forms there are, on all pages.</summary>
     public int Count => _all.Sum(p => p.Forms.Length);
+
+    internal IEnumerable<Form> Forms => _all.SelectMany(p => p.Forms);
 
     /// <summary>How many tabs the open page has.</summary>
     internal int TabCount => _page.Content is TabControl tabs ? tabs.Items.Count : 0;

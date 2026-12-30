@@ -33,13 +33,14 @@ namespace AppleCat;
 internal sealed class NetworksWindow : Dialog
 {
     private readonly ChatApp _app;
-    private readonly RowList _list = new("Networks") { MinHeight = 260, MinWidth = 460 };
+    private readonly RowList _list = new("Networks") { MinHeight = 100 };
     private readonly CheckBox _atStart = new FieldCheckBox { Content = "Auto-connect at _startup", Margin = new Thickness(0, 4, 0, 0) };
     private readonly CheckBox _onlyUsed = new FieldCheckBox { Content = "On_ly networks that I use", Margin = new Thickness(0, 8, 0, 0) };
 
     public NetworksWindow(Window owner, ChatApp app)
-        : base(owner, "Networks")
+        : base(owner, "Networks", canResize: true)
     {
+        Size(760, 580);
         _app = app;
         _list.Chosen += _ => Connect();
         _list.SelectionChanged += (_, _) => _atStart.IsChecked = Selected?.Config.ConnectAtStart == true;
@@ -47,11 +48,11 @@ internal sealed class NetworksWindow : Dialog
         // Not Click, which doesn't come when a screen reader or voice control changes the box.
         _atStart.Checked += (_, _) => With(SetAtStart);
         _atStart.Unchecked += (_, _) => With(SetAtStart);
-        var side = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
+        var side = new WrapPanel();
         void Side(string title, Action click)
         {
             var button = MakeButton(title, click);
-            button.Margin = new Thickness(0, 0, 0, 8);
+            button.Margin = new Thickness(0, 0, 6, 8);
             side.Children.Add(button);
         }
 
@@ -69,10 +70,7 @@ internal sealed class NetworksWindow : Dialog
         _onlyUsed.Checked += (_, _) => ListOnlyUsed(true);
         _onlyUsed.Unchecked += (_, _) => ListOnlyUsed(false);
         side.Children.Add(_onlyUsed);
-        var body = new Grid { ColumnDefinitions = { new ColumnDefinition(), new ColumnDefinition { Width = GridLength.Auto } } };
-        Grid.SetColumn(side, 1);
-        body.Children.Add(_list);
-        body.Children.Add(side);
+        var body = new NetworkList(_list, side);
         System.Windows.Input.KeyboardNavigation.SetTabIndex(_list, 0);
         System.Windows.Input.KeyboardNavigation.SetTabIndex(side, 1);
         System.Windows.Input.KeyboardNavigation.SetTabNavigation(side, System.Windows.Input.KeyboardNavigationMode.Local);
@@ -91,6 +89,37 @@ internal sealed class NetworksWindow : Dialog
             }
         };
         Loaded += (_, _) => _list.FocusRow();
+    }
+
+    private sealed class NetworkList : Grid
+    {
+        private readonly WrapPanel _buttons;
+        private readonly ScrollViewer _actions;
+
+        public NetworkList(RowList networks, WrapPanel buttons)
+        {
+            MinHeight = 240;
+            _buttons = buttons;
+            _actions = new ScrollViewer { Content = buttons, Focusable = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            ColumnDefinitions.Add(new ColumnDefinition());
+            ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition());
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Children.Add(networks);
+            Children.Add(_actions);
+        }
+
+        protected override Size MeasureOverride(Size constraint)
+        {
+            var below = constraint.Width < 560 * WindowFont.Wider;
+            SetColumn(_actions, below ? 0 : 1);
+            SetRow(_actions, below ? 1 : 0);
+            _actions.Margin = below ? new Thickness(0, 8, 0, 0) : new Thickness(8, 0, 0, 0);
+            _actions.MaxHeight = below ? Math.Max(100, constraint.Height / 2) : double.PositiveInfinity;
+            _buttons.ItemWidth = below ? double.NaN : 210 * WindowFont.Wider;
+            _buttons.Width = _buttons.ItemWidth;
+            return base.MeasureOverride(constraint);
+        }
     }
 
     /// <summary>The network to go to, when one was chosen.</summary>
