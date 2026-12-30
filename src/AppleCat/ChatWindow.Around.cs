@@ -361,7 +361,7 @@ internal sealed partial class ChatWindow
         {
             RowDefinitions = { new() { Height = GridLength.Auto }, new() { Height = GridLength.Auto } },
             ColumnDefinitions = { new() { Width = GridLength.Auto }, new() },
-            Children = { edge, pane.Nick, pane.Box },
+            Children = { edge, pane.Box, pane.Nick },
         };
         Grid.SetColumnSpan(edge, 2);
         Grid.SetRow(pane.Nick, 1);

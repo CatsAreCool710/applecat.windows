@@ -16,6 +16,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
 using System.Windows.Input;
 using AppleCat.Core;
 using AppleCat.Core.Tests;
@@ -24,6 +26,27 @@ namespace AppleCat.Tests;
 
 public partial class DescribedTests
 {
+    [Fact]
+    public Task The_message_box_is_before_the_button_with_the_nick() => windows.Run(() =>
+    {
+        var window = ChatWindow.Unseen(WindowThread.Make().App);
+        var pane = window.Split.Active;
+        pane.Nick.Visibility = Visibility.Visible;
+        var row = Assert.IsType<Grid>(pane.Box.Parent);
+        var content = (FrameworkElement)window.Content!;
+        window.Content = null;
+        using var source = Unseen(content, 1000, 600);
+        var children = new FrameworkElementAutomationPeer(row).GetChildren().OfType<FrameworkElementAutomationPeer>().Select(p => p.Owner).ToList();
+        Assert.Contains(pane.Box, children);
+        Assert.Contains(pane.Nick, children);
+        Assert.True(children.IndexOf(pane.Box) < children.IndexOf(pane.Nick), "The button comes before the message box");
+        Assert.False(pane.Nick.IsTabStop);
+        Assert.False(pane.Nick.Focusable);
+        Assert.Equal(Grid.GetRow(pane.Box), Grid.GetRow(pane.Nick));
+        Assert.Equal(0, Grid.GetColumn(pane.Nick));
+        Assert.Equal(1, Grid.GetColumn(pane.Box));
+    });
+
     [Fact]
     public Task Deleting_saved_history_of_a_channel_leaves_the_other_network_alone() => windows.Run(async () =>
     {
