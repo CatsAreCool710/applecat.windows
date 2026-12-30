@@ -65,4 +65,44 @@ public partial class DescribedTests
             window.Close();
         }
     });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Only_the_same_list_can_ask_again_after_a_change(bool added) => windows.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config()) { Server = server };
+        var connecting = t.Network.ConnectAsync();
+        await server.Accept(tokens: "SILENCE=3 ");
+        await connecting;
+        await t.Until(() => t.Network.Lists.Has(ServerListKind.Silence), "SILENCE is supported");
+        var window = new IgnoredWindow(null!, t.Network);
+        try
+        {
+            var which = LogicalTree(window).OfType<ComboBox>().Single();
+            which.SelectedIndex = 5;
+            await server.Expect("SILENCE");
+            await server.Send(":s 272 me :End of Silence List");
+            await t.Until(() => t.App.Announcer.Last.Contains("0 entries", StringComparison.Ordinal), "answer came", 4);
+            var pending = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            List<ServerListKind> asked = [];
+            window.AskList = kind =>
+            {
+                asked.Add(kind);
+                return Task.FromResult<IReadOnlyList<string>?>(["other"]);
+            };
+            var saving = window.ChangeServerAsync("ann", added, (_, _, _) => pending.Task);
+            which.SelectedIndex = 1;
+            t.Listener.Take();
+            pending.SetResult(true);
+            await saving;
+            Assert.Empty(asked);
+            Assert.Empty(t.Listener.Take());
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }

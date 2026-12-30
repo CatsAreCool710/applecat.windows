@@ -46,6 +46,7 @@ internal sealed class IgnoredWindow : Dialog
     private readonly RowList _list = new("Entries") { Height = 220 };
     private readonly Button _change;
     private readonly Button _remove;
+    private int _request;
 
     /// <summary>The numbers of the lists that this server has.</summary>
     private readonly List<int> _kinds;
@@ -57,6 +58,7 @@ internal sealed class IgnoredWindow : Dialog
         : base(owner, $"Ignored, friends, relay bots and nick colors: {network.Title}")
     {
         _network = network;
+        AskList = network.Lists.AskAsync;
         var form = new Form();
         _kinds = [.. Enumerable.Range(0, Kinds.Length).Where(k => k <= Colors || network.Lists.Has(OnServer(k)))];
         _kind = form.AddChoice("_List", _kinds.Select(k => Kinds[k].Name), 0);
@@ -66,33 +68,36 @@ internal sealed class IgnoredWindow : Dialog
         _change = MakeButton("_Change…", Change);
         _list.Chosen += _ => Change();
         Fill(form, MakeButton("_Add…", Add), _change, _remove, MakeButton("Close", Close, isCancel: true));
+        Closed += (_, _) => _request++;
         _kind.SelectionChanged += (_, _) =>
         {
+            _request++;
             Refresh();
             if (Kind > Colors)
             {
-                _ = AskServerAsync();
+                _ = AskServerAsync(Kind, _request);
             }
         };
         Refresh();
         Loaded += (_, _) => _list.FocusRow();
     }
 
+    internal Func<ServerListKind, Task<IReadOnlyList<string>?>> AskList { get; set; }
+
     private int Kind => _kinds[Math.Max(0, _kind.SelectedIndex)];
 
     private static ServerListKind OnServer(int kind) => kind == 5 ? ServerListKind.Silence : ServerListKind.Accept;
 
     /// <summary>Asks for the list again, since the server can shorten or refuse what it was sent.</summary>
-    private async Task AskServerAsync(string? to = null)
+    private async Task AskServerAsync(int kind, int request, string? to = null)
     {
-        var kind = Kind;
-        var found = await _network.Lists.AskAsync(OnServer(kind));
-        _onServer[OnServer(kind)] = found;
-        if (Kind != kind)
+        var found = await AskList(OnServer(kind));
+        if (request != _request)
         {
             return;
         }
 
+        _onServer[OnServer(kind)] = found;
         Refresh(to);
         _network.App.Announcer.Answer(found is null ? "The server didn't send its list" : Wording.Count(found.Count, "entry", "entries"));
     }
@@ -181,8 +186,7 @@ internal sealed class IgnoredWindow : Dialog
 
         if (Kind > Colors)
         {
-            await _network.Lists.ChangeAsync(OnServer(Kind), name, isAdded: true);
-            await AskServerAsync(name);
+            await ChangeServerAsync(name, true, _network.Lists.ChangeAsync);
             return;
         }
 
@@ -206,9 +210,7 @@ internal sealed class IgnoredWindow : Dialog
 
         if (Kind > Colors)
         {
-            await _network.Lists.ChangeAsync(OnServer(Kind), row.Name, isAdded: false);
-            await AskServerAsync();
-            _list.FocusRow();
+            await ChangeServerAsync(row.Name, false, _network.Lists.ChangeAsync);
             return;
         }
 
@@ -224,6 +226,23 @@ internal sealed class IgnoredWindow : Dialog
         _network.App.Announcer.Answer($"{row.Name} removed");
         Refresh();
         _list.FocusRow();
+    }
+
+    internal async Task ChangeServerAsync(string name, bool add, Func<ServerListKind, string, bool, Task<bool>> change)
+    {
+        var kind = Kind;
+        var request = ++_request;
+        await change(OnServer(kind), name, add);
+        if (request != _request)
+        {
+            return;
+        }
+
+        await AskServerAsync(kind, request, add ? name : null);
+        if (!add && request == _request)
+        {
+            _list.FocusRow();
+        }
     }
 
     private void Set(string name, bool isOn)
