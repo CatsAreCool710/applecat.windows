@@ -1,0 +1,174 @@
+// AppleCat, an accessible IRC client for Windows
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using AppleCat.Core;
+using AppleCat.Irc.Session;
+
+namespace AppleCat.Tests;
+
+public partial class DescribedTests
+{
+    [Fact]
+    public Task A_slow_background_picture_does_not_stop_the_keyboard() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var window = SettingsFor(app);
+        var path = Path.Combine(Directory.CreateDirectory(app.DataFolder).FullName, "back.png");
+        MakePicture(path);
+        var read = Backdrops.Reader;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var allow = new ManualResetEventSlim();
+        var onWindow = false;
+        Backdrops.Reader = file =>
+        {
+            entered.TrySetResult();
+            if (window.Dispatcher.CheckAccess())
+            {
+                onWindow = true;
+            }
+            else
+            {
+                Assert.True(allow.Wait(TimeSpan.FromSeconds(15)));
+            }
+
+            return read(file);
+        };
+        try
+        {
+            Setting<TextBox>(window, "Background picture behind").Text = path;
+            var still = Setting<TextBox>(window, "Your usual nick");
+            still.Text = "newnick";
+            var saving = window.AcceptAsync(null, _ => false, text => Assert.Fail(text));
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            var waiting = !saving.IsCompleted && app.Preferences.UsualNick != "newnick";
+            await window.Dispatcher.InvokeAsync(() => allow.Set(), System.Windows.Threading.DispatcherPriority.Input);
+            Assert.True(await saving);
+            Assert.False(onWindow);
+            Assert.True(waiting);
+            Assert.Equal("newnick", app.Preferences.UsualNick);
+            Assert.Equal(path, app.Preferences.BackgroundPicture);
+        }
+        finally
+        {
+            allow.Set();
+            Backdrops.Reader = read;
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task OK_uses_the_finished_preview_and_a_changed_file_is_read_again() => windows.Run(async () =>
+    {
+        Assert.SkipWhen(Theme.IsContrast, Contrast);
+        var app = WindowThread.Make().App;
+        var window = SettingsFor(app);
+        var path = Path.Combine(Directory.CreateDirectory(app.DataFolder).FullName, "background.png");
+        MakePicture(path);
+        var read = Backdrops.Reader;
+        var time = Backdrops.LastWrite;
+        var count = 0;
+        var onWindow = false;
+        Backdrops.Reader = file =>
+        {
+            Interlocked.Increment(ref count);
+            return read(file);
+        };
+        Backdrops.LastWrite = file =>
+        {
+            onWindow |= window.Dispatcher.CheckAccess();
+            return time(file);
+        };
+        try
+        {
+            var list = new MessageList { Preferences = new Preferences { BackgroundPicture = path } };
+            using var source = Unseen(list, 420, 240);
+            Backdrops.Show(list);
+            PassUntil(() => list.Background is ImageBrush);
+            var first = Assert.IsType<ImageBrush>(list.Background);
+            Setting<TextBox>(window, "Background picture behind").Text = path;
+            Assert.True(await window.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
+            Assert.Equal(1, count);
+            Assert.False(onWindow);
+            File.SetLastWriteTimeUtc(path, File.GetLastWriteTimeUtc(path).AddMinutes(1));
+            Backdrops.Show(list);
+            PassUntil(() => list.Background is ImageBrush brush && brush != first);
+            Assert.NotSame(first, Assert.IsType<ImageBrush>(list.Background));
+            Assert.Equal(2, count);
+        }
+        finally
+        {
+            Backdrops.Reader = read;
+            Backdrops.LastWrite = time;
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task A_buffer_also_checks_a_picture_away_from_the_window_thread() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make().App;
+        var cats = app.Networks[0].Open("#cats", ConversationKind.Channel);
+        var path = Path.Combine(Directory.CreateDirectory(app.DataFolder).FullName, "cats.png");
+        MakePicture(path);
+        var window = new ConversationWindow(null!, cats);
+        var read = Backdrops.Reader;
+        var onWindow = false;
+        Backdrops.Reader = file =>
+        {
+            onWindow |= window.Dispatcher.CheckAccess();
+            return read(file);
+        };
+        try
+        {
+            var pages = LogicalTree(window).OfType<Pages>().Single();
+            ((ComboBox)pages.Fields().Single(f => f.Name == "Background picture").Field).SelectedIndex = 2;
+            ((TextBox)pages.Fields().Single(f => f.Name == "Picture file").Field).Text = path;
+            Assert.True(await window.AcceptAsync(text => Assert.Fail(text)));
+            Assert.False(onWindow);
+            Assert.Equal(path, cats.BackgroundPicture);
+        }
+        finally
+        {
+            Backdrops.Reader = read;
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task The_background_command_checks_the_file_like_the_window() => windows.Run(async () =>
+    {
+        var app = WindowThread.Make(new NetworkConfig { Name = "Net", ConnectAtStart = false }).App;
+        app.Client = WindowOf(app);
+        var folder = Directory.CreateDirectory(app.DataFolder).FullName;
+        var notes = Path.Combine(folder, "notes.txt");
+        var file = Path.Combine(folder, "picture.png");
+        File.WriteAllText(notes, "Not a picture");
+        MakePicture(file);
+        var server = app.Networks[0].Server;
+        Assert.False(await Commands.TypedAsync(app, server, "/set background_picture " + notes));
+        Assert.Contains("as a picture", app.Announcer.Last, StringComparison.Ordinal);
+        Assert.Empty(app.Preferences.BackgroundPicture);
+        Assert.True(await Commands.TypedAsync(app, server, "/set background_picture " + file));
+        Assert.Equal(file, app.Preferences.BackgroundPicture);
+    });
+}

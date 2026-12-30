@@ -231,6 +231,8 @@ internal sealed partial class ChatWindow : IClientActions
         return true;
     }
 
+    Task<string?> IClientActions.CheckBackgroundAsync(string path) => Backdrops.WhyNotAsync(path);
+
     bool IClientActions.ShowPicture(ShownPicture picture)
     {
         _ = Dispatcher.BeginInvoke(() =>

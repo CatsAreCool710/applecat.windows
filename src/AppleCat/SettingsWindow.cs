@@ -2568,11 +2568,28 @@ internal sealed partial class SettingsWindow : Dialog
         Control? back = null;
         try
         {
+            var file = _background.Text.Trim();
+            if (file.Length > 0 && file != _firstBackground)
+            {
+                var why = await Backdrops.WhyNotAsync(file);
+                if (_closed || file != _background.Text.Trim())
+                {
+                    return false;
+                }
+
+                if (why is not null)
+                {
+                    warn(why + ".");
+                    back = _background;
+                    return false;
+                }
+            }
+
             var current = HistoryLimits.Of(_p);
             var wanted = Wanted(reset);
             if (wanted != current && _app is { } app)
             {
-                bool StillWanted() => !_closed && current == HistoryLimits.Of(_p) && wanted == Wanted(reset);
+                bool StillWanted() => !_closed && current == HistoryLimits.Of(_p) && wanted == Wanted(reset) && file == _background.Text.Trim();
                 var change = await app.WouldForgetAsync(wanted);
                 if (!StillWanted() || (change.Question is { } question && (!agree(question + " Go on?") || !StillWanted())))
                 {

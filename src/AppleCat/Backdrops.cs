@@ -40,7 +40,13 @@ internal static class Backdrops
 
     private sealed record Look(string Path, DateTime Written, WindowColors Colors, double Enough, int Percent);
 
-    private static readonly ConditionalWeakTable<MessageList, StrongBox<Look?>> _wanted = [];
+    private sealed class Wanted
+    {
+        public Look? Pending { get; set; }
+        public Look? Shown { get; set; }
+    }
+
+    private static readonly ConditionalWeakTable<MessageList, Wanted> _wanted = [];
     private static readonly Dictionary<(string Path, DateTime Written), Task<Source?>> _sources = [];
     private static readonly List<(Look Look, ImageBrush? Brush)> _made = [];
 
@@ -49,33 +55,38 @@ internal static class Backdrops
     {
         var preferences = list.Preferences;
         var path = Theme.IsContrast ? "" : list.Conversation?.BackgroundPicture ?? preferences.BackgroundPicture;
-        var look = path.Length == 0 ? null : new Look(path, WrittenAt(path), Theme.ColorsOf(preferences), Theme.FitOf(preferences).Contrast, preferences.BackgroundStrength);
-        var wanted = _wanted.GetValue(list, _ => new(null));
-        if (wanted.Value == look)
+        var wanted = _wanted.GetValue(list, _ => new());
+        if (path.Length == 0)
+        {
+            if (wanted.Shown is not null || wanted.Pending is not null)
+            {
+                wanted.Shown = wanted.Pending = null;
+                Put(list, null);
+            }
+
+            return;
+        }
+
+        var look = new Look(path, default, Theme.ColorsOf(preferences), Theme.FitOf(preferences).Contrast, preferences.BackgroundStrength);
+        if (wanted.Pending == look)
         {
             return;
         }
 
-        wanted.Value = look;
-        if (look is null)
+        if (wanted.Shown is { } shown && shown.Path != path)
         {
+            wanted.Shown = null;
             Put(list, null);
         }
-        else if (_made.Find(m => m.Look == look) is { Look: not null } made)
-        {
-            Put(list, made.Brush);
-        }
-        else
-        {
-            _ = MakeAsync(list, look, wanted);
-        }
+
+        wanted.Pending = look;
+        _ = MakeAsync(list, look, wanted);
     }
 
-    private static async Task MakeAsync(MessageList list, Look look, StrongBox<Look?> wanted)
+    /// <summary>Settings can wait for the same picture as its preview.</summary>
+    private static Task<Source?> ReadAsync(string path, DateTime written)
     {
-        var name = (look.Path, look.Written);
-        var isNew = !_sources.TryGetValue(name, out var reading);
-        if (isNew)
+        if (!_sources.TryGetValue((path, written), out var reading))
         {
             // Those of a few conversations. They are large.
             if (_sources.Count >= 4)
@@ -83,33 +94,66 @@ internal static class Backdrops
                 _sources.Clear();
             }
 
-            _sources[name] = reading = Task.Run(() => Read(look.Path));
+            _sources[(path, written)] = reading = Task.Run(() => Reader(path));
         }
 
-        var source = await reading!;
-        var picture = source is null ? null : await Task.Run(() => Mix(source, look.Colors, look.Enough, look.Percent));
-        var brush = picture is null ? null : new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
-        brush?.Freeze();
-        if (_made.TrueForAll(m => m.Look != look))
+        return reading;
+    }
+
+    internal static async Task<string?> WhyNotAsync(string typed)
+    {
+        var path = Backdrop.PathOf(typed);
+        var (problem, written) = await Task.Run(() => (Backdrop.WhyNot(typed), WrittenAt(path)));
+        return problem ?? (await ReadAsync(path, written) is null ? "Windows can't read that file as a picture" : null);
+    }
+
+    private static async Task MakeAsync(MessageList list, Look request, Wanted wanted)
+    {
+        // Even asking when a file changed can take time on a network drive.
+        var look = request with { Written = await Task.Run(() => WrittenAt(request.Path)) };
+        if (!ReferenceEquals(wanted.Pending, request))
         {
-            if (_made.Count >= 4)
+            return;
+        }
+
+        if (wanted.Shown == look)
+        {
+            wanted.Pending = null;
+            return;
+        }
+
+        var (known, brush) = _made.Find(m => m.Look == look);
+        if (known is null)
+        {
+            var source = await ReadAsync(look.Path, look.Written);
+            var picture = source is null ? null : await Task.Run(() => Mix(source, look.Colors, look.Enough, look.Percent));
+            if (!ReferenceEquals(wanted.Pending, request))
             {
-                _made.RemoveAt(0);
+                return;
             }
 
-            _made.Add((look, brush));
+            brush = picture is null ? null : new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
+            brush?.Freeze();
+            if (_made.TrueForAll(m => m.Look != look))
+            {
+                if (_made.Count >= 4)
+                {
+                    _made.RemoveAt(0);
+                }
+
+                _made.Add((look, brush));
+                if (source is null)
+                {
+                    list.Conversation?.Network.App.Announcer.Answer($"The background picture can't be shown: {Path.GetFileName(look.Path)}");
+                }
+            }
         }
 
-        // Something else may be wanted by now.
-        if (wanted.Value == look)
+        if (ReferenceEquals(wanted.Pending, request))
         {
+            wanted.Pending = null;
+            wanted.Shown = look;
             Put(list, brush);
-        }
-
-        if (isNew && source is null)
-        {
-            // Once, and not for every window that has it.
-            list.Conversation?.Network.App.Announcer.Answer($"The background picture can't be shown: {Path.GetFileName(look.Path)}");
         }
     }
 
@@ -130,7 +174,7 @@ internal static class Backdrops
     {
         try
         {
-            return File.GetLastWriteTimeUtc(path);
+            return LastWrite(path);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -138,8 +182,11 @@ internal static class Backdrops
         }
     }
 
+    internal static Func<string, DateTime> LastWrite { get; set; } = File.GetLastWriteTimeUtc;
+    internal static Func<string, Source?> Reader { get; set; } = Read;
+
     /// <summary>The picture, small enough for a screen, or null when there is none.</summary>
-    internal static Source? Read(string path)
+    private static Source? Read(string path)
     {
         try
         {

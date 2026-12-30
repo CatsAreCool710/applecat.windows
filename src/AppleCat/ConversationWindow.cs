@@ -30,6 +30,10 @@ internal sealed class ConversationWindow : Dialog
     private readonly List<(TextBox Text, Action<Levels> Keep)> _levels = [];
     private readonly List<(TextBox Field, Func<string, string?> WhyNot)> _checks = [];
     private readonly Pages _pages;
+    private readonly Button _ok;
+    private bool _closed;
+    private TextBox? _picture;
+    private Func<string?>? _changedPicture;
 
     public ConversationWindow(Window owner, Conversation conversation)
         : base(owner, $"{conversation.Title} settings", canResize: true)
@@ -54,7 +58,9 @@ internal sealed class ConversationWindow : Dialog
             _pages.Add(extension.Title, Added(extension));
         }
 
-        Fill(_pages, MakeButton("OK", Accept, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        _ok = MakeButton("OK", Accept, isDefault: true);
+        Fill(_pages, _ok, MakeButton("Cancel", () => { }, isCancel: true));
+        Closed += (_, _) => _closed = true;
         Loaded += (_, _) => _pages.FocusName();
     }
 
@@ -271,21 +277,45 @@ internal sealed class ConversationWindow : Dialog
 
         kind.SelectionChanged += (_, _) => Show();
         Show();
-        _checks.Add((file, t => kind.SelectedIndex != 2 || (t.Length > 0 && t == before) ? null : t.Length == 0 ? "Choose a picture, or none" : SettingsWindow.WhyNoPicture(t)));
-        _apply.Add(() => c.BackgroundPicture = kind.SelectedIndex switch { 1 => "", 2 => Backdrop.PathOf(file.Text.Trim()), _ => null });
+        _checks.Add((file, t => kind.SelectedIndex == 2 && t.Length == 0 ? "Choose a picture, or none" : null));
+        _picture = file;
+        _changedPicture = () => kind.SelectedIndex == 2 && file.Text.Trim() != before ? file.Text.Trim() : null;
+        var had = kind.SelectedIndex;
+        _apply.Add(() =>
+        {
+            if (had != kind.SelectedIndex || _changedPicture() is not null)
+            {
+                c.BackgroundPicture = kind.SelectedIndex switch { 1 => "", 2 => Backdrop.PathOf(file.Text.Trim()), _ => null };
+            }
+        });
     }
 
-    private void Accept()
+    private async void Accept()
     {
+        if (await AcceptAsync(text => MessageBox.Show(this, text, Title, MessageBoxButton.OK, MessageBoxImage.Warning)) && IsLoaded)
+        {
+            DialogResult = true;
+        }
+    }
+
+    internal async Task<bool> AcceptAsync(Action<string> warn)
+    {
+        if (_closed || !_ok.IsEnabled)
+        {
+            return false;
+        }
+
         List<Action> first = [];
         foreach (var (text, keep) in _levels)
         {
             var levels = Levels.None;
-            if (LevelText.Change(text.Text, ref levels) is not null)
+            if (LevelText.Change(text.Text, ref levels) is { } wrong)
             {
                 _pages.GoTo(text);
-                LevelsWindow.Check(this, text, out _);
-                return;
+                warn($"There is no level {wrong}.");
+                text.Focus();
+                text.SelectAll();
+                return false;
             }
 
             // Before the check boxes for some of them. Only kept once all of it is right.
@@ -297,16 +327,44 @@ internal sealed class ConversationWindow : Dialog
             if (whyNot(text.Text.Trim()) is { } problem)
             {
                 _pages.GoTo(text);
-                MessageBox.Show(this, problem + ".", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                warn(problem + ".");
                 text.Focus();
                 text.SelectAll();
-                return;
+                return false;
+            }
+        }
+
+        if (_picture is { } field && _changedPicture?.Invoke() is { } path)
+        {
+            string? problem;
+            _ok.IsEnabled = _pages.IsEnabled = false;
+            try
+            {
+                problem = await Backdrops.WhyNotAsync(path);
+            }
+            finally
+            {
+                _ok.IsEnabled = _pages.IsEnabled = true;
+            }
+
+            if (_closed || _conversation.IsClosed || _changedPicture() != path)
+            {
+                return false;
+            }
+
+            if (problem is not null)
+            {
+                _pages.GoTo(field);
+                warn(problem + ".");
+                field.Focus();
+                field.SelectAll();
+                return false;
             }
         }
 
         first.ForEach(a => a());
         _apply.ForEach(a => a());
         _conversation.Network.App.ApplyPreferences();
-        DialogResult = true;
+        return true;
     }
 }
