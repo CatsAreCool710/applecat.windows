@@ -12,6 +12,8 @@ A development build updates to the next development build, and a finished releas
 
 Scripts and plugins have a check of their own there: never, when AppleCat starts, every day or every week. When some of yours have a newer version, you are told which. Update them in Scripts and plugins, or with `/script update` and `/plugin update`.
 
+When looking for updates hasn't worked for two weeks, AppleCat tells you once, with the reason.
+
 Setup in the Help menu has one check box for both, once a day or never. When you chose something else in Settings, the check box says what, and nothing changes unless you change it there.
 
 ## What others can see

@@ -18,6 +18,7 @@
 using System.Text.Json;
 using AppleCat.Core;
 using AppleCat.Core.Tests;
+using Microsoft.Extensions.Time.Testing;
 
 namespace AppleCat.Tests;
 
@@ -113,6 +114,52 @@ public sealed class UpdaterTests
         }
     });
 
+    [Fact]
+    public void Checks_that_never_work_are_told_once_after_two_weeks() => OneThread.Run(async () =>
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 5, 1, 12, 0, 0, TimeSpan.Zero));
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config(), clock: clock, checksForUpdates: true) { Server = server };
+        var accepting = server.Accept();
+        await t.Network.ConnectAsync();
+        await accepting;
+        await t.Until(() => t.Network.IsConnected, "it is connected");
+        var answers = new Answers("<html>");
+        using var updater = new Updater(t.App, "0.1.0", answers) { LooksByItself = true };
+        string[] Told() => [.. t.Listener.Said.Where(s => s.StartsWith("Looking for updates of AppleCat", StringComparison.Ordinal))];
+        async Task PassAsync(int days)
+        {
+            for (var day = 0; day < days; day++)
+            {
+                clock.Advance(TimeSpan.FromHours(25));
+                var asked = answers.Asked.Count;
+                updater.Tick();
+                await t.Until(() => answers.Asked.Count == asked + 1, "the site is asked");
+                await Task.Delay(20);
+            }
+        }
+
+        var first = Wording.Day(clock.GetUtcNow().AddHours(25));
+        await PassAsync(13);
+        Assert.Empty(Told());
+        await PassAsync(3);
+        Assert.Equal([$"Looking for updates of AppleCat hasn't worked since {first}: the site's answer can't be read. /update tries it again"], Told());
+        await PassAsync(3);
+        Assert.Single(Told());
+
+        // One that worked ends that.
+        answers.Text = "[]";
+        await PassAsync(1);
+        Assert.Null(t.App.Settings.ProgramTrouble.Since);
+
+        // Nor does it look when the user doesn't want that.
+        t.App.Preferences.UpdateCheck = UpdateCheck.Never;
+        var all = answers.Asked.Count;
+        clock.Advance(TimeSpan.FromDays(20));
+        updater.Tick();
+        Assert.Equal(all, answers.Asked.Count);
+    });
+
     [Theory]
     [InlineData(false, true, @"/UPDATE /D=C:\My Programs\AppleCat")]
     [InlineData(true, true, @"/UPDATE /PORTABLE /D=C:\My Programs\AppleCat")]
@@ -123,12 +170,14 @@ public sealed class UpdaterTests
     /// <summary>GitHub, without the web.</summary>
     private sealed class Answers(string text) : HttpMessageHandler
     {
+        public string Text { get; set; } = text;
+
         public List<Uri?> Asked { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Asked.Add(request.RequestUri);
-            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(text) });
+            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(Text) });
         }
     }
 

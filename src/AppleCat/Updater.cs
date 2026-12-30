@@ -50,6 +50,7 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     private string _told = "";
     private bool _isChecking;
     private DateTimeOffset _retryAt;
+    private bool _isOver;
 
     /// <summary>A newer version was found without the user asking, who wants its window to open then.</summary>
     public event Action? Arrived;
@@ -62,6 +63,9 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
 
     /// <summary>Whether this copy came from the installer or is a portable one. Others, such as those built from source, can't be replaced.</summary>
     public static bool CanInstall => Portable.IsPortable || File.Exists(Path.Combine(Portable.ProgramFolder, Portable.Uninstaller));
+
+    /// <summary>Whether it looks by itself. Only for a copy that it can update.</summary>
+    internal bool LooksByItself { get; init; } = CanInstall;
 
     /// <summary>Looks at an installer that has arrived. Tests have files that aren't one.</summary>
     internal Func<string, string, string?> WhyNotSetup { get; init; } = WhyNot;
@@ -81,19 +85,23 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     }
 
     /// <summary>Asks GitHub. Returns what went wrong, or null.</summary>
-    public async Task<string?> CheckAsync()
+    public async Task<string?> CheckAsync() => await AskAsync() is { } why ? "Updates can't be looked for: " + why : null;
+
+    /// <summary>The same, with only the reason.</summary>
+    private async Task<string?> AskAsync()
     {
         try
         {
             var all = await _web.GetFromJsonAsync<List<GitHubRelease>>(_list) ?? [];
             Found = Newest(all, version, app.Preferences.TakesDevBuilds);
             app.Settings.ProgramCheckedAt = app.Clock.GetUtcNow();
+            app.Settings.ProgramTrouble.Worked();
             app.SaveSoon();
             return null;
         }
         catch (Exception e) when (Download.IsTrouble(e))
         {
-            return "Updates can't be looked for: " + Download.WordsOf(e);
+            return Download.WordsOf(e);
         }
     }
 
@@ -170,7 +178,7 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
     /// <summary>Asks as often as the user wants, and tells once of each version.</summary>
     public async void Tick()
     {
-        if (_isChecking || !CanInstall || !app.IsTimeToCheck(app.Settings.ProgramCheckedAt, app.Preferences.UpdateCheck) || app.Clock.GetUtcNow() < _retryAt)
+        if (_isChecking || !LooksByItself || !app.IsTimeToCheck(app.Settings.ProgramCheckedAt, app.Preferences.UpdateCheck) || app.Clock.GetUtcNow() < _retryAt)
         {
             return;
         }
@@ -178,10 +186,14 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
         _isChecking = true;
         try
         {
-            if (await CheckAsync() is not null)
+            if (await AskAsync() is { } why)
             {
-                // Nobody asked, so it isn't worth a word. An hour from now is soon enough.
+                // Nobody asked, so once isn't worth a word. An hour from now is soon enough.
                 _retryAt = app.Clock.GetUtcNow() + TimeSpan.FromHours(1);
+                if (!_isOver)
+                {
+                    app.UpdateCheckFailed(app.Settings.ProgramTrouble, "AppleCat", why, "/update");
+                }
             }
             else if (Found is { } found && found.Version != _told && found.Version != app.Settings.SkippedVersion)
             {
@@ -259,7 +271,11 @@ internal sealed class Updater(ChatApp app, string version, HttpMessageHandler? h
         }
     }
 
-    public void Dispose() => _web.Dispose();
+    public void Dispose()
+    {
+        _isOver = true;
+        _web.Dispose();
+    }
 
     /// <summary>What GitHub says about a release, as far as it matters here.</summary>
     internal sealed record GitHubRelease(
