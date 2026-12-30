@@ -40,7 +40,7 @@ internal sealed partial class ChatWindow : IClientActions
     private const string FormatMenu = "_Format";
 
     /// <summary>What goes from person to person, past the server.</summary>
-    private const string DirectMenu = "_DCC";
+    private const string DirectMenu = "DCC ch_at and files";
 
     /// <summary>Where the open conversation is among the others.</summary>
     private const string OrderMenu = "_Window order";
@@ -536,7 +536,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("clear", "Clea_r", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "clear", ""), HasShown);
         Add("leave", "Lea_ve but keep open", "", () => _ = _shown!.Network.LeaveAsync(_shown, staysOpen: true), () => IsChannel() && _shown!.IsIn);
         Add("close", "_Close", "Ctrl+W", () => _ = _shown!.Buffer.Network.CloseByHandAsync(_shown.Buffer), () => _shown is { Kind: not ConversationKind.Server });
-        Add("reopen", "Reopen closed _buffer", "Ctrl+Shift+T", () => _ = _app.ReopenBufferAsync(), () => _app.CanReopen);
+        Add("reopen", "Reopen close_d buffer", "Ctrl+Shift+T", () => _ = _app.ReopenBufferAsync(), () => _app.CanReopen);
         Add("close_window", "Close _window", "", Close);
 
         Add("reply", "_Reply", "Ctrl+R", () => Reply(_shown!, Message!), () => Message is { IsChat: true });
@@ -1050,13 +1050,15 @@ internal sealed partial class ChatWindow : IClientActions
             Put(items, ["conversation_settings", "network_settings"]);
         }
 
-        Put(items, ["", "leave", "detach_channel", "close"]);
+        Put(items, ["", "leave", "detach_channel", "close", "reopen"]);
         Put(items, ["", .. _actions.Where(a => a.IsAdded && a.Place == ActionPlace.Conversation).Select(a => a.Id)]);
-        if (items.OfType<MenuItem>().LastOrDefault(i => (i.Header as string) == "_Close") is { } close && shown is { Kind: ConversationKind.Channel, IsIn: true } && own is null)
+        if (items.OfType<MenuItem>().LastOrDefault(i => (i.Header as string) == "_Close") is { } close && own is null && LeavesAndCloses(shown))
         {
             close.Header = "Leave and _close";
         }
     }
+
+    private bool LeavesAndCloses(Conversation? where) => where is { Kind: ConversationKind.Channel, IsIn: true } && _app.Preferences.JoinedClosing == JoinedClosing.Leave;
 
     private static string SettingsTitle(ConversationKind? kind) => kind switch
     {
@@ -1704,8 +1706,8 @@ internal sealed partial class ChatWindow : IClientActions
                 menu.Items.Add(Item("Detac_h", () => _ = DetachAsync(conversation)));
             }
 
-            menu.Items.Add(Item(conversation is { Kind: ConversationKind.Channel, IsIn: true } ? "Leave and _close" : "_Close",
-                () => _ = network.CloseAsync(conversation)));
+            menu.Items.Add(Item(LeavesAndCloses(conversation) ? "Leave and _close" : "_Close",
+                () => _ = network.CloseByHandAsync(conversation)));
         }
 
         AddFromScripts(menu.Items, ActionPlace.Conversation, new(conversation));
