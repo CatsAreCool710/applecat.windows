@@ -28,6 +28,10 @@ A word says what to do, options with a dash come after it, and the name comes la
 
 Under On connect in the network's settings is the list of channels. For each you can choose its key, whether to join it when connecting, and commands to run after joining, such as one that asks a bot for op. If you name bots there, the commands only run when one of them is in the channel, and `$0` in a command is its nick. Those commands are kept with your passwords.
 
+A channel that you join with `/join`, Ctrl+J or a link is for now: AppleCat doesn't join it again at the next start. To have it joined every time, add it to that list, or turn on Join on connect in its own settings (Alt+Enter). `/channel add #cats` does it too, and `/channel remove #cats` takes it off. After a lost connection or an update, you are back in all the channels that you were in.
+
+If you want every channel to stay in the list until you leave it, turn that on under Channels, Joining in Settings, or with `/set autojoin_joined on`.
+
 ## Importing your networks
 
 Look for the file with the list of servers. In the file window, type `%APPDATA%` and look for a folder with the program's name. If the file you choose has no networks, AppleCat can point out a list of servers in the same folder. Highlights, aliases and ignored people stay behind.

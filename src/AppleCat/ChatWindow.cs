@@ -547,7 +547,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
     public event Action? Exiting;
 
     /// <summary>Called once the window is up.</summary>
-    public async void Begin(string? problem, string? unfinished, string? link)
+    public async void Begin(string? problem, string? unfinished, string? link, StartOptions options)
     {
         _box.Focus();
         _clock.Start();
@@ -588,19 +588,22 @@ internal sealed partial class ChatWindow : Window, IDisposable
             Announce("The history can't be used: " + trouble);
         }
 
+        var isNew = !_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0);
+        if (isNew)
+        {
+            // Before anything is connected to, because that needs the nick.
+            SetUp();
+        }
+
         if (link is not null)
         {
             OpenLink(link);
         }
-        else if (!_app.Settings.IsSetUp && _app.Networks.All(n => n.Config.Nick.Length == 0))
+        else if (options.HasWishes)
         {
-            SetUp();
-            if (_app.Current is null)
-            {
-                ShowNetworks();
-            }
+            await _app.FollowAsync(options);
         }
-        else if (_app.Current is null && _isRestored)
+        else if (_app.Current is null && (isNew || _isRestored))
         {
             ShowNetworks();
         }
@@ -645,7 +648,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
         }
 
         Front.ComeBack();
-        if (IconMenu.IsCall(text) || Program.IsPackage(text) || IrcLink.Parse(text) is not null)
+        if (IconMenu.IsCall(text) || Program.IsPackage(text) || IrcLink.Parse(text) is not null || StartOptions.FromText(text) is not null)
         {
             // Several can come while a dialog is open.
             if (!_toOpen.Contains(text) && _toOpen.Count < 20)
@@ -662,7 +665,15 @@ internal sealed partial class ChatWindow : Window, IDisposable
     {
         if (Blocking is null && _toOpen.TryDequeue(out var text))
         {
-            Front.OpenLink(text);
+            if (StartOptions.FromText(text) is { } wishes)
+            {
+                _ = _app.FollowAsync(wishes, isRunning: true);
+            }
+            else
+            {
+                Front.OpenLink(text);
+            }
+
             _ = Dispatcher.BeginInvoke(OpenWaiting);
         }
     }

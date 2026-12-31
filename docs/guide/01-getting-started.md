@@ -39,6 +39,27 @@ Most networks let you register your nick, so that nobody else can use it. Regist
 
 If you have an account already, open the network's settings and fill it in under Identity and login. Passwords are kept encrypted by Windows.
 
+## Start options
+
+You can tell AppleCat what to do when it starts, in the properties of a shortcut or in a terminal:
+
+- `--connect Libera` connects to that network, or to an address such as `irc.example.org:6697`. `-c` is the same.
+- `--join cats` joins #cats there, for this time only.
+- `--nick ann` uses that nick, for this time only. In a new data folder, it is kept. `-n` is the same.
+- `--command "/away lunch"` runs a command after that. You can give it more than once.
+- `--no-connect` doesn't connect to any network by itself, and `--no-scripts` loads no scripts and plugins.
+- `--temp` starts with new settings and no history, and deletes them when AppleCat closes.
+- `--data FOLDER` keeps settings, history and passwords in that folder.
+- `--background` starts minimized, or in the notification area if AppleCat keeps running when it is closed.
+- `--quit` closes the AppleCat that is running.
+- `--version` says which version it is, and `--help` lists all of these.
+
+For example, a shortcut with this after the name of the program opens a chat with a data folder of its own, and goes to the channel each time:
+
+    --data C:\Chats\Example --connect irc.example.org --join help
+
+When AppleCat is running already, it does what the options say.
+
 ## Removing AppleCat
 
 In Windows Settings, open Apps, find AppleCat in the list of installed apps and choose Uninstall. Your settings, history, scripts and plugins stay on the computer unless you choose **Settings, history, passwords, scripts and plugins** and confirm. Deleting them can't be undone.

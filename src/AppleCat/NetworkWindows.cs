@@ -569,7 +569,7 @@ internal sealed class NetworkEditor : Dialog
 
         var channels = new Form();
         channels.Add("C_hannels", _channels);
-        ShowChannels([.. config.Channels.Where(c => !c.IsLeft).Select(c => new Entry(c.Name, c.HasKey, NetworkEdits.JoinsOnConnect(config, c.Name), c.Bots, Secret(Secrets.ChannelCommand(config.Id, c.Name)) ?? ""))]);
+        ShowChannels([.. config.Channels.Where(NetworkEdits.IsInList).Select(c => new Entry(c.Name, c.HasKey, NetworkEdits.JoinsOnConnect(config, c.Name), c.Bots, Secret(Secrets.ChannelCommand(config.Id, c.Name)) ?? ""))]);
         _channels.Chosen += r => ChangeChannel(r as Entry);
         var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         var add = MakeButton("_Add…", () => ChangeChannel(null));
@@ -1320,11 +1320,10 @@ internal sealed class NetworkEditor : Dialog
         LevelText.Change(_shown!.Text, ref shown);
         c.Hidden = hidden;
         c.Shown = shown;
-        // Channels that are only kept open aren't in the list, and stay as they are.
+        // Channels that are only open or joined for now aren't in the list, and stay as they are.
         var joined = _channels.Rows<Entry>().ToList();
+        c.Channels = NetworkEdits.ChannelsAfter(c, [.. joined.Select(e => (e.Name, e.HasKey, e.Bots, e.IsJoined))], StringComparer.OrdinalIgnoreCase);
         joined.ForEach(e => NetworkEdits.SetJoinsOnConnect(c, e.Name, e.IsJoined));
-        c.Channels = [.. joined.Select(e => new ChannelConfig { Name = e.Name, HasKey = e.HasKey, Bots = e.Bots }),
-            .. c.Channels.Where(o => o.IsLeft && !joined.Exists(e => e.Name.Equals(o.Name, StringComparison.OrdinalIgnoreCase)))];
         ApplySettings();
         DialogResult = true;
     }

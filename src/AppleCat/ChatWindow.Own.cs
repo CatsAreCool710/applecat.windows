@@ -479,7 +479,11 @@ internal sealed partial class ChatWindow
     /// <summary>Whether the installer can start AppleCat again: it can't tell it to use another data folder.</summary>
     private bool StartsAgain => _folder == Program.Read([]).Folder;
 
-    private void Install(string setup) => Updater.Install(setup, StartsAgain);
+    private void Install(string setup)
+    {
+        Updater.Install(setup, StartsAgain);
+        _app.WillGoOn();
+    }
 
     internal void RememberWindow(Dialog window)
     {

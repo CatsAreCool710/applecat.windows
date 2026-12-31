@@ -665,6 +665,33 @@ public sealed class WindowsTests(WindowThread windows) : IDisposable
     }
 
     [Fact]
+    public void Options_say_what_to_do_at_the_start()
+    {
+        var (folder, link) = Program.Read(["--data", _folder, "--connect", "Stormux", "--join", "stormux", "--background"], out var options);
+        Assert.Equal((_folder, null), (folder, link));
+        Assert.True(options is { Connect: "Stormux", Channel: "stormux", IsQuiet: true, HasWishes: true });
+
+        // A wrong one never opens the usual folder.
+        Assert.Throws<FormatException>(() => Program.Read(["--dta", _folder]));
+        Assert.Throws<FormatException>(() => Program.Read(["--data"]));
+        Assert.Equal(IconMenu.Quiet, Program.Read(["--data", _folder, IconMenu.Quiet], out _).Link);
+
+        var once = Program.Read(["--temp"]).Folder;
+        Assert.True(TemporaryData.IsOne(once));
+        Assert.Null(TemporaryData.Delete(once));
+    }
+
+    [Fact]
+    public void Help_fits_a_console_and_a_message_box()
+    {
+        Assert.All(Program.Usage.ReplaceLineEndings("\n").Split('\n'), line => Assert.True(line.Length <= 80, line));
+        var lines = Program.InBox(Program.Usage).Split('\n');
+        Assert.Contains("--no-connect doesn't connect to any network by itself", lines);
+        Assert.Contains("-c, --connect NETWORK connects to a network by its name, or to an address such as irc.example.org:6697", lines);
+        Assert.DoesNotContain(lines, line => line.StartsWith(' ') || line.Contains("  ", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void A_second_background_start_leaves_the_first_alone()
     {
         Assert.Equal("", Program.RestartArguments("", false));

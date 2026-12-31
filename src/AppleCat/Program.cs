@@ -24,8 +24,7 @@ using AppleCat.Irc.Protocol;
 namespace AppleCat;
 
 /// <summary>
-/// Starts AppleCat. It can be given an irc: link to open, and <c>--data FOLDER</c> to keep its
-/// settings and history somewhere else. A <see cref="Portable"/> copy has them beside it.
+/// Starts AppleCat. It can be given an irc: link to open, and options as in <see cref="Usage"/>. A <see cref="Portable"/> copy has them beside it.
 /// </summary>
 internal static partial class Program
 {
@@ -34,18 +33,90 @@ internal static partial class Program
     {
         // Everything is saved and closed by now. Returning would wait for threads that a plugin left
         // behind, and AppleCat would go on without a window.
-        Environment.Exit(Run(args));
+        var code = Run(args, out var folder);
+        if (!StartsAgain && TemporaryData.IsOne(folder) && TemporaryData.Delete(folder) is { } problem)
+        {
+            Show($"{folder} couldn't be deleted: {problem.Message}", isProblem: true);
+        }
+
+        Environment.Exit(code);
     }
 
-    private static int Run(string[] args)
+    /// <summary>What <c>--help</c> says.</summary>
+    internal const string Usage = $"""
+        Usage: AppleCat [OPTION]... [irc: LINK or PACKAGE]
+
+        {StartOptions.Usage}
+          --data FOLDER  keeps settings, history and passwords in that folder
+          --background   starts minimized, or in the notification area if AppleCat
+                         keeps running when it is closed. --quiet is the same
+          --quit         closes the AppleCat that is running
+          -v, --version  says which version this is
+          -h, --help     says this
+        """;
+
+    /// <summary>
+    /// Shows a text without the main window. It goes to the file or program that reads what AppleCat
+    /// writes, when there is one. A program with windows has no console to write to.
+    /// </summary>
+    private static void Show(string text, bool isProblem = false)
     {
+        // 1 is a file, and 3 a pipe.
+        if (Native.GetFileType(Native.GetStdHandle(isProblem ? -12 : -11)) is 1 or 3)
+        {
+            (isProblem ? Console.Error : Console.Out).WriteLine(text);
+            return;
+        }
+
+        MessageBox.Show(InBox(text), "AppleCat", MessageBoxButton.OK, isProblem ? MessageBoxImage.Error : MessageBoxImage.None);
+    }
+
+    /// <summary>The columns of a console are only gaps in a message box, so each option gets one line.</summary>
+    internal static string InBox(string text) =>
+        Gaps().Replace(text.ReplaceLineEndings("\n").Replace("\n                 ", " ", StringComparison.Ordinal), " ").Replace("\n ", "\n", StringComparison.Ordinal);
+
+    [System.Text.RegularExpressions.GeneratedRegex(" {2,}")]
+    private static partial System.Text.RegularExpressions.Regex Gaps();
+
+    /// <param name="folder">The data folder that was used, or nothing.</param>
+    private static int Run(string[] args, out string folder)
+    {
+        folder = "";
         if (args is [var only] && Serve(only) is { } result)
         {
             return result;
         }
 
-        var isQuiet = args is [Registration.Quietly, ..];
-        var (folder, link) = Read(args);
+        string? link;
+        StartOptions options;
+        try
+        {
+            (folder, link) = Read(args, out options);
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException or IOException or NotSupportedException)
+        {
+            Show(e.Message, isProblem: true);
+            return 2;
+        }
+
+        if (options.AsksForHelp || options.AsksForVersion)
+        {
+            Show(options.AsksForHelp ? Usage : "AppleCat " + ChatApp.Version);
+            return 0;
+        }
+
+        if (options.Quits)
+        {
+            SingleInstance.Quit(folder);
+            return 0;
+        }
+
+        return Run(folder, link, options);
+    }
+
+    private static int Run(string folder, string? link, StartOptions options)
+    {
+        var isQuiet = options.IsQuiet;
         try
         {
             Directory.CreateDirectory(folder);
@@ -62,7 +133,7 @@ internal static partial class Program
                 ErrorLog.Write(e.Exception);
                 Application.Current?.Dispatcher.BeginInvoke(() => Tell(e.Exception.GetBaseException()));
             };
-            using var instance = SingleInstance.Start(folder, link ?? "", isQuiet: isQuiet);
+            using var instance = SingleInstance.Start(folder, link ?? (options.HasWishes ? options.ToText() : ""), isQuiet: isQuiet);
             if (instance is null)
             {
                 return 0;
@@ -75,7 +146,7 @@ internal static partial class Program
             {
                 try
                 {
-                    Start(folder, link, instance, isQuiet);
+                    Start(folder, link, instance, options);
                 }
                 catch (Exception e)
                 {
@@ -145,44 +216,47 @@ internal static partial class Program
         }
     }
 
-    internal static (string Folder, string? Link) Read(string[] args)
+    internal static (string Folder, string? Link) Read(string[] args) => Read(args, out _);
+
+    /// <exception cref="FormatException">An option is wrong, and the message says what.</exception>
+    internal static (string Folder, string? Link) Read(string[] args, out StartOptions options)
     {
-        var folder = Portable.DataBeside(Portable.ProgramFolder)
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AppleCat");
-        string? link = null;
-        for (var i = 0; i < args.Length; i++)
+        // What the menu of AppleCat's icon asks for comes after the folder.
+        string? call = null;
+        var own = args.Length;
+        for (var i = 0; i < args.Length && args[i].StartsWith('-'); i++)
         {
-            if (args[i] == "--data" && i + 1 < args.Length)
+            if (args[i] == "--data")
             {
-                folder = Path.GetFullPath(args[++i]);
+                i++;
             }
-            else if (IconMenu.Read(args.AsSpan(i)) is { } call)
+            else if (IconMenu.Read(args.AsSpan(i)) is { } asked)
             {
-                link = call;
-                break;
-            }
-            else if (IsPackage(args[i]))
-            {
-                link = Path.GetFullPath(args[i]);
-                break;
-            }
-            else if (args[i].StartsWith("irc:", StringComparison.OrdinalIgnoreCase) || args[i].StartsWith("ircs:", StringComparison.OrdinalIgnoreCase))
-            {
-                // Others write links, so nothing after one is an option, not even after one that is wrong.
-                link = IrcLink.Parse(args[i]) is null ? null : args[i];
+                (call, own) = (asked, i);
                 break;
             }
         }
 
-        return (folder, link);
+        options = StartOptions.Read(args[..own], ItemOf);
+        if (options is { IsTemporary: true, Quits: false, Folder: null })
+        {
+            options = options with { Folder = TemporaryData.Make() };
+        }
+
+        var folder = options.Folder ?? Portable.DataBeside(Portable.ProgramFolder)
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AppleCat");
+        return (folder, call ?? (options.Items is [var item, ..] ? item : null));
     }
+
+    private static string? ItemOf(string text) => IsPackage(text) ? Path.GetFullPath(text) : IrcLink.Parse(text) is null ? null : text;
 
     /// <summary>Whether it is a file with a script or plugin to install.</summary>
     internal static bool IsPackage(string text) =>
         text.EndsWith(AppleCat.Core.Extensions.ExtensionPackage.Ending, StringComparison.OrdinalIgnoreCase) && File.Exists(text);
 
-    private static void Start(string folder, string? link, SingleInstance instance, bool isQuiet)
+    private static void Start(string folder, string? link, SingleInstance instance, StartOptions options)
     {
+        var isQuiet = options.IsQuiet;
         string? problem = null;
         try
         {
@@ -208,6 +282,7 @@ internal static partial class Program
             UsualLogFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AppleCat logs"),
             Pause = static async () => await Dispatcher.Yield(DispatcherPriority.Background),
         };
+        chat.Take(options);
         WindowsQuiet.Install(chat);
         chat.Extensions.Trash = new(RecycleBin.Name, RecycleBin.Take);
         chat.Failed += ErrorLog.Write;
@@ -267,7 +342,7 @@ internal static partial class Program
         window.StateChanged += (_, _) => Changed();
         window.IsVisibleChanged += (_, _) => Changed();
         window.ShowFirst(isQuiet);
-        window.Begin(store.ReadingProblem, problem, link);
+        window.Begin(store.ReadingProblem, problem, link, options);
         _iconMenu = new IconMenu(chat, folder == Read([]).Folder ? "" : folder);
         _ = Task.Run(() => Updater.CleanAsync(folder));
     }
@@ -309,6 +384,14 @@ internal static partial class Program
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static partial bool QueryUnbiasedInterruptTime(out ulong time);
+
+        [LibraryImport("kernel32.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static partial nint GetStdHandle(int which);
+
+        [LibraryImport("kernel32.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        public static partial int GetFileType(nint file);
 
         [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

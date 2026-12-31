@@ -885,6 +885,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Ask the server for addresses, accounts and more of the people in a channel you _join", _p.SyncsChannels, v => _p.SyncsChannels = v);
         Number(f, "In channels with at _most so many people", _p.MostToAskAbout, 1, 100_000, v => _p.MostToAskAbout = v);
         Number(f, "Look up the accounts of at most so many who join at once, where the server doesn't say them (_0 for none)", _p.MostAccountsToAsk, 0, 1000, v => _p.MostAccountsToAsk = v);
+        Check(f, "On connecting, go back to every channel that I was in, not only to those I a_dded", _p.KeepsJoined, v => _p.KeepsJoined = v);
         Check(f, "Join any channel when _invited", _p.JoinsOnInvite, v => _p.JoinsOnInvite = v);
         Check(f, "Join a channel when invited if it is one that is joined on _connecting", _p.JoinsKnownOnInvite, v => _p.JoinsKnownOnInvite = v);
         Check(f, "_Ask whether to join channels when invited", _p.AsksOnInvite, v => _p.AsksOnInvite = v);
