@@ -37,12 +37,23 @@ internal static partial class PageView
 {
     /// <summary>Makes the page. It is read as soon as the window is there, and has focus then.</summary>
     /// <param name="buttons">The window's buttons, in the order on screen.</param>
-    public static WebBrowser For(Window window, string title, string body, Action<string> openLink, params Button[] buttons)
+    public static WebBrowser For(Window window, string title, string body, Action<string> openLink, params Button[] buttons) => For(window, title, body, openLink, null, buttons);
+
+    /// <inheritdoc cref="For(Window, string, string, Action{string}, Button[])"/>
+    /// <param name="askHelp">Opens other help, by what comes after /help, in a page of <see cref="HelpText"/>.</param>
+    public static WebBrowser For(Window window, string title, string body, Action<string> openLink, Action<string>? askHelp, params Button[] buttons)
     {
         var page = new WebBrowser();
         AutomationProperties.SetName(page, title);
         page.Navigating += (_, e) =>
         {
+            if (askHelp is not null && HelpText.AskedBy(e.Uri?.OriginalString) is { } asked)
+            {
+                e.Cancel = true;
+                askHelp(asked);
+                return;
+            }
+
             // The page itself has no address. A link in it opens in the browser.
             if (e.Uri is { IsAbsoluteUri: true, Scheme: not "about" } link)
             {
@@ -163,20 +174,6 @@ internal static partial class PageView
         // Without a link in focus it is the page itself, which comes before all of them.
         var there = Ask(document, "activeElement");
         return Ask(there, "tagName") is not "A" ? isBack : ReferenceEquals(there, Ask(links, "item", isBack ? 0 : count - 1));
-    }
-
-    /// <summary>Puts the reading, and so the screen reader, at a heading by its id. False when there is none.</summary>
-    internal static bool GoTo(object? document, string place)
-    {
-        if (Ask(document, "getElementById", place) is not { } heading || heading is DBNull)
-        {
-            return false;
-        }
-
-        heading.GetType().InvokeMember("tabIndex", BindingFlags.SetProperty, null, heading, [(short)-1], CultureInfo.InvariantCulture);
-        Ask(heading, "scrollIntoView", true);
-        heading.GetType().InvokeMember("focus", BindingFlags.InvokeMethod, null, heading, [], CultureInfo.InvariantCulture);
-        return true;
     }
 
     /// <summary>Asks the page for something. Not with dynamic, which takes what it learned about the names in one page for true in all.</summary>

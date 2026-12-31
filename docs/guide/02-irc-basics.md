@@ -46,7 +46,7 @@ A message that starts with `/` is a command. Type `/` to have them suggested. To
 - `/help autofocus_query`: a setting, what it can be, what it is now, and how to change it
 - `/help plugin NowPlaying`: a plugin, with its commands, settings, texts and variables. For a script it is `/help script` and its name
 
-The answer is in the message list. To have `/help` and a name open the help window at that instead, check that box on the Typing tab of the Writing page in Settings, or type `/set help_window on`.
+The answer is in the message list. To have it in a window of its own instead, check "/help and a name opens a window" on the Typing tab of the Writing page in Settings, or type `/set help_window on`. The names of other commands and settings in it are links. Each opens in the same window, and the Back button returns.
 
 Everything has a place in the menus too.
 

@@ -16,10 +16,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Automation.Text;
+using System.Windows.Controls;
+using System.Windows.Documents;
 
 namespace AppleCat;
+
+/// <summary>Text with styles that is only read. Screen readers get its blank lines as they do in the other boxes.</summary>
+internal sealed class StyledText(FlowDocument document) : RichTextBox(document)
+{
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(RichTextBox owner) : RichTextBoxAutomationPeer(owner)
+    {
+        public override object? GetPattern(PatternInterface patternInterface) => base.GetPattern(patternInterface) switch
+        {
+            ITextProvider text when patternInterface == PatternInterface.Text => new ReadText(text),
+            var other => other,
+        };
+    }
+}
 
 /// <summary>
 /// The text of a box as screen readers get it. WPF gives a blank line together with the line after

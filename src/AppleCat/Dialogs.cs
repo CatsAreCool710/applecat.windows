@@ -1219,7 +1219,7 @@ internal sealed class TextWindow : Dialog
     }
 
     // With a run per style a screen reader can ask about just the word under the caret.
-    private static RichTextBox Marked(IEnumerable<ImmutableArray<TextSpan>> lines)
+    private static StyledText Marked(IEnumerable<ImmutableArray<TextSpan>> lines)
     {
         var document = new FlowDocument { PagePadding = new Thickness(0) };
         foreach (var line in lines)
@@ -1235,7 +1235,7 @@ internal sealed class TextWindow : Dialog
             document.Blocks.Add(paragraph);
         }
 
-        return new RichTextBox(document)
+        return new StyledText(document)
         {
             IsReadOnly = true,
             IsReadOnlyCaretVisible = true,

@@ -787,7 +787,7 @@ public partial class DescribedTests(WindowThread windows)
     /// <summary>Tab goes from the last link of a help page to its Close button, and doesn't stay in the page.</summary>
     private static IEnumerable<string> LookAtHelp()
     {
-        foreach (var (links, body) in new[] { (0, "<h2 id=\"keys\">Keys</h2><p>None</p>"), (2, "<p><a href=\"https://a.example/\">A</a> <a href=\"https://b.example/\">B</a></p>") })
+        foreach (var (links, body) in new[] { (0, "<h2>Keys</h2><p>None</p>"), (2, "<p><a href=\"https://a.example/\">A</a> <a href=\"https://b.example/\">B</a></p>") })
         {
             var window = new HelpWindow(null, "Help", body, _ => { });
             var all = LogicalTree(window).ToList();
@@ -811,12 +811,6 @@ public partial class DescribedTests(WindowThread windows)
             {
                 yield return "Help didn't show its page";
                 continue;
-            }
-
-            if (links == 0 && (!PageView.GoTo(page.Document, "keys") || PageView.GoTo(page.Document, "cats")
-                || PageView.Ask(PageView.Ask(page.Document, "activeElement"), "id") is not "keys"))
-            {
-                yield return "Help doesn't go to a heading";
             }
 
             List<(bool Next, bool Back)> told = [(PageView.IsLastStop(page.Document, isBack: false), PageView.IsLastStop(page.Document, isBack: true))];
@@ -1187,6 +1181,80 @@ public partial class DescribedTests(WindowThread windows)
 
         return wrong;
     }
+
+    [Fact]
+    public Task Blank_lines_of_a_message_are_only_that() => windows.Run(() =>
+    {
+        var t = WindowThread.Make();
+        var line = new ChatLine(t.App.Wording) { Kind = LineKind.Message, Time = t.App.Clock.GetUtcNow(), Sender = "ann", Text = "one\n\n\u0002three\u0002\n\n\nsix" };
+        var view = TextWindow.ForMessage(WindowOf(t.App), line, () => { }, null);
+        try
+        {
+            var box = Assert.Single(LogicalTree(view).OfType<RichTextBox>());
+            var content = (FrameworkElement)view.Content!;
+            view.Content = null;
+            using var source = Unseen(content, 640, 360);
+            var text = (ITextProvider)UIElementAutomationPeer.CreatePeerForElement(box).GetPattern(PatternInterface.Text)!;
+            List<string> read = [];
+            for (var at = box.Document.ContentStart.GetLineStartPosition(0); at is not null;)
+            {
+                box.CaretPosition = at;
+                var range = text.GetSelection()[0];
+                range.ExpandToEnclosingUnit(TextUnit.Line);
+                read.Add(range.GetText(-1).Trim('\r', '\n'));
+                at = at.GetLineStartPosition(1, out var moved);
+                if (moved == 0)
+                {
+                    break;
+                }
+            }
+
+            Assert.StartsWith("one||three|||six||", string.Join('|', read), StringComparison.Ordinal);
+        }
+        finally
+        {
+            view.Close();
+        }
+    });
+
+    /// <summary>Links in what /help says show other help in its place, and Back returns to where they were.</summary>
+    [Fact]
+    public Task Links_in_the_help_show_other_help() => windows.Run(async () =>
+    {
+        HelpText Of(string name, string other) => new("Help for " + name, [$"/{name}. Does it", "See also /help " + other], asked => asked == other ? Of(other, name) : null);
+        List<(HelpText Text, int Before)> shown = [];
+        var window = new HelpTextWindow(null, Of("join", "set timestamps"), [], _ => { }, () => { }, (next, before) => shown.Add((next, before.Count())));
+        Assert.Equal(["_All commands", "Close"], LogicalTree(window).OfType<Button>().Select(b => (string)b.Content));
+        var page = Assert.Single(LogicalTree(window).OfType<WebBrowser>());
+        var content = (FrameworkElement)window.Content;
+        window.Content = null;
+        var isRead = false;
+        page.LoadCompleted += (_, _) => isRead = true;
+        using (var source = new HwndSource(new HwndSourceParameters("Help", 640, 1000) { ParentWindow = MessageOnly, WindowStyle = 0 }) { RootVisual = content })
+        {
+            for (var i = 0; i < 1000 && !isRead; i++)
+            {
+                await Task.Delay(10);
+            }
+
+            var link = PageView.Ask(PageView.Ask(page.Document, "getElementsByTagName", "a"), "item", 0)!;
+            link.GetType().InvokeMember("click", System.Reflection.BindingFlags.InvokeMethod, null, link, null, CultureInfo.InvariantCulture);
+            for (var i = 0; i < 300 && shown.Count == 0; i++)
+            {
+                await Task.Delay(10);
+            }
+        }
+
+        window.Close();
+        Assert.Equal(("Help for set timestamps", 1), (Assert.Single(shown).Text.Title, shown[0].Before));
+
+        var second = new HelpTextWindow(null, shown[0].Text, [Of("join", "part")], _ => { }, () => { }, (next, before) => shown.Add((next, before.Count())));
+        var back = LogicalTree(second).OfType<Button>().First();
+        Assert.Equal("_Back", back.Content);
+        back.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        second.Close();
+        Assert.Equal(("Help for join", 0), (shown[1].Text.Title, shown[1].Before));
+    });
 
     private static List<string> LookAtLines()
     {

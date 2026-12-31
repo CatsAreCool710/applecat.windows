@@ -269,6 +269,11 @@ internal sealed class MessageRow(MessageList list) : Row
 
     private void AddEvent(InlineCollection inlines, ChatLine line, Preferences preferences)
     {
+        if (preferences.IndentsAnswers && line.IsAnswer && (preferences.ShownTime == TimePlace.None || line.ShownTime.Length == 0))
+        {
+            inlines.Add(new Run("  "));
+        }
+
         if (preferences.ShowsIcons && Icons.Of(line) is { } icon)
         {
             inlines.Add(Icons.Inline(icon, IconSize, ColorOf(line, preferences)));

@@ -723,7 +723,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "S_uggestions as you type (commands, @nicks, #channels and :emoji)", _p.ShowsSuggestions, v => _p.ShowsSuggestions = v);
         Check(f, "Say and show which ke_ys choose a suggestion", _p.TellsSuggestionKeys, v => _p.TellsSuggestionKeys = v);
         Check(f, "Enter uses the _first suggestion", _p.EnterTakesSuggestion, v => _p.EnterTakesSuggestion = v);
-        Check(f, "/help and a name op_ens the help window", _p.HelpOpensWindow, v => _p.HelpOpensWindow = v);
+        Check(f, "/help and a name op_ens a window", _p.HelpOpensWindow, v => _p.HelpOpensWindow = v);
         Check(f, "Turn names such as :_heart: into emoji", _p.WritesEmoji, v => _p.WritesEmoji = v);
         Choice(f, "Emoji s_kin tone", [.. Enum.GetValues<SkinTone>().Select(t => t == SkinTone.None ? "None" : $"{SkinTones.NameOf(t)} {SkinTones.Apply("\U0001F44B", t)}")], (int)_p.SkinTone, v => _p.SkinTone = (SkinTone)Math.Max(0, v));
         Check(f, "Start _replies with the nick they are for", _p.NamesInReplies, v => _p.NamesInReplies = v);
@@ -992,6 +992,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "_Use this computer's clock for new messages (if the server's is wrong)", _p.UsesOwnClock, v => _p.UsesOwnClock = v);
         Pick(f, "_Brackets", ["None", "Square brackets", "Parentheses", "Angle brackets"], (int)_p.TimeBrackets, (p, v) => p.TimeBrackets = (Brackets)v);
         Tick(f, "Show on screen only when the time c_hanges", _p.ShowsTimeOnce, (p, v) => p.ShowsTimeOnce = v);
+        Tick(f, "_Indent command output without a time", _p.IndentsAnswers, (p, v) => p.IndentsAnswers = v);
         Check(f, "Show _day changes", _p.ShowsDays, v => _p.ShowsDays = v);
         LevelsField(f, "_Timestamp levels", _p.TimeLevels, v => _p.TimeLevels = v);
         return f;

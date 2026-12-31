@@ -240,9 +240,9 @@ internal sealed partial class ChatWindow : IClientActions
 
     bool IClientActions.OpensHelp => _app.Preferences.HelpOpensWindow;
 
-    bool IClientActions.ShowHelp(HelpPlace place)
+    bool IClientActions.ShowHelp(HelpText text)
     {
-        _ = Dispatcher.BeginInvoke(() => HelpWindow.Show(this, place.Title, place.Body, OpenLink, place.Anchor));
+        _ = Dispatcher.BeginInvoke(() => HelpTextWindow.Show(this, text, OpenLink, ShowCommands));
         return true;
     }
 

@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -29,10 +30,6 @@ namespace AppleCat;
 internal sealed class HelpWindow : Dialog
 {
     private static readonly Dictionary<string, HelpWindow> Open = [];
-    private readonly WebBrowser _page;
-    private readonly string _body;
-    private string _place = "";
-    private bool _isThere;
 
     internal HelpWindow(Window? owner, string title, string body, Action<string> openLink)
         : base(owner, title, canResize: true)
@@ -40,61 +37,69 @@ internal sealed class HelpWindow : Dialog
         OnItsOwn(owner);
         Size(860, 640);
         var close = MakeButton("Close", Close, isCancel: true);
-        _body = body;
-        _page = PageView.For(this, title, body, openLink, close);
-        _page.LoadCompleted += (_, _) =>
-        {
-            _isThere = true;
-            Go();
-        };
-        Activated += (_, _) => Go();
-        Fill(_page, close);
-        Closed += (_, _) =>
-        {
-            if (Open.TryGetValue(title, out var there) && there == this)
-            {
-                Open.Remove(title);
-            }
-        };
-    }
-
-    /// <summary>Goes on reading at a heading of the page, as soon as it is there and the window is in front.</summary>
-    internal void GoTo(string place)
-    {
-        _place = place;
-        Go();
-    }
-
-    private void Go()
-    {
-        if (_isThere && IsActive && _place.Length > 0)
-        {
-            var place = _place;
-            _place = "";
-            _page.Focus();
-            PageView.GoTo(_page.Document, place);
-        }
+        Fill(PageView.For(this, title, body, openLink, close), close);
+        Closed += (_, _) => Open.Remove(title);
     }
 
     /// <summary>Shows a page, or goes to it when it is open.</summary>
-    /// <param name="place">The id of a heading to start at. A page that says something else by now is replaced then.</param>
-    public static void Show(Window owner, string title, string body, Action<string> openLink, string place = "")
+    public static void Show(Window owner, string title, string body, Action<string> openLink)
     {
         if (Open.TryGetValue(title, out var there))
         {
-            if (place.Length == 0 || there._body == body)
-            {
-                BringUp(there);
-                there.GoTo(place);
-                return;
-            }
-
-            there.Close();
+            BringUp(there);
+            return;
         }
 
-        var window = Open[title] = new HelpWindow(owner, title, body, openLink);
-        window.GoTo(place);
+        Open[title] = new HelpWindow(owner, title, body, openLink);
+        Open[title].Show();
+    }
+}
+
+/// <summary>What /help says about one thing. A link in it to other help shows that in its place, and Back returns.</summary>
+internal sealed class HelpTextWindow : Dialog
+{
+    private static HelpTextWindow? _open;
+
+    /// <param name="before">What the user came from by its links, the last one first.</param>
+    /// <param name="show">Shows other help in place of this.</param>
+    internal HelpTextWindow(Window? owner, HelpText text, ImmutableStack<HelpText> before, Action<string> openLink, Action openAll, Action<HelpText, ImmutableStack<HelpText>> show)
+        : base(owner, text.Title, canResize: true)
+    {
+        OnItsOwn(owner);
+        Size(700, 460);
+        Button[] buttons = [MakeButton("_All commands", openAll), MakeButton("Close", Close, isCancel: true)];
+        if (!before.IsEmpty)
+        {
+            buttons = [MakeButton("_Back", () => show(before.Peek(), before.Pop())), .. buttons];
+        }
+
+        // The page is still telling about its link, and goes away for the next one.
+        void Ask(string asked) => Dispatcher.BeginInvoke(() =>
+        {
+            if (text.Find(asked) is { } next)
+            {
+                show(next, before.Push(text));
+            }
+        });
+
+        Fill(PageView.For(this, text.Title, text.Body, openLink, Ask, buttons), buttons);
+    }
+
+    public static void Show(Window owner, HelpText text, Action<string> openLink, Action openAll) => Show(owner, text, [], openLink, openAll);
+
+    private static void Show(Window owner, HelpText text, ImmutableStack<HelpText> before, Action<string> openLink, Action openAll)
+    {
+        var there = _open;
+        var window = _open = new HelpTextWindow(owner, text, before, openLink, openAll, (next, from) => Show(owner, next, from, openLink, openAll));
+        window.Closed += (_, _) =>
+        {
+            if (_open == window)
+            {
+                _open = null;
+            }
+        };
         window.Show();
+        there?.Close();
     }
 }
 
