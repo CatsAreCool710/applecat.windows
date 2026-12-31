@@ -1238,7 +1238,19 @@ public partial class DescribedTests(WindowThread windows)
             }
 
             var link = PageView.Ask(PageView.Ask(page.Document, "getElementsByTagName", "a"), "item", 0)!;
-            link.GetType().InvokeMember("click", System.Reflection.BindingFlags.InvokeMethod, null, link, null, CultureInfo.InvariantCulture);
+            var asked = HelpText.AskedBy(PageView.Ask(link, "href") as string);
+            Assert.Equal("set timestamps", asked);
+
+            // On the Windows Server of GitHub, a click on a link in a page never came back.
+            if (Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion", "InstallationType", null) is "Server")
+            {
+                window.Ask(asked!);
+            }
+            else
+            {
+                link.GetType().InvokeMember("click", System.Reflection.BindingFlags.InvokeMethod, null, link, null, CultureInfo.InvariantCulture);
+            }
+
             for (var i = 0; i < 300 && shown.Count == 0; i++)
             {
                 await Task.Delay(10);

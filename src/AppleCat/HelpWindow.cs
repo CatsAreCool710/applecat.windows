@@ -60,6 +60,9 @@ internal sealed class HelpTextWindow : Dialog
 {
     private static HelpTextWindow? _open;
 
+    /// <summary>Follows a link in the page, by what comes after /help.</summary>
+    internal Action<string> Ask { get; }
+
     /// <param name="before">What the user came from by its links, the last one first.</param>
     /// <param name="show">Shows other help in place of this.</param>
     internal HelpTextWindow(Window? owner, HelpText text, ImmutableStack<HelpText> before, Action<string> openLink, Action openAll, Action<HelpText, ImmutableStack<HelpText>> show)
@@ -74,7 +77,7 @@ internal sealed class HelpTextWindow : Dialog
         }
 
         // The page is still telling about its link, and goes away for the next one.
-        void Ask(string asked) => Dispatcher.BeginInvoke(() =>
+        Ask = asked => Dispatcher.BeginInvoke(() =>
         {
             if (text.Find(asked) is { } next)
             {
