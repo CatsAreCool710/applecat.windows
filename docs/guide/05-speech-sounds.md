@@ -20,7 +20,7 @@ The Speech page has a tab for each question:
 - **Summaries:** how many messages of a busy channel are read before the rest are only counted, and what you hear about the messages you missed when you come back.
 - **Lists:** how messages and nicks are read in their lists.
 
-Who is typing in the current buffer is spoken in the background too, and has a sound. The Speech and Sounds pages each have a setting to turn that off, and each buffer can have sound, speech, both or nothing.
+Who is typing is spoken and has a sound, also in the background. The Speech and Sounds pages each have a choice of where from: nowhere, the current buffer, private chats too, or all buffers. From a buffer that isn't open, the place is said, as in "ann is typing in #cats". Each buffer can have its own choice, under Speech and alerts.
 
 ## Messages and the nick list
 

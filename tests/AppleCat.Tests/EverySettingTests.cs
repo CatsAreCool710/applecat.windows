@@ -27,6 +27,7 @@ public sealed partial class EverySettingTests
     /// <summary>Those that are somewhere else than the windows for settings, and where.</summary>
     private static readonly Dictionary<string, string> Elsewhere = new()
     {
+        ["Typing"] = "the settings of a buffer, as TypingSound and TypingSpeech",
         ["Bridges"] = "the menu of a nick",
         ["TrustedSenders"] = "Ignored, friends, relay bots and nick colors, through SetTrustedSender",
         ["Number"] = "the settings of a buffer, through SetNumber",

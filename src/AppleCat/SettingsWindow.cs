@@ -776,7 +776,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Connec_tion status", _p.SpeaksConnection, v => _p.SpeaksConnection = v);
         Check(f, "_Friends going online and offline", _p.SpeaksFriends, v => _p.SpeaksFriends = v);
         Check(f, "Topic when you _join a channel", _p.SpeaksTopicOnJoin, v => _p.SpeaksTopicOnJoin = v);
-        Check(f, "T_yping notifications", _p.SpeaksTyping, v => _p.SpeaksTyping = v);
+        Choice(f, "T_yping in", TypingChoices, (int)_p.TypingSpeech, v => _p.TypingSpeech = (TypingFrom)Math.Max(0, v));
         Check(f, "Who goes _away and comes back, where that is shown", _p.SpeaksAway, v => _p.SpeaksAway = v);
         Check(f, "The first suggestion _when you pause while typing", _p.SpeaksSuggestions, v => _p.SpeaksSuggestions = v);
         var scripts = Check(f, "Scripts and plu_gins", _p.SpeaksScripts, v => _p.SpeaksScripts = v);
@@ -793,7 +793,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "Speak incoming messages when AppleCat is in the _background", _p.SpeaksInBackground, v => _p.SpeaksInBackground = v);
         Check(f, "_Only mentions, private messages and notices to me", _p.SpeaksOnlyPersonalInBackground, v => _p.SpeaksOnlyPersonalInBackground = v);
-        Check(f, "Who is _typing in the current buffer", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
+        Check(f, "Who is _typing", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
         Check(f, "Who goes _away and comes back, where that is shown", _p.SpeaksAwayInBackground, v => _p.SpeaksAwayInBackground = v);
         Check(f, "Speak while the computer is _locked", _p.SpeaksWhenLocked, v => _p.SpeaksWhenLocked = v);
         f.AddNote("Typing and going away have their own choice here. Otherwise it is the same as on the first tab, also for the buffers that are read.");
@@ -972,6 +972,8 @@ internal sealed partial class SettingsWindow : Dialog
         LevelsField(f, "Default window level_s", _p.DefaultLevels, v => _p.DefaultLevels = v);
         return f;
     }
+
+    internal static readonly string[] TypingChoices = ["Off", "Current buffer", "Current buffer and private chats", "All buffers"];
 
     internal static readonly string[] FormattingChoices = ["Off", "Struck out only", "All"];
     private static readonly string[] TimePlaces = ["None", "Before the message", "After the message"];
@@ -1679,7 +1681,8 @@ internal sealed partial class SettingsWindow : Dialog
         _volume = Amount(f, "_Volume", [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], Percentage, _p.SoundVolume, v => _p.SoundVolume = v, out _volumes);
         Choice(f, "_Play message and event sounds for", ["Current buffer", "All buffers"], (int)_p.SoundPlace, v => _p.SoundPlace = (SoundPlace)Math.Max(0, v));
         Check(f, "Play sounds when AppleCat is in the bac_kground", _p.PlaysSoundsInBackground, v => _p.PlaysSoundsInBackground = v);
-        Check(f, "Pla_y the typing sound when AppleCat is in the background", _p.PlaysTypingInBackground, v => _p.PlaysTypingInBackground = v);
+        Choice(f, "Pla_y the typing sound for", TypingChoices, (int)_p.TypingSound, v => _p.TypingSound = (TypingFrom)Math.Max(0, v));
+        Check(f, "Play the typin_g sound when AppleCat is in the background", _p.PlaysTypingInBackground, v => _p.PlaysTypingInBackground = v);
         Check(f, "Play sounds of mentions and private messages in the buffer I'm _reading", _p.PlaysWhenReading, v => _p.PlaysWhenReading = v);
         Check(f, "Play sounds of _joins, parts and quits that aren't shown", _p.SoundsHiddenEvents, v => _p.SoundsHiddenEvents = v);
         var devices = SoundPlayer.Devices();

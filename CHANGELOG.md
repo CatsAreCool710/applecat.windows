@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- Typing has its own choice of where it is told from: nowhere, the current buffer, private chats too, or all buffers. `/set sound_typing` is for the sound and `/set speech_typing` for speech, both are in Settings, and `/chanset` has them for one buffer
 - Start options: `--connect Libera --join cats` goes there without a question, `--nick`, `--command`, `--no-connect` and `--no-scripts` are for one start, and `--temp` starts with new settings and deletes them on closing. `--help` lists them all
 - `/set answer_indent on` moves what commands answer, such as `/help` and `/names`, in by two letters where it has no time on screen
 - `/help screenreaders` has the settings and commands that people with a screen reader look at first
@@ -286,6 +287,7 @@ The first version.
 
 ### Changed
 
+- The typing sound comes only from the current buffer until you choose more, also when other sounds come from all buffers
 - A link to a channel, opened in a new AppleCat, first asks for your nick
 - **A channel that you join is for now only.** AppleCat doesn't join it again at the next start, unless you add it with `/channel add #cats` or turn on Join on connect in its settings. Channels that were in your lists stay there: `/channel list` shows them, and `/channel remove #cats` takes one off. `/set autojoin_joined on` brings back the old way
 - With `/set help_window on`, `/help` and a name open a small window with only that, instead of a long page with everything. The names of other commands and settings in it are links, each opens in the same window, and Back returns. It works for everything that `/help` knows, such as `/help notifications` and `/help speech`
@@ -338,6 +340,9 @@ The first version.
 
 ### Fixed
 
+- After a reconnect, messages you sent could stay on "sending" and be spoken as if they were in another channel, though they went to the right one
+- In a buffer with several channels, typing says which channel it is in
+- Typing in a buffer that isn't open says where it is, such as "ann is typing in #cats". Until now it had a sound and no words
 - The window with one message reads its blank lines as blank, and no longer the line after them twice
 - With flood protection on, a sound no longer keeps a different one from playing. When someone quits, you hear the quit along with the server notice about it. The same sound still plays once, and up to four different ones play at once
 - `/plugin update` and `/script update` take in what you installed before the last version, unless its files look changed. A copy of the old one is kept

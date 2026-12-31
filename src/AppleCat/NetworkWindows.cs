@@ -815,7 +815,8 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "Connec_tion status", "speech_connection");
         Own(f, "_Friends going online and offline", "speech_friends");
         Own(f, "Topic when you _join a channel", "speech_topic_on_join");
-        Own(f, "T_yping notifications", "speech_typing");
+        Own(f, "T_yping in", "speech_typing", SettingsWindow.TypingChoices);
+        Own(f, "Who is typing, in the background", "speech_typing_background");
         Own(f, "Who goes _away and comes back, where that is shown", "speech_away");
         Own(f, "Who goes away and comes back, in the back_ground", "speech_away_background");
         var silent = f.AddText("_Don't speak messages containing (one per line, * is a wildcard)", string.Join(Environment.NewLine, c.SpeechFilters), hasLines: true);

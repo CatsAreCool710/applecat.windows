@@ -1324,7 +1324,7 @@ public partial class DescribedTests(WindowThread windows)
             yield return $"A {field.Field.GetType().Name} in {field.Place} can't be found, because it has no name";
         }
 
-        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("typing current", "Who is typing in the current buffer, in Speech, In the background") })
+        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("who typing", "Show who is typing, in Writing, Typing") })
         {
             if (FindSettingWindow.Matching(all, text).FirstOrDefault()?.ToString() is var found && found != first)
             {

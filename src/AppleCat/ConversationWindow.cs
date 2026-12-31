@@ -109,8 +109,12 @@ internal sealed class ConversationWindow : Dialog
         Check(f, "Speak while _another buffer is open", c.SpeaksWhenNotOpen, v => c.SpeaksWhenNotOpen = v);
         if (c.IsTalk)
         {
-            var typing = f.AddChoice("When someone _types", ["As in Settings", "Nothing", "Sound", "Speech", "Sound and speech"], (int)c.Typing);
-            _apply.Add(() => c.Typing = (TypingNews)Math.Max(0, typing.SelectedIndex));
+            var sound = f.AddChoice("_Typing sound", ["As in Settings", "Off", "Only while this buffer is open", "Always"], OfTyping(c.TypingSound));
+            _apply.Add(() => c.TypingSound = TypingOf(sound.SelectedIndex));
+            Check(f, "Play it when AppleCat is in the bac_kground", c.PlaysTypingInBackground, v => c.PlaysTypingInBackground = v);
+            var spoken = f.AddChoice("Speak t_yping", ["As in Settings", "Off", "Only while this buffer is open", "Always"], OfTyping(c.TypingSpeech));
+            _apply.Add(() => c.TypingSpeech = TypingOf(spoken.SelectedIndex));
+            Check(f, "Speak it when AppleCat is in the back_ground", c.SpeaksTypingInBackground, v => c.SpeaksTypingInBackground = v);
         }
 
         Muted(f, "S_ounds", c.SoundsMutedUntil, v => c.SoundsMutedUntil = v);
@@ -137,6 +141,11 @@ internal sealed class ConversationWindow : Dialog
 
         return f;
     }
+
+    /// <summary>One conversation has no choice about private chats. One that says so counts as always.</summary>
+    private static int OfTyping(TypingFrom? from) => from switch { null => 0, TypingFrom.Off => 1, TypingFrom.Current => 2, _ => 3 };
+
+    private static TypingFrom? TypingOf(int index) => index switch { 1 => TypingFrom.Off, 2 => TypingFrom.Current, 3 => TypingFrom.All, _ => null };
 
     /// <summary>The levels that people mean most, as plain check boxes.</summary>
     private Form Traffic()
