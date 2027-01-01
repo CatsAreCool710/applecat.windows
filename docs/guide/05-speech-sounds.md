@@ -38,7 +38,7 @@ How a message is read in the list is separate from how it looks. You can have th
 
 More than 70 events have a sound. Each can be turned off or have a file of your own, and [a sound theme](sound-themes) has files for many at once.
 
-Some are off at first. Under Buffers and commands there are sounds for going to a private chat, to a channel, and back to where you were with Ctrl+Q or Ctrl+Shift+Q. "You go to another buffer" is for all others, and plays for those three as well when you turn only that one on.
+Some are off at first. Under Buffers and commands there are sounds for going to a private chat, an encrypted one, a channel, a buffer with several channels, a Status window or a buffer of your own without a channel, and back to where you were with Ctrl+Q or Ctrl+Shift+Q. "You go to another buffer" is for all others, and plays for those as well when you turn only that one on. An encrypted chat sounds like any private chat when its own sound is off. Two more are for going to the next channel in the same buffer, and to another split.
 
 A sound profile says which sounds are on: Default, Essentials, Conversations, Channels, Comings and goings, or Everything. Change a sound in one of them on the Events tab, and it becomes Custom. Save as keeps what is on as a profile of your own, and changes to that are kept in it. `/soundprofile Night` switches to one from the message box, and `/soundprofile rename Night Evening` gives yours another name.
 

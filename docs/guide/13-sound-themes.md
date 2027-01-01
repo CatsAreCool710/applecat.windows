@@ -143,7 +143,13 @@ Short sounds work best: messages can come quickly, and the next one starts while
 - `command_failed`: A command didn't work
 - `switched`: You go to another buffer
 - `switched_private`: You go to a private chat
+- `switched_encrypted`: You go to an encrypted private chat
 - `switched_channel`: You go to a channel
+- `switched_shared`: You go to a buffer with several channels
+- `switched_item`: You go to another channel in the same buffer
+- `switched_status`: You go to a Status window
+- `switched_window`: You go to a buffer of your own without a channel
+- `switched_split`: You go to another split
 - `switched_back`: You go back to where you were
 - `copied`: Something is copied
 - `edge`: First or last message

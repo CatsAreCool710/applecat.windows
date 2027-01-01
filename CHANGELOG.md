@@ -10,6 +10,7 @@ The first version.
 
 ### Added
 
+- Every kind of buffer can have its own sound when you go there. New are a buffer with several channels, a Status window, a buffer of your own without a channel, an encrypted private chat, another split, and another channel in the same buffer. They are off at first, under Buffers and commands in the sound settings, and `/set sound.switched_shared on` turns on the first
 - Typing has its own choice of where it is told from: nowhere, the current buffer, private chats too, or all buffers. `/set sound_typing` is for the sound and `/set speech_typing` for speech, both are in Settings, and `/chanset` has them for one buffer
 - Start options: `--connect Libera --join cats` goes there without a question, `--nick`, `--command`, `--no-connect` and `--no-scripts` are for one start, and `--temp` starts with new settings and deletes them on closing. `--help` lists them all
 - `/set answer_indent on` moves what commands answer, such as `/help` and `/names`, in by two letters where it has no time on screen
