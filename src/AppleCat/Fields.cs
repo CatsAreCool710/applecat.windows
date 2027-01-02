@@ -20,6 +20,8 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 
 namespace AppleCat;
@@ -156,6 +158,18 @@ internal class FieldText : TextBox
         SetResourceReference(StyleProperty, typeof(TextBox));
         EmojiOver.Watch(this);
         ContextMenu = ChatWindow.MakeContextMenu(this, FillMenu);
+    }
+
+    /// <summary>
+    /// The Insert key has each letter typed replace the next one, in all fields of Windows. Screen readers use that key, and can
+    /// pass it on when it is pressed twice. Nothing tells of it then, so no field here does that.
+    /// </summary>
+    public static void NeverOverwrite()
+    {
+        foreach (var kind in new[] { typeof(TextBoxBase), typeof(PasswordBox) })
+        {
+            EventManager.RegisterClassHandler(kind, CommandManager.PreviewExecutedEvent, new ExecutedRoutedEventHandler(static (_, e) => e.Handled |= e.Command == EditingCommands.ToggleInsert));
+        }
     }
 
     /// <summary>The same menu without showing it, for tests.</summary>

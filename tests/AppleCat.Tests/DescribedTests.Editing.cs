@@ -112,6 +112,23 @@ public partial class DescribedTests
     });
 
     [Theory]
+    [InlineData("message")]
+    [InlineData("field")]
+    [InlineData("plain")]
+    public Task The_Insert_key_never_has_typing_replace_what_is_there(string kind) => windows.Run(() =>
+    {
+        var box = kind switch { "message" => new WriteBox(WindowThread.Make().App), "field" => new FieldText(), _ => new TextBox() };
+        box.Text = "cats";
+        using var source = Unseen(box, 400, 80);
+        box.Focus();
+        box.CaretIndex = 1;
+        box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Insert) { RoutedEvent = Keyboard.KeyDownEvent });
+        box.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, new TextComposition(InputManager.Current, box, "h")) { RoutedEvent = TextCompositionManager.TextInputEvent });
+        box.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        Assert.Equal("chats", box.Text);
+    });
+
+    [Theory]
     [InlineData("cat5", 3)]
     [InlineData("5cats", 1)]
     [InlineData("5cats", 0)]

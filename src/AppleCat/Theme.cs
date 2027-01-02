@@ -119,6 +119,7 @@ internal static class Theme
         // An outline that can be seen, on whatever has the keyboard. The usual ones are faint.
         EventManager.RegisterClassHandler(
             typeof(FrameworkElement), Keyboard.PreviewGotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(ShowFocus), true);
+        FieldText.NeverOverwrite();
         SystemEvents.UserPreferenceChanged += (_, _) => WindowsChanged();
         Use(preferences);
     }

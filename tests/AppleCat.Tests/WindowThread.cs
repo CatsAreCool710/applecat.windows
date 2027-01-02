@@ -55,6 +55,7 @@ public sealed class WindowThread : IDisposable
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             _ = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            FieldText.NeverOverwrite();
         }
 #pragma warning disable CA1031 // Report a startup failure to the waiting tests.
         catch (Exception e)
