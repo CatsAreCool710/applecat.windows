@@ -18,6 +18,7 @@
 using System.Windows.Controls;
 using AppleCat.Core;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Tests;
 
@@ -59,6 +60,64 @@ public partial class DescribedTests
             Assert.Contains(reason, Assert.Single(problems), StringComparison.Ordinal);
             Assert.Equal(2, asked);
             Assert.Equal("First text", message.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task People_blocked_in_all_programs_have_a_list_only_where_the_bouncer_can(bool canBlock) => windows.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        var config = server.Config();
+        (config.Bouncer, config.BouncerUser, config.BouncerNetwork) = (BouncerKind.Soju, "me", "libera");
+        await using var t = new TestApp(config) { Server = server };
+        t.App.Secrets.Keep(Secrets.Bouncer(config.Id), "pa55");
+        var connecting = t.Network.ConnectAsync();
+        await server.Accept("sasl message-tags batch draft/metadata-2", "BOUNCER_NETID=1 ");
+        await connecting;
+        await t.Until(() => t.Network.IsConnected, "connected");
+        t.Network.Blocks.Handle(new MetadataEvent("bob", "soju.im/blocked", "1"));
+        t.Network.Blocks.Handle(new MetadataFollowedEvent(["soju.im/muted", .. canBlock ? ["soju.im/blocked"] : Array.Empty<string>()]));
+        var window = new IgnoredWindow(null!, t.Network);
+        try
+        {
+            var which = LogicalTree(window).OfType<ComboBox>().Single();
+            var at = which.Items.Cast<object>().Select(i => i.ToString()).ToList().IndexOf("Blocked in all your programs");
+            Assert.Equal(canBlock ? 1 : -1, at);
+            if (canBlock)
+            {
+                which.SelectedIndex = at;
+                Assert.Single(LogicalTree(window).OfType<ListBox>().Single().Items);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task The_upload_page_keeps_a_key_for_its_own_site() => windows.Run(() =>
+    {
+        var t = WindowThread.Make(new NetworkConfig { Name = "Net", ConnectAtStart = false });
+        var p = t.App.Preferences;
+        (p.UploadSite, p.UploadHeaders) = ("https://up.example/in", "X-Key: {key}");
+        t.App.Secrets.Keep(Secrets.UploadKey, "https://up.example k1");
+        var window = new SettingsWindow(null!, p, [], (_, _, _) => { }, app: t.App);
+        try
+        {
+            var site = Setting<ComboBox>(window, "Upload site");
+            var key = Setting<PasswordBox>(window, "Your key for the site");
+            Assert.Equal(("Another", "k1"), (site.SelectedItem, key.Password));
+            site.SelectedItem = "imgbb.com, only pictures, needs a key";
+            Assert.Equal("", key.Password);
+            site.SelectedItem = "Another";
+            Assert.Equal("k1", key.Password);
         }
         finally
         {

@@ -104,7 +104,7 @@ internal sealed partial class SettingsWindow : Dialog
         _pages.AddLater("Default messages", ("Quit, part and kick", Defaults), ("Away", Away), ("Away limits", AwayLimits), ("CTCP replies", Replies));
         _pages.AddLater("History and logs", ("History", History), ("Text logs", Logs));
         _pages.AddLater("Privacy and security", ("Links", LinkGuarding), ("Spam protection", Spam), ("Floods", AutoIgnoring), ("Encryption", Encryption), ("Privacy", Private));
-        _pages.AddLater("File transfers", ("", Files));
+        _pages.AddLater("File transfers", ("DCC", Files), ("Uploads", UploadPage));
         _pages.AddLater("Keyboard shortcuts", ("Shortcuts", KeysPage), ("Number keys", NumberPage));
         _pages.AddLater("Aliases", ("", Aliases));
         foreach (var extension in extensions?.Where(e => e.OwnSettings.Count > 0) ?? [])
@@ -2393,11 +2393,83 @@ internal sealed partial class SettingsWindow : Dialog
             static t => t.Length > 0 && FileTransfers.Ports(t) is null ? "Type ports from 1024 to 65535, such as 5000-5010" : null);
         Text(f, "DCC IP _address (blank for automatic)", _p.FileAddress, v => _p.FileAddress = v,
             static t => t.Length > 0 && !System.Net.IPAddress.TryParse(t, out _) ? "Type an address in numbers, such as 203.0.113.5" : null);
-        Check(f, "Remove _hidden data from JPEG, PNG and GIF pictures you upload, and ask about others that have it", _p.CleansPictures, v => _p.CleansPictures = v);
-        Text(f, "_Upload site for networks that take no files (blank for none)", _p.UploadSite, v => _p.UploadSite = v,
-            static t => t.Length > 0 && !(Uri.TryCreate(t, UriKind.Absolute, out var site) && site.Scheme == "https") ? "Type an address that starts with https://" : null);
-        Text(f, "_Name of its form field", _p.UploadField, v => _p.UploadField = v);
-        f.AddNote("That site gets each file you upload there, and sees your address, or that of your proxy. It has to take files as web forms send them, and answer with the link.");
+        return f;
+    }
+
+    private Form UploadPage()
+    {
+        var f = new Form();
+        string[] words = [.. UploadSite.Known, .. UploadSite.Programs, "", UploadSite.None];
+        var another = words.Length - 2;
+        var (program, address) = UploadSite.Split(_p.UploadSite);
+        var at = address is "" or UploadSite.None ? words.Length - 1 : Array.FindIndex(words, w => w.Equals(program ?? address, StringComparison.OrdinalIgnoreCase)) is >= 0 and var known ? known : another;
+        var site = f.AddChoice("_Upload site, for networks that take no files", UploadSite.Choices, at);
+        bool IsOwn() => site.SelectedIndex >= UploadSite.Known.Count && site.SelectedIndex <= another;
+        var own = f.AddText("_Address of the site, which starts with https://", IsOwn() ? address : "");
+        string Typed(string typed) => !IsOwn() ? words[Math.Max(0, site.SelectedIndex)] : $"{words[site.SelectedIndex]} {typed.Trim()}".Trim();
+        _checks.Add((own, t => !IsOwn() ? null : t.Trim().Length == 0 ? "Type an address that starts with https://" : UploadSite.WhyNot(Typed(t))));
+        IfChanged(() => Typed(own.Text) is var typed && typed == UploadSite.None ? "" : typed, v => _p.UploadSite = v);
+        var kept = _app?.Secrets.Find(Secrets.UploadKey);
+        var shown = UploadSite.KeyFor(_p.UploadSite, kept) ?? "";
+        var key = f.AddPassword("Your _key for the site (blank for none)", shown);
+        _apply.Add(() =>
+        {
+            if (key.Password.Trim() != shown)
+            {
+                _app?.Secrets.Keep(Secrets.UploadKey, UploadSite.ToKeep(Typed(own.Text), key.Password));
+            }
+        });
+        var field = Text(f, "What the site calls the _file in its form", _p.UploadField, v => _p.UploadField = v);
+        var headers = Text(f, "_Headers, such as Authorization: Bearer {key}", _p.UploadHeaders, v => _p.UploadHeaders = v, t => site.SelectedIndex == another ? UploadSite.WhyNotHeaders(t) : null);
+        var fields = Text(f, "More f_ields of the form, such as expires=24", _p.UploadFields, v => _p.UploadFields = v, t => site.SelectedIndex == another ? UploadSite.WhyNotFields(t) : null);
+        var link = Text(f, "Where the _link is in the answer, such as data.url (blank for the first link in it)", _p.UploadLink, v => _p.UploadLink = v, t => site.SelectedIndex == another ? UploadSite.WhyNotLink(t) : null);
+        void Changed()
+        {
+            Form.Show(own, IsOwn());
+            Form.Show(key, site.SelectedIndex != words.Length - 1 && !words[Math.Max(0, site.SelectedIndex)].Equals("0x0", StringComparison.Ordinal));
+            foreach (var box in new[] { field, headers, fields, link })
+            {
+                Form.Show(box, site.SelectedIndex == another);
+            }
+
+            // A key is for one site, so another one starts without it.
+            if (key.Password.Trim() == shown)
+            {
+                key.Password = shown = UploadSite.KeyFor(Typed(own.Text), kept) ?? "";
+            }
+        }
+
+        site.SelectionChanged += (_, _) => Changed();
+        Changed();
+        Check(f, "U_se the site also where the server takes files", _p.UploadsToSiteFirst, v => _p.UploadsToSiteFirst = v);
+        Check(f, "_Remove hidden data from JPEG, PNG and GIF pictures you upload, and ask about others that have it", _p.CleansPictures, v => _p.CleansPictures = v);
+        var import = MakeButton("I_mport a ShareX file…", () =>
+        {
+            var picker = new Microsoft.Win32.OpenFileDialog { Title = "Import a ShareX file", Filter = $"ShareX file|*{ShareXSite.Ending}|All files|*.*" };
+            if (!picker.Ask(this))
+            {
+                return;
+            }
+
+            try
+            {
+                var its = ShareXSite.Open(picker.FileName);
+                site.SelectedIndex = another;
+                (own.Text, field.Text, headers.Text, fields.Text, link.Text) = (its.Address, its.Field, its.Headers, its.Fields, its.Link);
+
+                // Saved also when it is the same key as before, since it is for this site now.
+                (shown, key.Password) = ("\0", its.Key);
+                MessageBox.Show(this, $"{its.Says}.\n\nChoose OK in Settings to use it.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(this, e.Message + ".", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        });
+        import.HorizontalAlignment = HorizontalAlignment.Left;
+        import.Margin = new Thickness(0, 0, 0, 8);
+        f.Children.Add(import);
+        f.AddNote("The site gets each file you upload there, and sees your address, or that of your proxy. The key goes to that site only, and is kept with your passwords. What you send to catbox.moe without a key can't be deleted later. Many sites give you a ShareX file with all of this in it.");
         return f;
     }
 

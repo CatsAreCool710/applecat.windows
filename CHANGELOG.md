@@ -10,6 +10,11 @@ The first version.
 
 ### Added
 
+- Upload sites with a key: imgbb.com, catbox.moe, and your own server with Zipline, Chibisafe, XBackBone, rustypaste, linx-server or 0x0. Choose one under File transfers, Uploads in Settings, or with `/set upload_site` and `/set upload_key`. The key is kept with your passwords and goes only to that site
+- Any other upload site works too, with its own headers, fields and place for the link. Import a ShareX file, on the same page, or `/upload -import FILE` takes all of that from a ShareX file (.sxcu), which many sites give you, after you see where files will go
+- Your upload site can be used even where the server takes files: "Use the site also where the server takes files" or `/set upload_prefer_site on`
+- Block in all my programs, in the menu of a nick, or `/ignore -bouncer ann` hides someone in every program that uses your bouncer. It is only there on networks whose bouncer can do that, such as soju
+- When a file is too big, AppleCat says how big it may be, if the server tells
 - The server's buffer says where AppleCat connects to, or waits for the other person, while a file or direct chat starts
 - When someone's client offers a file from an address that only works inside their own network, you hear so with the offer
 - When a file or direct chat over DCC fails, AppleCat says in plain words why, who tried to connect to whom, and at which address and port. `/dcc` and the list of transfers show that too
@@ -354,6 +359,7 @@ The first version.
 
 ### Fixed
 
+- A server that refuses a big file before all of it has arrived is heard, and no longer looks like a broken connection
 - When you send several pictures at once right after starting AppleCat, a good one is no longer held back as damaged
 - Before AppleCat closes, it names the files, uploads, direct chats and long texts that would be cut off, and asks
 - It wasn't spam, for a caught message, also finds the person by their address when they have another nick

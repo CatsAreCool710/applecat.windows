@@ -114,6 +114,8 @@ These stay here: the order of buffers, layouts, which private chats are open, hi
 
 **Muting:** a buffer that you mute for a time, such as two hours, is only muted here. One that stays muted is muted in your other programs too.
 
+**Blocking someone everywhere:** where your bouncer can do it, as soju can, the menu of a nick has Block in all my programs. What they say on that network is hidden in every program that uses your soju. It goes by the nick, so it ends if they take another. Ignored, friends, relay bots and nick colors, in the Tools menu, lists them under Blocked in all your programs, also those you blocked from another program. `/ignore -bouncer ann` and `/unignore -bouncer ann` do the same.
+
 **Detached channels:** under Channels in the Bouncer window you choose which messages of a channel still come in while it is detached, what brings it back, and after how long without messages soju detaches it by itself. `/help bouncer` has the commands.
 
 **Away:** soju marks you as away on a network while none of your programs is connected, and back when one is. The Bouncer window turns that off, or `/bouncer away NAME off`.

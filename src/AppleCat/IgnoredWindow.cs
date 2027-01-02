@@ -26,6 +26,7 @@ namespace AppleCat;
 internal sealed class IgnoredWindow : Dialog
 {
     private const int Colors = 4;
+    private const int Blocked = 7;
 
     private static readonly (string Name, string Note)[] Kinds =
     [
@@ -36,6 +37,7 @@ internal sealed class IgnoredWindow : Dialog
         ("Nick colors", "Nicks that you gave a color. The others have an automatic one, unless that is off in Settings."),
         ("Silenced on the server", "The server doesn't pass on what these masks send, so it doesn't reach your other programs either."),
         ("Allowed to write to you", "While you have user mode +g, only these nicks can send you private messages."),
+        ("Blocked in all your programs", "Your bouncer keeps this list for this network. What these nicks say is hidden in every program that uses it."),
     ];
 
     private static readonly (string Name, string Time)[] Times = [("Until removed", ""), ("30 minutes", "30"), ("1 hour", "1h"), ("1 day", "1d"), ("1 week", "7d")];
@@ -60,7 +62,7 @@ internal sealed class IgnoredWindow : Dialog
         _network = network;
         AskList = network.Lists.AskAsync;
         var form = new Form();
-        _kinds = [.. Enumerable.Range(0, Kinds.Length).Where(k => k <= Colors || network.Lists.Has(OnServer(k)))];
+        _kinds = [0, .. network.Blocks.IsAvailable ? [Blocked] : Array.Empty<int>(), .. Enumerable.Range(1, Blocked - 1).Where(k => !IsOnServer(k) || network.Lists.Has(OnServer(k)))];
         _kind = form.AddChoice("_List", _kinds.Select(k => Kinds[k].Name), 0);
         _note = form.AddNote("");
         form.Add("_Entries", _list);
@@ -73,7 +75,7 @@ internal sealed class IgnoredWindow : Dialog
         {
             _request++;
             Refresh();
-            if (Kind > Colors)
+            if (IsOnServer(Kind))
             {
                 _ = AskServerAsync(Kind, _request);
             }
@@ -85,6 +87,8 @@ internal sealed class IgnoredWindow : Dialog
     internal Func<ServerListKind, Task<IReadOnlyList<string>?>> AskList { get; set; }
 
     private int Kind => _kinds[Math.Max(0, _kind.SelectedIndex)];
+
+    private static bool IsOnServer(int kind) => kind is > Colors and < Blocked;
 
     private static ServerListKind OnServer(int kind) => kind == 5 ? ServerListKind.Silence : ServerListKind.Accept;
 
@@ -112,6 +116,7 @@ internal sealed class IgnoredWindow : Dialog
             2 => [.. c.TrustedSenders.Select(f => new Row(f, f))],
             3 => [.. c.Bridges.Select(f => new Row(f, f))],
             Colors => [.. c.NickColors.Select(n => new Row(n.Nick, n.ToString()))],
+            Blocked => [.. _network.Blocks.Nicks.Select(f => new Row(f, f))],
             _ => [.. (_onServer.GetValueOrDefault(OnServer(Kind)) ?? []).Select(f => new Row(f, f))],
         };
         _note.Text = Kinds[Kind].Note;
@@ -179,12 +184,12 @@ internal sealed class IgnoredWindow : Dialog
             return;
         }
 
-        if (FieldsWindow.For(this, "Add", null, new Field(Kind switch { 2 => "_Account", 5 => "_Mask, such as ann!*@* or *!*@example.org", _ => "_Nick" }) { WhyNot = Field.Word }) is not [var name])
+        if (FieldsWindow.For(this, "Add", null, new Field(Kind switch { 2 => "_Account", 5 => "_Mask, such as ann!*@* or *!*@example.org", _ => "_Nick" }) { WhyNot = Kind == Blocked ? _network.Blocks.WhyNotNick : Field.Word }) is not [var name] || !CanChange())
         {
             return;
         }
 
-        if (Kind > Colors)
+        if (IsOnServer(Kind))
         {
             await ChangeServerAsync(name, true, _network.Lists.ChangeAsync);
             return;
@@ -203,12 +208,12 @@ internal sealed class IgnoredWindow : Dialog
             return;
         }
 
-        if (!AgreesToRemove($"Remove {row.Text} from {Kinds[Kind].Name}?"))
+        if (!AgreesToRemove($"Remove {row.Text} from {Kinds[Kind].Name}?") || !CanChange())
         {
             return;
         }
 
-        if (Kind > Colors)
+        if (IsOnServer(Kind))
         {
             await ChangeServerAsync(row.Name, false, _network.Lists.ChangeAsync);
             return;
@@ -226,6 +231,18 @@ internal sealed class IgnoredWindow : Dialog
         _network.App.Announcer.Answer($"{row.Name} removed");
         Refresh();
         _list.FocusRow();
+    }
+
+    /// <summary>The bouncer keeps its list, so nothing in it changes without it.</summary>
+    private bool CanChange()
+    {
+        if (Kind != Blocked || _network.Blocks.WhyNot is not { } why)
+        {
+            return true;
+        }
+
+        MessageBox.Show(this, why + ".", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        return false;
     }
 
     internal async Task ChangeServerAsync(string name, bool add, Func<ServerListKind, string, bool, Task<bool>> change)
@@ -254,6 +271,9 @@ internal sealed class IgnoredWindow : Dialog
                 break;
             case Colors:
                 _network.SetNickColor(name, "");
+                break;
+            case Blocked:
+                _network.Blocks.Set(name, isOn);
                 break;
             case 2:
                 _network.SetTrustedSender(name, isOn);

@@ -1560,6 +1560,13 @@ internal sealed partial class ChatWindow : IClientActions
             network.SetIgnored(nick, !isIgnored);
             Announce(isIgnored ? $"No longer ignoring {nick}" : $"Ignoring {nick}");
         }, isIgnored));
+        if (network.Blocks.IsAvailable && network.Blocks.WhyNotNick(nick) is null)
+        {
+            var isBlocked = network.Blocks.Has(nick);
+            items.Add(Item("Bloc_k in all my programs", () => Announce(network.Blocks.Set(nick, !isBlocked)
+                ? BouncerBlocks.Said(network, nick, !isBlocked, isBlocked) : network.Blocks.WhyNot ?? ""), isBlocked));
+        }
+
         var isAllowed = _app.Quiet.Lets(nick);
         items.Add(Item("_Allow during Do not disturb", () =>
         {
