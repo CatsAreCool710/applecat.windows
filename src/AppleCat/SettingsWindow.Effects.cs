@@ -37,7 +37,7 @@ internal sealed partial class SettingsWindow
     {
         var fonts = FontsWith(_p.WindowFont);
         Pick(f, "Window _font", fonts, Math.Max(0, Array.FindIndex(fonts, n => n.Equals(_p.WindowFont, StringComparison.OrdinalIgnoreCase))), (p, v) => p.WindowFont = v <= 0 ? "" : fonts[v]);
-        f.AddNote("For lists, menus, dialogs and the status bar. Messages have a font of their own, on the page Message list.");
+        f.AddNote("For lists, menus, dialogs and the status bar. Messages have a font of their own, on the tab Text of Messages.");
         Check(f, "Title bar in the colors of the th_eme", _p.ColorsTitleBar, v => _p.ColorsTitleBar = v);
         Check(f, "Draw wit_h the graphics card", _p.UsesGraphicsCard, v => _p.UsesGraphicsCard = v);
         f.AddNote("Turn it off when the window flickers, stays black or has the wrong colors after an update of the graphics driver. The processor draws then.");

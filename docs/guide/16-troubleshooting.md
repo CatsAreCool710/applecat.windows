@@ -18,7 +18,7 @@
 
 ## Nick and login
 
-**Your nick is taken.** AppleCat takes one of your alternate nicks, which are on the General page of Settings, under Program (`/set alternate_nick ann_`), or in the settings of the network, or yours with a number, and goes back to yours when it is free. If it is you from a connection that broke, `/ns ghost NICK PASSWORD` or `/ns regain NICK PASSWORD` frees it, depending on the network.
+**Your nick is taken.** AppleCat takes one of your alternate nicks, which are on the Defaults page of Settings, under Nick and modes (`/set alternate_nick ann_`), or in the settings of the network, or yours with a number, and goes back to yours when it is free. If it is you from a connection that broke, `/ns ghost NICK PASSWORD` or `/ns regain NICK PASSWORD` frees it, depending on the network.
 
 **The login fails.** Check the account name: it can differ from your nick. If the network has no SASL, choose NickServ password as the login method. Some want you to confirm your email address first.
 
@@ -60,7 +60,7 @@ Without a screen reader, nothing is spoken unless the fallback voice is on.
 3. Windows wants it quiet: its own Do not disturb or a focus session is on, or a program is in full screen, also on another screen. AppleCat holds its sounds back then. `/set dnd_system_sounds off` lets them play all the same.
 4. The buffer is muted. That is under Mute in the Buffer menu.
 5. There were many in a short time. Flood protection, on the same page as the volume, says how many may play.
-6. They go to another device. That is under When playing.
+6. They go to another device. That is under When sounds play.
 
 **There are no notifications.** `/notifications status` tells what stops them, and `/notifications test` sends one. They come only while AppleCat isn't in front, unless you change that. Windows has a switch for AppleCat as well, under System, Notifications in its settings, and a Do not disturb of its own.
 
@@ -108,7 +108,7 @@ If something odd started after you added one, unload it in Scripts and plugins a
 
 ## Finding out more
 
-- **Raw log,** in the Tools menu or with `/rawlog -window`, has each line as it goes to the server and comes back. Passwords are hidden in it. Messages aren't, so look through it before you show it to anyone.
+- **Raw log,** in the Network menu or with `/rawlog -window`, has each line as it goes to the server and comes back. Passwords are hidden in it. Messages aren't, so look through it before you show it to anyone.
 - **`/rawlog open`** writes the same lines to a file, which goes on when the window is closed. `/rawlog close` ends it.
 - **`/debug speech`** says what took the last spoken text, and why the last things weren't spoken or had no sound.
 - **`/debug sounds`** shows each sound, and why it didn't play.

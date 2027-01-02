@@ -28,8 +28,6 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 
 ## AppleCat menu
 
-- **Ctrl+N**: Networks
-- **Ctrl+Shift+B**: Bouncer
 - **Ctrl+Comma**: Settings
 
 ## Edit menu
@@ -38,14 +36,11 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+Y**: Redo
 - **Ctrl+X**: Cut
 - **Ctrl+C**: Copy
-- **Ctrl+Shift+C**: Copy link
 - **Ctrl+V**: Paste
 - **Ctrl+A**: Select all
 - **Ctrl+F**: Search history
-- **F3**: Find older
-- **Shift+F3**: Find newer
-- **F4**: View message
-- **Ctrl+Shift+Y**: Read as text
+- **F3**: Find next older
+- **Shift+F3**: Find next newer
 - **Ctrl+Shift+J**: Emoji
 - **Ctrl+B**: Bold
 - **Ctrl+Shift+I**: Italic
@@ -57,25 +52,31 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 ## View menu
 
 - **F11**: Full screen
-- **Ctrl+Shift+W**: Own window
-- **Ctrl+F6**: Next split
-- **Ctrl+Shift+F6**: Previous split
+- **Ctrl+Shift+W**: Open in its own window
 - **Ctrl+Shift+P**: Nick list
 - **Ctrl+Plus**: Zoom in
 - **Ctrl+Minus**: Zoom out
 - **Ctrl+Numpad 0**: Default zoom
+- **Ctrl+F6**: Next split
+- **Ctrl+Shift+F6**: Previous split
 
-## Buffer menu
+## Network menu
 
+- **Ctrl+N**: Networks
+- **Ctrl+Shift+B**: Bouncer
 - **Ctrl+J**: Join channel
 - **Ctrl+P**: Private chat
 - **Ctrl+Shift+L**: Channel list
+
+## Buffer menu
+
 - **Ctrl+T**: Say topic
 - **F2**: Change topic
 - **Ctrl+Shift+M**: Channel tools
 - **Ctrl+Shift+U**: Upload file
 - **Ctrl+Shift+R**: Mark all as read
 - **Ctrl+Shift+O**: Load older messages
+- **Ctrl+Shift+Y**: Read this buffer as text
 - **Shift+F5**: Speech here
 - **Ctrl+Shift+Page up**: Move up
 - **Ctrl+Shift+Page down**: Move down
@@ -83,13 +84,21 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+W**: Close
 - **Ctrl+Shift+T**: Reopen closed buffer
 
+## Message menu
+
+- **Ctrl+R**: Reply
+- **Ctrl+E**: React
+- **Ctrl+L**: Open link
+- **F4**: Open message in a window
+- **Ctrl+Shift+C**: Copy link
+
 ## Go menu
 
 - **Ctrl+G**: Go to buffer
 - **Ctrl+Tab**: Next buffer
 - **Ctrl+Shift+Tab**: Previous buffer
-- **Ctrl+Page down**: Next server
-- **Ctrl+Page up**: Previous server
+- **Ctrl+Page down**: Next network
+- **Ctrl+Page up**: Previous network
 - **Ctrl+Shift+Q**: Last viewed buffer
 - **Ctrl+Q**: Last private chat
 - **Ctrl+Shift+K**: Type to next channel
@@ -100,6 +109,16 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 - **Ctrl+M**: Messages
 - **F6**: Next pane
 - **Shift+F6**: Previous pane
+- **Alt+Up**: Previous message
+- **Alt+Down**: Next message
+- **Alt+Shift+Up**: Previous mention
+- **Alt+Shift+Down**: Next mention
+- **Alt+Page up**: Previous message of the same person
+- **Alt+Page down**: Next message of the same person
+- **Alt+Shift+Page up**: Previous message with a link
+- **Alt+Shift+Page down**: Next message with a link
+- **Alt+Home**: First message
+- **Alt+End**: Last message
 
 ## Speech menu
 
@@ -125,19 +144,3 @@ Most of these can be changed on the Keyboard shortcuts page of Settings, which c
 
 - **Ctrl+Numpad plus**: Zoom in
 - **Ctrl+Numpad minus**: Zoom out
-
-## Not in a menu
-
-- **Ctrl+R**: Reply
-- **Ctrl+E**: React
-- **Ctrl+L**: Open link
-- **Alt+Up**: Previous message
-- **Alt+Down**: Next message
-- **Alt+Shift+Up**: Previous mention
-- **Alt+Shift+Down**: Next mention
-- **Alt+Page up**: Previous message of the same person
-- **Alt+Page down**: Next message of the same person
-- **Alt+Shift+Page up**: Previous message with a link
-- **Alt+Shift+Page down**: Next message with a link
-- **Alt+Home**: First message
-- **Alt+End**: Last message

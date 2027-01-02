@@ -58,11 +58,11 @@ Choose how to log in under Identity and login, Login in the network's settings:
 - **NickServ password** is for networks without SASL.
 - **SASL EXTERNAL (certificate)** needs no password. `/certificate make` makes a certificate. Connect again, log in, and type `/certificate add` to tell your account about it.
 
-Register account, in the AppleCat menu, makes an account on the network you are in, with the server itself or with NickServ. AppleCat logs in to it from then on. By command, it is `/network register -email you@example.org -password PASSWORD`, and `/network verify CODE` with the code you were sent.
+Register account, in the Network menu, makes an account on the network you are in, with the server itself or with NickServ. AppleCat logs in to it from then on. By command, it is `/network register -email you@example.org -password PASSWORD`, and `/network verify CODE` with the code you were sent.
 
 ## Your real name and modes
 
-The network's settings have your real name and the modes you start with, such as `+i`. To change them while you are connected, choose Real name and modes in the AppleCat menu, or use `/setname` and `/umode`. That lasts until you disconnect. Not every server lets you change your real name.
+The network's settings have your real name and the modes you start with, such as `+i`. To change them while you are connected, choose Real name and modes in the Network menu, or use `/setname` and `/umode`. That lasts until you disconnect. Not every server lets you change your real name.
 
 ## Encryption on the way
 

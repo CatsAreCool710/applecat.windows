@@ -111,6 +111,42 @@ public partial class DescribedTests
         Assert.DoesNotContain(For(b, "bob", "no").OfType<MenuItem>(), item => LabelOf(item) == title);
     });
 
+    [Fact]
+    public Task The_network_and_message_menus_have_what_can_be_done_now() => windows.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = new TestApp(server.Config()) { Server = server };
+        var window = WindowOf(t.App);
+        var line = new ChatLine(t.App.Wording) { Kind = LineKind.Message, Level = Levels.Public, Sender = "ann", Text = "see https://example.org/cats", Time = t.App.Clock.GetUtcNow() };
+        ItemCollection Menu(Conversation where, string title) => EntryOf(window.MenusFor(where, line, "ann").First().Items, title).Items;
+        string[] Labels(ItemCollection items) => [.. items.OfType<MenuItem>().Select(LabelOf)];
+        var chat = t.Network.OpenChat("ann");
+        Assert.Contains("Connect", Labels(Menu(chat, "Network")));
+        Assert.DoesNotContain("Disconnect", Labels(Menu(chat, "Network")));
+        Assert.Equal(["No message here"], Labels(Menu(t.Network.Server, "Message")));
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await t.Until(() => t.Network.ConnectedFor is not null, "connected");
+        chat.Add(line);
+        foreach (var where in new[] { chat, t.Network.Open("#cats", ConversationKind.Channel), t.Network.Server })
+        {
+            var (network, buffer) = (Menu(where, "Network"), window.BufferMenuFor(where));
+            Assert.Empty(new[] { "Networks", "Network settings", "Disconnect", "Join channel…", "Server features", "Raw log" }.Except(Labels(network)));
+            Assert.DoesNotContain("Connect", Labels(network));
+            Assert.Empty(Labels(network).Intersect(Labels(buffer)));
+            Assert.Empty(Doubled("Network", network));
+            Assert.True(network[0] is MenuItem && network[^1] is MenuItem);
+        }
+
+        // It has the words and the order of the menu at the message.
+        var message = Menu(chat, "Message");
+        Assert.Empty(Doubled("Message", message));
+        Assert.Equal(Labels(window.MenusFor(chat, line, "ann").Single(m => m.Name == "Message").Items), Labels(message));
+        Assert.Equal("Ctrl+R", EntryOf(message, "Reply").InputGestureText);
+        Assert.Contains("Open message in a window", Labels(message));
+        Assert.Contains("Whois", Labels(EntryOf(message, "ann").Items));
+    });
+
     [Theory]
     [InlineData("message")]
     [InlineData("field")]

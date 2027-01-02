@@ -50,7 +50,11 @@ The answer is in the message list. To have it in a window of its own instead, ch
 
 Everything has a place in the menus too.
 
-The Buffer menu, Alt+B, is about what is open, and has only what makes sense there. On a server it has the connection and the server's settings, in a channel the topic and channel tools, and in a private chat Whois and sending files.
+Three menus have only what makes sense right now:
+
+- **Network,** Alt+N, is about the network you are on: connecting, joining, the channel list, your nick and away.
+- **Buffer,** Alt+B, is about what is open. In a channel it has the topic and channel tools, and in a private chat Whois and sending files.
+- **Message,** Alt+M, is about the message you selected, or else the newest one from someone else: reply, react, open its link, copy it.
 
 ## When you can't join or talk
 

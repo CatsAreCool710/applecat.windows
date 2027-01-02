@@ -142,8 +142,7 @@ public partial class DescribedTests
         var window = ChatWindow.Unseen(app);
         string[] known =
         [
-            "copy", "copy_nick", "copy_with_time", "copy_words", "delete", "link", "link_down", "link_up", "mention_down", "mention_up", "message_down", "message_first", "message_last", "message_up",
-            "open_irc_links", "open_packages", "person_down", "person_up", "react", "reply", "start_with_windows",
+            "open_irc_links", "open_packages", "start_with_windows",
         ];
         foreach (var id in window.InNoMenu.Except(known))
         {

@@ -15,10 +15,10 @@ On the Speech page, one setting is for messages in the current buffer, and Also 
 The Speech page has a tab for each question:
 
 - **What is spoken:** which messages and other news, and from which buffers.
-- **How it is spoken:** how a message is worded. Choose one of the presets, such as with the word "mention" before or after it, with the time last, or only the message. Speech formats, under them, lets you write your own. Timestamps, emoji, links and roles are here too.
+- **How it is spoken:** how a message is worded. Choose one of the presets, such as with the word "mention" before or after it, with the time last, or only the message. Speech formats, under them, lets you write your own. Timestamps, emoji, links and roles are here too, and so is how messages and nicks are read in their lists.
 - **In the background:** what is different while another program is in front: everything as usual, or only mentions, private messages and notices to you, and whether speech goes on while the computer is locked.
 - **Summaries:** how many messages of a busy channel are read before the rest are only counted, and what you hear about the messages you missed when you come back.
-- **Lists:** how messages and nicks are read in their lists.
+- **Fallback voice:** the voice, for when no screen reader is running.
 
 Who is typing is spoken and has a sound, also in the background. The Speech and Sounds pages each have a choice of where from: nowhere, the current buffer, private chats too, or all buffers. From a buffer that isn't open, the place is said, as in "ann is typing in #cats". Each buffer can have its own choice, under Speech and alerts.
 
@@ -30,7 +30,7 @@ When a command such as `/lastlog` or `/names` lists lines, you hear how many the
 
 In **How it is spoken**, **Say formatting** starts at **Struck out only**, so you can hear which words were crossed out. Choose **All** to hear other formatting too, including bold, italic and colors. Choose **Off** for the words alone. You can also choose for just one network on its Speech page, or for one buffer under Speech and alerts. To follow the network again, type `/chanset -default speech_formatting` in that buffer.
 
-A message that mentions you has the word "mention" after it in the list. The presets under Lists have it first, after the nick or not at all. In what is spoken as it comes, it is only there with a preset that has it.
+A message that mentions you has the word "mention" after it in the list. The presets for the message list have it first, after the nick or not at all. In what is spoken as it comes, it is only there with a preset that has it.
 
 What commands answer, from the long lists of `/help` and `/names` to a short reply, is read as it stands in the message list, with its timestamps. You can skip the timestamps of all of it on the same page.
 
@@ -46,7 +46,7 @@ A sound profile says which sounds are on: Default, Essentials, Conversations, Ch
 
 ### Sounds of people
 
-Someone can have a sound of their own for their messages. The People tab of Sounds in Settings lists them all, and Sound in the menu of a nick adds or changes one. You choose:
+Someone can have a sound of their own for their messages. The People tab of Sounds in Settings lists them all, and Sound for this person in the menu of a nick adds or changes one. You choose:
 
 - **who:** a nick, or a mask such as `*!*@example.org`
 - **the sound:** one of AppleCat's, one of yours, or any file on your computer
@@ -60,7 +60,7 @@ Manage people sounds on that tab is where you import sounds of your own for them
 
 A sound theme says what the sounds sound like, and goes with any profile. Sounds can play on a device of their own, such as a headset.
 
-When a lot happens at once, sounds are held back. Different ones can play together, up to four at once. The Flood protection tab has the numbers: the time between two of the same sound, how many different ones may play together, and how many mentions in how many seconds are too many. On the When playing tab, you choose one sound, every sound or none for the mentions and private messages you missed.
+When a lot happens at once, sounds are held back. Different ones can play together, up to four at once. The Flood protection tab has the numbers: the time between two of the same sound, how many different ones may play together, and how many mentions in how many seconds are too many. On the When sounds play tab, you choose one sound, every sound or none for the mentions and private messages you missed.
 
 ## Notifications
 

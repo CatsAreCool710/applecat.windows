@@ -13,19 +13,19 @@ When you start the installer, Windows may say "Windows protected your PC", with 
 
 If Windows marks the portable help file as a download, F1 offers **Read the Windows guide online**. You can also find the commands and keyboard shortcuts in the Help menu without going online.
 
-Create portable copy, in the Tools menu, makes one from the AppleCat that you use, and asks whether to copy your settings, history and saved passwords too. With your data, it also asks where the saved passwords work: wherever the copy goes, there with a password of your own, or only for you on this computer. `/portable_copy -data E:\AppleCat` does so without a window, and `-passwords password` or `-passwords windows` after `-data` chooses for the passwords.
+Create portable copy, in the AppleCat menu, makes one from the AppleCat that you use, and asks whether to copy your settings, history and saved passwords too. With your data, it also asks where the saved passwords work: wherever the copy goes, there with a password of your own, or only for you on this computer. `/portable_copy -data E:\AppleCat` does so without a window, and `-passwords password` or `-passwords windows` after `-data` chooses for the passwords.
 
 If IRC itself is new to you, [IRC basics](irc-basics) explains the words and the few commands that everybody uses.
 
 ## The first start
 
-Setup asks for your nick, how AppleCat looks, and what it speaks and plays. Nothing in it is final: Setup in the Help menu opens it again, and Settings (Ctrl+Comma) has much more.
+Setup asks for your nick, how AppleCat looks, and what it speaks and plays. Nothing in it is final: Setup in the AppleCat menu opens it again, and Settings (Ctrl+Comma) has much more.
 
 ## Joining a network
 
 Networks (Ctrl+N) lists the well-known ones. Choose one and press Enter to connect. For one that isn't there, choose Add. When the list is too long for you, Only networks that I use leaves out the rest, and so does `/set networks_used_only on`.
 
-Then join a channel with Ctrl+J, or by typing `/join #channel`. If you don't know any, the channel list in the Buffer menu shows what the network has.
+Then join a channel with Ctrl+J, or by typing `/join #channel`. If you don't know any, the channel list in the Network menu shows what the network has.
 
 ## Finding your way
 
@@ -35,7 +35,7 @@ Alt+1 opens the first buffer, Alt+2 the second and so on. The [keyboard shortcut
 
 ## Your account
 
-Most networks let you register your nick, so that nobody else can use it. Register account, in the AppleCat menu, does that on the network you are in, and AppleCat logs in by itself from then on. Some networks send you an email that you have to confirm.
+Most networks let you register your nick, so that nobody else can use it. Register account, in the Network menu, does that on the network you are in, and AppleCat logs in by itself from then on. Some networks send you an email that you have to confirm.
 
 If you have an account already, open the network's settings and fill it in under Identity and login. Passwords are kept encrypted by Windows.
 

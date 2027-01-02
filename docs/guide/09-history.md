@@ -70,4 +70,4 @@ Export, in the window with your closed buffers and on the History page of a buff
 
 ## Backup
 
-Back up, in the Tools menu, puts your settings, scripts and history in one file. Passwords are only in it if you protect the file with a password. `/backup create` makes one without a window, and `/backup restore FILE` says what it would replace and how to go on.
+Back up, in the AppleCat menu, puts your settings, scripts and history in one file. Passwords are only in it if you protect the file with a password. `/backup create` makes one without a window, and `/backup restore FILE` says what it would replace and how to go on.

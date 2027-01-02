@@ -583,7 +583,7 @@ internal sealed class NetworkEditor : Dialog
         _delay = channels.AddText("_Wait before commands and joins (seconds)", config.JoinDelay.ToString(CultureInfo.CurrentCulture));
         _pages.Add("On connect", channels);
 
-        _pages.Add("Messages", ("Highlights and filters", Filters()), ("Private chats", Chats()), ("Routing", Routes()));
+        _pages.Add("Messages", ("Highlights and filters", Filters()), ("Private chats", Chats()), ("Where messages go", Routes()));
         _pages.Add("Channels", ("Joining", Joining()), ("What channels show", Places()), ("For ops", Ops()));
         _pages.Add("Speech", Heard());
         _pages.Add("Sounds and notifications", Alerts());

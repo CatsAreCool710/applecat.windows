@@ -10,9 +10,9 @@ A bouncer stays connected while your computer is off, and keeps what you miss. Y
 
 By command, that is `/network add -bouncer soju -bouncer_user ann -bouncer_password PASSWORD Home bouncer.example.org`, with `znc` for ZNC.
 
-Each of its networks is then one of your networks here. What you change about the bouncer itself is under Bouncer in the AppleCat menu.
+Each of its networks is then one of your networks here. What you change about the bouncer itself is under Bouncer in the Network menu.
 
-If you added a soju or ZNC as an ordinary network, AppleCat recognizes it when it connects. Bouncer in the AppleCat menu, or `/bouncer use`, sets it up as one with the same login.
+If you added a soju or ZNC as an ordinary network, AppleCat recognizes it when it connects. Bouncer in the Network menu, or `/bouncer use`, sets it up as one with the same login.
 
 If the bouncer can't connect to a network because its certificate has expired or isn't signed, type `/bouncer trust NAME FINGERPRINT`. ZNC needs the SHA-256 one. With soju, you can also edit that network in the Bouncer window and fill it in there. Get the fingerprint from the people who run the network.
 
@@ -130,7 +130,7 @@ These stay here: the order of buffers, layouts, which private chats are open, hi
 
 Ergo is an IRC server with much of a bouncer in it, so you don't need one there. What it allows is up to whoever runs it.
 
-1. **Make an account** with Register account in the AppleCat menu, or with `/network register -email you@example.org -password PASSWORD`.
+1. **Make an account** with Register account in the Network menu, or with `/network register -email you@example.org -password PASSWORD`.
 2. **Log in:** choose SASL password as the login method, under Identity and login, Login in the network's settings.
 3. **Stay connected:** `/persistence set on` keeps you on the server while AppleCat is closed. `/persistence get` asks whether it does.
 

@@ -75,7 +75,7 @@ public partial class DescribedTests
 
             var list = window is SettingsWindow settings ? Setting<RowList>(settings, "Sound profile") : LogicalTree(window).OfType<RowList>().Single();
             var remove = which == "Profile"
-                ? LogicalTree(LogicalTree(window).OfType<Pages>().Single().Forms.Single(f => LogicalTree(f).Contains(list))).OfType<Button>().Single(b => Equals(b.Content, "_Remove"))
+                ? LogicalTree(LogicalTree(window).OfType<Pages>().Single().Forms.Single(f => LogicalTree(f).Contains(list))).OfType<Button>().Single(b => Equals(b.Content, "_Remove profile"))
                 : ButtonOf(window, which == "Timer" ? "Stop" : "Remove");
             var count = list.Items.Count;
             Assert.True(count > 0);

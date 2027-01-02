@@ -205,14 +205,14 @@ public sealed class LaterPagesTests(WindowThread ui)
     });
 
     [Theory]
-    [InlineData("Window", "Message list")]
-    [InlineData("Message list", "Window")]
-    public Task One_choice_for_the_space_follows_the_others_whichever_came_first(string first, string second) => ui.Run(async () =>
+    [InlineData("Appearance", "Window", "Messages", "Layout")]
+    [InlineData("Messages", "Layout", "Appearance", "Window")]
+    public Task One_choice_for_the_space_follows_the_others_whichever_came_first(string firstPage, string first, string secondPage, string second) => ui.Run(async () =>
     {
         var p = WindowThread.Make().App.Preferences;
         var window = new SettingsWindow(null!, p, [], (_, _, _) => { });
-        window.Need("Appearance", first);
-        window.Need("Appearance", second);
+        window.Need(firstPage, first);
+        window.Need(secondPage, second);
         var (space, lines) = (Field<ComboBox>(window, "Space"), Field<ComboBox>(window, "Line height"));
         lines.SelectedIndex = lines.Items.Count - 1;
         Assert.Equal("Custom", space.SelectedItem);
@@ -227,7 +227,7 @@ public sealed class LaterPagesTests(WindowThread ui)
     {
         var p = WindowThread.Make().App.Preferences;
         var window = new SettingsWindow(null!, p, [], (_, _, _) => { });
-        window.Need("Sounds", "Profiles");
+        window.Need("Sounds", "Profiles and themes");
         var profiles = Field<RowList>(window, "Sound profile");
         var other = profiles.Rows<SoundProfile>().First(r => r.Name != SoundProfiles.Current(new SoundChoice(p)).Name);
         profiles.SelectedItem = other;

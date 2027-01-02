@@ -27,9 +27,9 @@ The Joining tab of the Channels page of Settings says what happens when you join
 
 ## Leaving
 
-Ctrl+W leaves a channel and closes it. You go back to the buffer you used last. To go to the next one in the list instead, choose it under Messages, Reading and copying in Settings, or type `/set buffer_after_close neighbor`. Ctrl+Shift+T opens it again and joins it, and pressed once more, the one that you closed before.
+Ctrl+W leaves a channel and closes it. You go back to the buffer you used last. To go to the next one in the list instead, choose it under Buffers, Opening and closing in Settings, or type `/set buffer_after_close neighbor`. Ctrl+Shift+T opens it again and joins it, and pressed once more, the one that you closed before.
 
-Rejoin, in the Buffer menu, leaves a channel and joins it again, as `/cycle` does. After a kick, it joins it again.
+Leave and join again, in the Buffer menu, leaves a channel and joins it again, as `/cycle` does. After a kick, it joins it again.
 
 If you close channels by mistake, let AppleCat ask first, or only leave the channel at first and close it with the next Ctrl+W. For that, look for "closing a channel" with Ctrl+F in Settings. Ctrl+W can also close the window, as in some other programs.
 
@@ -41,4 +41,4 @@ ChanServ keeps a channel yours while you are gone. `/cs help` tells what it can 
 
 ## Server operators
 
-IRCop tools in the Tools menu is for the people who run a network. Server notices there sorts what the server tells them, so that each kind can have a window of its own or be hidden. UnrealIRCd says what each notice is about, and AppleCat goes by that. Other servers only have words for it, so there it can be wrong at times.
+IRCop tools in the Network menu is for the people who run a network. Server notices there sorts what the server tells them, so that each kind can have a window of its own or be hidden. UnrealIRCd says what each notice is about, and AppleCat goes by that. Other servers only have words for it, so there it can be wrong at times.

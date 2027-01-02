@@ -60,7 +60,7 @@ internal sealed partial class ChatWindow
                 if (_messages.ContextMenu is { } menu)
                 {
                     menu.Items.Clear();
-                    FillMessageMenu(menu, line);
+                    FillMessageMenu(menu.Items, line);
                     OpenAtMouse(menu);
                 }
 

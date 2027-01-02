@@ -1,6 +1,6 @@
 # How it looks
 
-Under Appearance in Settings:
+In Settings, Appearance has what is about the window and its lists, and Messages what is about the messages:
 
 - **Theme:** light, dark or like Windows, on the Colors tab. A contrast theme of Windows is always followed.
 - **Color theme:** a set of colors that go together, also on the Colors tab. See Colors below.
@@ -13,23 +13,23 @@ Under Appearance in Settings:
 - **Layout:** four ways to show messages, one of them your own, with a format for each part. `/format list` lists presets for that, for speech and for reading the list, and `/format messages 2` takes one.
 - **Icons and roles:** roles such as op and bot can be signs, words or icons, with or without colors.
 - **Timestamps:** before or after a message, in a format of your own.
-- **Emoji:** in color, and larger when a message has nothing but up to five of them. Turn these off on the Message list tab, or with `/set color_emoji off` and `/set large_emoji off`. Windows has no pictures for the flags of countries, so you see their two letters. A contrast theme shows all emoji in its own colors.
+- **Emoji:** in color, and larger when a message has nothing but up to five of them. Turn these off on the Text tab of Messages, or with `/set color_emoji off` and `/set large_emoji off`. Windows has no pictures for the flags of countries, so you see their two letters. A contrast theme shows all emoji in its own colors.
 - **What you search for:** after `/find`, F3 or going to a message from the search window, the words are marked in the messages until you press Escape, open another buffer or type `/find -clear`. F3 still goes on after Escape. `/set mark_found off` turns the marks off, and `/set color.found orange` changes their color, as Change colors does.
 
-Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Enter on it shows each of them. Long messages can show only their start: Enter, or Show more, opens the rest. Both are off at first. Turn on the first under Messages, Highlights and filters in Settings, and the second under Messages, Reading and copying. `/unfold` opens the newest one, or `/unfold 3` that of the third last message.
+Joins, parts and quits in a row can be one line, such as "3 joined, 1 left". Enter on it shows each of them. Long messages can show only their start: Enter, or Show more, opens the rest. Both are off at first. Turn on the first under Channels, Who joins and leaves in Settings, and the second under Messages, Reading and copying. `/unfold` opens the newest one, or `/unfold 3` that of the third last message.
 
 ## Where things are
 
-The Arrangement tab, under Appearance in Settings, has what is in the window, where, and how large. By command:
+The Lists and bars tab, under Appearance in Settings, has what is in the window, where, and how large. By command:
 
 - **Sides:** `/set tree_side right` moves the buffer list to the right, and `/set nicklist_side left` the nick list to the left.
-- **Width of the lists:** drag the edge between a list and the messages, or double-click it to fit the list to its longest name. Settings, Appearance, Arrangement has both widths as numbers. Fit lists to their names in the View menu, or `/fit_lists`, does both lists. `/set tree_width 250` and `/set nicklist_width 200` set a width.
+- **Width of the lists:** drag the edge between a list and the messages, or double-click it to fit the list to its longest name. Settings, Appearance, Lists and bars has both widths as numbers. Make lists as wide as their names, in the View menu, or `/fit_lists`, does both lists. `/set tree_width 250` and `/set nicklist_width 200` set a width.
 - **Narrow windows:** where there isn't enough room, as with a high zoom, the lists get narrower. Then the nick list goes away, and after it the buffer list. They come back when there is room. F6 still goes to a list that is away, and it stays until you leave it. `/set hide_lists_when_narrow off` always keeps them.
 - **Only unread buffers:** in the View menu, or `/set tree_filter unread`. The list then has your networks, and the buffers that have something new, are open or are pinned. The others are still open: their numbers and Ctrl+G go to them.
 - **Menu bar:** `/set show_menubar off` hides it. Alt and F10 bring it out, and so do Alt and the letter of a menu.
 - **Topic:** three lines of it are above the messages, and all of it while you are in it. `/set topic_lines 1` shows one.
 - **Message box:** it grows to six lines as you write. Drag its upper edge to make it higher, or use `/set box_lines_least 3` for its height while it is empty and `/set box_lines 12` for how far it grows.
-- **Your nick:** a button before the message box shows it. Clicking it can change your nick or set you as away. It is for the mouse, as the AppleCat menu has the same. `/set nick_button off` hides it.
+- **Your nick:** a button before the message box shows it. Clicking it can change your nick or set you as away. It is for the mouse, as the Network menu has the same. `/set nick_button off` hides it.
 - **Length of lines:** in a wide window, long lines are hard to follow. `/set message_width 90` ends them after about 90 characters.
 - **Dialogs:** they open in the size that you gave them. `/set keep_dialog_sizes off` ends that.
 
@@ -86,14 +86,14 @@ These are off at first, under Appearance, Window in Settings. None of them does 
 
 ## Buffer tabs
 
-The open buffers can be tabs above or below the messages, besides the list at the side or in its place. Choose where under Appearance, Arrangement in Settings, or with `/set conversation_tabs top`, `bottom` or `none`. A click or Enter opens a buffer, and the middle button and the menu work as in the list. A tab shows how many messages are unread.
+The open buffers can be tabs above or below the messages, besides the list at the side or in its place. Choose where under Appearance, Lists and bars in Settings, or with `/set conversation_tabs top`, `bottom` or `none`. A click or Enter opens a buffer, and the middle button and the menu work as in the list. A tab shows how many messages are unread.
 
 ## People
 
 - **Details of a nick:** point at one, in the nick list or in a message, for what AppleCat knows about them: their role, whether they are away, their profile and address, and the channels you share. Nothing is asked from the server for it. `/set nick_cards off` turns it off.
 - **Color of a nick:** Nick color, in the menu of a nick, gives someone a color of your choice on that network, in messages and in the nick list. It works even when nicks have no colors otherwise, and stays with the nick, not with a new one they take. `/nick_color ann purple` does the same, and `/nick_color ann default` goes back to the automatic one. Ignored, friends, relay bots and nick colors, in the Tools menu, has all of them.
 - **Away:** people who are away are dimmer in the nick list. `/set dim_away off` shows them like the others.
-- **Pictures:** some people have a picture (avatar) in their profile, and some networks have one too. Both are off, as the sites that have the pictures can see your IP address. Turn them on under Appearance, Message list and Window, or with `/set avatars on` and `/set network_icons on`.
+- **Pictures:** some people have a picture (avatar) in their profile, and some networks have one too. Both are off, as the sites that have the pictures can see your IP address. Turn on the first under Messages, Layout and the second under Appearance, Window, or with `/set avatars on` and `/set network_icons on`.
 
 ## With the mouse
 
@@ -114,19 +114,18 @@ What these clicks do is under General, Scrolling and mouse in Settings. Page up 
 
 The taskbar button shows how many mentions and private messages wait. Open its menu with the right mouse button. Choose a buffer under Recent buffers to go to it, or choose Do not disturb, on or off.
 
-Under Appearance, Arrangement in Settings, choose how many recent buffers to show, up to 20. Windows can remember their names. Choose 0 to leave them out, or type `/set icon_menu_buffers 0`.
+Under Appearance, Lists and bars in Settings, choose how many recent buffers to show, up to 20. Windows can remember their names. Choose 0 to leave them out, or type `/set icon_menu_buffers 0`.
 
 Always on top is in the View menu.
 
 ## Accessibility
 
-The Accessibility page in Settings has what makes AppleCat easier to see and hear, in three tabs.
+The Accessibility page in Settings has what makes AppleCat easier to see and hear, in two tabs.
 
 - **Vision:** zoom, high contrast in light and dark, bold text, full contrast for details, a thicker focus outline, and larger buttons and rows. Shapes before nicks tell people apart without colors.
 - **Hearing:** the name of each sound in the status bar, and a frame around the window when you're mentioned or get a private message. It shows once and doesn't blink.
-- **Fallback voice:** reads messages when no screen reader is running, with the voice, speed, pitch and volume you choose.
 
-What is spoken, and how, is on the Speech page. The font is under Appearance.
+What is spoken, and how, is on the Speech page, which also has a fallback voice for when no screen reader is running. The fonts are under Appearance, Window and Messages, Text.
 
 ## Windows
 
@@ -139,7 +138,7 @@ Up to four buffers can be in the main window at once, beside each other or below
 - **Ctrl+F6** and **Ctrl+Shift+F6** go to the next and the previous split. F6 goes through the parts of all of them.
 - **Close split** takes one out of the window. It stays open in the list. Each split also has a button for it, for the mouse.
 - **Size:** use Wider or Narrower in the Splits menu of a buffer or under View. For splits one above another, use Higher or Lower. Each step changes the share by five percentage points. Same size divides the room evenly. You can also drag the edge between two splits. `/buffer split_size 60` gives the open one 60 percent.
-- **Three or four in two rows,** under Splits in the View menu, or `/buffer grid`: two are beside each other in each row, and the last of three has a row for itself. The edge between the rows moves as the other one does, and `/buffer row_size 60` gives the first row 60 percent of the height.
+- **Put splits in two rows,** under Splits in the View menu, or `/buffer grid`: two are beside each other in each row, and the last of three has a row for itself. The edge between the rows moves as the other one does, and `/buffer row_size 60` gives the first row 60 percent of the height.
 - **Swap splits** lets the open one and the next change places.
 
 The one you are in is the open buffer, for speech, sounds, commands and the lists beside it. Its name is bold and has a bar at its side, and the names of its message box and list say which one it is. The others are in view, but are treated like any buffer that isn't open: what is spoken and what makes a sound there is up to those settings, and messages count as unread until you go there. `/chanset speech_not_open on` speaks one of them all the same.
@@ -152,26 +151,26 @@ What a server says that belongs to no channel or chat is in its Status window: c
 
 - **Closing it:** Ctrl+W closes it like any other buffer. It stays closed until you open it with Status window in the Go menu or `/buffer status`, also after a restart. Ctrl+Shift+T brings it back right after you closed it. When nothing else is open, it stays.
 - **While it is closed,** errors and lost connections come where you are, with the name of the network. Everything else goes on being kept in it. The channels are at the top of the list, and say which network they are on when you have several. Their menu has Server, for connecting, disconnecting and the network's settings.
-- **One for all networks:** One Status window for all networks, in Settings under Messages, Routing, puts what all servers write in one buffer. Each line says which network it is from. Ctrl+Shift+K goes to the next network to type to.
+- **One for all networks:** One Status window for all networks, in Settings under Buffers, Where messages go, puts what all servers write in one buffer. Each line says which network it is from. Ctrl+Shift+K goes to the next network to type to.
 - **Where errors go** is in the same place. With only the Status window chosen there, they stay in it, also while it is closed.
 
 ### Your own buffers
 
-Any channel or private chat can take others into its buffer. Change buffer, in the Buffer menu under Order and view, lists them, and `/buffer add #dogs` does the same. Such a buffer is called after what is in it. When only one is left, that has its own buffer again. `/join -window #dogs` and `/query -window ann` open one there right away.
+Any channel or private chat can take others into its buffer. What this buffer shows, in the Buffer menu under Order and layout, lists them, and `/buffer add #dogs` does the same. Such a buffer is called after what is in it. When only one is left, that has its own buffer again. `/join -window #dogs` and `/query -window ann` open one there right away.
 
 New buffer, in the Buffer menu, makes a buffer of your own. It can be empty, show several channels and private chats together, collect lines of some kinds from elsewhere, such as notices, or do all of that.
 
-- **Channels and chats in it:** choose them in a list, where Space puts one in or takes it out. You can also use Put in buffer in the menu of a channel or chat, or type `/buffer new pets #cats #dogs`, and later `/buffer add #birds` and `/buffer remove #birds`. If several networks have a #birds, `/buffer add -network Example #birds` chooses the one on Example. Put quotes around a network name with spaces. Without `-network`, AppleCat looks first for a channel outside this buffer. It tries the network you type to, then the one you were on before.
+- **Channels and chats in it:** choose them in a list, where Space puts one in or takes it out. You can also use Show together with in the menu of a channel or chat, or type `/buffer new pets #cats #dogs`, and later `/buffer add #birds` and `/buffer remove #birds`. If several networks have a #birds, `/buffer add -network Example #birds` chooses the one on Example. Put quotes around a network name with spaces. Without `-network`, AppleCat looks first for a channel outside this buffer. It tries the network you type to, then the one you were on before.
 - **Reading:** their messages are in one list, by time, and each says which channel it is from.
 - **Writing:** what you type goes to one of them at a time. Ctrl+Shift+K goes to the next, says which it is, and keeps what you have written so far. When two names are the same, you hear the network too. The name of the message box and the title of the window have it too. The nick list, the topic and commands are about that one.
-- **In the list,** the buffer is there once, in place of its channels, with what is unread in all of them. Its menu has Type to, for going to one of them right away, and Change buffer, for everything above. The Buffer menu has both too while it is open, with Change buffer under Order and view.
+- **In the list,** the buffer is there once, in place of its channels, with what is unread in all of them. Its menu has Type to, for going to one of them right away, and What this buffer shows, under Order and layout, for everything above. The Buffer menu has both too while it is open.
 - **Closing it** with Ctrl+W doesn't leave any channel. They go back to their own places in the list.
-- **When it is empty,** it stays, unless you turn on closing it with the last channel in it, in Settings under Messages, Reading and copying.
+- **When it is empty,** it stays, unless you turn on closing it with the last channel in it, in Settings under Buffers, Opening and closing.
 - **Lines from elsewhere:** the levels say which. `/buffer new notices NOTICES` makes a buffer for all notices. `/help levels` has all of them.
 
-When someone who is in several channels of a buffer quits or takes a new nick, that is one line there, with the names of the channels. Joining and leaving has a line for each channel. In Settings under Messages, Highlights and filters, you can have that told once too, or with `/set show_joins_once on`.
+When someone who is in several channels of a buffer quits or takes a new nick, that is one line there, with the names of the channels. Joining and leaving has a line for each channel. In Settings under Channels, Who joins and leaves, you can have that told once too, or with `/set show_joins_once on`.
 
-Protect from closing, in the same menu, keeps any buffer from being closed with Ctrl+W, the mouse or `/buffer close` until you turn it off. `/buffer close 5 10` closes the buffers from 5 to 10, apart from protected ones.
+Protect from closing, under Order and layout in the same menu, keeps any buffer from being closed with Ctrl+W, the mouse or `/buffer close` until you turn it off. `/buffer close 5 10` closes the buffers from 5 to 10, apart from protected ones.
 
 A channel is in one buffer at a time. When you leave one and join it again later, it comes back to the buffer that it was in.
 
@@ -181,6 +180,6 @@ Ctrl+Shift+Page up and Ctrl+Shift+Page down move the open buffer up and down in 
 
 In the list and the tabs, the first letters of a name go to it. The # of a channel can be left out.
 
-Order and view, in the Buffer menu, has the same, and Layouts. A layout keeps the numbers, order and pins of all buffers, which have their own window and which are beside each other, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
+Order and layout, in the Buffer menu, has the same, and Saved layouts. A layout keeps the numbers, order and pins of all buffers, which have their own window and which are beside each other, so that you can go from one to another. `/layout save Work` saves one, and `/layout load Work` brings it back.
 
 Pins that soju keeps for all your programs stay as they are when you load a layout.

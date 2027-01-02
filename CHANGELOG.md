@@ -304,6 +304,12 @@ The first version.
 
 ### Changed
 
+- A new Network menu has everything about the network you are on: connecting, joining, the channel list, your nick and away, the bouncer, server features, IRCop tools and the raw log. Backing up and Setup are in the AppleCat menu
+- A new Message menu is about the message you selected, or else the newest one from someone else: reply, react, open its link or picture, copy it, and more. Between messages, in the Go menu, goes to the next or previous message, mention, link or message of the same person
+- The menu of a nick, a message and a buffer has the same words in the same order as the menu bar, with lines between what belongs together. Keys and commands are the same as before
+- Many things in the menus say better what they do. Change buffer is What this buffer shows, Levels is Extra lines shown here, Put in buffer is Show together with, Rejoin is Leave and join again, Detach is Close, but stay in it on the bouncer, and View message is Open message in a window
+- Notices about friends who come online or go offline can't be chosen while system notifications are off, as they come that way
+- Settings has 18 pages in a new order, with at most five tabs on each. Defaults has your nick and usual messages, Away has all about being away, and Buffers has private chats, where messages go, and opening and closing. How messages look is under Messages now, and the fallback voice under Speech. The names for /set are the same
 - About 60 settings say by themselves what they are for, without the one before them. "In this many seconds" is now "Seconds in which repeated text counts as spam", for example. Commands such as `/set spam_seconds` say it that way too, and all names of settings are the same as before
 - A portable copy gets a key of its own for its saved passwords
 - Locking your saved passwords with a password gives them a new key, so an older copy of AppleCat's folder can't open them. What a restored backup replaced is locked too

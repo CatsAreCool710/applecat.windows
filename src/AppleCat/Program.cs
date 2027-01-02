@@ -278,7 +278,7 @@ internal static partial class Program
             DataFolder = folder,
             SystemSettings = Portable.IsPortable ? [IconMenu.InPortable] : [],
             MayCheckForUpdates = true,
-            BouncerPlace = "open Bouncer in the AppleCat menu, or ",
+            BouncerPlace = "open Bouncer in the Network menu, or ",
             UsualLogFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AppleCat logs"),
             Pause = static async () => await Dispatcher.Yield(DispatcherPriority.Background),
         };

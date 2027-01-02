@@ -12,7 +12,7 @@ AppleCat also suggests these as you type:
 
 - Tab uses the first suggestion.
 - The Down and Up arrows choose another, and then Enter or Tab uses it.
-- Enter without choosing sends what you typed. To have it use the first suggestion instead, turn on "Enter uses the first suggestion" on the Typing tab of the Writing page in Settings.
+- Enter without choosing sends what you typed. To have it use the first suggestion instead, turn on "Enter uses the first suggestion" on the Suggestions tab of the Writing page in Settings.
 - Escape puts the suggestions away.
 
 Up on the first line brings back what you sent before.
@@ -106,7 +106,7 @@ All of this is on the Long pastes tab of the Writing page in Settings: how many 
 
 A message too long for one line goes out in parts. Two fields on the same tab put marks there, such as ... at the end of a part that goes on.
 
-How fast many lines go out is on the Sending speed tab of the Connection page, and each network can have its own. Servers disconnect who sends too fast.
+How fast many lines go out is on the Connecting tab of the Connection page, and each network can have its own. Servers disconnect who sends too fast.
 
 F4 opens the selected message by itself, in a box where you can read it by letter, word and line, and select and copy a part of it. Below the message are what it answers, its reactions and when it came. `/view` does the same with the last message.
 
@@ -114,19 +114,19 @@ F4 opens the selected message by itself, in a box where you can read it by lette
 
 `/query nick` opens one, and so does Enter in the nick list, unless you choose something else for it under General, Scrolling and mouse in Settings. Ctrl+Q goes to the last one. Pressed again, it goes to the one before, and after all of them back to where you were, so with one private chat it goes there and back. You can close one on the way, and one that opens meanwhile comes next.
 
-When someone writes to you, their chat opens by itself, and you stay where you are. To go there right away, turn on "Go to a private chat when it opens" under Messages, Private chats in Settings, for all networks, or in a network's own settings. It also goes there when `/msg` opens a chat. It never does while something is in the message box, so what you are writing doesn't go to the wrong person. The command is `/set autofocus_query on`.
+When someone writes to you, their chat opens by itself, and you stay where you are. To go there right away, turn on "Go to a private chat when it opens" under Buffers, Private chats in Settings, for all networks, or in a network's own settings. It also goes there when `/msg` opens a chat. It never does while something is in the message box, so what you are writing doesn't go to the wrong person. The command is `/set autofocus_query on`.
 
 ### Message requests
 
-Private messages from strangers can wait until you accept them. Turn that on under Messages, Private chats in Settings. You hear once that someone wrote. Message requests in the Tools menu, or `/requests`, shows who is waiting, and there you accept, refuse or ignore them. Friends, people you wrote to and people in your channels aren't strangers. A setting in the same place makes those in your channels strangers too.
+Private messages from strangers can wait until you accept them. Turn that on under Buffers, Private chats in Settings. You hear once that someone wrote. Message requests in the Tools menu, or `/requests`, shows who is waiting, and there you accept, refuse or ignore them. Friends, people you wrote to and people in your channels aren't strangers. A setting in the same place makes those in your channels strangers too.
 
 ### Spam and scams
 
-Spam protection, under Privacy and security, Spam protection in Settings or with `/spam on`, is off at first. With it on, a message that comes again and again, or that names many people at once, isn't read out and makes no sound. It is still in the list, unless you choose otherwise. You also set how many times it takes, how many names are too many, and whether who sent spam is ignored for some minutes. People you know are never taken for spam.
+Spam protection, under Privacy and security, Spam and floods in Settings or with `/spam on`, is off at first. With it on, a message that comes again and again, or that names many people at once, isn't read out and makes no sound. It is still in the list, unless you choose otherwise. You also set how many times it takes, how many names are too many, and whether who sent spam is ignored for some minutes. People you know are never taken for spam.
 
 Caught spam in the Tools menu shows what was caught, and so does `/spam`. If a message there wasn't spam, choose It wasn't spam. What that person writes is never taken for spam again, and they are no longer ignored for it.
 
-Many messages of one person in a short time are a flood. Under Privacy and security, Floods in Settings, you choose what counts, such as private messages, notices, CTCPs or invitations, and how many in how many seconds. Whoever sends more is ignored for as long as you choose, and AppleCat tells you. That is off at first too, and people you know are never ignored for it.
+Many messages of one person in a short time are a flood. Under Privacy and security, Spam and floods in Settings, you choose what counts, such as private messages, notices, CTCPs or invitations, and how many in how many seconds. Whoever sends more is ignored for as long as you choose, and AppleCat tells you. That is off at first too, and people you know are never ignored for it.
 
 AppleCat warns you when a stranger's nick passes for NickServ or a friend of yours, and when someone wants you to type a command that could give them your account.
 
@@ -136,17 +136,17 @@ Privacy and security, Privacy in Settings has read receipts for private chats. T
 
 ### Your profile
 
-On networks that keep profiles, Your profile in the AppleCat menu has your pronouns, status and more for others to see. Details in a nick's menu shows theirs.
+On networks that keep profiles, Your profile in the Network menu has your pronouns, status and more for others to see. Show details in a nick's menu shows theirs.
 
 ## Being away
 
 `/away Lunch` tells others that you are away, and `/back` that you are here. The nick list says for how long someone has been away, and `/awaylist` lists them with their reasons.
 
-`/away -time 30m Lunch`, or `/awayfor 30m Lunch`, sets you away for half an hour. In Settings, Default messages, Away, AppleCat can also mark you away when you haven't used the computer for a while or have locked it.
+`/away -time 30m Lunch`, or `/awayfor 30m Lunch`, sets you away for half an hour. In Settings, Away, Going away, AppleCat can also mark you away when you haven't used the computer for a while or have locked it.
 
-You are told when a friend goes away or comes back, or someone you have a private chat with, and why. For everyone else that is off. Turn it on in Settings, Channels, What channels show, or for one channel in its own settings (Alt+Enter), Joins, quits and away. Whether it is spoken too is on the Speech page, once for when AppleCat is in front and once for the background, and each channel can differ. With "Hide joins, parts, quits and nick changes from inactive nicks" on, under Messages, Highlights and filters in Settings, you are only told of people who said something lately.
+You are told when a friend goes away or comes back, or someone you have a private chat with, and why. For everyone else that is off. Turn it on in Settings, Channels, Who joins and leaves, or for one channel in its own settings (Alt+Enter), Joins, quits and away. Whether it is spoken too is on the Speech page, once for when AppleCat is in front and once for the background, and each channel can differ. With "Hide joins, parts, quits and nick changes from inactive nicks" on, in the same place, you are only told of people who said something lately.
 
-The Away tab has more, which is off at first:
+The Away page has more, which is off at first:
 
 - **Nick while I'm away:** with `$N|away`, ann is ann|away while she is away, and ann again when she is back. `$N` stands for your usual nick. Each network can have its own in its settings (`$N` alone keeps your nick there). When someone writes your usual nick, it is still a mention. Many channels don't welcome nicks that change often. On networks where your nick is registered, add this one to your account too, or services may take it away. The command is `/set away_nick $N|away`.
 - **Mark me back when I send a message:** messages and actions that you send yourself count. Notices, messages to services such as NickServ, and what scripts say don't.
@@ -154,4 +154,4 @@ The Away tab has more, which is off at first:
 
 A channel can be told when you use `/away` and when you are back. Many channels don't welcome that, so none is told until you choose it, with `/awaytell` in the channel or in its settings (Alt+Enter), Channel and messages. `/awaytell list` lists the ones you chose. Going away again within five minutes isn't told.
 
-Away limits, on the Default messages page, has how often a channel is told, after how long the same person gets another answer, and how many people are answered in a short time.
+How often a channel is told is on the Going away tab. The Answers tab has after how long the same person gets another answer, and how many people are answered in a short time.

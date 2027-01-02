@@ -120,7 +120,7 @@ public partial class DescribedTests(WindowThread windows)
         Assert.True(key.Handled);
         Assert.Equal("There is no buffer 7", t.App.Announcer.Last);
         var menu = window.BufferMenuFor(room);
-        Assert.NotNull(EntryOf(menu, "Order and view"));
+        Assert.NotNull(EntryOf(menu, "Order and layout"));
         Assert.NotNull(EntryOf(menu, "Reopen closed buffer"));
         Assert.Empty(Doubled("Buffer", menu));
     });
@@ -391,13 +391,13 @@ public partial class DescribedTests(WindowThread windows)
         {
             app.Current = channel;
             app.CloseStatus(channel.Network.Server);
-            yield return ("channel without its server", channel, ["Connection", "Say topic", "Close"], ["Server features", "Type to"]);
+            yield return ("channel without its server", channel, ["Say topic", "Close"], ["Connection", "Server features", "Type to"]);
             app.Preferences.UsesStatusWindow = true;
             app.LookAtList();
-            yield return ("server among others", channel.Network.Server, ["Connection", "Type to", "Network settings", "Close"], ["Say topic"]);
+            yield return ("server among others", channel.Network.Server, ["Type to", "Server settings", "Close"], ["Connection", "Network settings", "Say topic"]);
             var dogs = channel.Network.Open("#dogs", ConversationKind.Channel);
             app.Share(channel, dogs);
-            yield return ("channel with another", channel, ["#cats", "Type to", "Order and view", "Close"], ["Say topic"]);
+            yield return ("channel with another", channel, ["#cats", "Type to", "Order and layout", "Close"], ["Say topic"]);
         }
 
         // The menu of what is open has what makes sense there, and nothing else.
@@ -407,12 +407,12 @@ public partial class DescribedTests(WindowThread windows)
             var own = app.AddWindow("pets", default)!;
             (string Name, Conversation Where, string[] Has, string[] Lacks)[] all =
             [
-                ("server", network.Server, ["New buffer…", "Join channel…", "Connection", "Server features", "Server settings", "Network settings", "Close"],
-                    ["Say topic", "Channel tools", "Whois", "Encryption…", "Leave and close", "Type to"]),
-                ("channel", channel, ["Join channel…", "Encryption…", "Mute", "Order and view", "Channel settings", "Close"],
-                    ["Connection", "Server features", "Network settings", "Whois", "Type to"]),
-                ("chat", network.Open("bob", ConversationKind.Chat), ["Encryption…", "Chat settings", "Close"], ["Connection", "Say topic", "Channel tools", "Leave but keep open"]),
-                ("own buffer", own, ["New buffer…", "Order and view", "Buffer settings", "Close"], ["Connection", "Say topic", "Encryption…", "Whois", "Channel settings"]),
+                ("server", network.Server, ["New buffer…", "Server settings", "Order and layout", "Close"],
+                    ["Join channel…", "Connect", "Connection", "Server features", "Network settings", "Say topic", "Channel tools", "Whois", "Encryption", "Leave and close", "Type to"]),
+                ("channel", channel, ["Encryption", "Mute", "Order and layout", "Channel settings", "Close"],
+                    ["Join channel…", "Connection", "Server features", "Network settings", "Whois", "Type to"]),
+                ("chat", network.Open("bob", ConversationKind.Chat), ["Encryption", "Chat settings", "Close"], ["Connection", "Say topic", "Channel tools", "Leave but keep open"]),
+                ("own buffer", own, ["New buffer…", "Order and layout", "Buffer settings", "Close"], ["Connection", "Say topic", "Encryption", "Whois", "Channel settings"]),
             ];
             foreach (var (name, where, has, lacks) in all.Concat(WithoutServer(app, channel)))
             {
@@ -1071,9 +1071,9 @@ public partial class DescribedTests(WindowThread windows)
             {
                 wrong.AddRange(ArrowsMiss(tabs, source).Select(m => $"{name}: {m}"));
 
-                // More rows are hard to follow. This is about as wide as these windows are at first.
-                tabs.Measure(new Size(500, 500));
-                tabs.Arrange(new Rect(0, 0, 500, 500));
+                // More rows are hard to follow. This is as wide as they are in Settings at first.
+                tabs.Measure(new Size(570, 500));
+                tabs.Arrange(new Rect(0, 0, 570, 500));
                 if (tabs.Items.Cast<TabItem>().Select(i => Math.Round(i.TranslatePoint(new Point(0, i.ActualHeight / 2), tabs).Y / 10)).Distinct().Count() > 1)
                 {
                     wrong.Add($"{name}: the tabs of {AutomationProperties.GetName(tabs)} don't fit in one row");
@@ -1324,7 +1324,7 @@ public partial class DescribedTests(WindowThread windows)
             yield return $"A {field.Field.GetType().Name} in {field.Place} can't be found, because it has no name";
         }
 
-        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("who typing", "Show who is typing, in Writing, Typing") })
+        foreach (var (text, first) in new[] { ("otr requests", "OTR requests, in Privacy and security, Encryption"), ("who typing", "In the background, speak who is typing, in Speech, In the background"), ("show who is typing", "Show who is typing, in Writing, Typing") })
         {
             if (FindSettingWindow.Matching(all, text).FirstOrDefault()?.ToString() is var found && found != first)
             {

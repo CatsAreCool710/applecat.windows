@@ -112,7 +112,7 @@ internal sealed partial class ChatWindow
         {
             MakeWritingBars();
             BuildPane();
-            _messages.ContextMenu = MakeContextMenu(_messages, m => FillMessageMenu(m, _messages.Selected));
+            _messages.ContextMenu = MakeContextMenu(_messages, m => FillMessageMenu(m.Items, _messages.Selected));
             UsePanePreferences();
         });
         return pane;
@@ -405,7 +405,7 @@ internal sealed partial class ChatWindow
             _app.Splits.Swap();
             Announce(_app.Splits.Describe(_shown!));
         }, IsSplit);
-        _actions.Add(new AppAction("split_grid", "Three or four in _two rows", "", () =>
+        _actions.Add(new AppAction("split_grid", "Put splits in _two rows", "", () =>
         {
             _app.Splits.Arrange(!_app.Splits.WantsGrid);
             Announce(!_app.Splits.WantsGrid ? "One row" : _app.Splits.IsGrid ? _app.Splits.DescribeAll() : "Three or four buffers will be in two rows");

@@ -39,29 +39,39 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>How the text in the message box looks.</summary>
     private const string FormatMenu = "_Format";
 
-    /// <summary>What goes from person to person, past the server.</summary>
-    private const string DirectMenu = "DCC ch_at and files";
-
     /// <summary>Where the open conversation is among the others.</summary>
-    private const string OrderMenu = "Order and vie_w";
+    private const string OrderMenu = "Order and layo_ut";
 
     private const string MuteMenu = "_Mute";
+
+    /// <summary>From one message to another, wherever the keyboard is.</summary>
+    private const string BetweenMenu = "Between me_ssages";
+
+    /// <summary>The network that the open buffer is on, with what can be done there now.</summary>
+    private const string NetworkMenu = "_Network";
+
+    /// <summary>The message that is selected, or the newest one that someone else wrote.</summary>
+    private const string MessageMenu = "_Message";
 
     /// <summary>The menu of what is open, which has only what makes sense there.</summary>
     private const string BufferMenu = "_Buffer";
 
-    /// <summary>The connection of a server. In a menu of its own, as its letters are taken in that of the buffer.</summary>
-    private const string ConnectionMenu = "Co_nnection";
-
-    /// <summary>Not an action but a menu, with the channels and chats in a buffer of the user's.</summary>
-    private const string TypeTo = "type_to";
-
-    private static readonly string[] ConnectionIds = ["connect", "disconnect", "reconnect", "log_in", "change_nick", "real_name", "away"];
+    private static readonly string[] NetworkIds =
+    [
+        "networks", "network_settings", "bouncer", "", "connect", "reconnect", "disconnect", "log_in", "", "join", "chat", "channels", "look_up", "",
+        "away", "change_nick", "real_name", "own_profile", "register", "", "capabilities", "operator", "raw",
+    ];
 
     /// <summary>What is about a channel or a person.</summary>
-    private static readonly string[] TalkIds = ["topic", "change_topic", "ask_for_invite", "channel_modes", "rejoin", "whois", "", "send_file", "send_held_back", "send_later", "send_to_person", "direct_chat", "encryption"];
+    private static readonly string[] TalkIds = ["topic", "change_topic", "ask_for_invite", "channel_modes", "whois", "", "send_file", "send_held_back", "send_later", "send_to_person", "direct_chat", "encryption"];
 
     private static readonly string[] HereIds = ["speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for"];
+
+    private static readonly string[] OrderIds = ["pinned", "move_up", "move_down", "layouts", "change_window", "protected"];
+
+    private static readonly string[] ReadingIds = ["mark_read", "mark_all_read", "history", "read_as_text", "clear"];
+
+    private static readonly string[] LeavingIds = ["leave", "rejoin", "detach_channel", "close", "reopen"];
 
     /// <summary>
     /// What is done at once and waits for nobody, so that as commands these answer as other commands do:
@@ -81,20 +91,24 @@ internal sealed partial class ChatWindow : IClientActions
     private const string ExtrasMenu = "E_xtras";
 
     private readonly List<AppAction> _actions = [];
+
+    /// <summary>The menus of the menu bar that have only what makes sense now, and what fills each.</summary>
+    private readonly List<(MenuItem Menu, Action<ItemCollection> Fill)> _live = [];
+
     private IEnumerable<string> CommandKeys => _app.Preferences.CommandKeys.Keys.Where(k => !k.StartsWith(Shortcuts.TerminalPrefix, StringComparison.Ordinal));
     private readonly List<(string Title, string[] Ids)> _menus =
     [
-        ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "real_name", "own_profile", "away", "register", "", "settings", "", "close_window", "exit"]),
-        ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "send_message", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain", "say_formatting"]),
-        ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "split_wider", "split_narrower", "split_higher", "split_lower", "split_equal", "close_split", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "menu_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
-        (BufferMenu, ["new_window", "join", "chat", "channels", "look_up", "", .. ConnectionIds, "capabilities", "", .. TalkIds, "",
-            "mark_read", "mark_all_read", "history", "clear", "", .. HereIds, "pinned", "move_up", "move_down", "layouts", "change_window", "protected", "",
-            TypeTo, "conversation_settings", "network_settings", "", "leave", "detach_channel", "close", "reopen"]),
-        ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "status_window", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
+        ("Apple_Cat", ["settings", "setup", "", "backup", "restore", "portable_copy", "", "close_window", "exit"]),
+        ("E_dit", ["undo", "redo", "", "cut", "copy_text", "paste", "select_all", "", "send_message", "", "search", "find_older", "find_newer", "", "emoji", "say_formatting", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain"]),
+        ("_View", ["full_screen", "own_window", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "menu_bar", "", "zoom_in", "zoom_out", "default_zoom", "", "always_on_top", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "split_wider", "split_narrower", "split_higher", "split_lower", "split_equal", "close_split"]),
+        (NetworkMenu, NetworkIds),
+        (BufferMenu, ["new_window", "", .. TalkIds, "", .. ReadingIds, "", .. HereIds, .. OrderIds, "", "conversation_settings", "", .. LeavingIds]),
+        (MessageMenu, ["reply", "react", "", "link", "show_picture", "view_message", "", "copy", "copy_words", "copy_with_time", "copy_nick", "copy_link", "", "bookmark", "", "delete"]),
+        ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "status_window", "", "activity", "previous_activity", "first_unread", "", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area", "", "message_up", "message_down", "mention_up", "mention_down", "person_up", "person_down", "link_up", "link_down", "message_first", "message_last"]),
         ("_Speech", ["speech", "speech_background", "do_not_disturb", "", "repeat", "earlier_speech", "status", "lag"]),
-        (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "spam_caught", "timers", "scheduled", "saved_history", "import_logs", "operator", "capabilities", "raw", "", "backup", "restore", "portable_copy"]),
+        (ToolsMenu, ["files", "scripts", "", "ignored", "message_requests", "spam_caught", "", "timers", "scheduled", "", "saved_history", "import_logs"]),
         (ExtrasMenu, []),
-        ("_Help", ["help", "commands", "shortcuts", "setup", "", "whats_new", "update", "about"]),
+        ("_Help", ["help", "commands", "shortcuts", "", "update", "whats_new", "about"]),
     ];
 
     private KeyMap _keys = new([], []);
@@ -359,9 +373,9 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>Dots mean that the command needs a choice to finish. Opening a window or confirming needs none.</summary>
     private static string MenuTitle(string id, string title) => id switch
     {
-        "own_profile" or "change_nick" or "real_name" or "import_logs" or "backup" or "restore" or "portable_copy" or "join" or "chat" or "ask_for_invite" or "look_up"
-            or "go_to" or "new_window" or "change_window" or "change_topic" or "color" or "emoji" or "search" or "react"
-            or "send_to_person" or "send_later" or "send_file" or "mute_for" => title + "…",
+        "ask_for_invite" or "backup" or "change_nick" or "change_topic" or "change_window" or "chat" or "color" or "delete" or "emoji" or "go_to"
+            or "import_logs" or "join" or "look_up" or "mute_for" or "new_window" or "own_profile" or "portable_copy" or "react" or "real_name" or "register"
+            or "restore" or "search" or "send_file" or "send_later" or "send_to_person" => title + "…",
         _ => title,
     };
 
@@ -385,7 +399,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("disconnect", "_Disconnect", "", () => _ = _shown!.Network.DisconnectAsync(),
             () => _shown is not null && _shown.Network.State != ConnectionState.Disconnected);
         Add("reconnect", "_Reconnect", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "reconnect", ""), () => _shown?.Network.IsConnected == true);
-        Add("own_profile", "Your _profile", "", () => _ = ChangeProfileAsync(_shown!.Network), () => _shown?.Network.Profiles.IsOffered == true);
+        Add("own_profile", "Your pro_file", "", () => _ = ChangeProfileAsync(_shown!.Network), () => _shown?.Network.Profiles.IsOffered == true);
         Add("change_nick", "Change nic_k", "", ChangeNick, () => _shown?.Network.IsConnected == true);
         Add("real_name", "Real na_me and modes", "", () => _ = ChangeRealNameAsync(_shown!.Network), () => _shown?.Network.IsConnected == true);
         Add("away", "_Away", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "away", ""), () => _shown?.Network.IsConnected == true, () => _shown?.Network.IsAway == true);
@@ -393,8 +407,8 @@ internal sealed partial class ChatWindow : IClientActions
         Add("mark_all_read", "Mark a_ll as read", "Ctrl+Shift+R", () => _ = Commands.RunOwnAsync(_app, _shown!, "markread", "all"), HasShown);
         Add("mentions_window", "Mentions _of you", "Ctrl+Shift+H", () => _ = ShowFoundAsync(isLinks: false));
         Add("links_window", "Lin_ks", "", () => _ = ShowFoundAsync(isLinks: true));
-        Add("find_older", "Find ol_der", "F3", () => _ = FindAgainAsync(isNewer: false), HasShown);
-        Add("find_newer", "Find ne_wer", "Shift+F3", () => _ = FindAgainAsync(isNewer: true), HasShown);
+        Add("find_older", "Find next ol_der", "F3", () => _ = FindAgainAsync(isNewer: false), HasShown);
+        Add("find_newer", "Find next ne_wer", "Shift+F3", () => _ = FindAgainAsync(isNewer: true), HasShown);
         Add("first_unread", "_First unread message", "Ctrl+Shift+N", () =>
         {
             if (!_app.Finding.GoToFirstUnread(_shown!))
@@ -402,18 +416,18 @@ internal sealed partial class ChatWindow : IClientActions
                 Announce("Nothing unread here");
             }
         }, HasShown);
-        Add("detach_channel", "Detac_h", "", () => _ = DetachAsync(_shown!), () => CanDetach(_shown));
+        Add("detach_channel", "Close, but sta_y in it on the bouncer", "", () => _ = DetachAsync(_shown!), () => CanDetach(_shown));
         Add("log_in", "_Log in again", "", () => _ = _shown!.Network.LogInAsync(), () => _shown?.Network is { IsConnected: true, HasLogin: true });
-        Add("register", "Re_gister account…", "", () => _ = RegisterAccount.AskAsync(this, _shown!.Network), () => _shown?.Network is { IsConnected: true, Account: null });
+        Add("register", "Re_gister account", "", () => _ = RegisterAccount.AskAsync(this, _shown!.Network), () => _shown?.Network is { IsConnected: true, Account: null });
         Add("ignored", "I_gnored, friends, relay bots and nick colors", "", () => new IgnoredWindow(this, _shown!.Network).ShowDialog(), HasShown);
         Add("saved_history", "Closed buffers and _history", "", () => new SavedHistoryWindow(this, _app).ShowDialog());
         Add("import_logs", "Import old _logs", "", () => new ImportLogsWindow(this, _app).ShowDialog());
         Add("bouncer", "_Bouncer", "Ctrl+Shift+B", () => OpenBouncer(), () => _app.Bouncers.Count > 0);
         Add("settings", "_Settings", "Ctrl+,", () => ChangeSettings());
         Add("do_not_disturb", "D_o not disturb", "Ctrl+Shift+D", ToggleQuiet, isOn: () => _app.Quiet.IsOn);
-        Add("raw", "_Raw log", "", Main.ShowRaw);
-        Add("backup", "Bac_k up", "", () => _ = BackUpAsync());
-        Add("restore", "R_estore a backup", "", () => _ = RestoreAsync());
+        Add("raw", "Ra_w log", "", Main.ShowRaw);
+        Add("backup", "_Back up", "", () => _ = BackUpAsync());
+        Add("restore", "_Restore a backup", "", () => _ = RestoreAsync());
         Add("portable_copy", "Create _portable copy", "", () => _ = MakePortableAsync());
         Add("exit", "E_xit", "", () => _ = Main.AskToExitAsync());
 
@@ -472,7 +486,7 @@ internal sealed partial class ChatWindow : IClientActions
             CanRun = () => FocusManager.GetFocusedElement(this) is { } on && ApplicationCommands.SelectAll.CanExecute(null, on),
         });
 
-        Add("send_message", "S_end message", "", () => _box.Send(), HasShown);
+        Add("send_message", "Se_nd message", "", () => _box.Send(), HasShown);
         Add("join", "_Join channel", "Ctrl+J", Join, HasShown);
         Add("chat", "_Private chat", "Ctrl+P", OpenChat, HasShown);
         Add("ask_for_invite", "Ask for an in_vite", "", AskForInvite, () => _shown?.Network.IsConnected == true);
@@ -482,7 +496,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("next", "_Next buffer", "Ctrl+Tab", () => Go(_app.Neighbor(1)), HasShown);
         Add("previous", "Pre_vious buffer", "Ctrl+Shift+Tab", () => Go(_app.Neighbor(-1)), HasShown);
         Add("new_window", "New _buffer", "", MakeWindow, () => _app.Networks.Count > 0);
-        Add("change_window", "Chan_ge buffer", "", () => OwnBufferWindow.Change(this, _app, _shown!.Buffer), () => _shown is { IsTalk: true } or { Buffer.Window.IsStatus: false }, group: OrderMenu);
+        Add("change_window", "What this _buffer shows", "", () => OwnBufferWindow.Change(this, _app, _shown!.Buffer), () => _shown is { IsTalk: true } or { Buffer.Window.IsStatus: false }, group: OrderMenu);
         Add("next_channel", "Type to ne_xt channel", "Ctrl+Shift+K", () =>
         {
             if (_app.NeighborPart(1) is { } part)
@@ -496,8 +510,8 @@ internal sealed partial class ChatWindow : IClientActions
         }, HasShown);
         Add("status_window", "Status windo_w", "", () => _app.OpenStatus(_shown!.Network), HasShown);
         Add("last_window", "L_ast viewed buffer", "Ctrl+Shift+Q", () => Go(_app.GoingBack()), () => _app.Previous is not null);
-        Add("next_network", "Next _server", "Ctrl+Page down", () => GoToNetwork(1), HasShown);
-        Add("previous_network", "Previous serve_r", "Ctrl+Page up", () => GoToNetwork(-1), HasShown);
+        Add("next_network", "Nex_t network", "Ctrl+Page down", () => GoToNetwork(1), HasShown);
+        Add("previous_network", "Previous netwo_rk", "Ctrl+Page up", () => GoToNetwork(-1), HasShown);
         Add("last_query", "Last private c_hat", "Ctrl+Q", () =>
         {
             if (_app.NextQuery() is { } query)
@@ -531,12 +545,12 @@ internal sealed partial class ChatWindow : IClientActions
         Add("topic", "Say _topic", "Ctrl+T", () => Announce(_topic.Text.Length > 0 ? _topic.Text : "No topic"), IsChannel);
         Add("change_topic", "Chan_ge topic", "F2", ChangeTopic, IsChannel);
         Add("channel_modes", "Ch_annel tools", "Ctrl+Shift+M", () => new ChannelWindow(this, _shown!).ShowDialog(), () => IsChannel() && _shown!.IsIn);
-        Add("rejoin", "Re_join", "", () => _ = RejoinAsync(_shown!), () => IsChannel() && _shown!.Network.IsConnected);
-        Add("spam_caught", "C_aught spam", "", () => new SpamWindow(this, _app).ShowDialog());
+        Add("rejoin", "Leave and _join again", "", () => _ = RejoinAsync(_shown!), () => IsChannel() && _shown!.Network.IsConnected);
+        Add("spam_caught", "Caught s_pam", "", () => new SpamWindow(this, _app).ShowDialog());
         Add("message_requests", "Message re_quests", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "requests", ""), HasShown);
         Add("timers", "_Timers", "", () => new TimersWindow(this, _app, _shown!).ShowDialog(), HasShown);
-        Add("scheduled", "Sched_uled messages", "", () => new LaterWindow(this, _app).ShowDialog());
-        Add("operator", "_IRCop tools", "", () => new OperatorWindow(this, _app, _shown!).ShowDialog(), () => _shown?.Network.IsConnected == true);
+        Add("scheduled", "Sche_duled messages", "", () => new LaterWindow(this, _app).ShowDialog());
+        Add("operator", "IRC_op tools", "", () => new OperatorWindow(this, _app, _shown!).ShowDialog(), () => _shown?.Network.IsConnected == true);
         Add("say_formatting", "Say formatting at the _caret", "", () => _box.SayFormatting(), HasShown, group: FormatMenu);
         Add("bold", "_Bold", "Ctrl+B", () => _box.Format('\u0002', "Bold"), HasShown, group: FormatMenu);
         Add("italic", "_Italic", "Ctrl+Shift+I", () => _box.Format('\u001d', "Italic"), HasShown, group: FormatMenu);
@@ -547,7 +561,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("reverse", "Re_verse colors", "", () => _box.Format('\u0016', "Reverse colors"), HasShown, group: FormatMenu);
         Add("emoji", "Emo_ji", "Ctrl+Shift+J", PickEmoji, HasShown);
         Add("plain", "P_lain text", "Ctrl+O", () => _box.Format('\u000f', "Plain text"), HasShown, group: FormatMenu);
-        Add("encryption", "Encr_yption…", "", () =>
+        Add("encryption", "Encry_ption", "", () =>
         {
             var shown = _shown!;
             if (EncryptionWindow.For(this, shown) is { } command)
@@ -557,8 +571,8 @@ internal sealed partial class ChatWindow : IClientActions
         }, () => _shown is { IsTalk: true, Kind: not ConversationKind.Direct });
         Add("history", "Load _older messages", "Ctrl+Shift+O", () => _ = LoadOlderAsync(isAsked: true), HasShown);
         Add("search", "_Search history", "Ctrl+F", () => ShowSearch(_shown!, ""), HasShown);
-        Add("read_as_text", "Read as te_xt", "Ctrl+Shift+Y", ReadAsText, HasShown);
-        Add("clear", "Clea_r", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "clear", ""), HasShown);
+        Add("read_as_text", "Read this buffer as te_xt", "Ctrl+Shift+Y", ReadAsText, HasShown);
+        Add("clear", "Clea_r this buffer (history stays)", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "clear", ""), HasShown);
         Add("leave", "Lea_ve but keep open", "", () => _ = _shown!.Network.LeaveAsync(_shown, staysOpen: true), () => IsChannel() && _shown!.IsIn);
         Add("close", "_Close", "Ctrl+W", () => _ = _shown!.Buffer.Network.CloseByHandAsync(_shown.Buffer), HasShown);
         Add("protected", "Protect _from closing", "", () =>
@@ -567,53 +581,53 @@ internal sealed partial class ChatWindow : IClientActions
             here.IsProtected = !here.IsProtected;
             Announce(here.IsProtected ? "Protected from closing" : "Not protected from closing");
         }, HasShown, () => _shown?.Buffer.IsProtected == true, group: OrderMenu);
-        Add("reopen", "Reopen close_d buffer", "Ctrl+Shift+T", () => _ = _app.ReopenBufferAsync(), () => _app.CanReopen);
+        Add("reopen", "Reope_n closed buffer", "Ctrl+Shift+T", () => _ = _app.ReopenBufferAsync(), () => _app.CanReopen);
         Add("close_window", "Close _window", "", Close);
 
         Add("reply", "_Reply", "Ctrl+R", () => Reply(_shown!, Message!), () => Message is { IsChat: true });
         Add("react", "R_eact", "Ctrl+E", () => AskReaction(Message!), () => CanReact(Message));
-        Add("view_message", "_View message", "F4", () => View(Message!), HasMessage);
+        Add("view_message", "_Open message in a window", "F4", () => View(Message!), HasMessage);
         Add("copy", "_Copy message", "", () => Copy(Message!), HasMessage);
         Add("copy_link", "Copy lin_k", "Ctrl+Shift+C", () => CopyLink(Message!), HasMessage);
-        Add("show_picture", "S_how picture", "", () => _ = ShowPictureAsync(Message!), () => Message is { } line && HasPicture(line));
+        Add("show_picture", "Show _picture", "", () => _ = ShowPictureAsync(Message!), () => Message is { } line && HasPicture(line));
         Add("copy_words", "Copy only what was _said", "", () => CopyText(Message!.ShownPlainText), HasMessage);
         Add("copy_with_time", "Copy with _time and nick", "", () => CopyText(_app.Wording.Copied(Message!, Wording.CopyFormats[^1].Format)), HasMessage);
         Add("copy_nick", "Copy _nick", "", () => CopyText(Message!.Sender), () => Message is { IsChat: true });
         Add("link", "Open _link", "Ctrl+L", OpenLinkOfMessage, HasMessage);
         Add("delete", "_Delete", "", () => Delete(Message!), () => CanDelete(Message));
-        Add("message_up", "_Previous message", "Alt+Up", () => Read(-1), HasShown);
-        Add("message_down", "_Next message", "Alt+Down", () => Read(1), HasShown);
-        Add("mention_up", "Previous mention", "Alt+Shift+Up", () => ReadTo(StepTo.Mention, isBack: true), HasShown);
-        Add("mention_down", "Next mention", "Alt+Shift+Down", () => ReadTo(StepTo.Mention, isBack: false), HasShown);
-        Add("person_up", "Previous message of the same person", "Alt+Page up", () => ReadTo(StepTo.SamePerson, isBack: true), HasShown);
-        Add("person_down", "Next message of the same person", "Alt+Page down", () => ReadTo(StepTo.SamePerson, isBack: false), HasShown);
-        Add("link_up", "Previous message with a link", "Alt+Shift+Page up", () => ReadTo(StepTo.Link, isBack: true), HasShown);
-        Add("link_down", "Next message with a link", "Alt+Shift+Page down", () => ReadTo(StepTo.Link, isBack: false), HasShown);
-        Add("message_first", "_First message", "Alt+Home", () => Read(-1_000_000), HasShown);
-        Add("message_last", "L_ast message", "Alt+End", () => Read(1_000_000), HasShown);
+        Add("message_up", "_Previous message", "Alt+Up", () => Read(-1), HasShown, group: BetweenMenu);
+        Add("message_down", "_Next message", "Alt+Down", () => Read(1), HasShown, group: BetweenMenu);
+        Add("mention_up", "Previous _mention", "Alt+Shift+Up", () => ReadTo(StepTo.Mention, isBack: true), HasShown, group: BetweenMenu);
+        Add("mention_down", "Next m_ention", "Alt+Shift+Down", () => ReadTo(StepTo.Mention, isBack: false), HasShown, group: BetweenMenu);
+        Add("person_up", "Previous message of the _same person", "Alt+Page up", () => ReadTo(StepTo.SamePerson, isBack: true), HasShown, group: BetweenMenu);
+        Add("person_down", "Next message of the same pers_on", "Alt+Page down", () => ReadTo(StepTo.SamePerson, isBack: false), HasShown, group: BetweenMenu);
+        Add("link_up", "Previous message with a lin_k", "Alt+Shift+Page up", () => ReadTo(StepTo.Link, isBack: true), HasShown, group: BetweenMenu);
+        Add("link_down", "Next message with a l_ink", "Alt+Shift+Page down", () => ReadTo(StepTo.Link, isBack: false), HasShown, group: BetweenMenu);
+        Add("message_first", "_First message", "Alt+Home", () => Read(-1_000_000), HasShown, group: BetweenMenu);
+        Add("message_last", "L_ast message", "Alt+End", () => Read(1_000_000), HasShown, group: BetweenMenu);
 
         Add("next_area", "Next _pane", "F6", () => MoveArea(1));
         Add("previous_area", "Previous pan_e", "Shift+F6", () => MoveArea(-1));
         Add("whois", "W_hois", "", () => _ = _shown!.Network.WhoisAsync(_shown.Nick), () => _shown is { IsPrivate: true, Network.IsConnected: true });
-        Add("send_to_person", "DCC _send", "", () => FilesWindow.Send(this, _app, _shown!.Network, _shown.Nick),
-            () => _shown is { IsPrivate: true, Network.IsConnected: true }, group: DirectMenu);
-        Add("direct_chat", "DCC _chat", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "dcc", "chat " + _shown!.Nick),
-            () => _shown is { IsPrivate: true, Network.IsConnected: true } and not { Kind: ConversationKind.Direct, IsIn: true }, group: DirectMenu);
+        Add("send_to_person", "Send a file d_irectly (DCC)", "", () => FilesWindow.Send(this, _app, _shown!.Network, _shown.Nick),
+            () => _shown is { IsPrivate: true, Network.IsConnected: true });
+        Add("direct_chat", "Chat _directly (DCC)", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "dcc", "chat " + _shown!.Nick),
+            () => _shown is { IsPrivate: true, Network.IsConnected: true } and not { Kind: ConversationKind.Direct, IsIn: true });
         Add("files", "File trans_fers and direct chats", "Ctrl+Shift+F", () => new FilesWindow(this, _app).ShowDialog());
         Add("send_later", "Send later", "", () => SendLater((where, text) => LaterWindow.Add(this, _app, where, text)),
             () => _shown is { IsTalk: true, Kind: not ConversationKind.Direct });
         Add("send_file", "Upload _file", "Ctrl+Shift+U", SendFile, () => _shown?.Network.CanSendFiles == true);
         Add("send_held_back", "Upload file that was held bac_k", "", () => _ = _app.Uploads.SendHeldBackAsync(_shown!),
             () => _shown is { } shown && shown.Network.CanSendFiles && _app.Uploads.HeldBack?.Where == shown);
-        Add("pinned", "Pi_nned", "", () =>
+        Add("pinned", "Keep at the top of the _list", "", () =>
         {
             _shown!.Buffer.IsPinned = !_shown.Buffer.IsPinned;
             Announce(_shown.Buffer.IsPinned ? "Pinned" : "Not pinned");
         }, () => _shown is { IsTalk: true, IsPart: false }, () => _shown?.IsPinned == true, group: OrderMenu);
         Add("move_up", "Move _up", "Ctrl+Shift+Page up", () => MoveWindow(-1), HasShown, group: OrderMenu);
         Add("move_down", "Move _down", "Ctrl+Shift+Page down", () => MoveWindow(1), HasShown, group: OrderMenu);
-        Add("layouts", "_Layouts", "", () => new LayoutsWindow(this, _app).ShowDialog(), group: OrderMenu);
-        Add("bookmark", "Book_mark message", "", () => AddBookmark(Message!), HasMessage);
+        Add("layouts", "Saved la_youts", "", () => new LayoutsWindow(this, _app).ShowDialog(), group: OrderMenu);
+        Add("bookmark", "_Bookmark message", "", () => AddBookmark(Message!), HasMessage);
         Add("bookmarks", "_Bookmarks", "", () => _ = ShowBookmarksAsync());
         Add("capabilities", "Ser_ver features", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "cap", "info"), HasShown);
         Add("messages", "_Messages", "Ctrl+M", () => _messages.FocusRow());
@@ -622,7 +636,7 @@ internal sealed partial class ChatWindow : IClientActions
             SetFullScreen(!_isFullScreen);
             Announce("Full screen " + (_isFullScreen ? "on" : "off"));
         }, isOn: () => _isFullScreen);
-        Add("own_window", "Own _window", "Ctrl+Shift+W", () => Main.ToggleOwnWindow(_shown!), HasShown, () => _main is not null);
+        Add("own_window", "Open in its own _window", "Ctrl+Shift+W", () => Main.ToggleOwnWindow(_shown!), HasShown, () => _main is not null);
         Add("nick_list", "Nick l_ist", "Ctrl+Shift+P", () => Toggle("Nick list", p => p.ShowsPeople = !p.ShowsPeople),
             isOn: () => _app.Preferences.ShowsPeople);
         Add("conversation_list", "Buffer li_st", "", () => Toggle("Buffer list", p => p.ShowsConversations = !p.ShowsConversations),
@@ -632,7 +646,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("menu_bar", "_Menu bar", "", () => Toggle("Menu bar", p => p.ShowsMenuBar = !p.ShowsMenuBar), isOn: () => _app.Preferences.ShowsMenuBar);
         Add("unread_only", "Only unr_ead buffers in the list", "", () => Toggle("Only unread buffers in the list", p => p.TreeFilter = p.TreeFilter == TreeFilter.All ? TreeFilter.Unread : TreeFilter.All),
             isOn: () => _app.Preferences.TreeFilter == TreeFilter.Unread);
-        Add("fit_lists", "Fit _lists to their names", "", FitLists);
+        Add("fit_lists", "Make _lists as wide as their names", "", FitLists);
         Add("speech", "_Speech", "Ctrl+Shift+S", () => Toggle("Speech", p => p.Speaks = !p.Speaks), isOn: () => _app.Preferences.Speaks);
         Add("speech_here", "_Speech here", "Shift+F5", () =>
         {
@@ -647,7 +661,7 @@ internal sealed partial class ChatWindow : IClientActions
             _shown!.IsMuted = !_shown.IsMuted;
             Announce($"{_shown.Title} {(_shown.IsMuted ? "muted" : "not muted")}");
         }, HasShown, () => _shown?.IsMuted == true, group: MuteMenu);
-        Add("mute_for", "Mute everything _for", "", () => MuteFor(_shown!), HasShown, group: MuteMenu);
+        Add("mute_for", "Mute everything _for a while", "", () => MuteFor(_shown!), HasShown, group: MuteMenu);
         Add("sounds_here", "Mute _sounds here", "", () =>
         {
             _shown!.SoundsMutedUntil = _shown.SoundsMutedUntil is null ? DoNotDisturb.Always : null;
@@ -682,7 +696,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("help", "AppleCat _help", "F1", ShowHelp);
         Add("commands", "_Commands", "Ctrl+Shift+Slash", ShowCommands);
         Add("shortcuts", "_Keyboard shortcuts", "Ctrl+Slash", ShowKeys);
-        Add("setup", "_Setup", "", () => SetUp());
+        Add("setup", "Set_up", "", () => SetUp());
         Add("whats_new", "What's _new", "", () => HelpWindow.Show(this, WhatIsNew.Title, HelpPage.OfMarkdown(WhatIsNew.All), OpenFromPage));
         Add("update", "Check for _updates", "", () => _ = CheckForUpdatesAsync());
         Add("about", "_About AppleCat", "", () => new AboutWindow(this, _folder, _app).ShowDialog());
@@ -952,6 +966,7 @@ internal sealed partial class ChatWindow : IClientActions
     private void BuildMenus()
     {
         _menu.Items.Clear();
+        _live.Clear();
         foreach (var (title, own) in _menus)
         {
             var place = PlaceOf(title);
@@ -963,14 +978,23 @@ internal sealed partial class ChatWindow : IClientActions
             }
 
             var menu = new MenuItem { Header = title };
-            if (title == BufferMenu)
+            Action<ItemCollection>? fill = title switch
             {
-                FillBufferMenu(menu.Items);
+                NetworkMenu => FillNetworkMenu,
+                BufferMenu => FillBufferMenu,
+                MessageMenu => FillOpenMessageMenu,
+                _ => null,
+            };
+            if (fill is not null)
+            {
+                // These have only what makes sense now, so they are made again whenever they open.
+                fill(menu.Items);
+                _live.Add((menu, fill));
                 menu.SubmenuOpened += (_, e) =>
                 {
                     if (e.OriginalSource == menu)
                     {
-                        FillBufferMenu(menu.Items);
+                        fill(menu.Items);
                         Theme.Size(menu);
                     }
                 };
@@ -1015,7 +1039,7 @@ internal sealed partial class ChatWindow : IClientActions
             _menu.Items.Add(menu);
         }
 
-        _messages.ContextMenu ??= MakeContextMenu(_messages, m => FillMessageMenu(m, _messages.Selected));
+        _messages.ContextMenu ??= MakeContextMenu(_messages, m => FillMessageMenu(m.Items, _messages.Selected));
         _people.ContextMenu ??= MakeContextMenu(_people, FillNickMenu);
         if (_tree is { } tree)
         {
@@ -1042,6 +1066,59 @@ internal sealed partial class ChatWindow : IClientActions
         return item;
     }
 
+    /// <summary>A line before what comes next, and never two together or one on top.</summary>
+    private static void AddLine(ItemCollection items)
+    {
+        if (items.Count > 0 && items[^1] is not Separator)
+        {
+            items.Add(new Separator());
+        }
+    }
+
+    private static void RemoveLastLine(ItemCollection items)
+    {
+        if (items.Count > 0 && items[^1] is Separator)
+        {
+            items.RemoveAt(items.Count - 1);
+        }
+    }
+
+    /// <summary>Puts what can be done now in a menu. What is in a group gets a menu of its own there.</summary>
+    /// <param name="fits">Says whether something makes sense for what is open.</param>
+    /// <param name="titleOf">Gives another title than usual.</param>
+    private void Put(ItemCollection into, IEnumerable<string> ids, Func<string, bool>? fits = null, Func<string, string?>? titleOf = null)
+    {
+        foreach (var id in ids)
+        {
+            if (id.Length == 0)
+            {
+                AddLine(into);
+            }
+            else if (_actions.Find(a => a.Id == id) is { } action && fits?.Invoke(id) != false && (action.CanRun() || id == "new_window"))
+            {
+                // A menu with nothing in it would never open, so the first is always there.
+                GroupIn(into, GroupOf(action)).Add(Item(action, titleOf?.Invoke(id)));
+            }
+        }
+    }
+
+    private void FillNetworkMenu(ItemCollection items)
+    {
+        items.Clear();
+        Put(items, NetworkIds);
+        RemoveLastLine(items);
+    }
+
+    private void FillOpenMessageMenu(ItemCollection items)
+    {
+        items.Clear();
+        FillMessageMenu(items, Message, hasKeys: true);
+        if (items.Count == 0)
+        {
+            items.Add(new MenuItem { Header = "No message here", IsEnabled = false });
+        }
+    }
+
     /// <summary>
     /// What makes sense for what is open: a server, a channel, a chat or a buffer of the user's.
     /// Everything has the same letter and is in the same order wherever it is.
@@ -1054,76 +1131,38 @@ internal sealed partial class ChatWindow : IClientActions
         var part = own is not null && shown != own ? shown : null;
         bool Fits(string id) => id switch
         {
-            "capabilities" or "network_settings" => kind == ConversationKind.Server,
             "ask_for_invite" => shown is { Kind: ConversationKind.Channel, IsIn: false },
             "pinned" => kind != ConversationKind.Server,
-            "topic" or "change_topic" or "channel_modes" or "rejoin" or "leave" or "detach_channel" => shown?.Kind == ConversationKind.Channel && (own is null || id is not ("leave" or "detach_channel")),
+            "leave" or "rejoin" or "detach_channel" => shown?.Kind == ConversationKind.Channel && own is null,
+            "topic" or "change_topic" or "channel_modes" => shown?.Kind == ConversationKind.Channel,
             "whois" or "send_to_person" or "direct_chat" => shown?.IsPrivate == true,
             "send_file" or "send_held_back" or "send_later" or "encryption" => shown?.IsTalk == true,
             _ => true,
         };
-        var needsLine = false;
-        void Line() => needsLine = items.Count > 0;
-        void Put(ItemCollection into, IEnumerable<string> ids, string group = "")
+        string? Title(string id) => id switch
         {
-            foreach (var id in ids)
-            {
-                if (id.Length == 0)
-                {
-                    if (into == items)
-                    {
-                        Line();
-                    }
+            "conversation_settings" => SettingsTitle(shown?.Kind),
+            "close" when own is null && LeavesAndCloses(shown) => "Leave and _close",
+            _ => null,
+        };
+        void Add(params IEnumerable<string> ids) => Put(items, ids, Fits, Title);
 
-                    continue;
-                }
-
-                // A menu with nothing in it would never open, so the first is always there.
-                if (_actions.Find(a => a.Id == id) is not { } action || !Fits(id) || (!action.CanRun() && id != "new_window"))
-                {
-                    continue;
-                }
-
-                if (into == items && needsLine)
-                {
-                    items.Add(new Separator());
-                    needsLine = false;
-                }
-
-                GroupIn(into, group.Length > 0 ? group : GroupOf(action)).Add(Item(action, id == "conversation_settings" ? SettingsTitle(shown?.Kind) : null));
-            }
-        }
-
-        Put(items, ["new_window", "join", "chat", "channels", "look_up", ""]);
-        if (kind == ConversationKind.Server)
-        {
-            Put(items, ConnectionIds, ConnectionMenu);
-            Put(items, ["capabilities", ""]);
-        }
-        else if (shown is { IsTalk: true, Network.Server.IsListed: false })
-        {
-            // Its server has no place in the list where this would be.
-            Put(items, ConnectionIds, ConnectionMenu);
-            Line();
-        }
-
+        Add("new_window", "");
         if (part is not null)
         {
             // What is about the one that the user types to, and not the whole buffer.
             var its = new MenuItem { Header = Plain(part.Title) };
-            Put(its.Items, [.. TalkIds, .. HereIds, "conversation_settings"]);
-            Line();
-            items.Add(new Separator());
+            Put(its.Items, [.. TalkIds, "", .. HereIds, "", "conversation_settings"], Fits, Title);
+            RemoveLastLine(its.Items);
             items.Add(its);
-            needsLine = false;
+            AddLine(items);
         }
         else
         {
-            Put(items, [.. TalkIds, ""]);
+            Add([.. TalkIds, ""]);
         }
 
-        Put(items, ["mark_read", "mark_all_read", "history", "clear", ""]);
-        Put(items, [.. part is null ? HereIds : [], "pinned", "move_up", "move_down", "layouts", "change_window", "protected", ""]);
+        Add([.. ReadingIds, "", .. part is null ? HereIds : [], .. OrderIds, ""]);
         if (shown?.Buffer is { Parts.Count: > 0 } several)
         {
             items.Add(TypeToItems(several));
@@ -1135,15 +1174,12 @@ internal sealed partial class ChatWindow : IClientActions
         }
         else
         {
-            Put(items, ["conversation_settings", "network_settings"]);
+            Add("conversation_settings");
         }
 
-        Put(items, ["", "leave", "detach_channel", "close", "reopen"]);
+        Add(["", .. LeavingIds]);
         AddFromScripts(items, ActionPlace.Conversation, Here);
-        if (items.OfType<MenuItem>().LastOrDefault(i => (i.Header as string) == "_Close") is { } close && own is null && LeavesAndCloses(shown))
-        {
-            close.Header = "Leave and _close";
-        }
+        RemoveLastLine(items);
     }
 
     private bool LeavesAndCloses(Conversation? where) => where is { Kind: ConversationKind.Channel, IsIn: true } && _app.Preferences.JoinedClosing == JoinedClosing.Leave;
@@ -1200,7 +1236,7 @@ internal sealed partial class ChatWindow : IClientActions
     {
         var menu = list.ContextMenu;
         menu.Items.Clear();
-        FillMessageMenu(menu, _messages.Selected);
+        FillMessageMenu(menu.Items, _messages.Selected);
         if (menu.Items.Count > 0)
         {
             Theme.Size(menu);
@@ -1233,76 +1269,90 @@ internal sealed partial class ChatWindow : IClientActions
 
         var open = _shown;
         _shown = where;
+        _live.ForEach(l => l.Fill(l.Menu.Items));
         yield return ("Menu bar", _menu.Items);
-        yield return ("Message", Filled(m => FillMessageMenu(m, line)).Items);
+        yield return ("Message", Filled(m => FillMessageMenu(m.Items, line)).Items);
         yield return ("Buffer list", Filled(m => FillConversationMenu(m, where)).Items);
         yield return ("Server", Filled(m => FillConversationMenu(m, where.Network.Server)).Items);
         yield return ("Nick list", Filled(m => FillPersonMenu(m.Items, where, nick)).Items);
         _shown = open;
     }
 
-    private void FillMessageMenu(ContextMenu menu, ChatLine? line)
+    /// <param name="hasKeys">It is the one in the menu bar, which shows the shortcuts.</param>
+    private void FillMessageMenu(ItemCollection items, ChatLine? line, bool hasKeys = false)
     {
         if (line is null or { IsSeparator: true } || _shown is not { } shown)
         {
             return;
         }
 
+        void Add(string id, MenuItem item)
+        {
+            if (hasKeys && _actions.Find(a => a.Id == id) is { } action && _keys.KeysOf(action) is { } keys)
+            {
+                item.InputGestureText = KeyText.Shown(keys);
+            }
+
+            items.Add(item);
+        }
+
         if (_messages.Several is { Count: > 1 } several)
         {
             // What is about one message would leave open which.
-            menu.Items.Add(Item($"_Copy {several.Count} messages", () => CopyAll(several)));
-            menu.Items.Add(Item("Copy only what was _said", () => CopyMany(several.Select(l => l.ShownPlainText), several.Count)));
+            Add("copy", Item($"_Copy {several.Count} messages", () => CopyAll(several)));
+            Add("copy_words", Item("Copy only what was _said", () => CopyMany(several.Select(l => l.ShownPlainText), several.Count)));
             return;
         }
 
+        var home = ChatApp.HomeOf(shown, line);
         if (line is { IsChat: true, IsDeleted: false })
         {
-            menu.Items.Add(Item("_Reply", () => Reply(shown, line)));
+            Add("reply", Item("_Reply", () => Reply(shown, line)));
             if (CanReact(line))
             {
                 var react = new MenuItem { Header = "R_eact" };
                 AddReactions(react.Items, shown, line);
-                menu.Items.Add(react);
+                items.Add(react);
             }
         }
 
         if (ChatApp.CanSendAgain(line))
         {
-            menu.Items.Add(Item("Send a_gain", () => _ = ChatApp.SendAgainAsync(shown, line)));
+            items.Add(Item("Send a_gain", () => _ = ChatApp.SendAgainAsync(shown, line)));
         }
 
         if (line.IsFolded)
         {
-            menu.Items.Add(Item("Show _more", line.Unfold));
+            items.Add(Item("S_how all of it", line.Unfold));
+        }
+        else if (!line.Group.IsEmpty)
+        {
+            items.Add(Item("S_how each line", () => shown.ShowEach(line)));
         }
 
-        if (!line.Group.IsEmpty)
+        AddLine(items);
+        foreach (var link in _app.LinksOf(line, home.Network.Rules).Select(l => l.Target).Distinct().Take(20))
         {
-            menu.Items.Add(Item("Show each _one", () => shown.ShowEach(line)));
-        }
-
-        foreach (var link in _app.LinksOf(line, ChatApp.HomeOf(shown, line).Network.Rules).Select(l => l.Target).Distinct().Take(20))
-        {
-            menu.Items.Add(Item("Open " + Plain(Wording.Shorten(link, 80)), () => OpenTarget(link, line)));
+            items.Add(Item("Open " + Plain(Wording.Shorten(link, 80)), () => OpenTarget(link, line)));
         }
 
         if (LinkPreviews.LinkIn(line) is not null && line.Preview is null)
         {
-            menu.Items.Add(Item("Look up the link's _title", () => _ = LookUpTitleAsync(ChatApp.HomeOf(shown, line), line)));
+            items.Add(Item("Look up the link's _title", () => _ = LookUpTitleAsync(home, line)));
         }
 
         if (HasPicture(line))
         {
-            menu.Items.Add(Item("S_how picture", () => _ = ShowPictureAsync(line)));
+            Add("show_picture", Item("Show _picture", () => _ = ShowPictureAsync(line)));
             if (line.Preview is { Image.IsEmpty: false })
             {
-                menu.Items.Add(Item("Hide pict_ure", () => LinkPreviews.Hide(line)));
+                items.Add(Item("Hide pict_ure", () => LinkPreviews.Hide(line)));
             }
         }
 
-        menu.Items.Add(Item("_View message", () => View(line)));
-        menu.Items.Add(Item("_Copy", () => Copy(line)));
+        Add("view_message", Item("_Open message in a window", () => View(line)));
+        AddLine(items);
+        Add("copy", Item("_Copy message", () => Copy(line)));
         var copies = new MenuItem { Header = "Copy _as" };
         foreach (var (name, text) in _app.Wording.CopiesOf(line))
         {
@@ -1310,17 +1360,17 @@ internal sealed partial class ChatWindow : IClientActions
             copies.Items.Add(Item(Plain($"{name}, {Wording.Shorten(text, 80)}"), () => CopyText(text)));
         }
 
-        if (LinksOf(line) is { Count: > 0 } links)
+        items.Add(copies);
+        if (LinksOf(line).Count > 0)
         {
-            copies.Items.Add(Item(links.Count == 1 ? Plain("Only the link, " + Wording.Shorten(links[0], 80)) : "One of the links…", () => CopyLink(line)));
+            Add("copy_link", Item("Copy lin_k", () => CopyLink(line)));
         }
 
-        menu.Items.Add(copies);
-        menu.Items.Add(Item("Read as te_xt", ReadAsText));
+        AddLine(items);
         if (line is { IsChat: true, IsDeleted: false })
         {
-            menu.Items.Add(Item("_Bookmark message", () => AddBookmark(line)));
-            menu.Items.Add(Item("F_ind their messages", () => _ = FindTheirsAsync(line)));
+            Add("bookmark", Item("_Bookmark message", () => AddBookmark(line)));
+            items.Add(Item("F_ind their messages", () => _ = FindTheirsAsync(line)));
         }
 
         if (line.IsChat && !line.IsOwn && line.Sender.Length > 0)
@@ -1328,16 +1378,18 @@ internal sealed partial class ChatWindow : IClientActions
             // Whoever is behind a bridge isn't on this network, so there is nothing to do to them.
             var who = line.RelayedBy.Length > 0 ? line.RelayedBy : line.Sender;
             var sender = new MenuItem { Header = Plain(who) };
-            FillPersonMenu(sender.Items, ChatApp.HomeOf(shown, line), who);
-            menu.Items.Add(sender);
+            FillPersonMenu(sender.Items, home, who);
+            items.Add(sender);
         }
 
+        AddLine(items);
         if (CanDelete(line))
         {
-            menu.Items.Add(Item("_Delete", () => Delete(line)));
+            Add("delete", Item(MenuTitle("delete", "_Delete"), () => Delete(line)));
         }
 
-        AddFromScripts(menu.Items, ActionPlace.Message, new(ChatApp.HomeOf(shown, line), line.RelayedBy.Length > 0 ? line.RelayedBy : line.Sender, line));
+        AddFromScripts(items, ActionPlace.Message, new(home, line.RelayedBy.Length > 0 ? line.RelayedBy : line.Sender, line));
+        RemoveLastLine(items);
     }
 
     /// <summary>What scripts and plugins have for this menu.</summary>
@@ -1348,7 +1400,7 @@ internal sealed partial class ChatWindow : IClientActions
             return;
         }
 
-        items.Add(new Separator());
+        AddLine(items);
         foreach (var action in actions)
         {
             var item = Item(Plain(action.About), () => action.RunOn!(target), action.IsOn?.Invoke(target));
@@ -1524,28 +1576,30 @@ internal sealed partial class ChatWindow : IClientActions
         var network = where.Network;
         void Run(string command) => _ = RunMenuAsync(where, command);
         items.Add(Item("_Private chat", () => Go(network.OpenChat(nick), focusesBox: true)));
-        items.Add(Item("_Whois", () => _ = network.WhoisAsync(nick)));
         items.Add(Item("_Mention", () =>
         {
             _box.Mention(nick);
             _box.Focus();
         }));
+        items.Add(Item("_Whois", () => _ = network.WhoisAsync(nick)));
+        items.Add(Item("Show _details", () => ShowText(nick, string.Join(Environment.NewLine, NickCard.Of(where, nick)))));
         items.Add(Item("_Copy nick", () => Clipboards.Copy(_app, nick, "Copied")));
-        items.Add(Item("_Details", () => ShowText(nick, string.Join(Environment.NewLine, NickCard.Of(where, nick)))));
         if (ToInviteTo(network, [nick]).Count > 0)
         {
-            items.Add(Item("_Invite to channel…", () => Invite(network, [nick])));
+            items.Add(Item("In_vite to channel…", () => Invite(network, [nick])));
         }
 
-        items.Add(Item(MenuTitle("send_to_person", "DCC _send"), () => FilesWindow.Send(this, _app, network, nick)));
-        items.Add(Item("DCC c_hat", () => _ = Commands.RunOwnAsync(_app, _shown?.Network == network ? _shown : network.Server, "dcc", "chat " + nick)));
+        items.Add(new Separator());
+        items.Add(Item(MenuTitle("send_to_person", "Send a file d_irectly (DCC)"), () => FilesWindow.Send(this, _app, network, nick)));
+        items.Add(Item("C_hat directly (DCC)", () => _ = Commands.RunOwnAsync(_app, _shown?.Network == network ? _shown : network.Server, "dcc", "chat " + nick)));
+        items.Add(new Separator());
         var isFriend = network.Config.Friends.Contains(nick, network.Names);
         items.Add(Item("_Friend", () =>
         {
             network.SetFriend(nick, !isFriend);
             Announce(isFriend ? $"{nick} is no longer a friend" : $"{nick} is a friend");
         }, isFriend));
-        items.Add(Item("So_und…", () => ChooseSoundOf(network, nick)));
+        items.Add(Item("Sou_nd for this person…", () => ChooseSoundOf(network, nick)));
         items.Add(Item("Nick co_lor…", () =>
         {
             var window = new NickColorWindow(this, network, nick);
@@ -1554,19 +1608,6 @@ internal sealed partial class ChatWindow : IClientActions
                 Announce(window.Said);
             }
         }));
-        var isIgnored = network.HasIgnored(nick);
-        items.Add(Item("I_gnore", () =>
-        {
-            network.SetIgnored(nick, !isIgnored);
-            Announce(isIgnored ? $"No longer ignoring {nick}" : $"Ignoring {nick}");
-        }, isIgnored));
-        if (network.Blocks.IsAvailable && network.Blocks.WhyNotNick(nick) is null)
-        {
-            var isBlocked = network.Blocks.Has(nick);
-            items.Add(Item("Bloc_k in all my programs", () => Announce(network.Blocks.Set(nick, !isBlocked)
-                ? BouncerBlocks.Said(network, nick, !isBlocked, isBlocked) : network.Blocks.WhyNot ?? ""), isBlocked));
-        }
-
         var isAllowed = _app.Quiet.Lets(nick);
         items.Add(Item("_Allow during Do not disturb", () =>
         {
@@ -1580,6 +1621,21 @@ internal sealed partial class ChatWindow : IClientActions
             Announce(isBridge ? $"{nick} is no longer marked as a relay bot" : $"{nick} is marked as a relay bot. Its messages show who wrote them");
         }, isBridge));
 
+        items.Add(new Separator());
+        var isIgnored = network.HasIgnored(nick);
+        items.Add(Item("I_gnore", () =>
+        {
+            network.SetIgnored(nick, !isIgnored);
+            Announce(isIgnored ? $"No longer ignoring {nick}" : $"Ignoring {nick}");
+        }, isIgnored));
+        if (network.Blocks.IsAvailable && network.Blocks.WhyNotNick(nick) is null)
+        {
+            var isBlocked = network.Blocks.Has(nick);
+            items.Add(Item("Bloc_k in all my programs", () => Announce(network.Blocks.Set(nick, !isBlocked)
+                ? BouncerBlocks.Said(network, nick, !isBlocked, isBlocked) : network.Blocks.WhyNot ?? ""), isBlocked));
+        }
+
+        items.Add(new Separator());
         var ask = new MenuItem { Header = "C_TCP" };
         ask.Items.Add(Item("_Ping", () => Run($"ping {nick}")));
         ask.Items.Add(Item("_Version", () => Run($"version {nick}")));
@@ -1599,7 +1655,7 @@ internal sealed partial class ChatWindow : IClientActions
             ? Item("De_voice", () => Run($"devoice {nick}")) : Item("_Voice", () => Run($"voice {nick}")));
         power.Items.Add(Item("_Kick…", () => AskReason("Kick", nick, reason => Run($"kick {nick} {reason}"))));
         power.Items.Add(Item("Kick and _ban…", () => AskReason("Kick and ban", nick, reason => Run($"kickban {nick} {reason}"))));
-        power.Items.Add(Item("_More", () => new ChannelWindow(this, where, nick).ShowDialog()));
+        power.Items.Add(Item("_More op tools", () => new ChannelWindow(this, where, nick).ShowDialog()));
         items.Add(power);
         AddFromScripts(items, ActionPlace.Nick, new(where, nick));
     }
@@ -1736,7 +1792,6 @@ internal sealed partial class ChatWindow : IClientActions
             if (conversation is { Kind: ConversationKind.Channel, IsIn: true })
             {
                 menu.Items.Add(Item("Ch_annel tools", () => new ChannelWindow(this, conversation).ShowDialog()));
-                menu.Items.Add(Item("Re_join", () => _ = RejoinAsync(conversation)));
             }
 
             if (conversation.IsPrivate)
@@ -1751,13 +1806,13 @@ internal sealed partial class ChatWindow : IClientActions
             var there = new MenuItem { Header = "Se_rver" };
             AddServerItems(there.Items, network);
             there.Items.Add(Item("_Status window", () => _app.OpenStatus(network)));
-            there.Items.Add(Item("Ne_twork settings…", () => NetworkEditor.Edit(this, _app, network)));
+            there.Items.Add(Item("Ne_twork settings", () => NetworkEditor.Edit(this, _app, network)));
             menu.Items.Add(there);
         }
 
         // The same names, letters and order as in the Buffer menu.
         menu.Items.Add(new Separator());
-        menu.Items.Add(Item("Own _window", () => Main.ToggleOwnWindow(conversation), _app.HasOwnWindow(conversation)));
+        menu.Items.Add(Item("Open in its own _window", () => Main.ToggleOwnWindow(conversation), _app.HasOwnWindow(conversation)));
         menu.Items.Add(SplitItems(conversation));
         menu.Items.Add(Item("_Speech here", () => Told(() => conversation.Speaks = !conversation.Speaks, () => conversation.SpeechText), conversation.Speaks));
         var areSoundsOff = conversation.SoundsMutedUntil is not null;
@@ -1770,21 +1825,29 @@ internal sealed partial class ChatWindow : IClientActions
             () => conversation.NotificationsMutedUntil = areNoticesOff ? null : DoNotDisturb.Always, () => $"Notifications {(areNoticesOff ? "on" : "off")} in {conversation.Title}"), areNoticesOff));
         mute.Items.Add(Item("Mute _everything here", () => Told(
             () => conversation.IsMuted = !conversation.IsMuted, () => $"{conversation.Title} {(conversation.IsMuted ? "muted" : "not muted")}"), conversation.IsMuted));
-        mute.Items.Add(Item(MenuTitle("mute_for", "Mute everything _for"), () => MuteFor(conversation)));
+        mute.Items.Add(Item(MenuTitle("mute_for", "Mute everything _for a while"), () => MuteFor(conversation)));
+        var order = new MenuItem { Header = OrderMenu };
+        menu.Items.Add(order);
         if (conversation.IsTalk)
         {
-            menu.Items.Add(Item("Pi_nned", () => Told(
+            order.Items.Add(Item("Keep at the top of the _list", () => Told(
                 () => conversation.IsPinned = !conversation.IsPinned, () => conversation.IsPinned ? "Pinned" : "Not pinned"), conversation.IsPinned));
         }
 
-        menu.Items.Add(Item("_Levels…", () => ChangeLevels(conversation)));
+        if (conversation.Window is { IsStatus: false })
+        {
+            order.Items.Add(Item(MenuTitle("change_window", "What this _buffer shows"), () => OwnBufferWindow.Change(this, _app, conversation)));
+        }
+
+        order.Items.Add(Item("E_xtra lines shown here…", () => ChangeLevels(conversation)));
+        order.Items.Add(Item("Protect _from closing", () => Told(
+            () => conversation.IsProtected = !conversation.IsProtected, () => conversation.IsProtected ? "Protected from closing" : "Not protected from closing"), conversation.IsProtected));
         if (conversation.Window is { IsStatus: true })
         {
             menu.Items.Add(TypeToItems(conversation));
         }
         else if (conversation.Window is not null)
         {
-            menu.Items.Add(Item(MenuTitle("change_window", "Chan_ge buffer"), () => OwnBufferWindow.Change(this, _app, conversation)));
             if (conversation.Parts.Count > 0)
             {
                 menu.Items.Add(TypeToItems(conversation));
@@ -1792,7 +1855,7 @@ internal sealed partial class ChatWindow : IClientActions
         }
         else if (conversation.IsTalk)
         {
-            var into = new MenuItem { Header = "Put _in buffer" };
+            var into = new MenuItem { Header = "Show together w_ith" };
             if (_shown is { Buffer: { IsTalk: true } here } && here != conversation)
             {
                 into.Items.Add(Item(Plain(here.Title), () =>
@@ -1834,16 +1897,15 @@ internal sealed partial class ChatWindow : IClientActions
             if (conversation is { Kind: ConversationKind.Channel, IsIn: true })
             {
                 menu.Items.Add(Item("Lea_ve but keep open", () => _ = network.LeaveAsync(conversation, staysOpen: true)));
+                menu.Items.Add(Item("Leave and _join again", () => _ = RejoinAsync(conversation)));
             }
 
             if (CanDetach(conversation))
             {
-                menu.Items.Add(Item("Detac_h", () => _ = DetachAsync(conversation)));
+                menu.Items.Add(Item("Close, but sta_y in it on the bouncer", () => _ = DetachAsync(conversation)));
             }
         }
 
-        menu.Items.Add(Item("Protect _from closing", () => Told(
-            () => conversation.IsProtected = !conversation.IsProtected, () => conversation.IsProtected ? "Protected from closing" : "Not protected from closing"), conversation.IsProtected));
         menu.Items.Add(Item(LeavesAndCloses(conversation) ? "Leave and _close" : "_Close", () => _ = network.CloseByHandAsync(conversation)));
 
         AddFromScripts(menu.Items, ActionPlace.Conversation, new(conversation));
@@ -1891,7 +1953,7 @@ internal sealed partial class ChatWindow : IClientActions
 
     private void ChangeLevels(Conversation conversation)
     {
-        if (LevelsWindow.For(this, $"Levels of {conversation.Title}", conversation.Levels) is { } levels)
+        if (LevelsWindow.For(this, $"Extra lines shown in {conversation.Title}", conversation.Levels) is { } levels)
         {
             conversation.Levels = levels;
             Announce(LevelText.Write(levels));

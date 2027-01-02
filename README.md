@@ -32,7 +32,7 @@ dotnet run --project src/AppleCat
 
 Settings, history and errors are kept in `%APPDATA%\AppleCat`. To keep them elsewhere, add `-- --data FOLDER`. Passwords are encrypted by Windows, for your user on that computer only.
 
-A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps everything there. Create portable copy, in the Tools menu, makes one with your settings and history. Saved passwords go along, so anyone who has the copy can use them. You can lock them with a password of your own instead, or have them work only on your computer.
+A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps everything there. Create portable copy, in the AppleCat menu, makes one with your settings and history. Saved passwords go along, so anyone who has the copy can use them. You can lock them with a password of your own instead, or have them work only on your computer.
 
 `scripts/pack.sh` makes an installer and a portable zip, both with .NET in them. It needs [NSIS](https://nsis.sourceforge.io) 3, and HTML Help Workshop for the help file. The installer is for the current user and needs no administrator rights. It sets up `irc:` and `ircs:` links and `.applecat` packages, and asks about a desktop shortcut and starting with Windows. All but the shortcut can be changed in the settings. The uninstaller can delete your settings, history, passwords, scripts and plugins too, if you choose that.
 
@@ -40,7 +40,7 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 
 - **Getting started:** the first start asks for your nick, look, speech and sounds, all in one window.
 - **Networks:** the common ones are in the list from the start. Several at once, with password or certificate login, SOCKS5 and HTTP proxies, and reconnecting by itself. Each has its own settings for nearly everything, from encoding and speed of sending to speech, sounds and logs.
-- **Bouncers:** Bouncer, in the AppleCat menu, looks after soju and ZNC: their networks, channels, playback, certificates, modules and users.
+- **Bouncers:** Bouncer, in the Network menu, looks after soju and ZNC: their networks, channels, playback, certificates, modules and users.
 - **Buffers:** channels, private chats, servers and buffers of your own, each with its own unsent text, unread count and notification choice.
 - **Messages:** replies, reactions, deleting, formatting, links and typing notices, where the server has them. Replies can name and quote what they answer for those whose programs don't show it.
 - **Typing:** suggestions for commands, @nicks, #channels and :emoji, and tab completion for nearly everything.

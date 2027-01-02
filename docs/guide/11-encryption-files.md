@@ -44,7 +44,7 @@ AppleCat asks before it takes a file, except from accounts that you trust. `/dcc
 
 ## Direct chats
 
-DCC chat, in the menu of a nick, is a chat that goes straight to the other person and not through the server. It goes on when the network is lost. You see each other's address.
+Chat directly (DCC), in the menu of a nick, is a chat that goes straight to the other person and not through the server. It goes on when the network is lost. You see each other's address.
 
 - **To accept one:** type `/dcc chat ann`, or press Enter on it under File transfers and direct chats.
 - **To encrypt it:** type `/dcc chat -secure ann`. Both of you are shown a fingerprint. If it is the same, nobody is in between.

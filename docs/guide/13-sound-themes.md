@@ -5,7 +5,7 @@ A sound theme is a zip file with sounds in it, which anyone can add to AppleCat.
 ## The easy way
 
 1. Under Sounds, Events in Settings, choose an event and then a file of your own for it. Do that for as many as you like.
-2. On the Themes tab, choose Save your sounds as a theme. Type a name for it and yours as the author.
+2. On the Profiles and themes tab, choose Save your sounds as a theme. Type a name for it and yours as the author.
 
 That makes the zip file. Give it to others, who add it with Add on the same tab, or with `/soundtheme add FILE`. `/soundtheme save My sounds` makes it from the message box.
 

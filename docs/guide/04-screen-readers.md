@@ -20,7 +20,7 @@ Two voices take turns, though they sound the same:
 
 So what is spoken as it comes, and how a message reads in the list, are two things with settings of their own. Both are on the Speech page of Settings. You can have the nick first in one and the time first in the other.
 
-With no screen reader running, AppleCat is silent. The fallback voice can read messages then, if you turn it on under Accessibility, Fallback voice. It is one of the voices of Windows.
+With no screen reader running, AppleCat is silent. The fallback voice can read messages then, if you turn it on under Speech, Fallback voice. It is one of the voices of Windows.
 
 ## The message list
 

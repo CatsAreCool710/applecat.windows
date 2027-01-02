@@ -14,7 +14,7 @@ Scripts and plugins have a check of their own there: never, when AppleCat starts
 
 When looking for updates hasn't worked for two weeks, AppleCat tells you once, with the reason.
 
-Setup in the Help menu has one check box for both, once a day or never. When you chose something else in Settings, the check box says what, and nothing changes unless you change it there.
+Setup in the AppleCat menu has one check box for both, once a day or never. When you chose something else in Settings, the check box says what, and nothing changes unless you change it there.
 
 ## Checking a download
 
@@ -29,14 +29,14 @@ The file `SHA256SUMS` beside the downloads has their checksums. They only show w
 ## What others can see
 
 - The network sees your address, and on many networks others do too. Some hide it once you are logged in.
-- Programs of others can ask which program you use and what time it is there. You choose the answers under Default messages in Settings, or turn them off.
+- Programs of others can ask which program you use and what time it is there. You choose the answers under Defaults, Default messages in Settings, or turn them off.
 - Others see that you are typing, on servers that pass it on. Send typing notifications, under Privacy and security in Settings, turns that off.
 - When you turn on titles or pictures of links, or pictures of people and networks, the sites that have them see your address, or that of your proxy.
 - AppleCat itself sends nothing about you to anyone. It asks GitHub for updates, and the AppleCat website for the list of scripts and plugins.
 
 ## A portable copy on someone else's computer
 
-Windows remembers what is in the menu of a program's taskbar button. So in a portable copy that menu has no recent buffers, unless you turn that on in the copy itself, under Appearance, Arrangement in Settings, or with `/set icon_menu_portable on`. When the copy exits, its menu and notifications are taken away.
+Windows remembers what is in the menu of a program's taskbar button. So in a portable copy that menu has no recent buffers, unless you turn that on in the copy itself, under Appearance, Lists and bars in Settings, or with `/set icon_menu_portable on`. When the copy exits, its menu and notifications are taken away.
 
 ## What is kept
 
