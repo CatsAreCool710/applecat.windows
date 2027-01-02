@@ -1400,6 +1400,15 @@ internal sealed partial class MessageList : RowList
         // The extent is an estimate. It changes while scrolling, even without new messages.
         var changed = _lastCount != Items.Count;
         _lastCount = Items.Count;
+
+        // A row gets higher when the title of its link or a reaction comes, and the place can move with the estimate.
+        var hasGrown = e is { ExtentHeightChange: > 0, VerticalChange: >= 0 } && e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 1;
+        if (IsFollowing && !_isScrollWaiting && !changed && hasGrown && MayScroll())
+        {
+            ScrollToEnd();
+            return;
+        }
+
         if (_isScrollWaiting || changed || e.VerticalChange == 0)
         {
             if (IsFollowing && e.ViewportHeightChange < 0)

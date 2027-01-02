@@ -225,9 +225,10 @@ def old_builds(version):
             if build < current:
                 print(tag)
         else:
-            builds.append((build, tag))
-    for build, tag in sorted(builds, reverse=True)[3:]:
-        if build < current:
+            builds.append((build, tag, datetime.datetime.fromisoformat(release["publishedAt"])))
+    recent = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=2)
+    for build, tag, published in sorted(builds, reverse=True)[3:]:
+        if build < current and published < recent:
             print(tag)
 
 

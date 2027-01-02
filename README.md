@@ -60,7 +60,7 @@ A copy with a folder named `Data` beside `AppleCat.exe` is portable and keeps ev
 - **Accessibility:** a page of its own in the settings, with zoom, high contrast, bold text, shapes before nicks, thicker focus outlines, larger buttons, sound names in the status bar, a frame around the window for mentions, and the fallback voice. Atkinson Hyperlegible is a font for low vision and OpenDyslexic is one for people with dyslexia. Sounds remind you of what waits.
 - **Look:** light, dark, or the Windows contrast theme, with zoom from 50% to 400%, four layouts for messages, one of them your own, and your choice of spacing, icons and colors.
 
-Alt+1 to Alt+0, Alt+Q to Alt+P and Alt+A to Alt+Semicolon go to buffers 1 to 30, Ctrl+Shift+W gives a buffer its own window, F11 is full screen, Ctrl+1 to Ctrl+0 say the newest ten messages, copy them when pressed twice, and copy their link when pressed three times, and Ctrl+Q goes to the last private chat.
+Alt+1 to Alt+0 go to buffers 1 to 10, and with Shift to 11 to 20. Ctrl+Shift+W gives a buffer its own window, F11 is full screen, Ctrl+1 to Ctrl+0 say the newest ten messages, copy them when pressed twice, and copy their link when pressed three times, and Ctrl+Q goes to the last private chat.
 
 F1 opens the help file, Ctrl+Shift+/ lists the commands and Ctrl+/ the keyboard shortcuts, which can be changed in the settings.
 

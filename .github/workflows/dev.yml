@@ -103,9 +103,10 @@ jobs:
           gh release create "v$VERSION" release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "AppleCat $VERSION" --notes-file notes.md
       # Their tags stay. What's new tells by them what came in which build.
-      - name: Keep the newest three
+      # Packages of other repositories name a build for some hours after the next ones are out.
+      - name: Keep the newest three, and those of the last two days
         shell: bash
         run: |
-          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease,isDraft \
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isPrerelease,isDraft,publishedAt \
             | python3 scripts/release.py old-builds "$VERSION" \
             | while read -r tag; do gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes; done

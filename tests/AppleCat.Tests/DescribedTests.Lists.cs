@@ -62,6 +62,30 @@ public partial class DescribedTests
     });
 
     [Fact]
+    public Task What_is_added_to_the_last_message_comes_into_view() => windows.Run(() =>
+    {
+        var (list, cats) = ManyLines();
+        using var source = Unseen(list, 430, 290);
+        Settle(list);
+        var scroll = list.Scroller!;
+        var last = Assert.IsType<MessageRow>(list.ItemContainerGenerator.ContainerFromItem(cats.Lines[^1]));
+        var before = last.ActualHeight;
+        cats.Lines[^1].Preview = new("https://example.org/cats", "Cats that sit on mats");
+        Settle(list);
+        Settle(list);
+        Assert.True(last.ActualHeight > before);
+        Assert.InRange(last.TranslatePoint(new Point(0, last.ActualHeight), scroll).Y, scroll.ActualHeight - 3, scroll.ActualHeight + 1);
+
+        // Someone who reads further up stays there.
+        list.Step(-20);
+        Settle(list);
+        var at = scroll.VerticalOffset;
+        cats.Lines[^1].Preview = new("https://example.org/cats", "Cats that sit on mats. " + new string('x', 300));
+        Settle(list);
+        Assert.Equal(at, scroll.VerticalOffset);
+    });
+
+    [Fact]
     public Task A_row_from_the_end_still_counts_as_there_but_three_do_not() => windows.Run(() =>
     {
         var (list, cats) = ManyLines();

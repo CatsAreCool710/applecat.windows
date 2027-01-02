@@ -48,7 +48,9 @@ internal sealed class OwnBufferWindow : Dialog
 
         (_app, _buffer) = (app, buffer);
         _chosen = buffer is not null ? [.. buffer.Parts] : first is { IsTalk: true } ? [first] : [];
-        _networks = [.. app.Networks.Where(n => n.IsShown)];
+
+        // One that isn't connected and so not shown is still the one that the buffer is for.
+        _networks = [.. app.Networks.Where(n => n.IsShown || n.Config.Id == buffer?.Window?.Network)];
         var form = new Form();
         _name = form.AddText(IsNamedByParts ? "_Name, or nothing to call it after what is in it" : "_Name", IsNamedByParts ? "" : buffer?.Name ?? "");
         form.Add("_Channels and chats to show in it", _list);

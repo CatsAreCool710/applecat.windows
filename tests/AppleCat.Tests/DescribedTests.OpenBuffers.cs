@@ -244,6 +244,24 @@ public partial class DescribedTests
     });
 
     [Fact]
+    public Task A_changed_buffer_keeps_a_network_that_is_not_connected() => windows.Run(() =>
+    {
+        var app = WindowThread.Make(new NetworkConfig { Name = "Net", ConnectAtStart = false }).App;
+        var made = app.AddWindow("pets", Levels.Joins)!;
+        app.BindWindow(made, app.Networks[0]);
+        Assert.False(app.Networks[0].IsShown);
+        var dialog = new OwnBufferWindow(null!, app, made);
+        try
+        {
+            Assert.Equal("Net", Assert.Single(LogicalTree(dialog).OfType<ComboBox>(), b => b.Items.Contains("Every network")).SelectedItem);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+    });
+
+    [Fact]
     public Task A_new_buffer_leaves_out_a_channel_that_closed_after_it_was_chosen() => windows.Run(async () =>
     {
         var app = WindowThread.Make().App;
