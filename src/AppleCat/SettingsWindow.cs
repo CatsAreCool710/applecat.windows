@@ -827,6 +827,8 @@ internal sealed partial class SettingsWindow : Dialog
         Choice(f, "_Timestamps", TimePlaces, (int)_p.SpokenTime, v => _p.SpokenTime = (TimePlace)v);
         Choice(f, "Speak timestamps _when AppleCat is", ["In the foreground or background", "Only in the foreground", "Only in the background"], (int)_p.SpokenTimeWhen, v => _p.SpokenTimeWhen = (TimeWhen)Math.Max(0, v));
         Check(f, "Skip timestamps when reading command o_utput", _p.SkipsAnswerTimes, v => _p.SkipsAnswerTimes = v);
+        Choice(f, "When a command _lists lines, say", ["How many there are, then the lines", "Only the lines", "Only how many there are", "Nothing"], (int)_p.SpokenList, v => _p.SpokenList = (SpokenList)Math.Max(0, v));
+        Number(f, "_Don't read out lists with more lines than", _p.SpokenListLines, 1, 1000, v => _p.SpokenListLines = v);
         Choice(f, "Say _formatting", FormattingChoices, (int)_p.SpokenFormatting, v => _p.SpokenFormatting = (SpeechFormatting)Math.Max(0, v));
         Choice(f, "_Emoji", ["Read all", "Count repeats", "Skip"], (int)_p.SpokenEmoji, v => _p.SpokenEmoji = (SpokenEmoji)Math.Max(0, v));
         Choice(f, "Lin_ks", ["Whole address", "Site only", "Only \"link\""], (int)_p.SpokenLinks, v => _p.SpokenLinks = (SpokenLinks)Math.Max(0, v));

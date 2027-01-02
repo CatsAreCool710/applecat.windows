@@ -26,6 +26,8 @@ Who is typing is spoken and has a sound, also in the background. The Speech and 
 
 The time goes before each message that is spoken. On the Speech page of Settings, under How it is spoken, you can have it after the message or not at all, and only while AppleCat is in the foreground, or only while it is in the background.
 
+When a command such as `/lastlog` or `/names` lists lines, you hear how many there are and then the lines. Under **How it is spoken** you can have only the lines, only how many there are, or nothing. You can also choose from how many lines on a list isn't read out, which starts at 20. The lines are in the message list either way.
+
 In **How it is spoken**, **Say formatting** starts at **Struck out only**, so you can hear which words were crossed out. Choose **All** to hear other formatting too, including bold, italic and colors. Choose **Off** for the words alone. You can also choose for just one network on its Speech page, or for one buffer under Speech and alerts. To follow the network again, type `/chanset -default speech_formatting` in that buffer.
 
 A message that mentions you has the word "mention" after it in the list. The presets under Lists have it first, after the nick or not at all. In what is spoken as it comes, it is only there with a preset that has it.
