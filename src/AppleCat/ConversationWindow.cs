@@ -198,7 +198,7 @@ internal sealed class ConversationWindow : Dialog
             AddBackground(f, c);
         }
 
-        var number = f.AddText("Window n_umber (0 for the next free one)", c.Number.ToString(System.Globalization.CultureInfo.CurrentCulture));
+        var number = f.AddText("B_uffer number (0 for the next free one)", c.Number.ToString(System.Globalization.CultureInfo.CurrentCulture));
         _checks.Add((number, t => IsNumber(t, out _) ? null : "Type a number from 0 to 999"));
         _apply.Add(() =>
         {
@@ -225,7 +225,7 @@ internal sealed class ConversationWindow : Dialog
 
         Field("Hidden _levels", c.AllHidden, v => c.AllHidden = v);
         Field("_Spoken levels", c.SpokenLevels, v => c.SpokenLevels = v);
-        Field("_Window levels (lines from elsewhere shown here)", c.Levels, v => c.Levels = v);
+        Field("Buffer le_vels (lines from elsewhere shown here)", c.Levels, v => c.Levels = v);
         return f;
     }
 

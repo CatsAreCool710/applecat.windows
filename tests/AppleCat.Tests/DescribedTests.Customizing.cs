@@ -173,8 +173,8 @@ public partial class DescribedTests
         var settings = SettingsFor(app);
         try
         {
-            Setting<TextBox>(settings, "On servers that don't tell").Text = "8";
-            Setting<TextBox>(settings, "And ask whether friends").Text = "14";
+            Setting<TextBox>(settings, "Check which friends").Text = "8";
+            Setting<TextBox>(settings, "Check whether friends").Text = "14";
             Assert.True(await settings.AcceptAsync(null, _ => false, text => Assert.Fail(text)));
             Assert.Equal((8, 14), (app.Preferences.FriendCheckMinutes, app.Preferences.FriendWhoisMinutes));
         }
@@ -263,7 +263,7 @@ public partial class DescribedTests
         var window = new ConversationWindow(null!, t.Network.Open("ann", ConversationKind.Chat));
         try
         {
-            var field = NetworkField<TextBox>(window, "Window number (0 for the next free one)");
+            var field = NetworkField<TextBox>(window, "Buffer number (0 for the next free one)");
             var help = string.Join(" ", Under(FormOf(field)).OfType<TextBox>().Where(c => c.IsReadOnly).Select(c => c.Text));
             Assert.DoesNotContain("Alt+Q", help, StringComparison.Ordinal);
             Assert.Contains("Alt+Shift+1", help, StringComparison.Ordinal);

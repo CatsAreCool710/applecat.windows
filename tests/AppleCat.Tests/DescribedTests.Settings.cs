@@ -115,7 +115,7 @@ public partial class DescribedTests
             }
             else
             {
-                var text = Setting<TextBox>(window, which == "events" ? "Keep those events" : which == "size" ? "Largest history" : "Delete log files");
+                var text = Setting<TextBox>(window, which == "events" ? "Keep joins, parts" : which == "size" ? "Largest history" : "Delete log files");
                 text.Text = which == "size" ? "1" : "7";
             }
 
@@ -271,13 +271,13 @@ public partial class DescribedTests
         {
             var shows = Setting<CheckBox>(window, "Show Windows notifications");
             shows.IsChecked = true;
-            var minutes = Setting<TextBox>(window, "On servers that don't tell");
+            var minutes = Setting<TextBox>(window, "Check which friends");
             minutes.Text = "";
             shows.IsChecked = false;
             Assert.True(minutes.IsEnabled);
             List<string> problems = [];
             Assert.False(await window.AcceptAsync(null, _ => false, problems.Add));
-            Assert.Equal("On servers that don't tell, ask who is online every (minutes): a number from 1 to 60.", Assert.Single(problems));
+            Assert.Equal("Check which friends are online every (minutes), on servers that don't tell: a number from 1 to 60.", Assert.Single(problems));
         }
         finally
         {
@@ -296,7 +296,7 @@ public partial class DescribedTests
         {
             var on = Setting<CheckBox>(window, hidden ? "Use a proxy" : "Flood protection");
             on.IsChecked = true;
-            var number = Setting<TextBox>(window, hidden ? "Proxy port" : "It is a flood after this many");
+            var number = Setting<TextBox>(window, hidden ? "Proxy port" : "It is a flood after this many mentions and private messages");
             var row = Assert.IsAssignableFrom<UIElement>(number.Tag);
             Assert.True(number.IsEnabled);
             Assert.Equal(Visibility.Visible, row.Visibility);

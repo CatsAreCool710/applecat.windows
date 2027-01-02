@@ -304,6 +304,7 @@ The first version.
 
 ### Changed
 
+- About 60 settings say by themselves what they are for, without the one before them. "In this many seconds" is now "Seconds in which repeated text counts as spam", for example. Commands such as `/set spam_seconds` say it that way too, and all names of settings are the same as before
 - A portable copy gets a key of its own for its saved passwords
 - Locking your saved passwords with a password gives them a new key, so an older copy of AppleCat's folder can't open them. What a restored backup replaced is locked too
 - The typing sound comes only from the current buffer until you choose more, also when other sounds come from all buffers

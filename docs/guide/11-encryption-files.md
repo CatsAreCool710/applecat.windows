@@ -38,7 +38,7 @@ There are no reactions in encrypted chats, since servers would see them.
 - For a server of your own, choose the program it runs and type its address: Zipline, Chibisafe, XBackBone, rustypaste, linx-server or 0x0.
 - For any other site, choose Another. Many sites give you a ShareX file, which ends in `.sxcu`. Import a ShareX file fills in the page from it and says where your files will go. Nothing changes until you choose OK.
 
-Your key is kept with your passwords and goes only to that site. "Use the site also where the server takes files" uses it on all networks. `/help upload` has the commands.
+Your key is kept with your passwords and goes only to that site. "Always use my upload site, even if the server takes files" uses it on all networks. `/help upload` has the commands.
 
 AppleCat asks before it takes a file, except from accounts that you trust. `/dcc trust ann` takes files of up to 1 GB from ann's account without asking, and `/dcc trust -remove ann` asks again.
 

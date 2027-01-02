@@ -503,19 +503,19 @@ internal sealed class NetworkEditor : Dialog
         Own(advanced, "Seconds that a server has to _take the connection", "connect_timeout");
         Choice(advanced, "_Sending speed", ["Normal", "Slow", "Fast", "Unlimited (your own server)"], (int)config.Pace, v => config.Pace = (NetworkPace)v);
         Own(advanced, "_Milliseconds between lines at normal speed (0 for no wait)", "send_delay");
-        Own(advanced, "Li_nes that go out before that wait begins", "send_at_once");
+        Own(advanced, "Li_nes sent at once before the wait begins", "send_at_once");
         _encoding = advanced.AddText("Fallback encodin_g, such as windows-1251", config.OldEncoding);
-        Check(advanced, "_Write in that encoding too", config.SendsOldEncoding, v => config.SendsOldEncoding = v);
+        Check(advanced, "Also send messages in the _fallback encoding", config.SendsOldEncoding, v => config.SendsOldEncoding = v);
         // Not Click, which doesn't come when a screen reader or voice control changes the box.
         _usesProxy.SelectionChanged += (_, _) => ShowProxy();
         var again = new Form();
         Check(again, "_Reconnect after losing the connection", config.Reconnects, v => config.Reconnects = v);
         Own(again, "_Seconds before connecting again (each try after waits twice as long)", "reconnect_seconds");
         Own(again, "_Most seconds between two tries", "reconnect_longest");
-        Own(again, "_Give up after this many tries that failed (0 to go on for ever)", "reconnect_tries");
+        Own(again, "_Give up after this many failed tries (0 to keep trying)", "reconnect_tries");
         Own(again, "_Channels to join again", "rejoin_channels", SettingsWindow.RejoinKinds);
         Own(again, "Seconds _between two checks that the server is still there", "ping_seconds");
-        Own(again, "Seconds that the server has to _answer such a check", "ping_timeout");
+        Own(again, "Seconds to wait for _an answer to a connection check", "ping_timeout");
         _pages.Add("Connection", ("Server", server), ("Reconnecting", again), ("Proxy", proxy), ("Advanced", advanced), ("Server features", Capabilities()));
 
         var identity = new Form();
@@ -550,7 +550,7 @@ internal sealed class NetworkEditor : Dialog
         _usesPinned = bouncer.AddCheck("Log in with the _certificate instead of the password", config.UsesBouncerCertificate);
         _sharesMutes = bouncer.AddCheck("Share _muted buffers with your other clients", config.SharesMutes);
         _sharesPins = bouncer.AddCheck("Share pinned buffers with your _other clients", config.SharesPins);
-        Own(bouncer, "_Show the bouncer itself in the buffer list, also when all is well", "show_bouncers");
+        Own(bouncer, "Always _show the bouncer in the buffer list", "show_bouncers");
 
         var certificate = new Form();
         _certificate = certificate.AddText("Certificate _file (blank for none)", config.CertificateFile);
@@ -706,12 +706,12 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "_Go to a channel when you join it", "focus_joined");
         Own(f, "Show the _topic when you join a channel", "show_topic_on_join");
         Own(f, "_List nicks when you join a channel", "names_on_join");
-        Own(f, "Only in channels with at most so many _people (0 for any number)", "names_on_join_limit");
+        Own(f, "List nicks only in channels with up to this many _people (0 for any number)", "names_on_join_limit");
         Own(f, "Ask the server for addresses, accounts and more of the people in a channel you _join", "channel_sync");
-        Own(f, "In channels with at _most so many people", "channel_max_who_sync");
-        Own(f, "Look up the accounts of at most so many who join at once, where the server doesn't say them (_0 for none)", "account_max_chase");
+        Own(f, "Ask for addresses and accounts only in channels with up to this _many people", "channel_max_who_sync");
+        Own(f, "Most accounts to look up when many people join at once, where the server doesn't say them (_0 for none)", "account_max_chase");
         Own(f, "Join any channel when _invited", "join_on_invite");
-        Own(f, "Join a channel when invited if it is one that is joined on _connecting", "join_auto_chans_on_invite");
+        Own(f, "Join when invited to one of my auto-join _channels", "join_auto_chans_on_invite");
         Own(f, "_Ask whether to join channels when invited", "invite_ask");
         Own(f, "_Rejoin a channel after being kicked", "rejoin_after_kick");
         Own(f, "Try again every five minutes when a channel is _unavailable for now, as after a netsplit", "channels_rejoin_unavailable");
@@ -734,15 +734,15 @@ internal sealed class NetworkEditor : Dialog
     {
         var f = new Form();
         Own(f, "Show /names in _columns", "names_columns");
-        Own(f, "Most colu_mns (0 for as many as fit)", "names_max_columns");
-        Own(f, "Widest li_ne of them, in characters (0 for the width of the list)", "names_max_width");
+        Own(f, "_Most columns for /names (0 for as many as fit)", "names_max_columns");
+        Own(f, "Lo_ngest line of /names, in characters (0 for the width of the list)", "names_max_width");
         Own(f, "Show hosts in joins, parts and _quits", "show_hosts");
         Own(f, "Group joins, _parts and quits in a row into one line", "group_traffic");
         Own(f, "Show a quit in only one channel, with the names o_f all of them", "show_quit_once");
         Own(f, "In a buffer with several channels, tell once who joins or leaves more than one of them", "show_joins_once");
         Own(f, "Show in channels when people go away and come bac_k", "show_away");
-        Own(f, "_Only in the open channel, and not in all that you share", "show_away_once");
-        Own(f, "_Tell the away message too, also my own", "show_away_message");
+        Own(f, "Show who goes away _or comes back only in the current channel", "show_away_once");
+        Own(f, "_Include away messages, also my own", "show_away_message");
         Own(f, "Tell chan_ges of modes in words", "show_modes_in_words");
         Own(f, "Show the account and _real name of who joins", "show_extended_join");
         Own(f, "Show who _logs in to an account or out of it", "show_account_notify");
@@ -827,7 +827,7 @@ internal sealed class NetworkEditor : Dialog
         Check(f, "Don't speak in the _background", c.Spoken.InBackground == false, v => c.Spoken.InBackground = v ? false : null);
         Own(f, "S_ummarize busy channels", "speech_summary");
         Own(f, "Read this many messages of a busy channel before summarizing", "speech_busy_count");
-        Own(f, "Counted in this many seconds", "speech_busy_seconds");
+        Own(f, "Seconds in which messages of a busy channel are counted", "speech_busy_seconds");
         _apply.Add(() => c.SpeechFormats = formats);
         return f;
     }
@@ -845,8 +845,8 @@ internal sealed class NetworkEditor : Dialog
         Own(f, "Errors from ser_vers and connections", "notify_errors");
         Own(f, "When a _login fails", "notify_login");
         Own(f, "When fri_ends come online", "notify_friends");
-        Own(f, "On servers that don't tell, ask who is online every (minutes)", "notify_check_time");
-        Own(f, "And ask whether friends are away every (minutes, 0 for never)", "notify_whois_time");
+        Own(f, "Check which friends are online every (minutes), on servers that don't tell", "notify_check_time");
+        Own(f, "Check whether friends are away every (minutes, 0 for never)", "notify_whois_time");
         Own(f, "_Reactions to your messages", "notify_reactions");
         Own(f, "Sho_w encrypted message text in notifications", "notify_encrypted");
         var friends = f.AddText("_Friends, one nick per line", string.Join(Environment.NewLine, c.Friends), hasLines: true);

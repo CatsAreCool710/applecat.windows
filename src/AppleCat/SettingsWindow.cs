@@ -532,7 +532,7 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         f.AddNote("These are for all networks. A network can have its own, under Connection in its settings.");
-        Check(f, "_Connect when AppleCat starts, to the networks that are set to", _p.ConnectsAtStart, v => _p.ConnectsAtStart = v);
+        Check(f, "_Connect at startup to networks with auto-connect on", _p.ConnectsAtStart, v => _p.ConnectsAtStart = v);
         Choice(f, "_IP version", AddressKinds, (int)_p.AddressKind, v => _p.AddressKind = (AddressKind)v);
         Check(f, "_Go over to IPv4 when a connection over IPv6 broke, until AppleCat is closed", _p.FallsBackToIPv4, v => _p.FallsBackToIPv4 = v);
         f.AddNote("Some routers make a computer lose its IPv6 address every few minutes, and the connection with it. AppleCat then connects over IPv4 where the server has that.");
@@ -547,17 +547,17 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Number(f, "_Seconds before connecting again (each try after waits twice as long)", _p.ReconnectSeconds, 5, 600, v => _p.ReconnectSeconds = v);
         Number(f, "_Most seconds between two tries", _p.LongestReconnectSeconds, 5, 3600, v => _p.LongestReconnectSeconds = v);
-        Number(f, "_Give up after this many tries that failed (0 to go on for ever)", _p.ReconnectTries, 0, 1000, v => _p.ReconnectTries = v);
+        Number(f, "_Give up after this many failed tries (0 to keep trying)", _p.ReconnectTries, 0, 1000, v => _p.ReconnectTries = v);
         Choice(f, "_Channels to join again", RejoinKinds, (int)_p.Rejoins, v => _p.Rejoins = (RejoinKind)v);
         Number(f, "Seconds _between two checks that the server is still there", _p.PingSeconds, 10, 600, v => _p.PingSeconds = v);
-        Number(f, "Seconds that the server has to _answer such a check", _p.PingTimeout, 5, 600, v => _p.PingTimeout = v);
+        Number(f, "Seconds to wait for _an answer to a connection check", _p.PingTimeout, 5, 600, v => _p.PingTimeout = v);
         return f;
     }
 
     private Form Bouncers()
     {
         var f = new Form();
-        Check(f, "_Show bouncers themselves in the buffer list, also when all is well", _p.ShowsBouncers, v => _p.ShowsBouncers = v);
+        Check(f, "Always _show bouncers in the buffer list", _p.ShowsBouncers, v => _p.ShowsBouncers = v);
         Check(f, "_Add networks that were added to my bouncer elsewhere, without asking", _p.AddsBouncerNetworks, v => _p.AddsBouncerNetworks = v);
         f.AddNote("Otherwise soju or ZNC itself is only in the list while you are at it, or while it can't connect. Ctrl+Shift+B opens its window from anywhere.");
         return f;
@@ -567,7 +567,7 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         Number(f, "_Milliseconds between lines when many are sent (0 for no wait)", _p.SendDelay, 0, 60_000, v => _p.SendDelay = v);
-        Number(f, "_Lines that go out before that wait begins", _p.SendAtOnce, 1, 50, v => _p.SendAtOnce = v);
+        Number(f, "_Lines sent at once before the wait begins", _p.SendAtOnce, 1, 50, v => _p.SendAtOnce = v);
         f.AddNote("Servers disconnect who sends too fast. A bouncer paces lines itself, so nothing waits here with one. A network can have its own numbers, or another speed, under Connection, Advanced in its settings.");
         return f;
     }
@@ -662,9 +662,9 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Choice(f, "Run /exec commands _with", ["The Command Prompt", "PowerShell"], (int)_p.ExecShell, v => _p.ExecShell = (ExecShell)Math.Max(0, v));
         Folder(f, "_Folder to run them in (blank for your own)", _p.ExecFolder, v => _p.ExecFolder = v);
-        Choice(f, "_Say that a program ended", ["Always", "Only when its code isn't 0", "Never"], (int)_p.ExecEnding, v => _p.ExecEnding = (ExecEnding)Math.Max(0, v));
-        Number(f, "_Lines to show of one program at most (0 for all)", _p.ExecShown, 0, 100_000, v => _p.ExecShown = v);
-        Number(f, "Lines to s_end of one program at most (0 for all)", _p.ExecSent, 0, 100_000, v => _p.ExecSent = v);
+        Choice(f, "_Say when an /exec program ends", ["Always", "Only when its code isn't 0", "Never"], (int)_p.ExecEnding, v => _p.ExecEnding = (ExecEnding)Math.Max(0, v));
+        Number(f, "Most _lines to show from one /exec program (0 for all)", _p.ExecShown, 0, 100_000, v => _p.ExecShown = v);
+        Number(f, "Most lin_es to send from one /exec program (0 for all)", _p.ExecSent, 0, 100_000, v => _p.ExecSent = v);
         f.AddNote("Type /exec and a command in the message box to run it, such as /exec ipconfig. It runs without a question.");
         return f;
     }
@@ -706,7 +706,7 @@ internal sealed partial class SettingsWindow : Dialog
         Changed();
         Number(f, "Have the site _delete it after this many days", _p.PasteDays, 1, 365, v => _p.PasteDays = v);
         Text(f, "_End of a message that goes on in the next one, such as ...", _p.SplitLineEnd, v => _p.SplitLineEnd = v, Options.WhyNotMark);
-        Text(f, "Sta_rt of that next one", _p.SplitLineStart, v => _p.SplitLineStart = v, Options.WhyNotMark);
+        Text(f, "Sta_rt of a message that continues the last one", _p.SplitLineStart, v => _p.SplitLineStart = v, Options.WhyNotMark);
         Check(f, "Ask before a pasted _command runs", _p.AsksAboutPastedCommands, v => _p.AsksAboutPastedCommands = v);
         f.AddNote("Anyone who has the link can read what is on a paste site. The site sees your address, or that of your proxy. Sites that run PrivateBin get the text encrypted, and the key is only in the link. Sites that have only certain times take the next longer one, and paste.rs decides itself.");
         return f;
@@ -753,8 +753,8 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "_Page up and Page down in the message box scroll the messages", _p.PagesFromBox, v => _p.PagesFromBox = v);
-        Check(f, "They go _half a page, so that some lines stay in sight", _p.ScrollsHalfPages, v => _p.ScrollsHalfPages = v);
-        Number(f, "Show Jump to _latest once so many newer messages are below (0 for never)", _p.JumpsToLatestAfter, 0, 10000, v => _p.JumpsToLatestAfter = v);
+        Check(f, "Page up and Page down scroll _half a page, so that some lines stay in sight", _p.ScrollsHalfPages, v => _p.ScrollsHalfPages = v);
+        Number(f, "Show Jump to _latest after this many newer messages (0 for never)", _p.JumpsToLatestAfter, 0, 10000, v => _p.JumpsToLatestAfter = v);
         Check(f, "Show _Jump to first unread while that message is out of sight", _p.JumpsToUnread, v => _p.JumpsToUnread = v);
         Check(f, "Ctrl with the mouse _wheel changes the zoom", _p.ZoomsWithWheel, v => _p.ZoomsWithWheel = v);
         Choice(f, "A _double click or Enter on a nick", ["Opens a private chat", "Looks them up (WHOIS)", "Writes the nick in the message box"], (int)_p.NickClick, v => _p.NickClick = (NickAction)Math.Max(0, v));
@@ -780,7 +780,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Who goes _away and comes back, where that is shown", _p.SpeaksAway, v => _p.SpeaksAway = v);
         Check(f, "The first suggestion _when you pause while typing", _p.SpeaksSuggestions, v => _p.SpeaksSuggestions = v);
         var scripts = Check(f, "Scripts and plu_gins", _p.SpeaksScripts, v => _p.SpeaksScripts = v);
-        Number(f, "At most this many things from t_hem in 10 seconds (0 for no limit)", _p.ScriptSpeechLimit, 0, 1000, v => _p.ScriptSpeechLimit = v);
+        Number(f, "Most t_hings scripts and plugins can say in 10 seconds (0 for no limit)", _p.ScriptSpeechLimit, 0, 1000, v => _p.ScriptSpeechLimit = v);
         LevelsField(f, "Spoken _levels", _p.SpokenLevels, v => _p.SpokenLevels = v);
         var silent = f.AddText("_Don't speak messages containing (one per line, * is a wildcard)", string.Join(Environment.NewLine, _p.SpeechFilters), hasLines: true);
         IfChanged(() => silent.Text, v => _p.SpeechFilters = Lines(v));
@@ -792,9 +792,9 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "Speak incoming messages when AppleCat is in the _background", _p.SpeaksInBackground, v => _p.SpeaksInBackground = v);
-        Check(f, "_Only mentions, private messages and notices to me", _p.SpeaksOnlyPersonalInBackground, v => _p.SpeaksOnlyPersonalInBackground = v);
-        Check(f, "Who is _typing", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
-        Check(f, "Who goes _away and comes back, where that is shown", _p.SpeaksAwayInBackground, v => _p.SpeaksAwayInBackground = v);
+        Check(f, "In the background, speak _only mentions, private messages and notices to me", _p.SpeaksOnlyPersonalInBackground, v => _p.SpeaksOnlyPersonalInBackground = v);
+        Check(f, "In _the background, speak who is typing", _p.SpeaksTypingInBackground, v => _p.SpeaksTypingInBackground = v);
+        Check(f, "In the background, speak who goes _away and comes back, where that is shown", _p.SpeaksAwayInBackground, v => _p.SpeaksAwayInBackground = v);
         Check(f, "Speak while the computer is _locked", _p.SpeaksWhenLocked, v => _p.SpeaksWhenLocked = v);
         f.AddNote("Typing and going away have their own choice here. Otherwise it is the same as on the first tab, also for the buffers that are read.");
         return f;
@@ -806,7 +806,7 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "_Summarize busy channels", _p.SumsUpBusyChannels, v => _p.SumsUpBusyChannels = v);
         Number(f, "Read this man_y messages of a busy channel before summarizing", _p.BusyCount, 1, 100, v => _p.BusyCount = v);
-        Number(f, "Counted in this many secon_ds", _p.BusySeconds, 1, 120, v => _p.BusySeconds = v);
+        Number(f, "Secon_ds in which messages of a busy channel are counted", _p.BusySeconds, 1, 120, v => _p.BusySeconds = v);
         Number(f, "When I come back, say what I _missed after this many minutes in other programs (0 for never)", _p.CatchUpMinutes, 0, 1440, v => _p.CatchUpMinutes = v);
         Check(f, "What I missed: _who wrote", _p.MissedPeople, v => _p.MissedPeople = v);
         Check(f, "What I missed: who wrote m_ost", _p.MissedMost, v => _p.MissedMost = v);
@@ -869,8 +869,8 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Hide _joins, parts, quits and nick changes from inactive nicks", _p.HidesIdleTraffic, v => _p.HidesIdleTraffic = v);
         Check(f, "_Group joins, parts and quits in a row into one line", _p.GroupsTraffic, v => _p.GroupsTraffic = v);
         Check(f, "Combine netspli_ts into one line", _p.FoldsNetsplits, v => _p.FoldsNetsplits = v);
-        Number(f, "Name at most so many who quit in a netsplit (0 for all)", _p.MostSplitNicks, 0, 1000, v => _p.MostSplitNicks = v);
-        Number(f, "And so many who are back (0 for all)", _p.MostNetjoinNicks, 0, 1000, v => _p.MostNetjoinNicks = v);
+        Number(f, "Most nicks to name when a netsplit begins (0 for all)", _p.MostSplitNicks, 0, 1000, v => _p.MostSplitNicks = v);
+        Number(f, "Most nicks to name when a netsplit ends (0 for all)", _p.MostNetjoinNicks, 0, 1000, v => _p.MostNetjoinNicks = v);
         Check(f, "Show a quit in only one channel, with the names of all of them", _p.ShowsQuitOnce, v => _p.ShowsQuitOnce = v);
         Check(f, "In a buffer with several channels, tell once who joins or leaves more than one of them", _p.ShowsJoinsOnce, v => _p.ShowsJoinsOnce = v);
         Number(f, "Inactive after (_minutes)", _p.IdleMinutes, 1, 1440, v => _p.IdleMinutes = v);
@@ -883,13 +883,13 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "_Go to a channel when you join it", _p.GoesToJoined, v => _p.GoesToJoined = v);
         Check(f, "Show the _topic when you join a channel", _p.ShowsTopicOnJoin, v => _p.ShowsTopicOnJoin = v);
         Check(f, "_List nicks when you join a channel", _p.ListsNicksOnJoin, v => _p.ListsNicksOnJoin = v);
-        Number(f, "Only in channels with at most so many _people (0 for any number)", _p.MostNicksOnJoin, 0, 100_000, v => _p.MostNicksOnJoin = v);
+        Number(f, "List nicks only in channels with up to this many _people (0 for any number)", _p.MostNicksOnJoin, 0, 100_000, v => _p.MostNicksOnJoin = v);
         Check(f, "Ask the server for addresses, accounts and more of the people in a channel you _join", _p.SyncsChannels, v => _p.SyncsChannels = v);
-        Number(f, "In channels with at _most so many people", _p.MostToAskAbout, 1, 100_000, v => _p.MostToAskAbout = v);
-        Number(f, "Look up the accounts of at most so many who join at once, where the server doesn't say them (_0 for none)", _p.MostAccountsToAsk, 0, 1000, v => _p.MostAccountsToAsk = v);
+        Number(f, "Ask for addresses and accounts only in channels with up to this _many people", _p.MostToAskAbout, 1, 100_000, v => _p.MostToAskAbout = v);
+        Number(f, "Most accounts to look up when many people join at once, where the server doesn't say them (_0 for none)", _p.MostAccountsToAsk, 0, 1000, v => _p.MostAccountsToAsk = v);
         Check(f, "On connecting, go back to every channel that I was in, not only to those I a_dded", _p.KeepsJoined, v => _p.KeepsJoined = v);
         Check(f, "Join any channel when _invited", _p.JoinsOnInvite, v => _p.JoinsOnInvite = v);
-        Check(f, "Join a channel when invited if it is one that is joined on _connecting", _p.JoinsKnownOnInvite, v => _p.JoinsKnownOnInvite = v);
+        Check(f, "Join when invited to one of my auto-join _channels", _p.JoinsKnownOnInvite, v => _p.JoinsKnownOnInvite = v);
         Check(f, "_Ask whether to join channels when invited", _p.AsksOnInvite, v => _p.AsksOnInvite = v);
         Check(f, "_Rejoin a channel after being kicked", _p.RejoinsAfterKick, v => _p.RejoinsAfterKick = v);
         Check(f, "Try again every five minutes when a channel is _unavailable for now, as after a netsplit", _p.RejoinsUnavailable, v => _p.RejoinsUnavailable = v);
@@ -924,12 +924,12 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         Check(f, "S_how /names in columns", _p.ListsNicksInColumns, v => _p.ListsNicksInColumns = v);
-        Number(f, "_Most columns (0 for as many as fit)", _p.NamesColumns, 0, 100, v => _p.NamesColumns = v);
-        Number(f, "_Widest line of them, in characters (0 for the width of the list)", _p.NamesWidth, 0, 1000, v => _p.NamesWidth = v);
+        Number(f, "_Most columns for /names (0 for as many as fit)", _p.NamesColumns, 0, 100, v => _p.NamesColumns = v);
+        Number(f, "Longest line of /names, in characters (0 for the _width of the list)", _p.NamesWidth, 0, 1000, v => _p.NamesWidth = v);
         Check(f, "Show hosts in joins, parts and _quits", _p.ShowsHosts, v => _p.ShowsHosts = v);
         Check(f, "Show in channels when people go away and come bac_k", _p.ShowsAway, v => _p.ShowsAway = v);
-        Check(f, "Only in the open _channel, and not in all that you share", _p.ShowsAwayOnce, v => _p.ShowsAwayOnce = v);
-        Check(f, "_Tell the away message too, also my own", _p.ShowsAwayMessage, v => _p.ShowsAwayMessage = v);
+        Check(f, "Show who goes away or _comes back only in the current channel", _p.ShowsAwayOnce, v => _p.ShowsAwayOnce = v);
+        Check(f, "_Include away messages, also my own", _p.ShowsAwayMessage, v => _p.ShowsAwayMessage = v);
         Check(f, "Tell chan_ges of modes in words", _p.ShowsModesInWords, v => _p.ShowsModesInWords = v);
         Check(f, "Show the account and _real name of who joins", _p.ShowsExtendedJoins, v => _p.ShowsExtendedJoins = v);
         Check(f, "Show who _logs in to an account or out of it", _p.ShowsAccounts, v => _p.ShowsAccounts = v);
@@ -970,7 +970,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Show what the server s_upports when connecting (005)", _p.ShowsServerSupport, v => _p.ShowsServerSupport = v);
         Check(f, "Show the server's _greeting, such as its version and how many people are there", _p.ShowsGreeting, v => _p.ShowsGreeting = v);
         Check(f, "Show what the server _offers and what is used of it (IRCv3 capabilities)", _p.ShowsCapabilities, v => _p.ShowsCapabilities = v);
-        Check(f, "Put messages in a window that collects their _level, not in their own channel or chat", _p.ChecksLevelFirst, v => _p.ChecksLevelFirst = v);
+        Check(f, "Put messages in the buffer for their _level, not in their own channel or chat", _p.ChecksLevelFirst, v => _p.ChecksLevelFirst = v);
         LevelsField(f, "Default window level_s", _p.DefaultLevels, v => _p.DefaultLevels = v);
         return f;
     }
@@ -1404,7 +1404,7 @@ internal sealed partial class SettingsWindow : Dialog
             IfChanged(() => IsOwn() ? copied.Text.Trim() : copies.SelectedIndex < 0 || copies.SelectedIndex == usual ? "" : ways[copies.SelectedIndex].Format, keep);
         }
 
-        Check(f, "Close a buffer of your own with the last channel in it", _p.ClosesEmptyWindows, v => _p.ClosesEmptyWindows = v);
+        Check(f, "Close my own buffers when their last channel closes", _p.ClosesEmptyWindows, v => _p.ClosesEmptyWindows = v);
         Check(f, "In a buffer with several channels, also name the one you type to", _p.NamesActiveChannel, v => _p.NamesActiveChannel = v);
         Choice(f, "Closing a channel that you are _in", ["Leaves and closes it", "Asks first", "Leaves it but keeps it open, and closes it the next time"], (int)_p.JoinedClosing, v => _p.JoinedClosing = (JoinedClosing)Math.Max(0, v));
         var close = f.AddChoice("Ctrl+_W closes", ["The buffer", "The window"], (int)_p.CloseKey);
@@ -1422,11 +1422,11 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Open buffers at the first _unread message", _p.OpensAtUnread, v => _p.OpensAtUnread = v);
         Check(f, "Marks beside the scroll bar", _p.ShowsScrollMarks, v => _p.ShowsScrollMarks = v);
         f.AddNote("They show where mentions, bookmarks, found messages and the first unread one are. A click goes there.");
-        Choice(f, "_Return to the list at", ["Last position", "Newest message"], _p.ListStartsAtNewest ? 1 : 0, v => _p.ListStartsAtNewest = v == 1);
+        Choice(f, "Coming _back to the message list goes to", ["Last position", "Newest message"], _p.ListStartsAtNewest ? 1 : 0, v => _p.ListStartsAtNewest = v == 1);
         Number(f, "Show only the start of messages _longer than (characters, 0 for never)", _p.FoldsMessagesAt, 0, 100000, v => _p.FoldsMessagesAt = v is > 0 and < 100 ? 100 : v);
         f.AddNote("Enter on such a message shows all of it. When it arrives, it is spoken whole.");
         Way("Copy _messages as", "Cus_tom copy format, such as {nick}: {message}", _p.CopyFormat, 0, v => _p.CopyFormat = v);
-        Way("The _other format", "Custom other _format, such as {message}", _p.OtherCopyFormat, 1, v => _p.OtherCopyFormat = v);
+        Way("Sec_ond copy format", "Custom second _format, such as {message}", _p.OtherCopyFormat, 1, v => _p.OtherCopyFormat = v);
         f.AddNote("Ctrl+C in the message list copies the first way, and Ctrl+Shift+C copies a link. Number keys, under Keyboard shortcuts, has which keys use which format. "
                 + "Other shortcuts can copy only what was said, with the time, or the nick.");
         return f;
@@ -1440,7 +1440,7 @@ internal sealed partial class SettingsWindow : Dialog
         Percent(f, "Text size of the message _box", _partSizes, _p.BoxSize, (p, v) => p.BoxSize = v);
         Percent(f, "Text size of the buffer l_ist", _partSizes, _p.TreeSize, (p, v) => p.TreeSize = v);
         AddDensity(f);
-        Number(f, "Lag in the status bar only above, in hundredths of a second (0 for always)", _p.LeastLag, 0, 6000, v => _p.LeastLag = v);
+        Number(f, "Show lag in the status bar only above, in hundredths of a second (0 for always)", _p.LeastLag, 0, 6000, v => _p.LeastLag = v);
         Check(f, "_Always on top of other programs", _p.StaysOnTop, v => _p.StaysOnTop = v);
         Check(f, "Pictures of netw_orks in the buffer list", _p.ShowsNetworkIcons, v => _p.ShowsNetworkIcons = v);
         f.AddNote("The sites that have these pictures can see your IP address.");
@@ -1468,7 +1468,7 @@ internal sealed partial class SettingsWindow : Dialog
         Number(f, "Width _of the nick list", _p.NickListWidth, 60, 1000, v => _p.NickListWidth = v);
         Check(f, "_Hide lists while the window is too narrow for them", _p.HidesListsWhenNarrow, v => _p.HidesListsWhenNarrow = v);
         Number(f, "Lines of the message bo_x while it is empty", _p.BoxLinesAtLeast, 1, 30, v => _p.BoxLinesAtLeast = v);
-        Number(f, "Lines that it _grows to", _p.BoxLines, 1, 30, v => _p.BoxLines = v);
+        Number(f, "Most lines the message box _grows to", _p.BoxLines, 1, 30, v => _p.BoxLines = v);
         Check(f, "Button with _your nick beside the message box, for the mouse", _p.ShowsNickButton, v => _p.ShowsNickButton = v);
         Number(f, "Recent buffers in the menu of the tas_kbar button (0 for none)", _p.IconMenuBuffers, 0, 20, v => _p.IconMenuBuffers = v);
         if (Portable.IsPortable)
@@ -1642,10 +1642,10 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "When friends _go offline", _p.NotifiesFriendsGone, v => _p.NotifiesFriendsGone = v);
         Check(f, "_Reactions to your messages", _p.NotifiesReactions, v => _p.NotifiesReactions = v);
         Check(f, "Pop up even if a _screen reader has read the message", _p.PopsUpSpoken, v => _p.PopsUpSpoken = v);
-        Check(f, "While AppleCat is in front too, for buffers that aren't open", _p.NotifiesInFront, v => _p.NotifiesInFront = v);
+        Check(f, "Notify me while AppleCat is in front too, for buffers that aren't open", _p.NotifiesInFront, v => _p.NotifiesInFront = v);
         Rest(f, shows);
-        Number(f, "On servers that don't tell, ask who is online every (minutes)", _p.FriendCheckMinutes, 1, 60, v => _p.FriendCheckMinutes = v);
-        Number(f, "And ask whether friends are a_way every (minutes, 0 for never)", _p.FriendWhoisMinutes, 0, 1440, v => _p.FriendWhoisMinutes = v);
+        Number(f, "Check which friends are online every (minutes), on servers that don't tell", _p.FriendCheckMinutes, 1, 60, v => _p.FriendCheckMinutes = v);
+        Number(f, "Check _whether friends are away every (minutes, 0 for never)", _p.FriendWhoisMinutes, 0, 1440, v => _p.FriendWhoisMinutes = v);
         if (_app is { Networks.Count: > 0 } app)
         {
             var test = MakeButton("Sen_d a test notification", () => _ = Commands.RunOwnAsync(app, app.Current ?? app.Networks[0].Server, "notifications", "test"));
@@ -1657,7 +1657,7 @@ internal sealed partial class SettingsWindow : Dialog
         Check(f, "Flash the task_bar button", _p.FlashesTaskbar, v => _p.FlashesTaskbar = v);
         Check(f, "Show how many wait _on the taskbar button", _p.ShowsWaitingOnTaskbar, v => _p.ShowsWaitingOnTaskbar = v);
         Number(f, "Repeat the so_und until read, every (minutes, 0 for never)", _p.RemindMinutes, 0, 1440, v => _p.RemindMinutes = v);
-        Number(f, "Repeat it at most this many t_imes (0 for until read)", _p.RemindTimes, 0, 100, v => _p.RemindTimes = v);
+        Number(f, "Repeat the sound at most th_is many times (0 for until read)", _p.RemindTimes, 0, 100, v => _p.RemindTimes = v);
         return f;
     }
 
@@ -1696,7 +1696,7 @@ internal sealed partial class SettingsWindow : Dialog
             _p.PlaysEveryMissed = v == 2;
             _p.PlaysMissedSound = v != 0;
         });
-        Number(f, "They are missed when older _than (minutes)", _p.MissedMinutes, 0, 1440, v => _p.MissedMinutes = v);
+        Number(f, "Messages count as missed when older _than (minutes)", _p.MissedMinutes, 0, 1440, v => _p.MissedMinutes = v);
         return f;
     }
 
@@ -1728,8 +1728,8 @@ internal sealed partial class SettingsWindow : Dialog
         buttons.Children.Add(MakeButton("_Hear", () => WithPerson(p => HearSound(p.Sound))));
         buttons.Children.Add(MakeButton("Mana_ge people sounds…", ManagePeopleSounds));
         f.Children.Add(buttons);
-        Check(f, "Hear them from _every buffer, also when other sounds only play for the current one", _p.PersonSoundsEverywhere, v => _p.PersonSoundsEverywhere = v);
-        Check(f, "Hear them where I _turned sounds off too", _p.PersonSoundsWhereMuted, v => _p.PersonSoundsWhereMuted = v);
+        Check(f, "Play people's sounds from _every buffer, even when other sounds play only for the current one", _p.PersonSoundsEverywhere, v => _p.PersonSoundsEverywhere = v);
+        Check(f, "Play people's sounds even where I _turned sounds off", _p.PersonSoundsWhereMuted, v => _p.PersonSoundsWhereMuted = v);
         Choice(f, "When one of them _mentions me, play", ["The mention sound", "Their sound", "Both"], (int)_p.PersonSoundsOnMention, v => _p.PersonSoundsOnMention = (MentionSound)Math.Max(0, v));
         var before = _soundsOfPeople.ToList();
         _apply.Add(() =>
@@ -1853,9 +1853,9 @@ internal sealed partial class SettingsWindow : Dialog
         Number(f, "Shortest time between sounds of _mentions and private messages (milliseconds)", _p.AlertGap, 0, 5000, v => _p.AlertGap = v);
         Check(f, "_Always play important sounds", _p.AlwaysPlaysImportant, v => _p.AlwaysPlaysImportant = v);
         Check(f, "Mute mentions and private messages _during a flood of them", _p.QuietsFloods, v => _p.QuietsFloods = v);
-        Number(f, "It is a flood aft_er this many", _p.FloodCount, 1, 100, v => _p.FloodCount = v);
-        Number(f, "In this many _seconds", _p.FloodSeconds, 1, 600, v => _p.FloodSeconds = v);
-        Number(f, "It is over after this many _quiet seconds", _p.FloodLull, 1, 600, v => _p.FloodLull = v);
+        Number(f, "It is a flood aft_er this many mentions and private messages", _p.FloodCount, 1, 100, v => _p.FloodCount = v);
+        Number(f, "_Seconds in which that many make a flood of mentions", _p.FloodSeconds, 1, 600, v => _p.FloodSeconds = v);
+        Number(f, "_Quiet seconds that end a flood of mentions", _p.FloodLull, 1, 600, v => _p.FloodLull = v);
         Rest(f, limits);
         return f;
     }
@@ -2232,7 +2232,7 @@ internal sealed partial class SettingsWindow : Dialog
         Text(f, "_Nick while I'm away, such as $N|away (blank to keep mine)", _p.AwayNick, v => _p.AwayNick = string.Concat(v.Where(c => !char.IsWhiteSpace(c))));
         Number(f, "Mark me away after (_minutes without keyboard or mouse, 0 for never)", _p.AutoAwayMinutes, 0, 1440, v => _p.AutoAwayMinutes = v);
         Check(f, "Mark me away while the computer is _locked", _p.IsAwayWhenLocked, v => _p.IsAwayWhenLocked = v);
-        Check(f, "Do _both on bouncers too", _p.AutoAwayOnBouncers, v => _p.AutoAwayOnBouncers = v);
+        Check(f, "Mark me away automatically on _bouncers too", _p.AutoAwayOnBouncers, v => _p.AutoAwayOnBouncers = v);
         Check(f, "Mark me back when I _send a message", _p.ReturnsOnWriting, v => _p.ReturnsOnWriting = v);
         Check(f, "Answer _private messages while I'm away, once for each person", _p.AnswersWhenAway, v => _p.AnswersWhenAway = v);
         Text(f, "Ans_wer", _p.AwayAnswer, v => _p.AwayAnswer = v);
@@ -2247,8 +2247,8 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         Number(f, "Answer the same person _again after (minutes, 0 for once until I'm back)", _p.AwayAnswerAgainMinutes, 0, 1440, v => _p.AwayAnswerAgainMinutes = v);
-        Number(f, "Answer at _most (people in a short time)", _p.AwayAnswersAtMost, 1, 100, v => _p.AwayAnswersAtMost = v);
-        Number(f, "That short time (_seconds)", _p.AwayAnswerSpanSeconds, 1, 3600, v => _p.AwayAnswerSpanSeconds = v);
+        Number(f, "_Most people to answer in a short time", _p.AwayAnswersAtMost, 1, 100, v => _p.AwayAnswersAtMost = v);
+        Number(f, "_Seconds that count as a short time for answers", _p.AwayAnswerSpanSeconds, 1, 3600, v => _p.AwayAnswerSpanSeconds = v);
         Number(f, "Answer only messages _newer than (minutes)", _p.AwayAnswerNewerThanMinutes, 1, 1440, v => _p.AwayAnswerNewerThanMinutes = v);
         Number(f, "Tell a _channel again that I'm away after (minutes, 0 for every time)", _p.AwayNewsGapMinutes, 0, 1440, v => _p.AwayNewsGapMinutes = v);
         f.AddNote("Someone who isn't answered because of these limits is when they write again.");
@@ -2311,7 +2311,7 @@ internal sealed partial class SettingsWindow : Dialog
             _ => $"{d} days",
         }, _p.HistoryDays, _ => { }, out _days);
         Check(f, "Save _joins, parts, quits and other events", _p.KeepsEvents, v => _p.KeepsEvents = v);
-        _eventDays = Number(f, "Keep those _events for (days, 0 for as long as messages)", _p.EventDays, 0, 36500, _ => { });
+        _eventDays = Number(f, "Keep joins, parts and other _events for (days, 0 for as long as messages)", _p.EventDays, 0, 36500, _ => { });
         _megabytes = Number(f, "Largest history (_megabytes, 0 for no limit)", _p.HistoryMegabytes, 0, 1000000, _ => { });
         Choice(f, "_When a chat or channel is closed", ["Keep its history", "Delete its history", "Ask"], (int)_p.ClosedHistory, v => _p.ClosedHistory = (ClosedHistory)Math.Max(0, v));
         Check(f, "Load only messages when going bac_k, without joins, parts and quits", _p.LoadsOnlyMessages, v => _p.LoadsOnlyMessages = v);
@@ -2441,7 +2441,7 @@ internal sealed partial class SettingsWindow : Dialog
 
         site.SelectionChanged += (_, _) => Changed();
         Changed();
-        Check(f, "U_se the site also where the server takes files", _p.UploadsToSiteFirst, v => _p.UploadsToSiteFirst = v);
+        Check(f, "Always use my upload _site, even if the server takes files", _p.UploadsToSiteFirst, v => _p.UploadsToSiteFirst = v);
         Check(f, "_Remove hidden data from JPEG, PNG and GIF pictures you upload, and ask about others that have it", _p.CleansPictures, v => _p.CleansPictures = v);
         var import = MakeButton("I_mport a ShareX file…", () =>
         {
@@ -2485,8 +2485,8 @@ internal sealed partial class SettingsWindow : Dialog
         IfChanged(() => unwanted.Text, v => _p.UnwantedSites = Lines(v));
         Check(f, "Make _e-mail addresses links", _p.LinksMail, v => _p.LinksMail = v);
         Check(f, "Look up the titles of lin_ks in new messages", _p.ShowsLinkTitles, v => _p.ShowsLinkTitles = v);
-        Check(f, "Show the _pictures of links in new messages, too", _p.ShowsLinkPictures, v => _p.ShowsLinkPictures = v);
-        Number(f, "_Most width of these pictures, in pixels", _p.LinkPictureWidth, 80, 1200, v => _p.LinkPictureWidth = v);
+        Check(f, "Show the _pictures of links in new messages", _p.ShowsLinkPictures, v => _p.ShowsLinkPictures = v);
+        Number(f, "Largest _width of link pictures, in pixels", _p.LinkPictureWidth, 80, 1200, v => _p.LinkPictureWidth = v);
         Check(f, "Show the title and picture of a page while the mouse p_oints at its link", _p.ShowsLinkCards, v => _p.ShowsLinkCards = v);
         f.AddNote("For titles and pictures, the sites of the links see your address, or that of your proxy. Without this, the menu of a message can still look up its link or show its picture.");
         return f;
@@ -2497,10 +2497,10 @@ internal sealed partial class SettingsWindow : Dialog
         var f = new Form();
         Check(f, "Warn _about people who pass for NickServ or a friend, or want you to type a dangerous command", _p.WarnsOfScams, v => _p.WarnsOfScams = v);
         var guard = Check(f, "_Spam protection: show spam without speech, sounds or notifications", _p.GuardsSpam, v => _p.GuardsSpam = v);
-        Check(f, "_Don't show it at all", _p.HidesSpam, v => _p.HidesSpam = v);
+        Check(f, "Hi_de spam completely", _p.HidesSpam, v => _p.HidesSpam = v);
         Number(f, "It is spam when the same text comes this many _times", _p.SpamRepeats, 2, 50, v => _p.SpamRepeats = v);
-        Number(f, "In this _many seconds", _p.SpamSeconds, 5, 3600, v => _p.SpamSeconds = v);
-        Number(f, "And when a message _names this many people in the channel (0 for no limit)", _p.SpamNames, 0, 100, v => _p.SpamNames = v);
+        Number(f, "Seconds in which repeated text counts as spa_m", _p.SpamSeconds, 5, 3600, v => _p.SpamSeconds = v);
+        Number(f, "It is spam when a message _names this many people in the channel (0 for no limit)", _p.SpamNames, 0, 100, v => _p.SpamNames = v);
         Number(f, "_Ignore who sent spam for this many minutes (0 for not at all)", _p.SpamIgnoreMinutes, 0, 10080, v => _p.SpamIgnoreMinutes = v);
         Rest(f, guard);
         f.AddNote("Messages from friends, people with a status in the channel and people you have written to are never spam. Caught spam in the Tools menu, or /spam, lists what was caught.");
@@ -2511,9 +2511,9 @@ internal sealed partial class SettingsWindow : Dialog
     {
         var f = new Form();
         LevelsField(f, "Ignore whoever _floods you with these", _p.AutoIgnoreLevels, v => _p.AutoIgnoreLevels = v);
-        Number(f, "For this many _minutes", _p.AutoIgnoreMinutes, 1, 10080, v => _p.AutoIgnoreMinutes = v);
-        Number(f, "More _than this many of a kind are a flood", _p.AutoIgnoreLines, 1, 100, v => _p.AutoIgnoreLines = v);
-        Number(f, "When they come within this many _seconds", _p.AutoIgnoreSeconds, 1, 600, v => _p.AutoIgnoreSeconds = v);
+        Number(f, "_Minutes to ignore someone who floods", _p.AutoIgnoreMinutes, 1, 10080, v => _p.AutoIgnoreMinutes = v);
+        Number(f, "It is a flood after more _than this many messages of a kind", _p.AutoIgnoreLines, 1, 100, v => _p.AutoIgnoreLines = v);
+        Number(f, "_Seconds in which a flood is counted", _p.AutoIgnoreSeconds, 1, 600, v => _p.AutoIgnoreSeconds = v);
         f.AddNote("Nothing in the first field turns it off. Good ones are MSGS, NOTICES, CTCPS and INVITES, and PUBLIC for messages in channels. Friends, people with a status in the channel and people you have written to are never ignored for it. AppleCat tells you when it ignores someone.");
         return f;
     }
@@ -2537,14 +2537,14 @@ internal sealed partial class SettingsWindow : Dialog
         var next = Choice(f, "Go to _buffers 11 to 20 with a number and", held, (int)_p.MoreConversationKeys, v => _p.MoreConversationKeys = (NumberKeys)Math.Max(0, v));
         var messages = Choice(f, "The newest _messages with a number and", held, (int)_p.MessageKeys, v => _p.MessageKeys = (NumberKeys)Math.Max(0, v));
         Check(f, "/3 goes to buffer 3, an_d so on", _p.HasNumberCommands, v => _p.HasNumberCommands = v);
-        Does("P_ressed once", _p.MessageOnce, v => _p.MessageOnce = v);
-        Does("Pressed _twice", _p.MessageTwice, v => _p.MessageTwice = v);
-        Does("Pressed three t_imes", _p.MessageThrice, v => _p.MessageThrice = v);
-        var more = Choice(f, "More with the s_ame messages, a number and", held, (int)_p.OtherMessageKeys, v => _p.OtherMessageKeys = (NumberKeys)Math.Max(0, v));
-        Does("Those pressed _once", _p.OtherMessageOnce, v => _p.OtherMessageOnce = v);
-        Does("Those pressed t_wice", _p.OtherMessageTwice, v => _p.OtherMessageTwice = v);
-        Does("Those pressed t_hree times", _p.OtherMessageThrice, v => _p.OtherMessageThrice = v);
-        KeepApart((conversations, "Buffers 1 to 10"), (next, "Buffers 11 to 20"), (messages, "The newest messages"), (more, "More with the same messages"));
+        Does("Newest messages, p_ressed once", _p.MessageOnce, v => _p.MessageOnce = v);
+        Does("Newest messages, pressed _twice", _p.MessageTwice, v => _p.MessageTwice = v);
+        Does("Newest messages, pressed three t_imes", _p.MessageThrice, v => _p.MessageThrice = v);
+        var more = Choice(f, "Second set of keys for the newest messages, _a number and", held, (int)_p.OtherMessageKeys, v => _p.OtherMessageKeys = (NumberKeys)Math.Max(0, v));
+        Does("Second set, pressed _once", _p.OtherMessageOnce, v => _p.OtherMessageOnce = v);
+        Does("Second set, pressed t_wice", _p.OtherMessageTwice, v => _p.OtherMessageTwice = v);
+        Does("Second set, pressed t_hree times", _p.OtherMessageThrice, v => _p.OtherMessageThrice = v);
+        KeepApart((conversations, "Buffers 1 to 10"), (next, "Buffers 11 to 20"), (messages, "The newest messages"), (more, "Second set of keys for the newest messages"));
         f.AddNote("The row above the letters goes to buffers 1 to 10 and 11 to 20. A shortcut of your own on one of the second ten leaves that choice at None. For later buffers use Go to buffer or type /21 and so on.");
         _applyLast.Add(() =>
         {
