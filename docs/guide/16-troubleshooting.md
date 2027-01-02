@@ -49,17 +49,43 @@ Without a screen reader, nothing is spoken unless the fallback voice is on.
 
 **Too much is spoken.** See [With a screen reader](screen-readers).
 
-**There are no sounds.** Sounds has a switch, a volume and a profile. Many sounds in a short time are held back; Flood protection there says how many. Under When playing, the sounds can go to another device than you hear.
+**A channel or chat is silent.** Shift+F5 turns its speech on or off, and its settings in the Buffer menu can mute it or choose what is spoken of it. The settings of its network have a Speech page, for everything on that network. Messages with words that you chose under "Don't speak messages containing" aren't spoken anywhere.
+
+**There are no sounds.** Type `/debug sounds`: from then on, AppleCat says of each sound whether it played, and if not, why. `/debug sounds off` ends that. These are the usual reasons:
+
+1. Sounds are off, or the volume is low. Sounds in Settings has both, and the profile that says which sounds there are.
+2. Do not disturb is on. Ctrl+Shift+D turns it on or off.
+3. Windows wants it quiet: its own Do not disturb or a focus session is on, or a program is in full screen, also on another screen. AppleCat holds its sounds back then. `/set dnd_system_sounds off` lets them play all the same.
+4. The buffer is muted. That is under Mute in the Buffer menu.
+5. There were many in a short time. Flood protection, on the same page as the volume, says how many may play.
+6. They go to another device. That is under When playing.
 
 **There are no notifications.** `/notifications status` tells what stops them, and `/notifications test` sends one. They come only while AppleCat isn't in front, unless you change that. Windows has a switch for AppleCat as well, under System, Notifications in its settings, and a Do not disturb of its own.
 
 ## Files
 
-**A file offered to you, or by you, doesn't start.** It goes straight from one computer to the other, so one of the two has to accept connections. Under File transfers in Settings, change the DCC send mode so that the other side does that. If you are behind a router, choose a few ports there and open them in the router. When the server or your bouncer takes files, uploading is much easier.
+**A file offered to you, or by you, doesn't start, and neither does a direct chat.** It goes straight from one computer to the other, so one of the two has to accept connections. The reason is in File transfers and direct chats in the Tools menu, where `/dcc` lists them too, and in the server's buffer. Then try these:
+
+- Let the other side accept the connection. That is DCC send mode, under File transfers in Settings.
+- If that has to be you and you are behind a router, three things are needed on the same page: choose a few DCC ports, open these in the router so that they lead to your computer, and type the router's own address, which others see, as the DCC IP address. Without the address, the other side is told one that works only in your home. In commands, they are `/set file_ports 5000-5010` and `/set file_address 203.0.113.5`.
+- When the server's buffer says that someone was turned away, the other person probably uses a bouncer, so they connect from another address than AppleCat expected. Try the same file again, and that address is let in. [Encryption and files](encryption-files) has more.
+- With a proxy, nobody can connect to your computer. Only you can connect to them.
+
+When the server or your bouncer takes files, uploading is much easier. If it still isn't clear, the raw log has the offer with its address and port.
 
 **An upload was held back.** The file tells where or when it was made, or with what, and AppleCat can't remove that. [Encryption and files](encryption-files) says what to do.
 
 **A transfer won't continue.** If the sender doesn't answer within 15 seconds, AppleCat keeps the part you have. Ask for another offer. To start over in a separate file, type `/dcc get -new ann cat.jpg` with the sender's nick and the file name.
+
+## Passwords
+
+**You forgot the password of a portable copy's saved passwords.** Nobody can open them without it. After a wrong try, you can choose to put them aside and start without them. The files stay in the `Data` folder, with `.locked` at the end of their names, in case you remember it. Then type your passwords again.
+
+**A portable copy can't read its saved passwords.** They are kept with Windows, so only the person and computer that saved them can read them. To take them along, type `/set secret_storage folder` or `password` on that computer, and copy the folder again. Or type them again.
+
+## Starting
+
+**AppleCat starts slowly.** Once after an update that is usual. If it is slow each time, start it without scripts and plugins: `AppleCat.exe --no-scripts`. If it is fast then, unload them one by one. If not, tell us, and send the debug report with it.
 
 ## Scripts and plugins
 

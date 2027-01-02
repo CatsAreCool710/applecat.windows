@@ -24,6 +24,7 @@ Closed buffers and history, in the Tools menu, lists the channels and chats that
 - Open, or Enter, shows one again to read. A channel isn't joined by that.
 - Export writes it to a file, and Export all takes everything in the list.
 - Delete, also with the Delete key, deletes its history for good after asking you.
+- Repair history, or `/history repair`, saves what it can read from a damaged history file. It keeps the old file beside the new one.
 
 `/history list` lists them too, `/history open #cats` opens one, and `/deletehistory #cats` says how much there is of one and how to delete it.
 

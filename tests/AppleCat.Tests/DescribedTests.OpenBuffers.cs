@@ -19,6 +19,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using AppleCat.Core;
+using AppleCat.Irc.Protocol;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Tests;
 
@@ -258,6 +260,45 @@ public partial class DescribedTests
         finally
         {
             dialog.Close();
+        }
+    });
+
+    [Fact]
+    public Task Who_was_taken_for_a_spammer_can_be_cleared() => windows.Run(() =>
+    {
+        var app = WindowThread.Make().App;
+        app.Preferences.GuardsSpam = true;
+        var network = app.Networks[0];
+        network.Open("#cats", ConversationKind.Channel);
+        void Say(string nick, string text)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                network.Handle(new MessageEvent { Sender = new IrcSource(nick, "u", "h"), Conversation = "#cats", Text = text, Kind = MessageKind.Message, Time = app.Clock.GetUtcNow() });
+            }
+        }
+
+        Say("ann", "please look at my lovely cats");
+        var window = new SpamWindow(null, app);
+        try
+        {
+            var list = LogicalTree(window).OfType<RowList>().Single();
+            Assert.Contains(", ann in #cats: please look at my lovely cats. Written 3 times", Assert.Single(list.Rows<object>()).ToString(), StringComparison.Ordinal);
+            list.SelectedIndex = 0;
+            Say("bob", "buy buy buy buy");
+            window.Refill();
+            Assert.Equal(2, list.Items.Count);
+            Assert.Contains("ann", list.SelectedItem!.ToString(), StringComparison.Ordinal);
+            ButtonOf(window, "It wasn't spam").RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Equal("ann is known now", app.Announcer.Last);
+            Assert.Contains("bob", Assert.Single(list.Rows<object>()).ToString(), StringComparison.Ordinal);
+            ButtonOf(window, "Clear the list").RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.Empty(network.Spam.Caught);
+            Assert.False(ButtonOf(window, "It wasn't spam").IsEnabled);
+        }
+        finally
+        {
+            window.Close();
         }
     });
 

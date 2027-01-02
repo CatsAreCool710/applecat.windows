@@ -17,7 +17,7 @@ The first version.
 - `/set answer_indent on` moves what commands answer, such as `/help` and `/names`, in by two letters where it has no time on screen
 - `/help screenreaders` has the settings and commands that people with a screen reader look at first
 - `/set help_window on`, or the box on the Typing tab in Settings, has `/help` and a name open the help window at that instead of answering in the message list. There is a help page with every setting too
-- **Portable copies can take saved passwords along.** When you make one with your data, choose whether the passwords work only for you on this computer, wherever the copy goes, or there with a password of your own that is asked for at each start. In a portable copy, `/set password_storage` and the Encryption tab in Settings change it
+- **Portable copies can take saved passwords along.** When you make one with your data, choose whether the passwords work only for you on this computer, wherever the copy goes, or there with a password of your own that is asked for at each start. In a portable copy, `/set secret_storage` and the Encryption tab in Settings change it
 - A setting for how many different sounds may play together. It is on the Flood protection tab under Sounds, and `/set sound_flood_together`. 1 is one sound at a time.
 - An Accessibility chapter and a public channel for help
 - Windows can quiet AppleCat's message sounds or speech independently during Do not disturb, presentations and full-screen programs
@@ -297,7 +297,7 @@ The first version.
 - If you leave the message list on its last message, you come back to the newest one. Choose "Last position" for "Return to the list at" in Settings, or `/set list_newest off`, to always come back to the same message
 - Empty lists show why they are empty, such as No timers running, and screen readers read it with the name of the list
 - `/set password_storage` is now called `/set secret_storage`, as it is about more than passwords: keys of scripts and plugins, channel keys and encryption keys are kept with them
-- The saved passwords of a portable copy are in its folder at first, so they work on every computer, for anyone who has the copy. Lock them with a password of your own, or keep them with Windows, in Settings or with `/set password_storage`. Passwords that a portable copy saved with Windows before stay there
+- The saved passwords of a portable copy are in its folder at first, so they work on every computer, for anyone who has the copy. Lock them with a password of your own, or keep them with Windows, in Settings or with `/set secret_storage`. Passwords that a portable copy saved with Windows before stay there
 - A script that you remove goes to the Recycle Bin, so you can get it back. AppleCat says so. From a USB stick it is still deleted at once
 - What's new, and what an update tells you, are by development build with its number and date, and then by kind of change. After an update you only see the builds that you haven't had
 - Setup offers a choice about opening IRC links and leaves it off when another program opens them

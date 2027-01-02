@@ -29,6 +29,8 @@ The Joining tab of the Channels page of Settings says what happens when you join
 
 Ctrl+W leaves a channel and closes it. You go back to the buffer you used last. To go to the next one in the list instead, choose it under Messages, Reading and copying in Settings, or type `/set buffer_after_close neighbor`. Ctrl+Shift+T opens it again and joins it, and pressed once more, the one that you closed before.
 
+Rejoin, in the Buffer menu, leaves a channel and joins it again, as `/cycle` does. After a kick, it joins it again.
+
 If you close channels by mistake, let AppleCat ask first, or only leave the channel at first and close it with the next Ctrl+W. For that, look for "closing a channel" with Ctrl+F in Settings. Ctrl+W can also close the window, as in some other programs.
 
 Leave but keep open, in the Buffer menu, leaves it there to read. So does `/part -keep`, and the Joining tab of the Channels page of Settings can make `/part` always do that. Join on connect, in the channel's settings (Alt+Enter), says whether it is joined when you connect.

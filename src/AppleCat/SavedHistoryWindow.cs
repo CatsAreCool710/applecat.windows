@@ -35,6 +35,7 @@ internal sealed class SavedHistoryWindow : Dialog
     private bool _isFilled;
     private bool _closed;
     private bool _reading;
+    private bool _repairing;
     private int _request;
 
     public SavedHistoryWindow(Window? owner, ChatApp app)
@@ -53,7 +54,7 @@ internal sealed class SavedHistoryWindow : Dialog
             var rows = ForExport;
             Export(rows, Wording.Count(rows.Count, "buffer", "buffers"));
         });
-        Fill(form, _open, _export, _delete, _exportAll, MakeButton("Close", Close, isCancel: true));
+        Fill(form, _open, _export, _delete, _exportAll, MakeButton("_Repair history", () => _ = RepairAsync()), MakeButton("Close", Close, isCancel: true));
         _list.SelectionChanged += (_, _) => EnableButtons();
         _list.Chosen += _ => Open();
         _list.KeyDown += (_, e) =>
@@ -124,6 +125,27 @@ internal sealed class SavedHistoryWindow : Dialog
         }
 
         _isFilled = true;
+    }
+
+    /// <summary>Saves what can be read from a damaged history.</summary>
+    private async Task RepairAsync()
+    {
+        // A button that turned off would take the keyboard with it.
+        if (_repairing)
+        {
+            _app.Announcer.Answer("Still repairing");
+            return;
+        }
+
+        _repairing = true;
+        _app.Announcer.Answer("Repairing history");
+        var (worked, answer) = await _app.History.RepairAsync();
+        _repairing = false;
+        _app.Announcer.Answer(answer);
+        if (worked && !_closed)
+        {
+            await RefreshAsync(tellsCount: false);
+        }
     }
 
     /// <summary>Shows it again, to read. A channel isn't joined.</summary>

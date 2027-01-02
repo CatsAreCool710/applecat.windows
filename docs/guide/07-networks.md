@@ -60,6 +60,10 @@ Choose how to log in under Identity and login, Login in the network's settings:
 
 Register account, in the AppleCat menu, makes an account on the network you are in, with the server itself or with NickServ. AppleCat logs in to it from then on. By command, it is `/network register -email you@example.org -password PASSWORD`, and `/network verify CODE` with the code you were sent.
 
+## Your real name and modes
+
+The network's settings have your real name and the modes you start with, such as `+i`. To change them while you are connected, choose Real name and modes in the AppleCat menu, or use `/setname` and `/umode`. That lasts until you disconnect. Not every server lets you change your real name.
+
 ## Encryption on the way
 
 AppleCat connects with TLS unless you turn that off for a network. If a server's certificate has expired, is for another server or isn't signed by anyone your computer trusts, AppleCat doesn't connect. It tells you why, and asks whether to trust that one certificate. You can also enter its fingerprint yourself, under Connection, Server in the network's settings, or with `/certificate trust FINGERPRINT`. AppleCat then accepts that certificate and no other. AppleCat doesn't ask whether a certificate was taken back before it runs out, since the question would tell others which servers you use.

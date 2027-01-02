@@ -969,6 +969,43 @@ internal sealed class AskWindow : Dialog
     }
 }
 
+/// <summary>The real name and modes of the user, for as long as they are connected.</summary>
+internal sealed class RealNameWindow : Dialog
+{
+    private readonly TextBox _name;
+    private readonly TextBox _modes;
+
+    internal RealNameWindow(Window owner, ChatNetwork network, string name)
+        : base(owner, $"Real name and modes on {network.Title}")
+    {
+        var form = new Form();
+        form.AddNote($"This is for as long as you are connected. The network's settings have what it starts with. Not every server lets you change your real name.\n\n{network.OwnModeText}.");
+        _name = form.AddText("_Real name", name);
+        _modes = form.AddText("_Change your modes, such as +i or -w", "");
+        Fill(form, MakeButton("OK", () =>
+        {
+            if (Modes.Length > 0 && Modes[0] is not ('+' or '-'))
+            {
+                MessageBox.Show(this, "Start with + to turn modes on, or - to turn them off.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                _modes.Focus();
+                _modes.SelectAll();
+                return;
+            }
+
+            DialogResult = true;
+        }, isDefault: true), MakeButton("Cancel", () => { }, isCancel: true));
+        Loaded += (_, _) =>
+        {
+            _name.Focus();
+            _name.SelectAll();
+        };
+    }
+
+    internal string RealName => _name.Text.Trim();
+
+    internal string Modes => _modes.Text.Trim();
+}
+
 /// <summary>How a conversation is encrypted: with a FiSH key, and in private chats Off-the-Record.</summary>
 internal sealed class EncryptionWindow : Dialog
 {

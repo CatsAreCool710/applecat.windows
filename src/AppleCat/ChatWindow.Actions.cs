@@ -56,10 +56,10 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>Not an action but a menu, with the channels and chats in a buffer of the user's.</summary>
     private const string TypeTo = "type_to";
 
-    private static readonly string[] ConnectionIds = ["connect", "disconnect", "reconnect", "log_in", "change_nick", "away"];
+    private static readonly string[] ConnectionIds = ["connect", "disconnect", "reconnect", "log_in", "change_nick", "real_name", "away"];
 
     /// <summary>What is about a channel or a person.</summary>
-    private static readonly string[] TalkIds = ["topic", "change_topic", "ask_for_invite", "channel_modes", "whois", "", "send_file", "send_held_back", "send_later", "send_to_person", "direct_chat", "encryption"];
+    private static readonly string[] TalkIds = ["topic", "change_topic", "ask_for_invite", "channel_modes", "rejoin", "whois", "", "send_file", "send_held_back", "send_later", "send_to_person", "direct_chat", "encryption"];
 
     private static readonly string[] HereIds = ["speech_here", "sounds_here", "notifications_here", "mute_here", "mute_for"];
 
@@ -84,7 +84,7 @@ internal sealed partial class ChatWindow : IClientActions
     private IEnumerable<string> CommandKeys => _app.Preferences.CommandKeys.Keys.Where(k => !k.StartsWith(Shortcuts.TerminalPrefix, StringComparison.Ordinal));
     private readonly List<(string Title, string[] Ids)> _menus =
     [
-        ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "own_profile", "away", "register", "", "settings", "", "close_window", "exit"]),
+        ("Apple_Cat", ["networks", "network_settings", "connect", "reconnect", "disconnect", "log_in", "bouncer", "", "change_nick", "real_name", "own_profile", "away", "register", "", "settings", "", "close_window", "exit"]),
         ("E_dit", ["undo", "redo", "", "cut", "copy_text", "copy_link", "paste", "select_all", "send_message", "", "search", "find_older", "find_newer", "", "view_message", "read_as_text", "show_picture", "bookmark", "", "emoji", "bold", "italic", "underline", "strikethrough", "monospace", "reverse", "color", "plain", "say_formatting"]),
         ("_View", ["full_screen", "own_window", "split_beside", "split_below", "next_split", "previous_split", "swap_splits", "split_grid", "split_wider", "split_narrower", "split_higher", "split_lower", "split_equal", "close_split", "", "conversation_list", "unread_only", "nick_list", "fit_lists", "topic_bar", "status_bar", "menu_bar", "always_on_top", "", "zoom_in", "zoom_out", "default_zoom"]),
         (BufferMenu, ["new_window", "join", "chat", "channels", "look_up", "", .. ConnectionIds, "capabilities", "", .. TalkIds, "",
@@ -92,7 +92,7 @@ internal sealed partial class ChatWindow : IClientActions
             TypeTo, "conversation_settings", "network_settings", "", "leave", "detach_channel", "close", "reopen"]),
         ("_Go", ["go_to", "next", "previous", "next_network", "previous_network", "last_window", "last_query", "next_channel", "status_window", "activity", "previous_activity", "", "first_unread", "mentions_window", "links_window", "bookmarks", "", "messages", "next_area", "previous_area"]),
         ("_Speech", ["speech", "speech_background", "do_not_disturb", "", "repeat", "earlier_speech", "status", "lag"]),
-        (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "timers", "scheduled", "saved_history", "import_logs", "operator", "capabilities", "raw", "", "backup", "restore", "portable_copy"]),
+        (ToolsMenu, ["files", "scripts", "ignored", "message_requests", "spam_caught", "timers", "scheduled", "saved_history", "import_logs", "operator", "capabilities", "raw", "", "backup", "restore", "portable_copy"]),
         (ExtrasMenu, []),
         ("_Help", ["help", "commands", "shortcuts", "setup", "", "whats_new", "update", "about"]),
     ];
@@ -359,7 +359,7 @@ internal sealed partial class ChatWindow : IClientActions
     /// <summary>Dots mean that the command needs a choice to finish. Opening a window or confirming needs none.</summary>
     private static string MenuTitle(string id, string title) => id switch
     {
-        "own_profile" or "change_nick" or "import_logs" or "backup" or "restore" or "portable_copy" or "join" or "chat" or "ask_for_invite" or "look_up"
+        "own_profile" or "change_nick" or "real_name" or "import_logs" or "backup" or "restore" or "portable_copy" or "join" or "chat" or "ask_for_invite" or "look_up"
             or "go_to" or "new_window" or "change_window" or "change_topic" or "color" or "emoji" or "search" or "react"
             or "send_to_person" or "send_later" or "send_file" or "mute_for" => title + "…",
         _ => title,
@@ -387,6 +387,7 @@ internal sealed partial class ChatWindow : IClientActions
         Add("reconnect", "_Reconnect", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "reconnect", ""), () => _shown?.Network.IsConnected == true);
         Add("own_profile", "Your _profile", "", () => _ = ChangeProfileAsync(_shown!.Network), () => _shown?.Network.Profiles.IsOffered == true);
         Add("change_nick", "Change nic_k", "", ChangeNick, () => _shown?.Network.IsConnected == true);
+        Add("real_name", "Real na_me and modes", "", () => _ = ChangeRealNameAsync(_shown!.Network), () => _shown?.Network.IsConnected == true);
         Add("away", "_Away", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "away", ""), () => _shown?.Network.IsConnected == true, () => _shown?.Network.IsAway == true);
         Add("mark_read", "Mar_k as read", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "markread", ""), HasShown);
         Add("mark_all_read", "Mark a_ll as read", "Ctrl+Shift+R", () => _ = Commands.RunOwnAsync(_app, _shown!, "markread", "all"), HasShown);
@@ -530,6 +531,8 @@ internal sealed partial class ChatWindow : IClientActions
         Add("topic", "Say _topic", "Ctrl+T", () => Announce(_topic.Text.Length > 0 ? _topic.Text : "No topic"), IsChannel);
         Add("change_topic", "Chan_ge topic", "F2", ChangeTopic, IsChannel);
         Add("channel_modes", "Ch_annel tools", "Ctrl+Shift+M", () => new ChannelWindow(this, _shown!).ShowDialog(), () => IsChannel() && _shown!.IsIn);
+        Add("rejoin", "Re_join", "", () => _ = RejoinAsync(_shown!), () => IsChannel() && _shown!.Network.IsConnected);
+        Add("spam_caught", "C_aught spam", "", () => new SpamWindow(this, _app).ShowDialog());
         Add("message_requests", "Message re_quests", "", () => _ = Commands.RunOwnAsync(_app, _shown!, "requests", ""), HasShown);
         Add("timers", "_Timers", "", () => new TimersWindow(this, _app, _shown!).ShowDialog(), HasShown);
         Add("scheduled", "Sched_uled messages", "", () => new LaterWindow(this, _app).ShowDialog());
@@ -760,8 +763,8 @@ internal sealed partial class ChatWindow : IClientActions
 
     internal static async Task<string> SaveBackupAsync(ChatApp app, string path, bool hasHistory, string password)
     {
-        var (_, leftOut) = await Backup.CreateWithReportAsync(app, path, hasHistory, password);
-        return $"Backup saved{(password.Length > 0 ? ", with your saved passwords" : ", without saved passwords")}{leftOut}";
+        var (_, told) = await Backup.CreateWithReportAsync(app, path, hasHistory, password);
+        return "Backup saved" + told;
     }
 
     private async Task RestoreAsync()
@@ -1054,7 +1057,7 @@ internal sealed partial class ChatWindow : IClientActions
             "capabilities" or "network_settings" => kind == ConversationKind.Server,
             "ask_for_invite" => shown is { Kind: ConversationKind.Channel, IsIn: false },
             "pinned" => kind != ConversationKind.Server,
-            "topic" or "change_topic" or "channel_modes" or "leave" or "detach_channel" => shown?.Kind == ConversationKind.Channel && (own is null || id is not ("leave" or "detach_channel")),
+            "topic" or "change_topic" or "channel_modes" or "rejoin" or "leave" or "detach_channel" => shown?.Kind == ConversationKind.Channel && (own is null || id is not ("leave" or "detach_channel")),
             "whois" or "send_to_person" or "direct_chat" => shown?.IsPrivate == true,
             "send_file" or "send_held_back" or "send_later" or "encryption" => shown?.IsTalk == true,
             _ => true,
@@ -1726,6 +1729,7 @@ internal sealed partial class ChatWindow : IClientActions
             if (conversation is { Kind: ConversationKind.Channel, IsIn: true })
             {
                 menu.Items.Add(Item("Ch_annel tools", () => new ChannelWindow(this, conversation).ShowDialog()));
+                menu.Items.Add(Item("Re_join", () => _ = RejoinAsync(conversation)));
             }
 
             if (conversation.IsPrivate)
@@ -2330,6 +2334,31 @@ internal sealed partial class ChatWindow : IClientActions
             && MayReplace("nick", original, nick, () => network.Nick, Replace))
         {
             _ = Commands.RunOwnAsync(_app, network.Server, "nick", nick);
+        }
+    }
+
+    /// <summary>Leaves a channel and joins it again, or only joins it after a part or kick.</summary>
+    private Task RejoinAsync(Conversation channel) =>
+        channel.IsIn ? Commands.RunOwnAsync(_app, channel, "cycle", "") : _app.JoinAsync(channel.Network, channel.Name);
+
+    /// <summary>What the network's settings have for connecting, for the connection that is there now.</summary>
+    private async Task ChangeRealNameAsync(ChatNetwork network)
+    {
+        // A channel that we are in knows what it is now, if it was changed since connecting.
+        var before = network.Conversations.Select(c => c.FindPerson(network.Nick)?.Member.User.RealName).FirstOrDefault(n => !string.IsNullOrEmpty(n)) ?? network.Config.RealName;
+        var window = new RealNameWindow(this, network, before);
+        if (window.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var isNew = window.RealName.Length > 0 && window.RealName != before.Trim();
+        var isSent = (!isNew || await Commands.RunOwnAsync(_app, network.Server, "setname", window.RealName))
+            && (window.Modes.Length == 0 || await Commands.RunOwnAsync(_app, network.Server, "umode", window.Modes));
+        if (isSent && (isNew || window.Modes.Length == 0))
+        {
+            // The server tells about modes.
+            _app.Announcer.Answer(isNew ? "Real name sent" : "Nothing changed");
         }
     }
 
