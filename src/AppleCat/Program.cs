@@ -282,6 +282,7 @@ internal static partial class Program
             UsualLogFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AppleCat logs"),
             Pause = static async () => await Dispatcher.Yield(DispatcherPriority.Background),
         };
+        speech.Hearing = chat.Hearing;
         chat.Take(options);
         WindowsQuiet.Install(chat);
         chat.Extensions.Trash = new(RecycleBin.Name, RecycleBin.Take);

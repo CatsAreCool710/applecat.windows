@@ -15,6 +15,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+using AppleCat.Core.Tests;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 
@@ -32,6 +33,7 @@ public sealed class ReaderThreadTests
 
         public void Start() => Done.Enqueue("start");
         public bool IsRunning() => Runs;
+        public string Name => "NVDA";
         public void Silence() => Done.Enqueue("silence");
         public void Stop() => Done.Enqueue("stop");
 
@@ -130,6 +132,30 @@ public sealed class ReaderThreadTests
         Assert.Equal(["refused True", "nobody False"], other);
         Assert.DoesNotContain("nobody", reader.Done);
     }
+
+    [Fact]
+    public void What_took_a_text_and_which_sound_could_not_play_is_told_when_asked() => OneThread.Run(async () =>
+    {
+        await using var t = new TestApp();
+        using var reader = new Reader();
+        var asked = new SemaphoreSlim(0);
+        using (var thread = new ReaderThread(reader, (text, _, _) => asked.Release()) { Hearing = t.App.Hearing })
+        {
+            thread.Say("refused", false);
+            Assert.True(await asked.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+            Assert.DoesNotContain(t.App.Hearing.Now(), l => l.Contains("NVDA", StringComparison.Ordinal));
+            thread.Say("taken", false);
+        }
+
+        Assert.Contains(t.App.Hearing.Now(), l => l.StartsWith("NVDA took a text at ", StringComparison.Ordinal));
+        using (var player = new SoundPlayer { Hearing = t.App.Hearing })
+        {
+            player.Play(Path.Combine(AppContext.BaseDirectory, "no-such-sound.wav"), 100);
+        }
+
+        var line = Assert.Single(t.App.Hearing.Held(20).Lines, l => l.Contains("no-such-sound", StringComparison.Ordinal));
+        Assert.EndsWith("Sound no-such-sound not played. Why: its file is missing or can't be read", line, StringComparison.Ordinal);
+    });
 
     [Fact]
     public void One_that_fails_does_not_end_the_speech()

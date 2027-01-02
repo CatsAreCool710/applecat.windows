@@ -31,7 +31,7 @@ internal sealed partial class Outside : IDisposable
 {
     private readonly ChatApp _app;
     private readonly Window _window;
-    private readonly SoundPlayer _player = new();
+    private readonly SoundPlayer _player;
     private readonly TrayIcon _icon;
     private readonly WindowsQuiet _quiet;
     private readonly Notifications _notifications = new();
@@ -63,6 +63,7 @@ internal sealed partial class Outside : IDisposable
     public Outside(ChatApp app, Window window, Action open, Action settings, Action exit)
     {
         _app = app;
+        _player = new SoundPlayer { Hearing = app.Hearing };
         _window = window;
         _open = open;
         _notifications.Chosen += Chosen;

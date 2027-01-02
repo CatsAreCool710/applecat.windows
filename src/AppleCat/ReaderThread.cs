@@ -26,6 +26,9 @@ internal interface IReader
 
     bool IsRunning();
 
+    /// <summary>What takes the texts now, such as NVDA.</summary>
+    string Name { get; }
+
     bool Say(string text, bool interrupts);
 
     void Silence();
@@ -67,6 +70,9 @@ internal sealed class ReaderThread : IDisposable
         _thread.Start();
     }
 
+    /// <summary>Is told what took each text, for when somebody asks why they heard nothing.</summary>
+    public Hearing? Hearing { get; set; }
+
     /// <summary>Whether a screen reader was there when it was last looked for, a few seconds ago at most.</summary>
     public bool IsRunning => _isRunning;
 
@@ -102,7 +108,10 @@ internal sealed class ReaderThread : IDisposable
 
             while (_waiting.Count >= Most)
             {
-                _waiting.Dequeue();
+                if (_waiting.Dequeue().Text is { } late)
+                {
+                    Hearing?.NotTaken(late, $"more than {Most} texts waited for the screen reader, which didn't answer");
+                }
             }
 
             _waiting.Enqueue(new(text, interrupts, _turn));
@@ -145,7 +154,11 @@ internal sealed class ReaderThread : IDisposable
                     Try(() => isSaid = _reader.Say(text, interrupts));
                 }
 
-                if (!isSaid)
+                if (isSaid)
+                {
+                    Hearing?.TakenBy(_reader.Name);
+                }
+                else
                 {
                     _otherwise(text, interrupts, () => Volatile.Read(ref _turn) == turn);
                 }

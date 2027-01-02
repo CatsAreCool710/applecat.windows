@@ -234,7 +234,7 @@ public partial class DescribedTests
                 return false;
             }));
             Assert.Contains("ann", question, StringComparison.Ordinal);
-            Assert.Contains("lost", question, StringComparison.Ordinal);
+            Assert.Contains("cut off", question, StringComparison.Ordinal);
             Assert.True(ChatWindow.MayLeave(t.App, _ => true));
         }
         finally

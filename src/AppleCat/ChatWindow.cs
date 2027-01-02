@@ -1503,18 +1503,8 @@ internal sealed partial class ChatWindow : Window, IDisposable
 
     private Task? _exit;
 
-    internal static bool MayLeave(ChatApp app, Func<string, bool> ask)
-    {
-        foreach (var upload in app.Uploads.UnsavedTexts)
-        {
-            if (app.Uploads.UnsavedTexts.Contains(upload) && !ask($"A long text for {upload.Where.TalkName} is still on its way. It is lost if AppleCat closes now. Close anyway?"))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    /// <summary>Asks when closing would cut off a file, a direct chat or a long text.</summary>
+    internal static bool MayLeave(ChatApp app, Func<string, bool> ask) => app.WhatClosingCutsOff() is not { } question || ask(question);
 
     internal static bool MayLeave(Window owner, ChatApp app) => MayLeave(app,
         text => ChoiceWindow.Agrees(owner, text, "AppleCat", "_Exit anyway"))

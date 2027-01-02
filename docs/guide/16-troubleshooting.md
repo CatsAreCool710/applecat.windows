@@ -51,6 +51,8 @@ Without a screen reader, nothing is spoken unless the fallback voice is on.
 
 **A channel or chat is silent.** Shift+F5 turns its speech on or off, and its settings in the Buffer menu can mute it or choose what is spoken of it. The settings of its network have a Speech page, for everything on that network. Messages with words that you chose under "Don't speak messages containing" aren't spoken anywhere.
 
+**You heard nothing when a message came.** Type `/debug speech`. It says what took the last text, such as your screen reader, and lists the last things that weren't spoken or had no sound, each with the reason.
+
 **There are no sounds.** Type `/debug sounds`: from then on, AppleCat says of each sound whether it played, and if not, why. `/debug sounds off` ends that. These are the usual reasons:
 
 1. Sounds are off, or the volume is low. Sounds in Settings has both, and the profile that says which sounds there are.
@@ -64,14 +66,27 @@ Without a screen reader, nothing is spoken unless the fallback voice is on.
 
 ## Files
 
-**A file offered to you, or by you, doesn't start, and neither does a direct chat.** It goes straight from one computer to the other, so one of the two has to accept connections. The reason is in File transfers and direct chats in the Tools menu, where `/dcc` lists them too, and in the server's buffer. Then try these:
+**A file or direct chat over DCC doesn't start.** It goes straight from one computer to the other, so one of the two has to let the other connect. AppleCat says what went wrong, and who tried to connect to which address and port. You find that again in File transfers and direct chats in the Tools menu, with `/dcc`, and in the server's buffer.
 
-- Let the other side accept the connection. That is DCC send mode, under File transfers in Settings.
-- If that has to be you and you are behind a router, three things are needed on the same page: choose a few DCC ports, open these in the router so that they lead to your computer, and type the router's own address, which others see, as the DCC IP address. Without the address, the other side is told one that works only in your home. In commands, they are `/set file_ports 5000-5010` and `/set file_address 203.0.113.5`.
-- When the server's buffer says that someone was turned away, the other person probably uses a bouncer, so they connect from another address than AppleCat expected. Try the same file again, and that address is let in. [Encryption and files](encryption-files) has more.
-- With a proxy, nobody can connect to your computer. Only you can connect to them.
+- **Nobody answered:** the address may be wrong, or a router or firewall is in between. If AppleCat adds that the server shows another address for that person, their client gave a wrong one. They have to correct it, or offer the file as a passive (reverse) DCC.
+- **The connection was refused:** the computer is there, but their client isn't waiting any more, or their router doesn't pass the port on. Ask them to offer it again.
+- **An address that only works inside the same network:** it starts with 10, 192.168, 172.16 to 172.31 or 100.64 to 100.127. It works only when both of you are in the same home or company. Otherwise the one who gave it has to set the address of their router.
+- **They didn't connect:** they may not have accepted, or couldn't reach you. AppleCat says which address and port their client was told.
+- **They didn't answer:** they may not have accepted, or their client doesn't know passive offers. Set DCC send mode to Active (`/set file_connection listen`), and they connect to you.
 
-When the server or your bouncer takes files, uploading is much easier. If it still isn't clear, the raw log has the offer with its address and port.
+**You are behind a router, and others have to connect to you.** Easiest is to connect to them: leave DCC send mode, under File transfers in Settings, on Automatic (`/set file_connection automatic`). When someone makes you a passive offer, or their client can't take one, you need three things:
+
+1. Choose a few ports, as DCC ports or with `/set file_ports 5000-5010`. Each file or chat that waits needs one. If they are all in use, AppleCat says so.
+2. In the router, have these ports passed on to this computer.
+3. Type the address that your router has on the internet as DCC IP address, or `/set file_address 203.0.113.5`. Once it is set, Automatic has others connect to you as well. When the router gets a new address, change it here. If your provider shares one address among several homes, nobody can connect to you, and you have to connect to them.
+
+**You or the other person use a bouncer.** The server shows the bouncer's address and not the person's own. If you use one, AppleCat can't find out your address by itself, so set the DCC IP address as above. If the other person does, AppleCat turns their first try away: "Someone at 203.0.113.9 connected and was turned away". If it can only be them, send or take the file again within an hour, and that address is let in. When the server or bouncer takes files, uploading is easier.
+
+**You use a proxy.** AppleCat can connect to others through it, but nobody can connect to you. So you can offer files, and take those where you connect to the other person. A passive offer fails with "They want to connect to this computer, which can't be done through a proxy". Ask for a normal one, or for an upload.
+
+**You chose a local address,** such as that of a VPN. Files, direct chats, uploads, link titles and what scripts get from the web leave from it too. If this computer doesn't have it at the moment, or it is IPv4 and the other one IPv6, AppleCat doesn't go another way and says so.
+
+**It still isn't clear.** Type `/rawlog open`, try again, and then `/rawlog close`. The file has the offer as it was sent, where the address is often one long number. It has addresses of you and others in it, so look before you send it to anyone. `/debugreport` has the settings that you changed and the latest errors, without addresses.
 
 **An upload was held back.** The file tells where or when it was made, or with what, and AppleCat can't remove that. [Encryption and files](encryption-files) says what to do.
 
@@ -95,6 +110,7 @@ If something odd started after you added one, unload it in Scripts and plugins a
 
 - **Raw log,** in the Tools menu or with `/rawlog -window`, has each line as it goes to the server and comes back. Passwords are hidden in it. Messages aren't, so look through it before you show it to anyone.
 - **`/rawlog open`** writes the same lines to a file, which goes on when the window is closed. `/rawlog close` ends it.
+- **`/debug speech`** says what took the last spoken text, and why the last things weren't spoken or had no sound.
 - **`/debug sounds`** shows each sound, and why it didn't play.
 - **`/debug line`** tells all about the newest line, such as its levels and hidden characters.
 - **`/debug errors`** lists the mistakes of scripts and plugins.

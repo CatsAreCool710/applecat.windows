@@ -45,6 +45,13 @@ internal sealed class Speech : ISpeaker, IDisposable
         }
     }));
 
+    /// <summary>Is told what took each text, and what nothing took.</summary>
+    public Hearing? Hearing
+    {
+        get => _thread.Hearing;
+        set => _thread.Hearing = value;
+    }
+
     /// <summary>The window that notifications come from.</summary>
     public UIElement? Source { get; set; }
 
@@ -77,6 +84,11 @@ internal sealed class Speech : ISpeaker, IDisposable
                 interrupts ? AutomationNotificationProcessing.ImportantMostRecent : AutomationNotificationProcessing.All,
                 text,
                 "AppleCat");
+            Hearing?.TakenBy(_readers.HasNarrator ? "Narrator" : "A program that listens to Windows' notifications");
+        }
+        else
+        {
+            Hearing?.NotTaken(text, _readers.HasNarrator ? "Narrator is running, but didn't ask for it" : _thread.IsRunning ? $"{_readers.Name} didn't take it" : "no screen reader was found");
         }
     }
 
@@ -89,17 +101,32 @@ internal sealed class ScreenReaders : IReader
     private readonly Tolk _tolk = new();
     private WindowsVoice? _voice;
     private volatile bool _hasNarrator;
+    private volatile string _name = "The screen reader";
     private long? _lookedAt;
 
     /// <summary>It was running when it was last looked for. It is told in another way.</summary>
     public bool HasNarrator => _hasNarrator;
+
+    public string Name => _name;
 
     public void Start() => _tolk.Start();
 
     public bool IsRunning()
     {
         LookForNarrator();
-        return _tolk.IsRunning() || (_voice is not null && !_hasNarrator);
+        if (_tolk.Running() is { } name)
+        {
+            _name = name;
+            return true;
+        }
+
+        if (_voice is null || _hasNarrator)
+        {
+            return false;
+        }
+
+        _name = "Windows' own voice";
+        return true;
     }
 
     public bool Say(string text, bool interrupts) => _tolk.IsRunning() ? _tolk.Say(text, interrupts) : _voice?.Say(text, interrupts) == true;
@@ -167,6 +194,11 @@ internal sealed partial class Tolk : IReader
     }
 
     public bool IsRunning() => _isLoaded && Tolk_DetectScreenReader() != 0;
+
+    public string Name => Running() ?? "The screen reader";
+
+    /// <summary>The name of the screen reader that is running, or null.</summary>
+    public string? Running() => _isLoaded ? Marshal.PtrToStringUni(Tolk_DetectScreenReader()) : null;
 
     public bool Say(string text, bool interrupts) => Tolk_Output(text, interrupts);
 

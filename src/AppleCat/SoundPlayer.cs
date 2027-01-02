@@ -58,6 +58,9 @@ internal sealed class SoundPlayer : IDisposable
     /// <summary>The file of AppleCat's own sound for something.</summary>
     public static string FileOf(SoundEvent sound) => Path.Combine(AppContext.BaseDirectory, "Sounds", Sounds.Of(sound).File + ".wav");
 
+    /// <summary>Is told which sounds couldn't be played, and why.</summary>
+    public Hearing? Hearing { get; init; }
+
     /// <summary>What plays the sounds, by its name, or empty for what Windows uses.</summary>
     public string Device { get; set; } = "";
 
@@ -97,7 +100,15 @@ internal sealed class SoundPlayer : IDisposable
     public void Play(string path, int volume) => Play(null, path, volume);
 
     /// <summary>Ears hear steps of loudness, not of strength. Too many at once: the newest can go.</summary>
-    private void Play(string? own, string usual, int volume) => _waiting.TryAdd((own, usual, (float)Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 2)));
+    private void Play(string? own, string usual, int volume)
+    {
+        if (!_waiting.TryAdd((own, usual, (float)Math.Pow(Math.Clamp(volume, 0, 100) / 100.0, 2))))
+        {
+            Hearing?.NotPlayed(NameOf(usual), "too many sounds wait for the sound card");
+        }
+    }
+
+    private static string NameOf(string path) => Path.GetFileNameWithoutExtension(path);
 
     public void Dispose()
     {
@@ -155,6 +166,7 @@ internal sealed class SoundPlayer : IDisposable
 
             if ((Load(next.Own) ?? Load(next.Usual)) is not { } samples)
             {
+                Hearing?.NotPlayed(NameOf(next.Usual), "its file is missing or can't be read");
                 continue;
             }
 
@@ -180,6 +192,7 @@ internal sealed class SoundPlayer : IDisposable
 #pragma warning restore CA1031
             {
                 ErrorLog.Write(e);
+                Hearing?.NotPlayed(NameOf(next.Usual), $"{(Device.Length > 0 ? Device : "the sound card")} can't be used: {e.Message.ReplaceLineEndings(" ").TrimEnd('.', ' ')}");
                 Release();
             }
         }
