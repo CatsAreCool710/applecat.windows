@@ -304,6 +304,7 @@ The first version.
 
 ### Changed
 
+- `/help ignore` shows how to hide when one person comes and goes, and still see what they say
 - A new Network menu has everything about the network you are on: connecting, joining, the channel list, your nick and away, the bouncer, server features, IRCop tools and the raw log. Backing up and Setup are in the AppleCat menu
 - A new Message menu is about the message you selected, or else the newest one from someone else: reply, react, open its link or picture, copy it, and more. Between messages, in the Go menu, goes to the next or previous message, mention, link or message of the same person
 - The menu of a nick, a message and a buffer has the same words in the same order as the menu bar, with lines between what belongs together. Keys and commands are the same as before
