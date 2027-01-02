@@ -341,6 +341,7 @@ The first version.
 
 ### Fixed
 
+- The line at the bottom no longer keeps what was said when you went to a buffer, such as that you hadn't joined it yet. It was out of date once you had joined
 - After a reconnect, messages you sent could stay on "sending" and be spoken as if they were in another channel, though they went to the right one
 - In a buffer with several channels, typing says which channel it is in
 - Typing in a buffer that isn't open says where it is, such as "ann is typing in #cats". Until now it had a sound and no words

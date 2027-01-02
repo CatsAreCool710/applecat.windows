@@ -298,7 +298,7 @@ internal sealed partial class ChatWindow
         Measure();
         if (_shown is { } open && !isQuiet && IsLoaded && IsActive)
         {
-            Announce(_arriving ?? SpokenOf(open));
+            _app.Announcer.Arrived(_arriving ?? SpokenOf(open));
         }
 
         _arriving = null;

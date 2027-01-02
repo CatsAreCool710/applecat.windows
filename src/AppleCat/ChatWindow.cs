@@ -1140,7 +1140,7 @@ internal sealed partial class ChatWindow : Window, IDisposable
             {
                 if (wanted == _shown?.Buffer)
                 {
-                    Announce(wanted.Spoken);
+                    _app.Announcer.Arrived(wanted.Spoken);
                 }
 
                 Go(wanted);

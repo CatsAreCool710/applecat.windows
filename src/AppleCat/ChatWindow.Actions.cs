@@ -503,7 +503,7 @@ internal sealed partial class ChatWindow : IClientActions
             {
                 if (query == _shown)
                 {
-                    Announce(query.Spoken);
+                    _app.Announcer.Arrived(query.Spoken);
                 }
 
                 Go(query);
