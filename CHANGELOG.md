@@ -354,6 +354,7 @@ The first version.
 
 ### Fixed
 
+- When you send several pictures at once right after starting AppleCat, a good one is no longer held back as damaged
 - Before AppleCat closes, it names the files, uploads, direct chats and long texts that would be cut off, and asks
 - It wasn't spam, for a caught message, also finds the person by their address when they have another nick
 - A very long file name no longer makes an offer that the other side can't read
